@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { clampTarget, createRig, streetCanStand } from '../src/render/cameras';
+import { place } from '../src/sim/build';
+import { createLevel1 } from '../src/sim/level1';
+import { T, idx } from '../src/sim/types';
+
+const DEG = Math.PI / 180;
+
+describe('camera rig', () => {
+  it('keeps the look-at target inside the map', () => {
+    expect(clampTarget(-5, 70)).toEqual({ x: 0, z: 60 });
+    expect(clampTarget(12.5, 30)).toEqual({ x: 12.5, z: 30 });
+  });
+  it('lets street view stand on roads and open land but not water or buildings', () => {
+    const s = createLevel1();
+    place(s, 'granary', 10, 25);
+    place(s, 'house', 8, 29);
+    expect(streetCanStand(s, 2.5, 30.5)).toBe(true);
+    expect(streetCanStand(s, 8.5, 29.5)).toBe(true); // vacant plot
+    expect(streetCanStand(s, 11.5, 26.5)).toBe(false);
+    const w = s.tiles.indexOf(T.water);
+    expect(streetCanStand(s, (w % 60) + 0.5, Math.floor(w / 60) + 0.5)).toBe(false);
+    expect(streetCanStand(s, -1, 5)).toBe(false);
+    expect(s.tiles[idx(2, 30)]).toBe(T.grass);
+  });
+  it('snaps classic rotation to quarter turns offset by 45 degrees', () => {
+    const rig = createRig();
+    rig.rotate(0.6);
+    rig.snap();
+    rig.update(5);
+    expect(rig.yaw).toBeCloseTo(45 * DEG, 5);
+    rig.rotate(1.0);
+    rig.snap();
+    rig.update(5);
+    expect(rig.yaw).toBeCloseTo(135 * DEG, 5);
+    rig.tilt(0.5);
+    expect(rig.pitch).toBeCloseTo(35 * DEG, 5);
+  });
+  it('clamps free camera tilt and zoom', () => {
+    const rig = createRig();
+    rig.setMode('free', createLevel1());
+    rig.tilt(5);
+    expect(rig.pitch).toBeCloseTo(80 * DEG, 5);
+    rig.tilt(-5);
+    expect(rig.pitch).toBeCloseTo(15 * DEG, 5);
+    rig.zoom(1000);
+    rig.update(5);
+    expect(rig.distance).toBeCloseTo(90, 3);
+    rig.zoom(0.00001);
+    rig.update(5);
+    expect(rig.distance).toBeCloseTo(6, 3);
+  });
+  it('walks in street view without entering buildings', () => {
+    const s = createLevel1();
+    place(s, 'granary', 6, 28);
+    const rig = createRig();
+    rig.setMode('street', s);
+    expect(rig.mode).toBe('street');
+    expect(streetCanStand(s, rig.target.x, rig.target.z)).toBe(true);
+    for (let i = 0; i < 400; i++) {
+      rig.move(1, 0.3, 0.05, s);
+      expect(streetCanStand(s, rig.target.x, rig.target.z)).toBe(true);
+    }
+    rig.setMode('classic', s);
+    expect(rig.mode).toBe('classic');
+  });
+});

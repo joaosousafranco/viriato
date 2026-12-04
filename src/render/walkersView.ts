@@ -1,16 +1,26 @@
 import * as THREE from 'three';
 import { GameState, MAP_SIZE, WalkerRole } from '../sim/types';
 import { WALK_SPEED } from '../sim/walkers';
-import { loadModel, modelMaterial } from './models';
+import { loadModel } from './models';
+import { applyDetail } from './textures';
 
 const ROLES: WalkerRole[] = ['settler', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman'];
 const CAPACITY = 256;
+const STRIDE = 0.2;
 
-export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: GameState, alpha: number, time: number): void }> {
+export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: GameState, alpha: number): void }> {
   const meshes = new Map<WalkerRole, THREE.InstancedMesh>();
+  const phases = new Map<WalkerRole, THREE.InstancedBufferAttribute>();
+  const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { sway: 0, grime: 0, walk: true });
   await Promise.all(
     ROLES.map(async (role) => {
-      const mesh = new THREE.InstancedMesh(await loadModel(`walker_${role}`), modelMaterial(), CAPACITY);
+      // Each role owns its geometry so it can carry a per-walker stride phase.
+      const geo = (await loadModel(`walker_${role}`)).clone();
+      const phase = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY), 1);
+      phase.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('walk', phase);
+      phases.set(role, phase);
+      const mesh = new THREE.InstancedMesh(geo, material, CAPACITY);
       mesh.count = 0;
       mesh.castShadow = true;
       mesh.frustumCulled = false;
@@ -26,7 +36,7 @@ export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: G
   const p = new THREE.Vector3();
 
   return {
-    sync(s, alpha, time) {
+    sync(s, alpha) {
       const counts = new Map<WalkerRole, number>();
       const alive = new Set<number>();
       for (const w of s.walkers) {
@@ -53,7 +63,9 @@ export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: G
         // Keep to the side of the road so two-way traffic does not overlap.
         const a = heading.get(w.id) ?? 0;
         const side = 0.16;
-        p.set(x + 0.5 + Math.cos(a) * side, 0.015 + (moving ? Math.abs(Math.sin(time * 9 + w.id)) * 0.014 : 0), z + 0.5 - Math.sin(a) * side);
+        p.set(x + 0.5 + Math.cos(a) * side, 0.013, z + 0.5 - Math.sin(a) * side);
+        // One full stride every STRIDE tiles, so the feet keep pace with the ground at any game speed.
+        phases.get(w.role)!.setX(i, moving ? ((x + z) / STRIDE) * Math.PI * 2 + w.id : 0);
         q.setFromAxisAngle(up, a);
         m.compose(p, q, one);
         mesh.setMatrixAt(i, m);
@@ -62,6 +74,7 @@ export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: G
       for (const [role, mesh] of meshes) {
         mesh.count = counts.get(role) ?? 0;
         mesh.instanceMatrix.needsUpdate = true;
+        phases.get(role)!.needsUpdate = true;
       }
       if (heading.size > alive.size + 64) for (const id of heading.keys()) if (!alive.has(id)) heading.delete(id);
     },

@@ -660,10 +660,30 @@ export function detailTexture(): THREE.DataArrayTexture {
  * - a slow, world-sized variation breaks up repetition between neighbours,
  * - walls pick up grime and damp near the ground.
  */
-export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, opts: { gain?: number; bump?: number; grime?: number; sway?: number } = {}): M {
+export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, opts: { gain?: number; bump?: number; grime?: number; sway?: number; walk?: boolean } = {}): M {
   const gain = opts.gain ?? 1.36;
   const bump = opts.bump ?? 0.28;
   const sway = opts.sway ?? 1;
+  // Walking figures: bare limbs (the flat layer) swing from hip and shoulder, driven by a
+  // per-instance `walk` phase that advances with distance travelled.
+  const walk = opts.walk
+    ? `
+          if (detail.x < 0.5) {
+            float side = position.x < 0.0 ? 1.0 : -1.0;
+            float swing = 0.0;
+            float pivot = 0.0;
+            if (position.y < 0.095) { swing = sin(walk) * 0.75 * side; pivot = 0.095; }
+            else if (position.y < 0.19 && abs(position.x) > 0.04) { swing = -sin(walk) * 0.55 * side; pivot = 0.185; }
+            if (pivot > 0.0) {
+              float dy = transformed.y - pivot;
+              float dz = transformed.z;
+              transformed.z = dz * cos(swing) - dy * sin(swing);
+              transformed.y = pivot + dz * sin(swing) + dy * cos(swing);
+            }
+          }
+          // the body rises a little twice per stride
+          transformed.y += abs(cos(walk)) * 0.006;`
+    : '';
   const grime = opts.grime ?? 1;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.detailMap = { value: detailTexture() };
@@ -673,7 +693,7 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
     shader.uniforms.detailSway = { value: sway };
     shader.uniforms.detailTime = detailClock;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 detail;\nattribute vec3 fnormal;\nuniform float detailTime;\nuniform float detailSway;\nvarying vec3 vDetail;\nvarying vec4 vDetailWorld;')
+      .replace('#include <common>', '#include <common>\nattribute vec2 detail;\nattribute vec3 fnormal;\n' + (opts.walk ? 'attribute float walk;\n' : '') + 'uniform float detailTime;\nuniform float detailSway;\nvarying vec3 vDetail;\nvarying vec4 vDetailWorld;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -698,7 +718,7 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
           float gust = 0.6 + 0.4 * sin(detailTime * 0.31 + dw.x * 0.11 + dw.z * 0.07);
           float ph = detailTime * 1.9 + dw.x * 1.3 + dw.z * 0.9 + position.y * 2.0;
           transformed.x += (sin(ph) + 0.4 * sin(ph * 2.7)) * amp * gust;
-          transformed.z += cos(ph * 0.8) * amp * 0.6 * gust;
+          transformed.z += cos(ph * 0.8) * amp * 0.6 * gust;${walk}
         }`,
       );
     shader.fragmentShader = shader.fragmentShader
@@ -753,7 +773,7 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
         }`,
       );
   };
-  material.customProgramCacheKey = () => `detail:${gain}:${bump}:${grime}`;
+  material.customProgramCacheKey = () => `detail:${gain}:${bump}:${grime}:${opts.walk ? 1 : 0}`;
   material.needsUpdate = true;
   return material;
 }

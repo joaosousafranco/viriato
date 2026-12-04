@@ -399,7 +399,7 @@ function tick(now: number): void {
   else view.setFog(rig.distance + 50, rig.distance + 190);
   view.update(now / 1000);
   layer?.sync(state);
-  walkers.sync(state, carry / 100, now / 1000);
+  walkers.sync(state, carry / 100);
   view.renderer.render(view.scene, rig.camera);
 
   hudClock += elapsed;

@@ -292,34 +292,73 @@ def farm():
 
 
 def granary():
+    """A raised grain store in the Iberian manner: a slatted timber hall on mushroom-capped
+    stone pillars that keep damp and rats out, under a tiled roof, with an open loading bay."""
     m = Model("granary")
     m.box(0, 0, 0, 2.9, 2.9, 0.014, "paving")
-    # raised store on stone piers
-    for ix in range(5):
-        for iy in range(3):
-            m.box(-1.0 + ix * 0.5, 0.0 + iy * 0.5, 0.014, 0.16, 0.16, 0.14, "stone_dark")
-    m.box(0, 0.5, 0.15, 2.4, 1.5, 0.06, "stone")
-    walls(m, 0, 0.5, 0.21, 2.3, 1.4, 0.7, dado="plaster_warm", dado_h=0.12)
+    cy = 0.45
+    # pillars with wide cap stones
     for ix in range(6):
-        x = -1.1 + ix * 0.44
-        m.box(x, -0.22, 0.21, 0.1, 0.06, 0.62, "plaster_warm")
-        if ix < 5:
-            m.box(x + 0.22, -0.205, 0.66, 0.16, 0.012, 0.05, "dark")
-    m.gable(0, 0.5, 0.91, 2.5, 1.62, 0.42, "terracotta", axis="x")
-    # loading door, ramp and steps
-    door(m, 0, -0.206, 0.21, w=0.32, h=0.42)
+        for iy in range(3):
+            x = -1.05 + ix * 0.42
+            y = cy - 0.52 + iy * 0.52
+            m.lathe(x, y, [(0.014, 0.085), (0.05, 0.07), (0.24, 0.06)], "stone", n=8)
+            m.lathe(x, y, [(0.24, 0.07), (0.255, 0.13), (0.285, 0.13), (0.3, 0.1)], "stone_light", n=10)
+    # floor frame
+    m.box(0, cy, 0.3, 2.4, 1.36, 0.05, "timber", bevel=0.008)
+    z0, h = 0.35, 0.56
+    # stone corner and bay posts, slatted panels between them
+    xs = [-1.14, -0.57, 0.0, 0.57, 1.14]
+    for y in (cy - 0.62, cy + 0.62):
+        for x in xs:
+            m.box(x, y, z0, 0.12, 0.12, h, "stone_light", bevel=0.01)
+        for i in range(4):
+            mid = (xs[i] + xs[i + 1]) / 2
+            front_open = y < cy and i in (1, 2)
+            if front_open:
+                continue
+            m.box(mid, y, z0, 0.46, 0.03, h, "dark")
+            for k in range(7):
+                m.plain_box(mid, y, z0 + 0.02 + k * 0.078, 0.46, 0.05, 0.05, "timber_light")
+    for x in (-1.14, 1.14):
+        m.box(x, cy, z0, 0.03, 1.14, h, "dark")
+        m.box(x, cy, z0, 0.12, 0.12, h, "stone_light", bevel=0.01)
+        for k in range(7):
+            m.plain_box(x, cy, z0 + 0.02 + k * 0.078, 0.05, 1.14, 0.05, "timber_light")
+    m.box(0, cy, z0, 2.2, 1.16, 0.02, "timber_light")
+    # wall plate and roof
+    m.box(0, cy, z0 + h, 2.44, 1.4, 0.05, "timber", bevel=0.008)
+    m.gable(0, cy, z0 + h + 0.05, 2.64, 1.66, 0.4, "terracotta", axis="x", fill="timber_light", overhang=0.1)
+    # the open loading bay shows the sacks stacked inside
+    for row in range(3):
+        for i in range(7 - row):
+            m.ball(-0.48 + row * 0.08 + i * 0.16, cy - 0.3, z0 + 0.06 + row * 0.085, 0.085, "linen", sz=0.6, seg=6, rings=4)
+    for i in range(5):
+        m.ball(-0.32 + i * 0.16, cy - 0.46, z0 + 0.06, 0.085, "linen", sz=0.6, seg=6, rings=4)
+    # loading platform, steps and a hoist
+    m.box(0, cy - 0.86, 0.26, 1.0, 0.36, 0.04, "timber_light", bevel=0.006)
+    for x in (-0.44, 0.44):
+        m.lathe(x, cy - 1.0, [(0.014, 0.03), (0.26, 0.026)], "timber", n=6)
     for i in range(4):
-        m.box(0, -0.3 - i * 0.07, 0.014, 0.5, 0.08, 0.16 - i * 0.04, "stone_light")
-    # yard goods
-    for (x, y) in ((-0.9, -0.8), (-0.78, -0.86), (-0.84, -0.72), (-1.02, -0.9)):
-        sack(m, x, y)
-    sack(m, -0.86, -0.8, 0.06)
+        m.box(0, cy - 1.1 - i * 0.08, 0.014, 0.6, 0.09, 0.2 - i * 0.05, "stone_light", bevel=0.006)
+    m.lathe(0.62, cy - 0.74, [(0.3, 0.022), (0.9, 0.018)], "timber", n=6)
+    m.beam((0.62, cy - 0.74, 0.88), (0.62, cy - 1.12, 0.98), 0.03, 0.03, "timber")
+    m.beam((0.62, cy - 1.1, 0.97), (0.62, cy - 1.1, 0.5), 0.006, 0.006, "linen")
+    m.ball(0.62, cy - 1.1, 0.46, 0.07, "linen", sz=0.75, seg=8, rings=5)
+    # yard: sacks, jars, a handcart, crates
+    for (x, y) in ((-1.0, -0.85), (-0.88, -0.9), (-0.94, -0.76), (-1.1, -0.98), (-0.8, -0.78)):
+        sack(m, x, y, 0.014)
+    sack(m, -0.94, -0.85, 0.07)
     for i in range(4):
-        amphora(m, 0.7 + i * 0.11, -0.75, s=1.2)
+        amphora(m, 0.92 + i * 0.11, -0.95, 0.014, s=1.2)
     for i in range(3):
-        amphora(m, 0.75 + i * 0.11, -0.87, s=1.2)
-    m.box(-0.2, -1.0, 0.014, 0.3, 0.22, 0.2, "timber_light")
-    m.box(0.12, -1.05, 0.014, 0.24, 0.24, 0.16, "timber")
+        amphora(m, 0.97 + i * 0.11, -1.07, 0.014, s=1.2)
+    m.box(-0.5, -1.1, 0.07, 0.3, 0.18, 0.06, "timber_light")
+    for s_ in (-1, 1):
+        m.capsule((-0.5, -1.1 + s_ * 0.1, 0.06), (-0.5, -1.1 + s_ * 0.115, 0.06), 0.06, 0.06, "timber", n=10)
+    sack(m, -0.52, -1.1, 0.13)
+    m.box(1.15, -0.5, 0.014, 0.22, 0.22, 0.18, "timber_light")
+    m.box(1.2, -0.28, 0.014, 0.18, 0.18, 0.14, "timber")
     return m
 
 

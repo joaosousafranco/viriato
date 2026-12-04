@@ -610,9 +610,606 @@ def walker(role):
     return m
 
 
+def col(m, x, y, z0, h, r=0.02, mat="marble"):
+    """A light column for small repeated orders: square base and cap, eight-sided shaft."""
+    m.plain_box(x, y, z0, r * 2.8, r * 2.8, 0.014, mat)
+    m.lathe(x, y, [(z0 + 0.014, r), (z0 + h - 0.016, r * 0.85)], mat, n=8)
+    m.plain_box(x, y, z0 + h - 0.016, r * 2.8, r * 2.8, 0.016, mat)
+
+
+def arch(m, x, y, z, w, h, mat, rot=0.0, depth=0.014, n=6):
+    """A round-headed slab w wide and h tall to the crown, standing on z. Turned about Z like a box."""
+    c, s = math.cos(rot), math.sin(rot)
+    r = w / 2
+    prof = [(-r, 0.0), (r, 0.0)]
+    prof += [(r * math.cos(math.pi * i / n), h - r + r * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    k = len(prof)
+    verts = []
+    for d in (-depth / 2, depth / 2):
+        for u, v in prof:
+            verts.append((x + u * c - d * s, y + u * s + d * c, z + v))
+    faces = [tuple(reversed(range(k))), tuple(range(k, 2 * k))]
+    for i in range(k):
+        j = (i + 1) % k
+        faces.append((i, j, k + j, k + i))
+    m._add(verts, faces, mat)
+
+
+def arched_window(m, x, y, z, w=0.08, h=0.2, rot=0.0):
+    """A tall round-headed window in a stone surround. (x, y) is on the wall face."""
+    arch(m, x, y, z - 0.012, w + 0.034, h + 0.03, "stone_light", rot, depth=0.016)
+    arch(m, x, y, z, w, h, "dark", rot, depth=0.026)
+
+
+def vault(m, cx, cy, z0, sx, sy, rise, mat="terracotta", axis="y", fill="plaster", n=8):
+    """Barrel-vaulted roof springing from z0, crown along `axis`, with raised ribs and closed lunettes."""
+    if axis == "y":
+        span, length = sx, sy
+        pt = lambda u, v, w: (cx + u, cy + v, z0 + w)
+    else:
+        span, length = sy, sx
+        pt = lambda u, v, w: (cx + v, cy + u, z0 + w)
+
+    def prism(half, rz, v0, v1, material):
+        prof = [(half * math.cos(math.pi * i / n), rz * math.sin(math.pi * i / n)) for i in range(n + 1)]
+        k = n + 1
+        verts = [pt(u, v, w) for v in (v0, v1) for u, w in prof]
+        faces = [tuple(reversed(range(k))), tuple(range(k, 2 * k))]
+        for i in range(k):
+            j = (i + 1) % k
+            faces.append((i, j, k + j, k + i))
+        m._add(verts, faces, material)
+
+    l = length / 2
+    prism(span / 2, rise, -l, l, mat)
+    if fill:
+        prism(span / 2 - 0.03, rise - 0.02, -l - 0.004, l + 0.004, fill)
+    rib = mat + "_dark" if mat == "terracotta" else mat
+    nr = max(2, int(round(length / 0.13)))
+    for i in range(nr + 1):
+        v = -l + 0.015 + (length - 0.03) * i / nr
+        prism(span / 2 + 0.008, rise + 0.01, v - 0.013, v + 0.013, rib)
+
+
+def ring_seg(m, cx, cy, r0, r1, z0, z1, a0, a1, mat, n=16):
+    """A solid arc of ring between radii r0 and r1, heights z0 and z1, angles a0 to a1."""
+    verts = []
+    for i in range(n + 1):
+        a = a0 + (a1 - a0) * i / n
+        ca, sa = math.cos(a), math.sin(a)
+        verts += [(cx + ca * r0, cy + sa * r0, z0), (cx + ca * r1, cy + sa * r1, z0),
+                  (cx + ca * r1, cy + sa * r1, z1), (cx + ca * r0, cy + sa * r0, z1)]
+    faces = [(0, 1, 2, 3), (4 * n + 3, 4 * n + 2, 4 * n + 1, 4 * n)]
+    for i in range(n):
+        b = 4 * i
+        for j in range(4):
+            faces.append((b + j, b + 4 + j, b + 4 + (j + 1) % 4, b + (j + 1) % 4))
+    m._add(verts, faces, mat)
+
+
+def potted(m, x, y, z=0.012, s=1.0, plant="green_dark", tall=False):
+    """A terracotta pot with a clipped shrub, or a little cypress when tall."""
+    m.lathe(x, y, [(z, 0.016 * s), (z + 0.036 * s, 0.027 * s), (z + 0.042 * s, 0.023 * s)], "terracotta_dark", n=8)
+    if tall:
+        m.lathe(x, y, [(z + 0.036 * s, 0.01 * s), (z + 0.075 * s, 0.026 * s), (z + 0.14 * s, 0.02 * s), (z + 0.21 * s, 0.003 * s)], plant, n=8)
+    else:
+        m.ball(x, y, z + 0.062 * s, 0.03 * s, plant, seg=6, rings=4)
+
+
+def cypress(m, x, y, z=0.012, h=0.36):
+    m.lathe(x, y, [(z, 0.014), (z + 0.07, 0.01)], "timber", n=6)
+    m.lathe(x, y, [(z + 0.045, 0.02), (z + 0.11, 0.052), (z + h * 0.6, 0.04), (z + h, 0.004)], "green_dark", n=8)
+
+
+def statue(m, x, y, z=0.012, s=1.0, mat="bronze", plinth="marble"):
+    """A standing figure on a moulded plinth."""
+    m.box(x, y, z, 0.075 * s, 0.075 * s, 0.09 * s, plinth, bevel=0.005)
+    m.plain_box(x, y, z + 0.09 * s, 0.09 * s, 0.09 * s, 0.012 * s, plinth)
+    zb = z + 0.102 * s
+    m.lathe(x, y, [(zb, 0.022 * s), (zb + 0.05 * s, 0.017 * s), (zb + 0.085 * s, 0.024 * s), (zb + 0.108 * s, 0.011 * s)], mat, n=8, sy=0.7)
+    m.ball(x, y, zb + 0.124 * s, 0.017 * s, mat, seg=8, rings=5)
+
+
+def bench(m, x, y, z, length, along="x", mat="timber_light"):
+    """A plain plank bench on two legs."""
+    sx, sy = (length, 0.045) if along == "x" else (0.045, length)
+    m.plain_box(x, y, z + 0.034, sx, sy, 0.012, mat)
+    for s in (-1, 1):
+        d = s * (length / 2 - 0.02)
+        if along == "x":
+            m.plain_box(x + d, y, z, 0.012, 0.036, 0.034, mat)
+        else:
+            m.plain_box(x, y + d, z, 0.036, 0.012, 0.034, mat)
+
+
+def house5():
+    """A prosperous two-storey town house: a shop counter and the house door on the street,
+    living rooms above opening on to a covered timber balcony."""
+    m = Model("house5")
+    m.box(0, 0, 0, 0.92, 0.92, 0.012, "paving")
+    cy, sx, sy = 0.08, 0.74, 0.6
+    yf = cy - sy / 2
+    z0, g, u = 0.012, 0.3, 0.28
+    walls(m, 0, cy, z0, sx, sy, g + u, dado="red", dado_h=0.1)
+    m.box(0, cy, z0 + g, sx + 0.016, sy + 0.016, 0.016, "stone_light", bevel=0.004)
+    top = z0 + g + u
+    m.gable(0, cy, top, sx + 0.12, sy + 0.12, 0.18, "terracotta", axis="x")
+    # shop: wide opening, masonry counter with a marble top, shutter boards stood aside
+    sxc = -0.18
+    m.box(sxc, yf - 0.002, z0, 0.3, 0.014, 0.21, "dark")
+    m.box(sxc, yf - 0.006, z0 + 0.21, 0.35, 0.026, 0.022, "timber")
+    m.box(sxc - 0.04, yf - 0.035, z0, 0.2, 0.06, 0.085, "stone_light", bevel=0.006)
+    m.plain_box(sxc - 0.04, yf - 0.035, z0 + 0.085, 0.22, 0.075, 0.01, "marble")
+    for i, mat in enumerate(("terracotta_dark", "bronze", "terracotta_dark")):
+        m.frustum(sxc - 0.1 + i * 0.06, yf - 0.035, z0 + 0.095, 0.014, 0.01, 0.03, mat, n=6)
+    m.plain_box(sxc + 0.13, yf - 0.01, z0, 0.03, 0.012, 0.2, "timber_light")
+    door(m, 0.11, yf - 0.004, z0, w=0.1, h=0.21)
+    bench(m, 0.28, yf - 0.035, z0, 0.13)
+    amphora(m, -0.41, yf - 0.05, z0)
+    amphora(m, -0.41, yf + 0.03, z0, s=0.8)
+    # balcony on brackets, with a board parapet and its own tiled pent roof on posts
+    bx, bw, bd = -0.065, 0.55, 0.13
+    zb = z0 + g + 0.016
+    for x in (bx - bw / 2 + 0.03, bx, bx + bw / 2 - 0.03):
+        m.beam((x, yf, zb - 0.1), (x, yf - bd + 0.01, zb - 0.02), 0.02, 0.02, "timber")
+    m.box(bx, yf - bd / 2, zb, bw, bd, 0.02, "timber", bevel=0.004)
+    zf = zb + 0.02
+    yr = yf - bd + 0.01
+    m.plain_box(bx, yr, zf, bw, 0.008, 0.06, "timber_light")
+    m.plain_box(bx, yr, zf + 0.07, bw, 0.014, 0.014, "timber")
+    for s in (-1, 1):
+        xe = bx + s * (bw / 2 - 0.008)
+        m.plain_box(xe, yf - bd / 2, zf, 0.008, bd, 0.06, "timber_light")
+        m.plain_box(xe, yf - bd / 2, zf + 0.07, 0.014, bd, 0.014, "timber")
+    for x in (bx - bw / 2 + 0.01, bx, bx + bw / 2 - 0.01):
+        m.plain_box(x, yr, zf, 0.018, 0.018, 0.165, "timber")
+    tiled_slope(m, (bx - bw / 2 - 0.03, yf, 0.56), (bx + bw / 2 + 0.03, yf, 0.56),
+                (bx - bw / 2 - 0.03, yf - bd - 0.04, 0.51), (bx + bw / 2 + 0.03, yf - bd - 0.04, 0.51))
+    # upper floor: tall shuttered door on to the balcony, shuttered windows
+    window(m, -0.17, yf - 0.004, zf + 0.004, w=0.08, h=0.15)
+    window(m, 0.07, yf - 0.004, 0.4, w=0.06, h=0.09)
+    window(m, 0.3, yf - 0.004, 0.4, w=0.05, h=0.09)
+    for s in (-1, 1):
+        for y in (cy - 0.14, cy + 0.14):
+            window(m, s * (sx / 2 + 0.004), y, 0.4, w=0.055, h=0.09, facing="side")
+        window(m, s * (sx / 2 + 0.004), cy, 0.17, w=0.04, h=0.06, facing="side", shutters=False)
+    for x in (-0.2, 0.2):
+        window(m, x, cy + sy / 2 + 0.004, 0.4, w=0.055, h=0.09)
+    return m
+
+
+def house6():
+    """A great town mansion: marble pilasters and cornices, a columned porch carrying a
+    balustraded terrace, a pilastered upper floor under a tiled hip roof, statues at the door."""
+    m = Model("house6")
+    m.box(0, 0, 0, 0.94, 0.94, 0.012, "paving")
+    cy, sx, sy = 0.08, 0.76, 0.6
+    yf = cy - sy / 2
+    m.box(0, cy, 0.012, sx + 0.06, sy + 0.06, 0.04, "stone_light", bevel=0.006)
+    z0, g, u = 0.052, 0.38, 0.32
+    walls(m, 0, cy, z0, sx, sy, g + u, dado="red", dado_h=0.11, cornice=False)
+    for a in (-1, 1):
+        for b in (-1, 1):
+            m.box(a * (sx / 2 - 0.02), cy + b * (sy / 2 - 0.02), z0, 0.06, 0.06, g + u, "marble", bevel=0.005)
+    m.box(0, cy, z0 + g, sx + 0.03, sy + 0.03, 0.022, "marble", bevel=0.004)
+    top = z0 + g + u
+    m.box(0, cy, top - 0.02, sx + 0.06, sy + 0.06, 0.03, "marble", bevel=0.005)
+    m.hip(0, cy, top + 0.01, sx + 0.12, sy + 0.12, 0.2, "terracotta", ridge=0.28)
+    for s in (-1, 1):
+        m.ball(s * 0.14, cy, top + 0.235, 0.018, "bronze", seg=6, rings=4)
+    # porch: steps, four columns, entablature, terrace with balustrade and potted shrubs
+    pw, pd = 0.56, 0.17
+    py = yf - pd / 2
+    m.box(0, py, 0.012, pw, pd, 0.04, "stone_light", bevel=0.006)
+    m.box(0, yf - pd - 0.02, 0.012, 0.3, 0.05, 0.022, "stone_light", bevel=0.005)
+    for x in (-0.24, -0.09, 0.09, 0.24):
+        m.column(x, yf - pd + 0.04, z0, 0.36, r=0.022)
+    ze = z0 + 0.36
+    m.box(0, py, ze, pw, pd, 0.04, "marble", bevel=0.005)
+    zt = ze + 0.04
+    yb = yf - pd + 0.015
+    for x in (-0.265, -0.09, 0.09, 0.265):
+        m.plain_box(x, yb, zt, 0.022, 0.022, 0.075, "marble")
+    m.plain_box(0, yb, zt + 0.06, pw - 0.01, 0.018, 0.016, "marble")
+    m.plain_box(0, yb, zt + 0.02, pw - 0.02, 0.01, 0.012, "marble")
+    for s in (-1, 1):
+        m.plain_box(s * 0.265, py + 0.005, zt + 0.06, 0.018, pd - 0.02, 0.016, "marble")
+        m.plain_box(s * 0.265, py + 0.005, zt + 0.02, 0.01, pd - 0.02, 0.012, "marble")
+        potted(m, s * 0.21, yf - 0.1, zt, s=0.8)
+    door(m, 0, yf - 0.004, z0, w=0.12, h=0.25)
+    # upper floor: door on to the terrace under a little pediment, windows between half-columns
+    window(m, 0, yf - 0.004, zt + 0.008, w=0.09, h=0.18)
+    m.gable(0, yf - 0.012, zt + 0.215, 0.18, 0.03, 0.04, "marble", axis="y")
+    for s in (-1, 1):
+        window(m, s * 0.25, yf - 0.004, 0.53, w=0.06, h=0.11)
+        col(m, s * 0.135, yf - 0.014, zt, top - 0.02 - zt, r=0.015)
+        window(m, s * 0.315, yf - 0.004, 0.24, w=0.04, h=0.07, shutters=False)
+        for y in (cy - 0.14, cy + 0.14):
+            window(m, s * (sx / 2 + 0.004), y, 0.53, w=0.06, h=0.11, facing="side")
+            window(m, s * (sx / 2 + 0.004), y, 0.24, w=0.045, h=0.07, facing="side", shutters=False)
+        window(m, s * 0.2, cy + sy / 2 + 0.004, 0.53, w=0.06, h=0.11)
+        # bronze figures on plinths and cypresses in pots flank the steps
+        statue(m, s * 0.37, yf - 0.09, 0.012)
+        potted(m, s * 0.21, yf - pd - 0.03, 0.012, s=1.1, tall=True)
+    return m
+
+
+def baths():
+    """Public baths: two barrel-vaulted halls and a domed hot room, the furnace and its sooty
+    chimney with the fuel yard beside them, and a colonnaded court with an open pool in front."""
+    m = Model("baths")
+    m.box(0, 0, 0, 1.92, 1.92, 0.014, "paving")
+    z0 = 0.044
+    hy, hl, hh = 0.575, 0.65, 0.46
+    yf = hy - hl / 2
+    m.box(-0.4, hy, 0.014, 1.04, hl + 0.04, 0.03, "stone")
+    for cx in (-0.65, -0.15):
+        walls(m, cx, hy, z0, 0.5, hl, hh, dado="red", dado_h=0.11)
+        vault(m, cx, hy, z0 + hh, 0.54, hl + 0.05, 0.21)
+        arched_window(m, cx, hy + hl / 2 + 0.004, 0.2, w=0.1, h=0.25)
+    door(m, -0.65, yf - 0.004, z0, w=0.12, h=0.22)
+    arched_window(m, -0.65, yf - 0.004, 0.33, w=0.12, h=0.13)
+    arched_window(m, -0.15, yf - 0.004, 0.2, w=0.11, h=0.26)
+    for y in (hy - 0.16, hy + 0.16):
+        arched_window(m, -0.904, y, 0.2, w=0.1, h=0.25, rot=math.pi / 2)
+    # domed round hot room, joined to the halls by a low lobby
+    dx, dy, dr = 0.52, 0.56, 0.33
+    walls(m, 0.17, dy, 0.014, 0.22, 0.36, 0.42, dado="red", dado_h=0.14, cornice=False)
+    m.box(0.17, dy, 0.434, 0.24, 0.4, 0.02, "terracotta", bevel=0.004)
+    m.lathe(dx, dy, [(0.014, dr), (0.52, dr)], "plaster", n=16)
+    m.lathe(dx, dy, [(0.014, dr + 0.006), (0.154, dr + 0.006)], "red", n=16)
+    m.lathe(dx, dy, [(0.5, dr + 0.006), (0.505, dr + 0.022), (0.53, dr + 0.022)], "stone_light", n=16)
+    dome = [(0.53 + 0.25 * math.sin(t), (dr + 0.005) * math.cos(t)) for t in (0.0, 0.3, 0.6, 0.9, 1.15, 1.38)]
+    m.lathe(dx, dy, dome, "stone_light", n=16)
+    zc = dome[-1][0]
+    m.lathe(dx, dy, [(zc - 0.004, 0.085), (zc + 0.014, 0.08), (zc + 0.014, 0.05)], "stone", n=12)
+    m.lathe(dx, dy, [(zc, 0.052), (zc + 0.008, 0.052)], "dark", n=12)
+    for deg in (-125, -20, 15, 50):
+        a = math.radians(deg)
+        arched_window(m, dx + math.cos(a) * (dr - 0.001), dy + math.sin(a) * (dr - 0.001), 0.24, w=0.075, h=0.2, rot=a + math.pi / 2)
+    # furnace house against the hot room: stoke hole, soot, chimney, fuel
+    fx, fy = 0.6, 0.16
+    m.box(fx, fy, 0.014, 0.32, 0.2, 0.22, "plaster_warm", bevel=0.006)
+    tiled_slope(m, (fx - 0.19, fy + 0.11, 0.3), (fx + 0.19, fy + 0.11, 0.3), (fx - 0.19, fy - 0.14, 0.235), (fx + 0.19, fy - 0.14, 0.235))
+    arch(m, fx - 0.04, fy - 0.1, 0.014, 0.13, 0.15, "stone_dark", depth=0.02)
+    arch(m, fx - 0.04, fy - 0.103, 0.014, 0.09, 0.115, "char", depth=0.024)
+    m.plain_box(fx - 0.04, fy - 0.101, 0.165, 0.1, 0.006, 0.055, "stone_dark")
+    m.plain_box(fx - 0.04, fy - 0.103, 0.165, 0.06, 0.006, 0.04, "char")
+    chx, chy = 0.77, 0.27
+    m.box(chx, chy, 0.014, 0.085, 0.085, 0.64, "stone", bevel=0.006)
+    m.box(chx, chy, 0.57, 0.095, 0.095, 0.07, "stone_dark", bevel=0.005)
+    m.plain_box(chx, chy, 0.64, 0.105, 0.105, 0.016, "char")
+    ring_seg(m, dx, dy, dr - 0.004, dr + 0.004, 0.2, 0.5, math.radians(-76), math.radians(-30), "stone_dark", n=4)
+    ring_seg(m, dx, dy, dr - 0.004, dr + 0.007, 0.3, 0.5, math.radians(-62), math.radians(-44), "char", n=2)
+    woodpile(m, 0.55, -0.2, z=0.014, rot=0.15, n=5)
+    woodpile(m, 0.72, -0.42, z=0.014, rot=1.45, n=5)
+    woodpile(m, 0.52, -0.6, z=0.014, rot=0.0, n=4)
+    m.frustum(0.74, -0.14, 0.014, 0.04, 0.036, 0.05, "timber", n=8)
+    m.box(0.74, -0.14, 0.064, 0.012, 0.05, 0.02, "stone_dark", rot=0.5)
+    # fuel yard wall
+    m.box(0.905, -0.4, 0.014, 0.03, 1.04, 0.2, "plaster_warm", bevel=0.005)
+    m.box(0.6, -0.905, 0.014, 0.58, 0.03, 0.2, "plaster_warm", bevel=0.005)
+    m.plain_box(0.905, -0.4, 0.214, 0.045, 1.05, 0.012, "terracotta")
+    m.plain_box(0.595, -0.905, 0.214, 0.57, 0.045, 0.012, "terracotta")
+    # court: high side walls with pent-roofed colonnades, open colonnade and gabled portico to the street
+    ccx, xl, xr = -0.3, -0.9, 0.3
+    y0c = -0.9
+    clen = yf - y0c
+    ccy = (yf + y0c) / 2
+    for s, xw in ((-1, xl), (1, xr)):
+        xin = xw - s * 0.015
+        m.box(xin, ccy, 0.014, 0.03, clen, 0.39, "plaster", bevel=0.005)
+        m.box(xin, ccy, 0.014, 0.038, clen + 0.004, 0.1, "red", bevel=0.003)
+        xc = xw - s * 0.18
+        for y in (-0.72, -0.44, -0.16, 0.12):
+            col(m, xc, y, 0.014, 0.3, r=0.022)
+        m.box(xc, ccy, 0.314, 0.045, clen, 0.025, "timber")
+        tiled_slope(m, (xw, yf, 0.42), (xw, y0c, 0.42), (xw - s * 0.22, yf, 0.345), (xw - s * 0.22, y0c, 0.345))
+    # pool: kerb and water
+    px, py, pw, pl = ccx, -0.32, 0.5, 0.6
+    for s in (-1, 1):
+        m.box(px + s * (pw / 2 + 0.025), py, 0.014, 0.05, pl + 0.1, 0.045, "stone_light", bevel=0.006)
+        m.box(px, py + s * (pl / 2 + 0.025), 0.014, pw + 0.1, 0.05, 0.045, "stone_light", bevel=0.006)
+    m.plain_box(px, py, 0.014, pw + 0.01, pl + 0.01, 0.026, "water")
+    # street colonnade and entrance portico
+    ys = -0.85
+    m.box(ccx, ys, 0.014, xr - xl - 0.07, 0.07, 0.03, "stone_light", bevel=0.005)
+    for x in (-0.8, -0.62, 0.02, 0.2):
+        col(m, x, ys, 0.044, 0.28, r=0.022)
+    for s in (-1, 1):
+        m.box(ccx + s * 0.41, ys, 0.324, 0.32, 0.06, 0.03, "marble", bevel=0.004)
+    for x in (ccx - 0.2, ccx - 0.07, ccx + 0.07, ccx + 0.2):
+        m.column(x, ys - 0.02, 0.044, 0.4, r=0.028)
+    m.box(ccx, ys, 0.444, 0.5, 0.17, 0.04, "marble", bevel=0.005)
+    m.gable(ccx, ys, 0.484, 0.56, 0.2, 0.13, "terracotta", axis="y", fill="marble", overhang=0.02)
+    m.box(ccx, ys - 0.07, 0.014, 0.4, 0.05, 0.016, "stone_light", bevel=0.004)
+    # court furniture: a washing basin on a stand, benches along the walls
+    m.lathe(0.02, 0.1, [(0.014, 0.03), (0.03, 0.014), (0.09, 0.012), (0.11, 0.055), (0.12, 0.055), (0.12, 0.045)], "marble", n=10)
+    m.lathe(0.02, 0.1, [(0.118, 0.046), (0.124, 0.046)], "water", n=10)
+    bench(m, -0.82, -0.3, 0.014, 0.3, along="y", mat="stone_light")
+    bench(m, 0.22, -0.3, 0.014, 0.3, along="y", mat="stone_light")
+    return m
+
+
+def clinic():
+    """A doctor's shop: a single-storey house with a wide counter open to the street, shelves of
+    jars and drying herbs inside the opening, a herb bed, pots and a waiting bench outside."""
+    m = Model("clinic")
+    m.box(0, 0, 0, 0.9, 0.9, 0.012, "paving")
+    cy, sx, sy = 0.13, 0.72, 0.46
+    yf = cy - sy / 2
+    m.box(0, cy, 0.012, sx + 0.04, sy + 0.04, 0.028, "stone")
+    z0, h = 0.04, 0.3
+    walls(m, 0, cy, z0, sx, sy, h, dado="blue", dado_h=0.09)
+    m.gable(0, cy, z0 + h, sx + 0.12, sy + 0.1, 0.15, "terracotta", axis="x")
+    # the open shop front
+    ox, ow, oh = -0.14, 0.36, 0.23
+    m.box(ox, yf - 0.002, z0, ow, 0.014, oh, "dark")
+    m.box(ox, yf - 0.006, z0 + oh, ow + 0.05, 0.026, 0.022, "timber")
+    for s in (-1, 1):
+        m.plain_box(ox + s * (ow / 2 + 0.008), yf - 0.006, z0, 0.02, 0.022, oh, "timber")
+    m.box(ox, yf - 0.04, z0 - 0.028, ow - 0.04, 0.06, 0.1, "stone_light", bevel=0.006)
+    m.plain_box(ox, yf - 0.04, z0 + 0.072, ow - 0.02, 0.075, 0.01, "marble")
+    zt = z0 + 0.082
+    m.lathe(ox - 0.1, yf - 0.04, [(zt, 0.012), (zt + 0.02, 0.02), (zt + 0.022, 0.016)], "bronze", n=8)
+    m.plain_box(ox - 0.09, yf - 0.04, zt + 0.015, 0.006, 0.006, 0.03, "timber", rot=0.4)
+    m.frustum(ox + 0.02, yf - 0.045, zt, 0.013, 0.009, 0.032, "terracotta_dark", n=6)
+    m.frustum(ox + 0.07, yf - 0.035, zt, 0.011, 0.008, 0.026, "blue", n=6)
+    m.plain_box(ox + 0.125, yf - 0.04, zt, 0.04, 0.03, 0.006, "linen", rot=0.3)
+    # shelves of jars seen through the opening, bunches of herbs hung from the lintel
+    jars = ("terracotta_dark", "white", "blue", "bronze", "ochre", "green_dark", "terracotta_dark")
+    for row, zs in enumerate((z0 + 0.125, z0 + 0.178)):
+        m.plain_box(ox, yf - 0.014, zs, ow - 0.03, 0.022, 0.008, "timber_light")
+        for i in range(7):
+            m.frustum(ox - 0.135 + i * 0.045, yf - 0.016, zs + 0.008, 0.011, 0.008, 0.028, jars[(i + row * 3) % 7], n=6)
+    for i in range(5):
+        x = ox - 0.13 + i * 0.065
+        m.lathe(x, yf - 0.016, [(z0 + oh - 0.045, 0.004), (z0 + oh - 0.035, 0.012), (z0 + oh, 0.004)], "green_dark" if i % 2 else "green", n=6)
+    door(m, 0.21, yf - 0.004, z0 - 0.028, w=0.1, h=0.228)
+    window(m, sx / 2 + 0.004, cy, 0.18, w=0.05, h=0.08, facing="side")
+    window(m, -sx / 2 - 0.004, cy, 0.18, w=0.05, h=0.08, facing="side")
+    window(m, 0.0, cy + sy / 2 + 0.004, 0.18, w=0.05, h=0.08, shutters=False)
+    # outside: waiting bench, herb bed with a stone kerb, pots
+    bench(m, -0.2, -0.36, 0.012, 0.24)
+    bx, by = 0.2, -0.33
+    m.box(bx, by, 0.012, 0.36, 0.16, 0.03, "stone", bevel=0.006)
+    m.box(bx, by, 0.02, 0.32, 0.12, 0.028, "soil", bevel=0.006)
+    herbs = ("green", "green_dark", "purple", "green", "white", "green_dark", "green", "purple")
+    for i in range(8):
+        hx = bx - 0.125 + (i // 2) * 0.083
+        hy_ = by - 0.028 + (i % 2) * 0.056
+        m.ball(hx, hy_, 0.06, 0.024 if herbs[i].startswith("green") else 0.016, herbs[i], seg=6, rings=4)
+    potted(m, 0.33, yf - 0.04, 0.012, s=0.9)
+    potted(m, -0.4, yf - 0.04, 0.012, s=1.0, plant="green")
+    potted(m, -0.4, yf - 0.11, 0.012, s=0.8)
+    amphora(m, 0.4, yf - 0.05, 0.012, s=0.8)
+    return m
+
+
+def school():
+    """A school: a tiled hall with a columned porch where the class sits on benches before the
+    master's chair, a table of tablets and scrolls, and a walled yard with a shade tree and a herm."""
+    m = Model("school")
+    m.box(0, 0, 0, 1.92, 1.92, 0.014, "paving")
+    hy, hsx, hsy = 0.58, 1.6, 0.56
+    yf = hy - hsy / 2
+    yc = 0.0
+    m.box(0, 0.42, 0.014, 1.7, 0.98, 0.03, "stone_light", bevel=0.006)
+    z0, h = 0.044, 0.44
+    walls(m, 0, hy, z0, hsx, hsy, h, dado="red", dado_h=0.11)
+    m.gable(0, hy, z0 + h, hsx + 0.12, hsy + 0.12, 0.2, "terracotta", axis="x")
+    door(m, 0, yf - 0.004, z0, w=0.16, h=0.27)
+    for x in (-0.5, 0.5):
+        window(m, x, yf - 0.004, 0.24, w=0.08, h=0.1)
+    for s in (-1, 1):
+        window(m, s * (hsx / 2 + 0.004), hy, 0.24, w=0.07, h=0.1, facing="side")
+        window(m, s * 0.4, hy + hsy / 2 + 0.004, 0.24, w=0.07, h=0.1, shutters=False)
+    # porch
+    for i in range(6):
+        m.column(-0.75 + i * 0.3, yc, z0, 0.3, mat="stone_light", r=0.026)
+    m.box(0, yc, z0 + 0.3, 1.6, 0.06, 0.03, "timber")
+    tiled_slope(m, (-0.84, yf, 0.455), (0.84, yf, 0.455), (-0.84, yc - 0.06, 0.39), (0.84, yc - 0.06, 0.39))
+    for s in (-1, 1):
+        m.beam((s * 0.8, yf, 0.39), (s * 0.8, yc, 0.374), 0.03, 0.025, "timber")
+    # the class: benches facing the master's high-backed chair
+    for x in (-0.64, -0.5, -0.36, -0.22):
+        bench(m, x, 0.14, z0, 0.2, along="y")
+    m.box(0.25, 0.14, z0, 0.065, 0.07, 0.05, "timber", bevel=0.005)
+    m.plain_box(0.285, 0.14, z0, 0.014, 0.07, 0.14, "timber")
+    for s in (-1, 1):
+        m.plain_box(0.25, 0.14 + s * 0.035, z0 + 0.05, 0.06, 0.01, 0.03, "timber")
+    # table with wax tablets and scrolls, and a pigeonhole rack of scrolls
+    tx, ty = 0.5, 0.1
+    m.plain_box(tx, ty, z0 + 0.07, 0.22, 0.11, 0.012, "timber_light")
+    for a in (-1, 1):
+        for b in (-1, 1):
+            m.plain_box(tx + a * 0.095, ty + b * 0.04, z0, 0.014, 0.014, 0.07, "timber")
+    zt = z0 + 0.082
+    for dx_, r in ((-0.07, 0.2), (-0.015, -0.3)):
+        m.plain_box(tx + dx_, ty - 0.01, zt, 0.045, 0.034, 0.006, "timber", rot=r)
+        m.plain_box(tx + dx_, ty - 0.01, zt + 0.006, 0.035, 0.024, 0.002, "dark", rot=r)
+    for i in range(3):
+        m.capsule((tx + 0.04, ty - 0.03 + i * 0.022, zt + 0.007), (tx + 0.095, ty - 0.02 + i * 0.022, zt + 0.007), 0.007, 0.007, "linen", n=6)
+    rx, ry = 0.7, 0.12
+    m.box(rx, ry, z0, 0.15, 0.06, 0.17, "timber", bevel=0.004)
+    m.plain_box(rx, ry - 0.029, z0 + 0.012, 0.13, 0.006, 0.146, "dark")
+    for i in range(3):
+        for j in range(3):
+            m.plain_box(rx - 0.042 + i * 0.042, ry - 0.033, z0 + 0.024 + j * 0.047, 0.026, 0.008, 0.026, "linen")
+    # walled yard with a gate
+    m.box(0, -0.48, 0.014, 1.68, 0.76, 0.008, "soil_light")
+    wh = 0.17
+    segs = [(-0.885, -0.48, 0.04, 0.86), (0.885, -0.48, 0.04, 0.86), (-0.515, -0.89, 0.69, 0.04), (0.515, -0.89, 0.69, 0.04)]
+    for (x, y, wx, wy) in segs:
+        m.box(x, y, 0.014, wx, wy, wh, "plaster_warm", bevel=0.006)
+        m.plain_box(x, y, 0.014 + wh, wx + (0.02 if wx < wy else -0.03), wy + 0.02, 0.014, "terracotta")
+    for s in (-1, 1):
+        m.box(s * 0.165, -0.89, 0.014, 0.07, 0.07, 0.25, "stone_light", bevel=0.006)
+        m.ball(s * 0.165, -0.89, 0.285, 0.028, "stone_light", seg=8, rings=5)
+        potted(m, s * 0.27, -0.83, 0.014, s=1.1)
+    # shade tree, herm, benches
+    tx, ty = -0.5, -0.45
+    m.lathe(tx, ty, [(0.014, 0.034), (0.1, 0.022), (0.22, 0.026)], "timber", n=8)
+    for (ox, oy, oz, r, mat) in ((0, 0, 0.32, 0.14, "green"), (0.1, 0.05, 0.27, 0.1, "green_dark"), (-0.09, -0.05, 0.28, 0.1, "green_dark"), (0.02, -0.08, 0.36, 0.09, "green")):
+        m.ball(tx + ox, ty + oy, oz, r, mat, sz=0.8, seg=8, rings=5)
+    m.lathe(tx, ty, [(0.014, 0.16), (0.03, 0.16), (0.03, 0.12), (0.014, 0.12)], "stone_light", n=12)
+    hx, hy_ = 0.55, -0.42
+    m.box(hx, hy_, 0.014, 0.08, 0.08, 0.025, "stone_light", bevel=0.005)
+    m.box(hx, hy_, 0.039, 0.05, 0.045, 0.15, "stone_light", bevel=0.005)
+    m.ball(hx, hy_, 0.21, 0.026, "marble", seg=8, rings=5)
+    bench(m, 0.78, -0.45, 0.014, 0.3, along="y", mat="stone_light")
+    bench(m, 0.2, -0.3, 0.014, 0.24, along="x")
+    return m
+
+
+def theatre():
+    """A small theatre: a half-round of stone seats on an arcaded outer wall, a flat orchestra, a
+    raised stage before a two-storey columned scene wall with three doors, and a portico behind."""
+    m = Model("theatre")
+    m.box(0, 0, 0, 2.9, 2.9, 0.014, "paving")
+    cx, cy = 0.0, 0.18
+    a0, a1 = math.pi, 2 * math.pi
+    r_in, r_seat, r_out = 0.46, 1.28, 1.4
+    # orchestra
+    m.lathe(cx, cy, [(0.014, 0.52), (0.026, 0.52)], "marble", n=20)
+    m.lathe(cx, cy, [(0.026, 0.24), (0.03, 0.24)], "stone_light", n=16)
+    # seating
+    tiers = 9
+    step = (r_seat - r_in) / tiers
+    for k in range(tiers):
+        r0 = r_in + k * step
+        ring_seg(m, cx, cy, r0, r0 + step, 0.014, 0.09 + k * 0.06, a0, a1, "stone_light", n=20)
+    for i in range(1, 6):
+        a = a0 + i * math.pi / 6
+        m.beam((cx + math.cos(a) * r_in, cy + math.sin(a) * r_in, 0.03),
+               (cx + math.cos(a) * r_seat, cy + math.sin(a) * r_seat, 0.57), 0.09, 0.065, "stone")
+    # outer wall: two storeys of arches between pilasters
+    wall_h = 0.7
+    ring_seg(m, cx, cy, r_seat, r_out, 0.014, wall_h, a0, a1, "stone", n=22)
+    ring_seg(m, cx, cy, r_out - 0.01, r_out + 0.015, 0.37, 0.39, a0, a1, "stone_light", n=22)
+    ring_seg(m, cx, cy, r_seat - 0.01, r_out + 0.02, wall_h, wall_h + 0.03, a0, a1, "stone_light", n=22)
+    bays = 11
+    for i in range(bays):
+        a = a0 + (i + 0.5) * math.pi / bays
+        x, y = cx + math.cos(a) * (r_out - 0.004), cy + math.sin(a) * (r_out - 0.004)
+        arch(m, x, y, 0.014, 0.15, 0.27, "dark", rot=a + math.pi / 2, depth=0.024)
+        arch(m, x, y, 0.43, 0.1, 0.17, "dark", rot=a + math.pi / 2, depth=0.024)
+    for i in range(bays + 1):
+        a = a0 + i * math.pi / bays
+        a = min(max(a, a0 + 0.02), a1 - 0.02)
+        m.plain_box(cx + math.cos(a) * (r_out + 0.002), cy + math.sin(a) * (r_out + 0.002), 0.014, 0.05, 0.03, wall_h, "stone_light", rot=a + math.pi / 2)
+    # stage
+    ys = cy + 0.12
+    m.box(0, ys + 0.17, 0.014, 1.9, 0.34, 0.11, "stone_light", bevel=0.006)
+    m.plain_box(0, ys + 0.17, 0.124, 1.86, 0.32, 0.012, "timber_light")
+    zs = 0.136
+    for i in range(7):
+        m.plain_box(-0.72 + i * 0.24, ys - 0.002, 0.03, 0.11, 0.008, 0.07, "red" if i % 2 else "dark")
+    # scene wall
+    yw = ys + 0.34
+    wt = 0.12
+    wall_top = 0.775
+    m.box(0, yw + wt / 2, 0.014, 1.9, wt, wall_top - 0.014, "plaster", bevel=0.006)
+    arch(m, 0, yw - 0.001, zs, 0.21, 0.32, "marble", depth=0.016)
+    arch(m, 0, yw - 0.002, zs, 0.17, 0.3, "dark", depth=0.024)
+    for s in (-1, 1):
+        m.plain_box(s * 0.5, yw - 0.001, zs, 0.15, 0.016, 0.245, "marble")
+        m.plain_box(s * 0.5, yw - 0.002, zs, 0.11, 0.024, 0.225, "dark")
+    xs = (0.14, 0.33, 0.67, 0.86)
+    lo_h, up_h = 0.32, 0.24
+    ze = zs + lo_h
+    zu = ze + 0.035
+    for s in (-1, 1):
+        for x in xs:
+            col(m, s * x, yw - 0.045, zs, lo_h, r=0.022)
+            col(m, s * x, yw - 0.045, zu, up_h, r=0.018)
+        for x in (0.235, 0.765):
+            m.plain_box(s * x, yw - 0.001, zs + 0.04, 0.11, 0.008, 0.24, "red")
+            m.plain_box(s * x, yw - 0.001, zu + 0.03, 0.11, 0.008, 0.17, "ochre")
+    m.box(0, yw - 0.04, ze, 1.86, 0.1, 0.035, "marble", bevel=0.004)
+    m.box(0, yw - 0.04, zu + up_h, 1.86, 0.1, 0.03, "marble", bevel=0.004)
+    m.box(0, yw + wt / 2 - 0.02, wall_top, 1.94, wt + 0.08, 0.025, "marble", bevel=0.004)
+    m.gable(0, yw - 0.03, wall_top + 0.025, 0.5, 0.1, 0.1, "marble", axis="y")
+    for x in (-0.5, 0.0, 0.5):
+        arch(m, x, yw - 0.001, zu + 0.02, 0.1, 0.19, "dark", depth=0.02)
+        m.lathe(x, yw - 0.03, [(zu, 0.02), (zu + 0.05, 0.015), (zu + 0.085, 0.021), (zu + 0.105, 0.01)], "bronze", n=8, sy=0.7)
+        m.ball(x, yw - 0.03, zu + 0.12, 0.016, "bronze", seg=6, rings=4)
+    # rooms behind the scene and the two wings that close the stage
+    yb = yw + wt
+    m.box(0, yb + 0.11, 0.014, 1.9, 0.22, 0.56, "plaster", bevel=0.006)
+    m.box(0, yb + 0.11, 0.014, 1.908, 0.228, 0.1, "red", bevel=0.004)
+    tiled_slope(m, (-0.96, yb, 0.66), (0.96, yb, 0.66), (-0.96, yb + 0.25, 0.575), (0.96, yb + 0.25, 0.575))
+    for x in (-0.6, 0.0, 0.6):
+        arch(m, x, yb + 0.221, 0.014, 0.13, 0.24, "dark", depth=0.02)
+    wy = (ys + yb + 0.22) / 2
+    wl = yb + 0.22 - ys
+    for s in (-1, 1):
+        wx = s * 1.165
+        walls(m, wx, wy, 0.014, 0.43, wl, 0.8, dado="red", dado_h=0.1)
+        m.hip(wx, wy, 0.814, 0.52, wl + 0.08, 0.15, "terracotta", ridge=0.3, axis="y")
+        m.plain_box(s * 0.949, ys + 0.2, zs, 0.02, 0.1, 0.2, "dark")
+        m.plain_box(s * 0.947, ys + 0.2, zs + 0.2, 0.02, 0.14, 0.02, "marble")
+        arched_window(m, wx, ys - 0.004, 0.4, w=0.09, h=0.22)
+        arch(m, wx, ys - 0.003, 0.014, 0.13, 0.25, "dark", depth=0.02)
+        for y in (wy - 0.17, wy + 0.17):
+            arched_window(m, s * 1.384, y, 0.4, w=0.09, h=0.22, rot=math.pi / 2)
+    # portico behind the scene building
+    yp = yb + 0.22
+    m.box(0, yp + 0.12, 0.014, 2.7, 0.26, 0.02, "stone_light", bevel=0.005)
+    for i in range(9):
+        col(m, -1.28 + i * 0.32, yp + 0.2, 0.034, 0.3, r=0.024, mat="stone_light")
+    m.box(0, yp + 0.2, 0.334, 2.64, 0.05, 0.025, "timber")
+    tiled_slope(m, (-1.36, yp, 0.44), (1.36, yp, 0.44), (-1.36, yp + 0.25, 0.37), (1.36, yp + 0.25, 0.37))
+    # cypresses and statues in the corners left by the curve
+    for s in (-1, 1):
+        cypress(m, s * 1.32, -1.3, 0.014, h=0.42)
+        cypress(m, s * 1.14, -1.34, 0.014, h=0.34)
+        statue(m, s * 1.3, -1.08, 0.014, s=1.2)
+    return m
+
+
+def garden():
+    """A small public garden: clipped box hedges round four beds, gravel walks crossing at a
+    basin, flowers and shrubs, a cypress, a statue on a plinth and a stone seat."""
+    m = Model("garden")
+    m.box(0, 0, 0, 0.92, 0.92, 0.012, "paving")
+    m.box(0, 0, 0.012, 0.86, 0.86, 0.006, "plaster_warm", bevel=0.002)
+    q, bs, ht = 0.255, 0.3, 0.03
+    for a in (-1, 1):
+        for b in (-1, 1):
+            qx, qy = a * q, b * q
+            m.box(qx, qy, 0.012, bs - 0.02, bs - 0.02, 0.022, "green", bevel=0.006)
+            for s in (-1, 1):
+                m.box(qx + s * (bs / 2 - ht / 2), qy, 0.012, ht, bs, 0.06, "green_dark", bevel=0.01)
+                m.box(qx, qy + s * (bs / 2 - ht / 2), 0.012, bs, ht, 0.06, "green_dark", bevel=0.01)
+    # basin with a little fountain where the walks cross
+    m.lathe(0, 0, [(0.012, 0.1), (0.055, 0.095), (0.055, 0.075), (0.034, 0.075)], "stone_light", n=12)
+    m.lathe(0, 0, [(0.034, 0.076), (0.045, 0.076)], "water", n=12)
+    m.lathe(0, 0, [(0.04, 0.016), (0.1, 0.01), (0.108, 0.034), (0.116, 0.036), (0.116, 0.028)], "marble", n=8)
+    m.ball(0, 0, 0.125, 0.011, "bronze", seg=6, rings=4)
+    # planting
+    cypress(m, -q, q, 0.02, h=0.36)
+    statue(m, q, q, 0.02, s=0.95, mat="marble")
+    flowers = ("red", "white", "purple", "ochre")
+    for a in (-1, 1):
+        m.ball(a * q, -q, 0.065, 0.055, "green", sz=0.8, seg=8, rings=5)
+        for i in range(6):
+            ang = i * math.pi / 3 + 0.3
+            m.ball(a * q + math.cos(ang) * 0.085, -q + math.sin(ang) * 0.085, 0.048, 0.015, flowers[(i + (a > 0)) % 4], seg=6, rings=4)
+        for i in range(4):
+            ang = i * math.pi / 2 + 0.6
+            m.ball(a * q + math.cos(ang) * 0.085, q + math.sin(ang) * 0.085, 0.048, 0.015, flowers[(i + 2 * (a > 0)) % 4], seg=6, rings=4)
+    # stone seat at the head of the walk, pots at the street end
+    bench(m, 0, 0.405, 0.018, 0.1, along="x", mat="stone_light")
+    for s in (-1, 1):
+        potted(m, s * 0.075, -0.41, 0.018, s=0.85, plant="green")
+    return m
+
+
 if __name__ == "__main__":
     # People are built separately by art/people.py.
-    builders = [house0, house1, house2, house3, house4, well, farm, granary, market, prefecture, shrine, forum, rubble]
+    builders = [house0, house1, house2, house3, house4, house5, house6, well, farm, granary, market, prefecture,
+                shrine, forum, baths, clinic, school, theatre, garden, rubble]
     for model in [b() for b in builders]:
         path = model.export(OUT)
         print("exported", os.path.basename(path), os.path.getsize(path))

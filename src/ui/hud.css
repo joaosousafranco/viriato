@@ -148,7 +148,8 @@
 /* ---------- info card */
 .info {
   position: absolute;
-  right: calc(12px + var(--sar)); top: calc(var(--top-h) + var(--sat) + 10px);
+  /* sits beside the camera buttons, never under them */
+  right: calc(106px + var(--sar)); top: calc(var(--top-h) + var(--sat) + 10px);
   width: 250px; padding: 10px 12px 12px;
   background: var(--parchment); border: 2px solid var(--line); border-radius: 8px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);

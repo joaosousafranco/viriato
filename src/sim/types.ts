@@ -25,7 +25,7 @@ export interface KindDef {
   size: number;
   cost: number;
   workers: number;
-  wage: number; // denarii per month while staffed
+  wage: number; // denarii per month with a full crew
 }
 
 export const KINDS: Record<Kind, KindDef> = {
@@ -55,7 +55,8 @@ export interface Building {
   shrine: number;
   fire: number; // 0..100 risk
   cooldown: number; // ticks until next walker
-  staffed: boolean;
+  staffed: boolean; // has at least one worker
+  workers: number; // people working here now, up to the kind's full crew
   progress: number; // houses: ticks towards evolving (+) or devolving (-)
   incoming: number; // houses: settlers on their way
   tax: number; // houses: uncollected tax

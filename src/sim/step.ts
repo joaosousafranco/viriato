@@ -2,7 +2,7 @@ import { population, stepFire, stepMoney, stepServices, stepStaffing } from './e
 import { wellFed, houseCapacity, needs, stepHouses, stepImmigration } from './houses';
 import { stepWalkers } from './walkers';
 import { DAYS_PER_MONTH, GameState, KINDS, TICKS_PER_DAY, TICKS_PER_MONTH } from './types';
-import { WORKER_SHARE } from './economy';
+import { WORKER_SHARE, wageBill } from './economy';
 
 export { population };
 
@@ -55,7 +55,7 @@ export function report(s: GameState): Report {
   r.workers = Math.floor(r.pop * WORKER_SHARE);
   for (const b of s.buildings) {
     r.jobs += KINDS[b.kind].workers;
-    if (b.staffed) r.wages += KINDS[b.kind].wage;
+    if (b.staffed) r.wages += wageBill(b);
     if (b.kind === 'granary' || b.kind === 'market') r.foodStored += b.food;
     if (b.kind !== 'house') continue;
     r.housingFree += houseCapacity(b) - b.pop;

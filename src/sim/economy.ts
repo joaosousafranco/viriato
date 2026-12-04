@@ -26,9 +26,19 @@ export function population(s: GameState): number {
 /** Order in which kinds get workers: the food chain first, then taxes, safety and religion. */
 const STAFF_ORDER: Building['kind'][] = ['farm', 'granary', 'market', 'forum', 'prefecture', 'shrine'];
 
+/** Share of its full crew a building has, 0..1: it works that much slower when short-handed. */
+export function crew(b: Building): number {
+  const need = KINDS[b.kind].workers;
+  return need ? Math.min(1, (b.workers ?? 0) / need) : 1;
+}
+
+/** What a building's crew costs each month. */
+export const wageBill = (b: Building): number => Math.round(KINDS[b.kind].wage * crew(b));
+
 /**
  * Hand out workers one building of each kind at a time, so a short-handed town
- * still runs a whole food chain instead of three farms and no granary.
+ * still runs a whole food chain instead of three farms and no granary. The
+ * building the town runs out on gets a part crew; the rest stand idle.
  */
 export function stepStaffing(s: GameState): void {
   let free = Math.floor(population(s) * WORKER_SHARE);
@@ -38,8 +48,9 @@ export function stepStaffing(s: GameState): void {
       const b = q[round];
       if (!b) continue;
       const need = KINDS[b.kind].workers;
-      b.staffed = free >= need;
-      if (b.staffed) free -= need;
+      b.workers = Math.min(need, free);
+      b.staffed = b.workers > 0;
+      free -= b.workers;
     }
   }
 }
@@ -64,7 +75,7 @@ export function stepServices(s: GameState): void {
       continue;
     }
     if (!b.staffed) continue;
-    if (b.kind === 'farm' && b.food < CART_LOAD) b.food = Math.min(CART_LOAD, b.food + CART_LOAD / FARM_GROW_TICKS);
+    if (b.kind === 'farm' && b.food < CART_LOAD) b.food = Math.min(CART_LOAD, b.food + (CART_LOAD / FARM_GROW_TICKS) * crew(b));
     if (b.cooldown > 0) {
       b.cooldown--;
       continue;
@@ -75,7 +86,7 @@ export function stepServices(s: GameState): void {
     if (roamer) {
       if (hasWalker(s, b.id, roamer)) continue;
       spawn(s, roamer, b, road, { steps: ROAM_STEPS });
-      b.cooldown = WALKER_COOLDOWN;
+      b.cooldown = Math.round(WALKER_COOLDOWN / crew(b));
     } else if (b.kind === 'farm') {
       if (b.food < CART_LOAD || hasWalker(s, b.id, 'cart')) continue;
       const g = nearest(s, road, (o) => o.kind === 'granary' && o.staffed && o.food + CART_LOAD <= GRANARY_CAP);
@@ -86,7 +97,7 @@ export function stepServices(s: GameState): void {
     } else if (b.kind === 'market') {
       if (b.food > 0 && !hasWalker(s, b.id, 'seller')) {
         spawn(s, 'seller', b, road, { steps: ROAM_STEPS });
-        b.cooldown = WALKER_COOLDOWN;
+        b.cooldown = Math.round(WALKER_COOLDOWN / crew(b));
       }
       if (b.food + BUYER_LOAD <= MARKET_CAP && !hasWalker(s, b.id, 'buyer')) {
         const g = nearest(s, road, (o) => o.kind === 'granary' && o.food > 0);
@@ -111,7 +122,7 @@ export function stepFire(s: GameState): void {
 
 export function stepMoney(s: GameState): void {
   if (s.tick % TICKS_PER_MONTH === 0) {
-    for (const b of s.buildings) if (b.staffed) s.funds -= KINDS[b.kind].wage;
+    for (const b of s.buildings) if (b.staffed) s.funds -= wageBill(b);
   }
   if (s.funds < LOSE_FUNDS) s.status = 'lost';
   else if (!s.wonOnce && s.funds >= 0 && population(s) >= WIN_POPULATION) {

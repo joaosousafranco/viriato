@@ -1,4 +1,4 @@
-import { GameState, MAP_SIZE } from '../sim/types';
+import { GameState, KINDS, MAP_SIZE } from '../sim/types';
 
 export const SAVE_KEY = 'viriato.save.v1';
 
@@ -77,6 +77,8 @@ export function loadGame(store?: Store): LoadResult {
     if (version !== undefined && version !== 1) return { ok: false, reason: 'version' };
   }
   if (!valid(data) || data.version !== 1) return { ok: false, reason: 'corrupt' };
+  // Saves from before buildings tracked their crew: count a staffed building as fully crewed.
+  for (const b of data.buildings) if (!isNum(b.workers)) b.workers = b.staffed ? KINDS[b.kind]?.workers ?? 0 : 0;
   return { ok: true, state: data };
 }
 

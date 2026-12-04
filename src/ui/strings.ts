@@ -60,6 +60,8 @@ export const S = {
     residents: 'Residents',
     staffed: 'Working',
     unstaffed: 'Needs workers — grow your population',
+    shortStaffed: 'Short of workers — working slowly',
+    crew: 'Workers',
     noRoad: 'No road access',
     stock: 'Food stored',
     growth: 'Harvest',

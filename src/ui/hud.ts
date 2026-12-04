@@ -381,7 +381,11 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       info.append(el('p', 'note', S.toolHelp[b.kind]));
       const def = KINDS[b.kind];
       if (roadNextTo(s, b) === null && b.kind !== 'well') info.append(el('p', 'warn', S.info.noRoad));
-      else if (def.workers) info.append(el('p', b.staffed ? 'fine' : 'warn', b.staffed ? S.info.staffed : S.info.unstaffed));
+      else if (def.workers) {
+        const full = b.workers >= def.workers;
+        info.append(el('p', full ? 'fine' : 'warn', full ? S.info.staffed : b.workers > 0 ? S.info.shortStaffed : S.info.unstaffed));
+      }
+      if (def.workers) info.append(row(S.info.crew, `${b.workers} / ${def.workers}`));
       if (b.kind === 'farm') info.append(row(S.info.growth, `${Math.round((b.food / CART_LOAD) * 100)}%`));
       if (b.kind === 'granary' || b.kind === 'market') info.append(row(S.info.stock, String(Math.round(b.food))));
     }

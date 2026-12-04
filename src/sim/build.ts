@@ -78,6 +78,7 @@ export function place(s: GameState, kind: Kind, x: number, y: number): boolean {
       fire: 0,
       cooldown: 20 + (id % 7) * 5,
       staffed: false,
+      workers: 0,
       progress: 0,
       incoming: 0,
       tax: 0,

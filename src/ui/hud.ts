@@ -37,6 +37,8 @@ export interface Hud {
   closeModal(): void;
   /** Virtual stick position in street view, each axis -1..1. */
   stick: { x: number; y: number };
+  /** Held on-screen view buttons: x turns the view, y tilts it. Each -1, 0 or 1. */
+  orbit: { x: number; y: number };
 }
 
 const TOOLS: Exclude<Tool, null>[] = ['road', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'clear', 'demolish'];
@@ -169,6 +171,38 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     if (e.target === backdrop && sheetKind !== 'end' ) closeSheet();
   });
 
+  // ---- view buttons: turn and tilt the camera without a mouse
+  const orbit = { x: 0, y: 0 };
+  const orbitEl = el('div', 'orbit');
+  const TURN = '<svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 0111.500-5.400M17 3v4h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const CHEVRON = '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ARROWS: [string, string, number, number][] = [
+    ['left', S.view.left, 1, 0],
+    ['right', S.view.right, -1, 0],
+    ['up', S.view.up, 0, 1],
+    ['down', S.view.down, 0, -1],
+  ];
+  for (const [cls, label, x, y] of ARROWS) {
+    const b = el('button', `orb ${cls}`);
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.innerHTML = y ? CHEVRON : TURN;
+    const release = (): void => {
+      if (orbit.x === x) orbit.x = 0;
+      if (orbit.y === y) orbit.y = 0;
+    };
+    b.addEventListener('pointerdown', (e) => {
+      b.setPointerCapture(e.pointerId);
+      if (x) orbit.x = x;
+      if (y) orbit.y = y;
+    });
+    b.addEventListener('pointerup', release);
+    b.addEventListener('pointercancel', release);
+    b.addEventListener('lostpointercapture', release);
+    orbitEl.append(b);
+  }
+
   // ---- street view controls
   const street = el('div', 'street');
   const exit = button('exit', S.exitStreet, () => h.onExitStreet(), 'exit', S.exitStreet);
@@ -206,7 +240,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   stickEl.addEventListener('pointerup', endStick);
   stickEl.addEventListener('pointercancel', endStick);
 
-  root.append(top, build, hint, confirm, info, street, toastEl, backdrop);
+  root.append(top, build, hint, confirm, info, orbitEl, street, toastEl, backdrop);
 
   // ---- sheets
   function row(label: string, value: string): HTMLElement {
@@ -356,6 +390,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   let toastTimer = 0;
   const api: Hud = {
     stick,
+    orbit,
     update(s) {
       latest = s;
       fundsValue.textContent = String(Math.floor(s.funds));
@@ -388,6 +423,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     },
     setCamera(m) {
       root.classList.toggle('street-mode', m === 'street');
+      root.classList.toggle('classic-mode', m === 'classic');
       cameraBtn.title = S.camera[m];
       cameraBtn.setAttribute('aria-label', S.camera[m]);
       cameraBtn.querySelector('.label')!.textContent = S.cameraShort[m];

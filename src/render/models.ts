@@ -66,6 +66,8 @@ async function fetchModel(name: string): Promise<THREE.BufferGeometry> {
     if (!mesh.isMesh) return;
     const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
     g.applyMatrix4(mesh.matrixWorld);
+    // Baked ambient occlusion arrives as a vertex colour; fold it into the material colour below.
+    const ao = g.attributes.color as THREE.BufferAttribute | undefined;
     for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal') g.deleteAttribute(key);
     const mat = mesh.material as THREE.MeshStandardMaterial;
     const color = mat.color;
@@ -74,7 +76,8 @@ async function fetchModel(name: string): Promise<THREE.BufferGeometry> {
     const col = new Float32Array(n * 3);
     const det = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) {
-      col.set([color.r, color.g, color.b], i * 3);
+      const k = ao ? ao.getX(i) : 1;
+      col.set([color.r * k, color.g * k, color.b * k], i * 3);
       det.set([layer, scale], i * 2);
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -137,6 +140,7 @@ export async function createBuildingLayer(scene: THREE.Scene): Promise<BuildingL
   const one = new THREE.Vector3(1, 1, 1);
   const p = new THREE.Vector3();
   let signature = '';
+  const tint = new THREE.Color();
 
   function sync(s: GameState): void {
     let sig = `${s.nextId}:${s.buildings.length}:${s.rubble.length}:`;
@@ -166,7 +170,17 @@ export async function createBuildingLayer(scene: THREE.Scene): Promise<BuildingL
     for (const name of new Set([...meshes.keys(), ...lists.keys()])) {
       const list = lists.get(name) ?? [];
       const mesh = ensure(name, list.length);
-      list.forEach((mm, i) => mesh.setMatrixAt(i, mm));
+      list.forEach((mm, i) => {
+        mesh.setMatrixAt(i, mm);
+        // no two buildings weather quite alike
+        if (name !== 'road') {
+          const e = mm.elements;
+          const v = 0.93 + hash(Math.round(e[12] * 2), Math.round(e[14] * 2), 71) * 0.12;
+          const warm = (hash(Math.round(e[12] * 2), Math.round(e[14] * 2), 72) - 0.5) * 0.06;
+          mesh.setColorAt(i, tint.setRGB(v + warm, v, v - warm));
+        }
+      });
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.count = list.length;
       mesh.instanceMatrix.needsUpdate = true;
     }

@@ -25,6 +25,7 @@ describe('camera rig', () => {
   });
   it('snaps classic rotation to quarter turns offset by 45 degrees', () => {
     const rig = createRig();
+    rig.setMode('classic', createLevel1());
     rig.rotate(0.6);
     rig.snap();
     rig.update(5);
@@ -38,11 +39,11 @@ describe('camera rig', () => {
   });
   it('clamps free camera tilt and zoom', () => {
     const rig = createRig();
-    rig.setMode('free', createLevel1());
+    expect(rig.mode).toBe('free');
     rig.tilt(5);
-    expect(rig.pitch).toBeCloseTo(80 * DEG, 5);
+    expect(rig.pitch).toBeCloseTo(86 * DEG, 5);
     rig.tilt(-5);
-    expect(rig.pitch).toBeCloseTo(15 * DEG, 5);
+    expect(rig.pitch).toBeCloseTo(6 * DEG, 5);
     rig.zoom(1000);
     rig.update(5);
     expect(rig.distance).toBeCloseTo(90, 3);

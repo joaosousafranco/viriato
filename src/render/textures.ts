@@ -31,14 +31,14 @@ export const detailClock = { value: 0 };
 
 /** Palette name (see art/common.py) -> [layer, repeats per tile]. */
 const BY_MATERIAL: Record<string, [number, number]> = {
-  plaster: [LAYER.plaster, 2.2],
-  plaster_warm: [LAYER.plaster, 2.2],
-  ochre: [LAYER.plaster, 2.2],
+  plaster: [LAYER.plaster, 1.3],
+  plaster_warm: [LAYER.plaster, 1.3],
+  ochre: [LAYER.plaster, 1.3],
   white: [LAYER.cloth, 10],
-  terracotta: [LAYER.roof, 4.6],
-  terracotta_dark: [LAYER.roof, 4.6],
-  stone: [LAYER.stone, 4.5],
-  stone_dark: [LAYER.stone, 4.5],
+  terracotta: [LAYER.roof, 3.6],
+  terracotta_dark: [LAYER.roof, 3.6],
+  stone: [LAYER.stone, 3.2],
+  stone_dark: [LAYER.stone, 3.2],
   stone_light: [LAYER.stone, 3.5],
   marble: [LAYER.marble, 3],
   timber: [LAYER.timber, 6],
@@ -50,7 +50,7 @@ const BY_MATERIAL: Record<string, [number, number]> = {
   linen: [LAYER.cloth, 10],
   hide: [LAYER.cloth, 5],
   hide_dark: [LAYER.cloth, 5],
-  red: [LAYER.plaster, 2.2],
+  red: [LAYER.plaster, 1.3],
   blue: [LAYER.cloth, 10],
   purple: [LAYER.cloth, 10],
   soil: [LAYER.soil, 2.5],
@@ -62,7 +62,9 @@ const BY_MATERIAL: Record<string, [number, number]> = {
 };
 
 export function detailFor(materialName: string): [number, number] {
-  return BY_MATERIAL[materialName.replace(/\.\d+$/, '')] ?? [LAYER.flat, 1];
+  const name = materialName.replace(/\.\d+$/, '');
+  if (name.startsWith('tunic_')) return [LAYER.cloth, 30];
+  return BY_MATERIAL[name] ?? [LAYER.flat, 1];
 }
 
 /** Give every vertex of a geometry the same detail layer. */
@@ -231,8 +233,8 @@ function masonry(
         g.fillStyle = grad;
         g.fillRect(px - pr, py - pr, pr * 2, pr * 2);
       }
-      for (let i = 0; i < gw * gh * 0.03; i++) {
-        g.fillStyle = rgba(rr() < 0.65 ? [30, 26, 22] : [255, 252, 245], 0.05 + rr() * 0.08);
+      for (let i = 0; i < gw * gh * 0.008; i++) {
+        g.fillStyle = rgba(rr() < 0.65 ? [30, 26, 22] : [255, 252, 245], 0.03 + rr() * 0.05);
         const s = 0.8 + rr() * 1.2;
         g.fillRect(gx + rr() * gw, gy + rr() * gh, s, s);
       }
@@ -256,95 +258,53 @@ const PAINTERS: Record<number, (g: Ctx, r: () => number) => void> = {
     grain(g, r, 2500, [200, 198, 192], [250, 250, 248], 0.25);
   },
 
-  // Lime plaster: uneven trowelled surface, rain streaks, soot and damp, hairline cracks.
+  // Lime render: smooth, with faint trowel sweeps, a little staining and the odd hairline crack.
   [LAYER.plaster]: (g, r) => {
-    fill(g, [233, 228, 219]);
-    clouds(g, r, 60, 44, [[255, 252, 244], [206, 196, 180], [222, 206, 178], [196, 190, 180]], 0.1);
-    clouds(g, r, 26, 18, [[176, 160, 136], [150, 142, 128]], 0.06);
-    // trowel marks
-    const strokes = Array.from({ length: 420 }, () => ({ x: r() * N, y: r() * N, l: 5 + r() * 16, a: (r() - 0.5) * 1.2, light: r() < 0.5 }));
-    wrapped(g, () => {
-      for (const s of strokes) {
-        g.strokeStyle = rgba(s.light ? [255, 253, 248] : [150, 140, 126], 0.06);
-        g.lineWidth = 0.9;
-        g.beginPath();
-        g.moveTo(s.x, s.y);
-        g.quadraticCurveTo(s.x + s.l * 0.5, s.y + s.a * 4, s.x + s.l, s.y + s.a * 2);
-        g.stroke();
-      }
-    });
-    // rain streaks run down the wall (v increases upwards, so draw towards -y)
-    for (let i = 0; i < 46; i++) {
+    fill(g, [232, 228, 220]);
+    clouds(g, r, 40, 52, [[250, 247, 240], [214, 206, 192], [226, 214, 194]], 0.08);
+    for (let i = 0; i < 16; i++) {
       const x = r() * N;
       const y = r() * N;
-      const len = 26 + r() * 100;
+      const len = 40 + r() * 90;
       const grad = g.createLinearGradient(0, y, 0, y + len);
-      const c: RGB = r() < 0.7 ? [118, 108, 92] : [92, 104, 78];
+      const c: RGB = [128, 118, 100];
       grad.addColorStop(0, rgba(c, 0));
-      grad.addColorStop(0.15, rgba(c, 0.1));
+      grad.addColorStop(0.2, rgba(c, 0.05));
       grad.addColorStop(1, rgba(c, 0));
       g.fillStyle = grad;
-      g.fillRect(x, y, 0.8 + r() * 3.2, len);
+      g.fillRect(x, y, 1.5 + r() * 4, len);
     }
-    cracks(g, r, 8, [96, 86, 74], 0.22, 7, 9);
-    grain(g, r, 16000, [150, 140, 124], [255, 255, 252], 0.2, 0.9);
+    cracks(g, r, 3, [110, 100, 88], 0.16, 7, 9);
+    grain(g, r, 7000, [190, 182, 168], [255, 255, 252], 0.1, 0.8);
   },
 
-  // Curved clay tiles: ridges run down the slope, courses overlap, each tile fired a different shade.
+  // Clay roof tiles in overlapping courses; the raised ridges are real geometry, so only the
+  // course lines, the tile-to-tile colour differences and the weathering are painted.
   [LAYER.roof]: (g, r) => {
-    const cols = 6;
     const rows = 4;
-    const w = N / cols;
+    const cols = 5;
     const h = N / rows;
-    const clays: RGB[] = [[255, 236, 220], [236, 206, 186], [255, 222, 196], [206, 172, 150], [246, 226, 214], [184, 150, 132], [255, 246, 232]];
-    fill(g, [120, 96, 84]);
+    const w = N / cols;
+    fill(g, [226, 206, 190]);
     for (let row = 0; row < rows; row++)
       for (let col = 0; col < cols; col++) {
-        const x = col * w;
-        const y = row * h;
-        const clay = shade(clays[Math.floor(r() * clays.length)], 0.86 + r() * 0.2);
-        // channel between ridges, in deep shade
-        g.fillStyle = rgba(shade(clay, 0.5));
-        g.fillRect(x, y, w, h);
-        // the rounded ridge tile
-        const grad = g.createLinearGradient(x + w * 0.08, 0, x + w * 0.92, 0);
-        grad.addColorStop(0, rgba(shade(clay, 0.52)));
-        grad.addColorStop(0.22, rgba(shade(clay, 0.94)));
-        grad.addColorStop(0.42, rgba(shade(clay, 1.08)));
-        grad.addColorStop(0.7, rgba(shade(clay, 0.8)));
-        grad.addColorStop(1, rgba(shade(clay, 0.4)));
-        g.fillStyle = grad;
-        const taper = 1.6;
-        g.beginPath();
-        g.moveTo(x + w * 0.08 + taper, y);
-        g.lineTo(x + w * 0.92 - taper, y);
-        g.lineTo(x + w * 0.92, y + h);
-        g.lineTo(x + w * 0.08, y + h);
-        g.closePath();
-        g.fill();
-        // shadow cast by the course above, bright lip at the lower edge
-        const sh = g.createLinearGradient(0, y, 0, y + h * 0.34);
-        sh.addColorStop(0, rgba([24, 14, 10], 0.7));
-        sh.addColorStop(0.35, rgba([24, 14, 10], 0.28));
-        sh.addColorStop(1, rgba([24, 14, 10], 0));
-        g.fillStyle = sh;
-        g.fillRect(x, y, w, h * 0.34);
-        g.fillStyle = rgba([255, 244, 228], 0.5);
-        g.fillRect(x + w * 0.24, y + h - 2.6, w * 0.4, 1.3);
-        g.fillStyle = rgba([20, 12, 8], 0.55);
-        g.fillRect(x + w * 0.08, y + h - 1.1, w * 0.84, 1.1);
-        // speckled firing marks on this tile
-        for (let i = 0; i < 10; i++) {
-          g.fillStyle = rgba(r() < 0.6 ? [70, 44, 34] : [255, 240, 220], 0.08 + r() * 0.1);
-          const s = 1 + r() * 1.8;
-          g.fillRect(x + w * 0.12 + r() * w * 0.76, y + r() * h, s, s);
-        }
+        const k = 0.88 + r() * 0.2;
+        g.fillStyle = rgba([236 * k, 212 * k, 194 * k]);
+        g.fillRect(col * w, row * h, w, h);
       }
-    // lichen, soot and bleaching in drifts across many tiles
-    clouds(g, r, 16, 26, [[214, 208, 150], [176, 180, 132]], 0.2);
-    clouds(g, r, 20, 34, [[70, 56, 50], [110, 84, 70]], 0.2);
-    clouds(g, r, 14, 40, [[255, 244, 230]], 0.16);
-    grain(g, r, 9000, [70, 50, 40], [255, 246, 232], 0.2, 0.9);
+    for (let row = 0; row < rows; row++) {
+      const y = row * h;
+      const sh = g.createLinearGradient(0, y, 0, y + h * 0.3);
+      sh.addColorStop(0, rgba([60, 36, 26], 0.5));
+      sh.addColorStop(1, rgba([60, 36, 26], 0));
+      g.fillStyle = sh;
+      g.fillRect(0, y, N, h * 0.3);
+      g.fillStyle = rgba([255, 240, 224], 0.3);
+      g.fillRect(0, y + h - 2.5, N, 1.4);
+    }
+    clouds(g, r, 12, 30, [[200, 196, 150], [150, 140, 120]], 0.12);
+    clouds(g, r, 12, 40, [[255, 240, 226], [110, 80, 64]], 0.1);
+    grain(g, r, 5000, [150, 110, 90], [255, 244, 230], 0.12, 0.9);
   },
 
   [LAYER.stone]: (g, r) =>
@@ -544,32 +504,21 @@ const PAINTERS: Record<number, (g: Ctx, r: () => number) => void> = {
     clouds(g, r, 20, 30, [[60, 46, 20], [255, 240, 190]], 0.16);
   },
 
-  // Meadow: mottled turf, dry straw, bare earth, clover and small flowers.
+  // Meadow turf: soft mottling and short blades, deliberately low in contrast.
   [LAYER.grass]: (g, r) => {
-    fill(g, [206, 214, 190]);
-    clouds(g, r, 70, 36, [[150, 176, 118], [236, 232, 180], [176, 196, 140], [228, 214, 170]], 0.24);
-    clouds(g, r, 10, 16, [[186, 160, 124]], 0.3);
-    const blades = Array.from({ length: 3200 }, () => ({ x: r() * N, y: r() * N, l: 3 + r() * 7, a: r() * 6.28, c: mix([110, 150, 74], [250, 244, 190], r() * r()), al: 0.1 + r() * 0.2 }));
+    fill(g, [206, 212, 192]);
+    clouds(g, r, 60, 40, [[176, 192, 150], [226, 226, 190], [190, 204, 160], [216, 210, 176]], 0.16);
+    const blades = Array.from({ length: 5200 }, () => ({ x: r() * N, y: r() * N, l: 2 + r() * 5, a: r() * 6.28, c: mix([170, 190, 140], [236, 236, 200], r()), al: 0.04 + r() * 0.07 }));
     wrapped(g, () => {
       for (const b of blades) {
         g.strokeStyle = rgba(b.c, b.al);
-        g.lineWidth = 1.1;
+        g.lineWidth = 1.6;
         g.beginPath();
         g.moveTo(b.x, b.y);
         g.lineTo(b.x + Math.cos(b.a) * b.l, b.y + Math.sin(b.a) * b.l);
         g.stroke();
       }
     });
-    for (let i = 0; i < 500; i++) {
-      g.fillStyle = rgba([54, 80, 34], 0.08 + r() * 0.1);
-      g.fillRect(r() * N, r() * N, 1.5 + r() * 2.5, 1.5 + r() * 2.5);
-    }
-    for (let i = 0; i < 14; i++) {
-      g.fillStyle = rgba(r() < 0.5 ? [255, 255, 246] : [255, 236, 150], 0.5);
-      g.beginPath();
-      g.arc(r() * N, r() * N, 0.7 + r() * 0.5, 0, 6.3);
-      g.fill();
-    }
   },
 
   // Foliage: clumps of small leaves with deep gaps between them.
@@ -749,10 +698,10 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
           diffuseColor.rgb *= d * detailGain;
           // grime, damp and splash-back on walls close to the ground
           float low = (1.0 - smoothstep(0.0, 0.2, vDetailWorld.y + (slow - 0.5) * 0.16)) * vDetailWorld.w * detailGrime;
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.56, 0.44), low * 0.35);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.66, 0.6, 0.5), low * 0.22);
           // cloud shadows drifting across the valley
           float cloud = texture(detailMap, vec3(vDetailWorld.xz * 0.018 + detailTime * vec2(0.011, 0.005), 13.0)).g;
-          diffuseColor.rgb *= mix(0.7, 1.06, smoothstep(0.12, 0.5, cloud));
+          diffuseColor.rgb *= mix(0.84, 1.03, smoothstep(0.12, 0.5, cloud));
         }`,
       )
       .replace(

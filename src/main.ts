@@ -15,7 +15,7 @@ import { S } from './ui/strings';
 
 type TilePos = { x: number; y: number };
 const TOOL_KEYS: Exclude<Tool, null>[] = ['road', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum'];
-const CAM_ORDER: CamMode[] = ['classic', 'free', 'street'];
+const CAM_ORDER: CamMode[] = ['free', 'classic', 'street'];
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const view = createView(canvas);
@@ -26,7 +26,7 @@ let tool: Tool = null;
 let anchor: TilePos | null = null; // where a build drag started
 let preview: TilePos[] = []; // tiles currently previewed
 let pending = false; // a touch drag waiting for confirm
-let lastCam: CamMode = 'classic';
+let lastCam: CamMode = 'free';
 let saveBroken = false;
 
 const hud = createHud(document.getElementById('hud')!, {
@@ -212,7 +212,7 @@ function onGesture(g: Gesture): void {
         if (t) showPreview(shape(anchor, t));
         return;
       }
-      if (dragButton === 2) {
+      if (dragButton === 2 || dragButton === 1) {
         rig.rotate(-g.dx * 0.006);
         rig.tilt(g.dy * 0.005);
       } else rig.pan(g.dx, g.dy);
@@ -227,7 +227,7 @@ function onGesture(g: Gesture): void {
           pending = true;
           hud.setPending(costOf(preview));
         }
-      } else if (dragButton === 2) rig.snap();
+      } else if (dragButton === 2 || dragButton === 1) rig.snap();
       return;
     }
     case 'pinch': {
@@ -246,6 +246,7 @@ function onGesture(g: Gesture): void {
 }
 
 let pinching = false;
+let orbiting = false;
 const gestures = createGestures(onGesture);
 attachPointer(
   canvas,
@@ -386,8 +387,16 @@ function tick(now: number): void {
     } else {
       if (ax || ay) rig.pan(-ax * dt * 900, ay * dt * 900);
       if (rig.mode === 'free') {
-        const turn = heldAxis(['e'], ['q']);
+        const turn = heldAxis(['e'], ['q']) + hud.orbit.x;
         if (turn) rig.rotate(turn * dt * 1.6);
+        const lift = heldAxis(['f'], ['r']) + hud.orbit.y;
+        if (lift) rig.tilt(lift * dt * 1.1);
+      } else if (hud.orbit.x) {
+        rig.rotate(hud.orbit.x * dt * 1.6);
+        orbiting = true;
+      } else if (orbiting) {
+        orbiting = false;
+        rig.snap();
       }
     }
   }
@@ -397,7 +406,7 @@ function tick(now: number): void {
   if (rig.mode === 'classic') view.setFog(900, 1000);
   else if (rig.mode === 'street') view.setFog(18, 110);
   else view.setFog(rig.distance + 50, rig.distance + 190);
-  view.update(now / 1000);
+  view.update(now / 1000, state);
   layer?.sync(state);
   walkers.sync(state, carry / 100);
   view.renderer.render(view.scene, rig.camera);

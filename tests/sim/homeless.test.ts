@@ -88,3 +88,20 @@ describe('homeless residents', () => {
     expect(hs[1].pop).toBe(5);
   });
 });
+
+describe('settlers', () => {
+  it('keep coming to any house with room, however short of food the town is', () => {
+    const s = town();
+    const hs = houses(s, 12);
+    hs.slice(0, 8).forEach((h, i) => {
+      h.level = 3;
+      h.pop = 15;
+      h.food = i < 3 ? 50 : 0; // 45 of 120 fed: under half
+    });
+    for (let i = 0; i < 400; i++) {
+      hs.slice(0, 3).forEach((h) => (h.food = 50));
+      run(s, 1);
+    }
+    expect(hs.slice(8).reduce((n, h) => n + h.pop, 0)).toBeGreaterThan(0);
+  });
+});

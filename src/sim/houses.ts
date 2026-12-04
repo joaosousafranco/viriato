@@ -11,11 +11,11 @@ export const LARDER_MONTHS = 3;
 export const SETTLER_INTERVAL = 20;
 export const SETTLER_GROUP = 4;
 export const MAX_SETTLERS = 8;
-/** Past this many people, settlers only keep coming while at least half the town is fed. */
+/** Past this many people, a town where under half are fed counts as short of food. */
 export const HUNGER_LIMIT = 60;
 
-/** Is the town still drawing settlers? Small camps always do; larger towns must have food. */
-export function attractive(s: GameState): boolean {
+/** Is the town fed well enough? Small camps always are. Settlers come regardless, while a house has room. */
+export function wellFed(s: GameState): boolean {
   let pop = 0;
   let fed = 0;
   for (const b of s.buildings) {
@@ -73,7 +73,7 @@ export function stepHouses(s: GameState): void {
   }
 }
 
-/** Send settlers from the map entry to houses with room. */
+/** Send settlers from the map entry to houses with room: they keep coming as long as there is any. */
 export function stepImmigration(s: GameState): void {
   if (s.tick % SETTLER_INTERVAL !== 0) return;
   // Recount reservations from the settlers actually on the road, so slots held
@@ -81,7 +81,6 @@ export function stepImmigration(s: GameState): void {
   const reserved = new Map<number, number>();
   for (const w of s.walkers) if (w.role === 'settler' || w.role === 'homeless') reserved.set(w.target, (reserved.get(w.target) ?? 0) + w.cargo);
   for (const b of s.buildings) if (b.kind === 'house') b.incoming = reserved.get(b.id) ?? 0;
-  if (!attractive(s)) return;
   if (s.walkers.filter((w) => w.role === 'settler').length >= MAX_SETTLERS) return;
   const entry = idx(s.entry.x, s.entry.y);
   const open = s.buildings.filter((b) => b.kind === 'house' && houseCapacity(b) - b.pop - b.incoming > 0);

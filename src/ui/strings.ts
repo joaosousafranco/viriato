@@ -85,7 +85,7 @@ export const S = {
     tipFood: 'houses have no food. You need farms, a granary and a market.',
     tipShrine: 'houses have no shrine nearby.',
     tipWorkers: 'Some buildings have no workers. More people will fix that.',
-    tipHungry: 'Settlers have stopped coming: the town is short of food. Build farms, a granary and a market.',
+    tipHungry: 'The town is short of food, so houses cannot grow. Build farms, a granary and a market.',
     tipForum: 'Build a forum to collect taxes.',
   },
   menuItems: {

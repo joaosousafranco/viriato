@@ -1,5 +1,5 @@
 import { population, stepFire, stepMoney, stepServices, stepStaffing } from './economy';
-import { attractive, houseCapacity, needs, stepHouses, stepImmigration } from './houses';
+import { wellFed, houseCapacity, needs, stepHouses, stepImmigration } from './houses';
 import { stepWalkers } from './walkers';
 import { DAYS_PER_MONTH, GameState, KINDS, TICKS_PER_DAY, TICKS_PER_MONTH } from './types';
 import { WORKER_SHARE } from './economy';
@@ -49,7 +49,7 @@ export function report(s: GameState): Report {
     workers: 0,
     wages: 0,
     taxCollected: s.taxCollected,
-    hungry: !attractive(s),
+    hungry: !wellFed(s),
     needs: { water: 0, food: 0, shrine: 0, road: 0 },
   };
   r.workers = Math.floor(r.pop * WORKER_SHARE);

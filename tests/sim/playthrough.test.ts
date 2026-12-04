@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { canPlace, demolish, paint, place } from '../../src/sim/build';
 import { createLevel1 } from '../../src/sim/level1';
 import { roadNextTo } from '../../src/sim/paths';
-import { population, report, step } from '../../src/sim/step';
+import { report, step } from '../../src/sim/step';
 import { GameState, KINDS } from '../../src/sim/types';
 
 const row = (y: number, x0: number, x1: number) => Array.from({ length: x1 - x0 + 1 }, (_, i) => ({ x: x0 + i, y }));
@@ -54,12 +54,12 @@ describe('level 1 play-through', () => {
     expect(s.tick).toBeLessThan(40000);
   });
 
-  it('cannot win without farms: settlers stop coming when there is no food', () => {
+  it('keeps drawing settlers without farms, though the houses never grow past the second level', () => {
     const s = buildTown(false);
     for (let i = 0; i < 40000 && s.status === 'playing'; i++) step(s);
-    expect(s.status).toBe('playing');
-    expect(population(s)).toBeLessThan(80);
-    expect(population(s)).toBeGreaterThanOrEqual(60);
+    const hs = s.buildings.filter((b) => b.kind === 'house');
+    expect(Math.max(...hs.map((h) => h.level))).toBeLessThanOrEqual(2);
+    expect(s.status).toBe('won'); // enough small houses still reach the population goal
     expect(report(s).hungry).toBe(true);
   });
 });

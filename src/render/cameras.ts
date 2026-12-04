@@ -36,6 +36,18 @@ export interface Rig {
   radius(): number;
 }
 
+const CAM_ORDER: CamMode[] = ['free', 'classic', 'street'];
+
+/** The view the camera button switches to. */
+export function nextCamera(m: CamMode): CamMode {
+  return CAM_ORDER[(CAM_ORDER.indexOf(m) + 1) % CAM_ORDER.length];
+}
+
+/** Where the street view's exit leads: on round the cycle, so no view is ever out of reach. */
+export function leaveStreet(): CamMode {
+  return nextCamera('street');
+}
+
 export function clampTarget(x: number, z: number): { x: number; z: number } {
   return { x: Math.min(Math.max(x, 0), MAP_SIZE), z: Math.min(Math.max(z, 0), MAP_SIZE) };
 }

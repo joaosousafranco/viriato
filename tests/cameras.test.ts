@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampTarget, createRig, streetCanStand } from '../src/render/cameras';
+import { clampTarget, createRig, leaveStreet, nextCamera, streetCanStand } from '../src/render/cameras';
 import { place } from '../src/sim/build';
 import { createLevel1 } from '../src/sim/level1';
 import { T, idx } from '../src/sim/types';
@@ -64,5 +64,20 @@ describe('camera rig', () => {
     }
     rig.setMode('classic', s);
     expect(rig.mode).toBe('classic');
+  });
+});
+
+describe('camera cycle', () => {
+  it('reaches every view again from any view, leaving street the way the exit button does', () => {
+    for (const start of ['free', 'classic', 'street'] as const) {
+      const seen = new Set<string>();
+      let m: 'free' | 'classic' | 'street' = start;
+      for (let i = 0; i < 6; i++) {
+        // the camera button is hidden in street view: only the exit button works there
+        m = m === 'street' ? leaveStreet() : nextCamera(m);
+        seen.add(m);
+      }
+      expect([...seen].sort()).toEqual(['classic', 'free', 'street']);
+    }
   });
 });

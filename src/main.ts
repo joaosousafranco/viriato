@@ -1,7 +1,7 @@
 import { createKeys } from './input/keys';
 import { Gesture, Tool, attachPointer, createGestures, lineTiles, rectTiles } from './input/pointer';
 import { ticksFor } from './loop';
-import { CamMode, createRig } from './render/cameras';
+import { CamMode, createRig, leaveStreet, nextCamera } from './render/cameras';
 import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createWalkersView } from './render/walkersView';
@@ -15,7 +15,6 @@ import { S } from './ui/strings';
 
 type TilePos = { x: number; y: number };
 const TOOL_KEYS: Exclude<Tool, null>[] = ['road', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum'];
-const CAM_ORDER: CamMode[] = ['free', 'classic', 'street'];
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const view = createView(canvas);
@@ -26,7 +25,6 @@ let tool: Tool = null;
 let anchor: TilePos | null = null; // where a build drag started
 let preview: TilePos[] = []; // tiles currently previewed
 let pending = false; // a touch drag waiting for confirm
-let lastCam: CamMode = 'free';
 let saveBroken = false;
 
 const hud = createHud(document.getElementById('hud')!, {
@@ -35,8 +33,8 @@ const hud = createHud(document.getElementById('hud')!, {
     state.speed = sp;
     hud.update(state);
   },
-  onCamera: () => setCamera(CAM_ORDER[(CAM_ORDER.indexOf(rig.mode) + 1) % CAM_ORDER.length]),
-  onExitStreet: () => setCamera(lastCam),
+  onCamera: () => setCamera(nextCamera(rig.mode)),
+  onExitStreet: () => setCamera(leaveStreet()),
   onConfirm: () => commit(),
   onCancel: () => clearPreview(),
   onSave: () => hud.toast(save() ? S.notices.saved : S.notices.saveFailed),
@@ -71,7 +69,7 @@ function adopt(next: GameState): void {
   setTool(null);
   hud.showInfo(state, null);
   hud.update(state);
-  if (rig.mode === 'street') setCamera(lastCam);
+  if (rig.mode === 'street') setCamera(leaveStreet());
 }
 
 function setTool(t: Tool): void {
@@ -83,10 +81,7 @@ function setTool(t: Tool): void {
 
 function setCamera(m: CamMode): void {
   if (m === rig.mode) return;
-  if (m === 'street') {
-    lastCam = rig.mode;
-    setTool(null);
-  }
+  if (m === 'street') setTool(null);
   rig.setMode(m, state);
   if (rig.mode !== m) hud.toast(S.notices.noStreet);
   hud.setCamera(rig.mode);
@@ -271,7 +266,7 @@ canvas.addEventListener('pointerup', () => {
 const keys = createKeys((k) => {
   if (k === 'Escape') {
     if (hud.modalOpen()) hud.closeModal();
-    else if (rig.mode === 'street') setCamera(lastCam);
+    else if (rig.mode === 'street') setCamera(leaveStreet());
     else if (pending || preview.length > 1) clearPreview();
     else setTool(null);
     return;
@@ -286,7 +281,7 @@ const keys = createKeys((k) => {
   } else if (k === '-') {
     state.speed = Math.max(0, state.speed - 1) as 0 | 1 | 2 | 3;
     hud.update(state);
-  } else if (k === 'c') setCamera(CAM_ORDER[(CAM_ORDER.indexOf(rig.mode) + 1) % CAM_ORDER.length]);
+  } else if (k === 'c') setCamera(nextCamera(rig.mode));
   else if (rig.mode === 'street') return;
   else if (k >= '1' && k <= '9') setTool(tool === TOOL_KEYS[+k - 1] ? null : TOOL_KEYS[+k - 1]);
   else if (k === '0') setTool(tool === 'demolish' ? null : 'demolish');

@@ -325,7 +325,7 @@ hud.setCamera(rig.mode);
 let layer: Awaited<ReturnType<typeof createBuildingLayer>> | null = null;
 let walkers: Awaited<ReturnType<typeof createWalkersView>>;
 try {
-  [layer, walkers] = await Promise.all([createBuildingLayer(view.scene), createWalkersView(view.scene)]);
+  [layer, walkers] = await Promise.all([createBuildingLayer(view.scene, view.occupancy), createWalkersView(view.scene)]);
 } catch (err) {
   console.error(err);
   hud.fatal(S.notices.loadFailed);

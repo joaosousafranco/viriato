@@ -319,19 +319,48 @@ const PAINTERS: Record<number, (g: Ctx, r: () => number) => void> = {
       moss: 1,
     }),
 
-  // Street and courtyard flagstones: big, close-fitted, worn smooth.
+  // Roman street paving: close-fitted polygonal slabs of grey stone, worn smooth, dark joints.
   [LAYER.paving]: (g, r) => {
-    masonry(g, r, {
-      rows: 4,
-      minW: 44,
-      maxW: 92,
-      mortar: [150, 140, 122],
-      stones: [[230, 224, 212], [218, 210, 196], [236, 230, 216], [210, 206, 198], [224, 212, 194]],
-      gap: 2.2,
-      round: 5,
-      moss: 0.3,
-    });
-    clouds(g, r, 12, 46, [[150, 136, 112], [255, 250, 240]], 0.08);
+    const res = g.canvas.width;
+    const cells = 6;
+    const pts: { x: number; y: number; tone: number; warm: number }[] = [];
+    for (let cy = 0; cy < cells; cy++)
+      for (let cx = 0; cx < cells; cx++)
+        pts.push({ x: (cx + 0.15 + r() * 0.7) / cells, y: (cy + 0.15 + r() * 0.7) / cells, tone: 0.88 + r() * 0.2, warm: r() });
+    const img = g.createImageData(res, res);
+    for (let py = 0; py < res; py++)
+      for (let px = 0; px < res; px++) {
+        const u = px / res;
+        const v = py / res;
+        let d1 = 9;
+        let d2 = 9;
+        let best = 0;
+        for (let i = 0; i < pts.length; i++) {
+          let dx = Math.abs(u - pts[i].x);
+          let dy = Math.abs(v - pts[i].y);
+          if (dx > 0.5) dx = 1 - dx;
+          if (dy > 0.5) dy = 1 - dy;
+          const d = dx * dx + dy * dy;
+          if (d < d1) {
+            d2 = d1;
+            d1 = d;
+            best = i;
+          } else if (d < d2) d2 = d;
+        }
+        const edge = Math.sqrt(d2) - Math.sqrt(d1); // 0 on a joint
+        const p = pts[best];
+        // joint, then a rounded shoulder up to the flat of the slab
+        const k = edge < 0.005 ? 0.62 : 0.84 + 0.16 * Math.min((edge - 0.005) / 0.025, 1);
+        const t = p.tone * k;
+        const o = (py * res + px) * 4;
+        img.data[o] = (214 + p.warm * 14) * t;
+        img.data[o + 1] = 210 * t;
+        img.data[o + 2] = (204 - p.warm * 10) * t;
+        img.data[o + 3] = 255;
+      }
+    g.putImageData(img, 0, 0);
+    clouds(g, r, 14, 46, [[150, 140, 122], [255, 252, 244]], 0.07);
+    grain(g, r, 1500, [150, 146, 138], [250, 248, 242], 0.08, 1.4);
   },
 
   [LAYER.marble]: (g, r) => {
@@ -608,7 +637,7 @@ export function detailTexture(): THREE.DataArrayTexture {
  * - a slow, world-sized variation breaks up repetition between neighbours,
  * - walls pick up grime and damp near the ground.
  */
-export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, opts: { gain?: number; bump?: number; grime?: number; sway?: number; walk?: boolean } = {}): M {
+export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, opts: { gain?: number; bump?: number; grime?: number; sway?: number; walk?: boolean; world?: boolean; edgeMask?: THREE.Texture; maskSize?: number; plain?: boolean } = {}): M {
   const gain = opts.gain ?? 1.36;
   const bump = opts.bump ?? 0.14;
   const sway = opts.sway ?? 1;
@@ -652,6 +681,10 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
     shader.uniforms.detailGrime = { value: grime };
     shader.uniforms.detailSway = { value: sway };
     shader.uniforms.detailTime = detailClock;
+    if (opts.edgeMask) {
+      shader.uniforms.edgeMask = { value: opts.edgeMask };
+      shader.uniforms.edgeMaskSize = { value: opts.maskSize ?? 1 };
+    }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 detail;\nattribute vec3 fnormal;\n' + (opts.walk ? 'attribute float walk;\n' : '') + 'uniform float detailTime;\nuniform float detailSway;\nvarying vec3 vDetail;\nvarying vec4 vDetailWorld;')
       .replace(
@@ -671,6 +704,7 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
           dw = modelMatrix * dw;
           // xyz: world position; w: how wall-like the face is (0 floor, 1 wall)
           vDetailWorld = vec4(dw.xyz, smoothstep(0.35, 0.9, steep));
+          ${opts.world ? '// one continuous pattern across neighbouring tiles\n          vDetail.xy = dw.xz * detail.y;' : ''}
           // wind: leaves, crops and cloth lean and flutter, more so higher up
           float lay = detail.x;
           float amp = lay > 11.5 && lay < 12.5 ? 0.022 : lay > 8.5 && lay < 9.5 ? 0.016 : lay > 7.5 && lay < 8.5 ? 0.004 : 0.0;
@@ -690,6 +724,7 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
         uniform float detailBump;
         uniform float detailGrime;
         uniform float detailTime;
+        ${opts.edgeMask ? 'uniform sampler2D edgeMask;\n        uniform float edgeMaskSize;' : ''}
         varying vec3 vDetail;
         varying vec4 vDetailWorld;
         float detailHeight(vec2 uv) {
@@ -706,13 +741,25 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
           float slow = texture(detailMap, vec3(wuv, 1.0)).g;
           float slow2 = texture(detailMap, vec3(wuv * 0.37 + 0.31, 1.0)).g;
           d *= mix(0.9, 1.1, slow) * mix(0.95, 1.06, slow2);
-          diffuseColor.rgb *= d * detailGain;
+          ${opts.plain ? '// plain surfaces keep their own colour: no pattern is projected onto them' : 'diffuseColor.rgb *= d * detailGain;'}
           // grime, damp and splash-back on walls close to the ground
           float low = (1.0 - smoothstep(0.0, 0.2, vDetailWorld.y + (slow - 0.5) * 0.16)) * vDetailWorld.w * detailGrime;
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.66, 0.6, 0.5), low * 0.22);
           // cloud shadows drifting across the valley
           float cloud = texture(detailMap, vec3(vDetailWorld.xz * 0.018 + detailTime * vec2(0.011, 0.005), 13.0)).g;
           diffuseColor.rgb *= mix(0.84, 1.03, smoothstep(0.12, 0.5, cloud));
+          ${
+            opts.edgeMask
+              ? `// where the surface meets open ground it breaks up: earth shows between the last stones
+          {
+            float m = texture2D(edgeMask, vDetailWorld.xz / edgeMaskSize).r;
+            float n = texture(detailMap, vec3(vDetailWorld.xz * 0.55, 13.0)).g + 0.35 * texture(detailMap, vec3(vDetailWorld.xz * 1.9 + 0.3, 13.0)).g;
+            float e = m + (n - 0.62) * 0.34;
+            diffuseColor.rgb = mix(vec3(0.33, 0.27, 0.18), diffuseColor.rgb, smoothstep(0.52, 0.74, e));
+            diffuseColor.a *= smoothstep(0.42, 0.56, e);
+          }`
+              : ''
+          }
         }`,
       )
       .replace(
@@ -723,6 +770,8 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
           vec2 dy = dFdy(vDetail.xy);
           float h0 = detailHeight(vDetail.xy);
           vec2 dh = vec2(detailHeight(vDetail.xy + dx) - h0, detailHeight(vDetail.xy + dy) - h0) * detailBump * 0.9;
+          // close up, one texel covers many pixels and relief would turn into blocky speckle: fade it out
+          dh *= smoothstep(0.5, 1.6, max(length(dx), length(dy)) * float(textureSize(detailMap, 0).x));
           vec3 sx = dFdx(-vViewPosition);
           vec3 sy = dFdy(-vViewPosition);
           vec3 r1 = cross(sy, normal);
@@ -733,7 +782,7 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
         }`,
       );
   };
-  material.customProgramCacheKey = () => `detail:${gain}:${bump}:${grime}:${opts.walk ? 1 : 0}`;
+  material.customProgramCacheKey = () => `detail:${gain}:${bump}:${grime}:${opts.walk ? 1 : 0}:${opts.world ? 1 : 0}:${opts.edgeMask ? 1 : 0}:${opts.plain ? 1 : 0}`;
   material.needsUpdate = true;
   return material;
 }

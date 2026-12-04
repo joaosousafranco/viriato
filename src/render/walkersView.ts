@@ -14,7 +14,7 @@ const STRIDE = 0.15;
 export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: GameState, alpha: number): void }> {
   const meshes = new Map<WalkerRole, THREE.InstancedMesh>();
   const phases = new Map<WalkerRole, THREE.InstancedBufferAttribute>();
-  const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { sway: 0, grime: 0, walk: true });
+  const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { sway: 0, grime: 0, bump: 0, walk: true, plain: true });
   await Promise.all(
     ROLES.map(async (role) => {
       // Each role owns its geometry so it can carry a per-walker stride phase.

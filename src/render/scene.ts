@@ -16,6 +16,8 @@ export interface View {
   /** Keep the shadow area centred on what the camera looks at. */
   focusShadows(x: number, z: number, radius: number): void;
   update(time: number, s: GameState): void;
+  /** One texel per tile: white where something is built. */
+  occupancy: THREE.Texture;
   /** Fog start and end distance from the camera. */
   setFog(near: number, far: number): void;
 }
@@ -120,6 +122,8 @@ export function createView(canvas: HTMLCanvasElement): View {
   const waterMat = waterMaterial(sunDir);
   const occData = new Uint8Array(MAP_SIZE * MAP_SIZE);
   const occTex = new THREE.DataTexture(occData, MAP_SIZE, MAP_SIZE, THREE.RedFormat);
+  occTex.magFilter = THREE.LinearFilter;
+  occTex.minFilter = THREE.LinearFilter;
   occTex.needsUpdate = true;
   const tuftMat = tuftMaterial(occTex, MAP_SIZE);
   const tuftGeo = tuftGeometry();
@@ -429,6 +433,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   return {
     renderer,
     scene,
+    occupancy: occTex,
     setTerrain,
     groundAt,
     resize() {

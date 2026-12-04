@@ -84,7 +84,8 @@ async function fetchModel(name: string): Promise<THREE.BufferGeometry> {
     g.setAttribute('detail', new THREE.BufferAttribute(det, 2));
     // Keep the true face normals for texture projection, then round the shading over bevels.
     g.setAttribute('fnormal', g.attributes.normal.clone());
-    parts.push(toCreasedNormals(g, 0.95));
+    // People are organic: smooth right across. Buildings keep their corners.
+    parts.push(toCreasedNormals(g, name.startsWith('walker_') ? 1.45 : 0.95));
   });
   return mergeGeometries(parts);
 }
@@ -104,7 +105,7 @@ function facing(s: GameState, b: Building): number {
   return rx > 0 ? 1 : 3;
 }
 
-export async function createBuildingLayer(scene: THREE.Scene): Promise<BuildingLayer> {
+export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.Texture): Promise<BuildingLayer> {
   const geos = new Map<string, THREE.BufferGeometry>();
   await Promise.all(BUILDING_MODELS.map(async (n) => geos.set(n, await loadModel(n))));
 
@@ -113,8 +114,8 @@ export async function createBuildingLayer(scene: THREE.Scene): Promise<BuildingL
   const meshes = new Map<string, THREE.InstancedMesh>();
   const roadGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   // Roads use the same worn flagstone pattern as courtyards, lit with relief.
-  const roadMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#b3a892', roughness: 1 }), { bump: 0.35, grime: 0, sway: 0 });
-  setDetail(roadGeo, LAYER.paving, 1.5);
+  const roadMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#a8a296', roughness: 0.95, transparent: true }), { bump: 0.2, grime: 0, sway: 0, world: true, edgeMask: occupancy, maskSize: MAP_SIZE });
+  setDetail(roadGeo, LAYER.paving, 4.6);
   geos.set('road', roadGeo);
 
   function ensure(name: string, count: number): THREE.InstancedMesh {

@@ -198,41 +198,78 @@ def house3():
     return m
 
 
+def tiled_slope(m, hi_a, hi_b, lo_a, lo_b, mat="terracotta"):
+    """One plane of tiled roof between a high edge and a low edge (points in matching order)."""
+    t = 0.02
+    top = [hi_a, hi_b, lo_b, lo_a]
+    verts = top + [(x, y, z - t) for (x, y, z) in top]
+    m._add(verts, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], mat)
+    m.ribs(hi_a, hi_b, lo_a, lo_b, mat)
+
+
 def house4():
-    """A villa: two-storey range, wings round a garden court, columned porch."""
+    """A Roman atrium house (domus): shops flank the street door, the roof slopes inward to an
+    opening over a rain pool, and a colonnaded garden court lies behind."""
     m = Model("house4")
     m.box(0, 0, 0, 0.94, 0.94, 0.012, "paving")
-    m.box(0, 0.2, 0.012, 0.9, 0.48, 0.03, "stone_light")
-    walls(m, 0, 0.2, 0.04, 0.86, 0.44, 0.56, dado="red", dado_h=0.11)
-    m.box(0, 0.2, 0.32, 0.868, 0.448, 0.012, "ochre", bevel=0.003)
-    m.hip(0, 0.2, 0.6, 0.96, 0.54, 0.17, "terracotta", ridge=0.46)
-    m.box(0, 0.2, 0.588, 0.96, 0.54, 0.014, "timber")
-    for x in (-0.28, 0, 0.28):
-        window(m, x, -0.024, 0.4, w=0.055, h=0.1)
-    for x in (-0.28, 0.28):
-        window(m, x, 0.424, 0.4, w=0.055, h=0.1, shutters=False)
+    w = 0.43          # half width
+    y0, y1 = -0.43, 0.06   # atrium block, front to back
+    cy = (y0 + y1) / 2
+    wall_h = 0.4
+    walls(m, 0, cy, 0.012, 2 * w, y1 - y0, wall_h, dado="red", dado_h=0.1)
+    # inward-sloping roof round the compluvium
+    top = 0.012 + wall_h
+    zo, zi, o = top + 0.12, top + 0.014, 0.07
+    # the outer walls carry on up to the eaves; inside, the roof drops towards the opening
+    for sgn in (-1, 1):
+        m.box(0, cy + sgn * ((y1 - y0) / 2 - 0.015), top - 0.01, 2 * w, 0.03, 0.11, "plaster", bevel=0.004)
+        m.box(sgn * (w - 0.015), cy, top - 0.01, 0.03, y1 - y0, 0.11, "plaster", bevel=0.004)
+    A, B, C, D = (-w - 0.03, y0 - 0.03, zo), (w + 0.03, y0 - 0.03, zo), (w + 0.03, y1 + 0.03, zo), (-w - 0.03, y1 + 0.03, zo)
+    a, b, c, d = (-o, cy - o, zi), (o, cy - o, zi), (o, cy + o, zi), (-o, cy + o, zi)
+    for hi1, hi2, lo1, lo2 in ((A, B, a, b), (B, C, b, c), (C, D, c, d), (D, A, d, a)):
+        tiled_slope(m, hi1, hi2, lo1, lo2)
+    for p, q in ((A, a), (B, b), (C, c), (D, d)):
+        m.beam(q, p, 0.04, 0.02, "terracotta")
+    m.box(0, cy, zi - 0.03, 2 * o, 2 * o, 0.012, "dark")
+    for p, q in ((A, B), (B, C), (C, D), (D, A)):
+        m.beam((p[0], p[1], zo - 0.02), (q[0], q[1], zo - 0.02), 0.03, 0.03, "terracotta_dark")
+    # street front: door in the middle, a shop either side with counter and shutter boards
+    door(m, 0, y0 - 0.004, 0.012, w=0.1, h=0.22)
     for s in (-1, 1):
-        window(m, s * 0.434, 0.2, 0.4, w=0.055, h=0.1, facing="side", shutters=False)
-    # wings
+        x = s * 0.26
+        m.box(x, y0 - 0.002, 0.012, 0.2, 0.014, 0.2, "dark")
+        m.box(x, y0 - 0.006, 0.212, 0.25, 0.026, 0.022, "timber")
+        m.box(x - s * 0.03, y0 - 0.02, 0.012, 0.13, 0.05, 0.085, "stone_light", bevel=0.006)
+        m.box(x + s * 0.085, y0 - 0.008, 0.012, 0.03, 0.012, 0.2, "timber_light")
+        window(m, x, y0 - 0.004, 0.33, w=0.04, h=0.06, shutters=False)
     for s in (-1, 1):
-        walls(m, s * 0.33, -0.2, 0.012, 0.2, 0.4, 0.27, dado="red", dado_h=0.09)
-        m.gable(s * 0.33, -0.2, 0.282, 0.28, 0.46, 0.085, "terracotta", axis="y")
-        window(m, s * 0.33, -0.404, 0.15, w=0.05, h=0.07)
-        window(m, s * 0.33 - s * 0.104, -0.2, 0.15, w=0.05, h=0.07, facing="side", shutters=False)
-    # porch
-    m.box(0, -0.41, 0.012, 0.42, 0.08, 0.025, "stone_light")
-    for x in (-0.17, -0.06, 0.06, 0.17):
-        m.column(x, -0.41, 0.037, 0.22, r=0.02)
-    m.box(0, -0.41, 0.257, 0.44, 0.08, 0.03, "marble", bevel=0.005)
-    m.gable(0, -0.41, 0.287, 0.46, 0.1, 0.07, "terracotta", axis="y", fill="marble", overhang=0.012)
-    # garden court: pool, hedges, cypress
-    m.box(0, -0.16, 0.012, 0.2, 0.22, 0.022, "stone_light", bevel=0.005)
-    m.box(0, -0.16, 0.03, 0.15, 0.17, 0.008, "water")
+        for y in (cy - 0.12, cy + 0.12):
+            window(m, s * (w + 0.004), y, 0.26, w=0.04, h=0.06, facing="side", shutters=False)
+    # garden court behind: wall, colonnade with a narrow tiled walk, planting and a pool
+    g0, g1 = y1, 0.44
+    gcy = (g0 + g1) / 2
     for s in (-1, 1):
-        m.box(s * 0.16, -0.16, 0.012, 0.035, 0.22, 0.04, "green_dark", bevel=0.012)
-    m.lathe(-0.15, 0.0, [(0.012, 0.012), (0.05, 0.03), (0.14, 0.024), (0.24, 0.004)], "green_dark", n=8)
-    m.lathe(0.15, 0.0, [(0.012, 0.012), (0.05, 0.03), (0.14, 0.024), (0.24, 0.004)], "green_dark", n=8)
-    door(m, 0, -0.024, 0.04, w=0.1, h=0.2)
+        m.box(s * (w - 0.015), gcy, 0.012, 0.03, g1 - g0, 0.3, "plaster", bevel=0.005)
+        m.box(s * (w - 0.011), gcy, 0.012, 0.038, g1 - g0 + 0.004, 0.08, "red", bevel=0.003)
+    m.box(0, g1 - 0.015, 0.012, 2 * w, 0.03, 0.3, "plaster", bevel=0.005)
+    m.box(0, g1 - 0.011, 0.012, 2 * w + 0.004, 0.038, 0.08, "red", bevel=0.003)
+    for x in (-0.27, -0.09, 0.09, 0.27):
+        m.column(x, g1 - 0.1, 0.012, 0.2, r=0.016)
+    for s in (-1, 1):
+        for y in (g0 + 0.06, gcy):
+            m.column(s * 0.31, y, 0.012, 0.2, r=0.016)
+    zc = 0.215
+    tiled_slope(m, (-w, g1, zc + 0.09), (w, g1, zc + 0.09), (-w, g1 - 0.13, zc + 0.02), (w, g1 - 0.13, zc + 0.02))
+    for s in (-1, 1):
+        hi_a, hi_b = (s * w, g0, zc + 0.09), (s * w, g1 - 0.13, zc + 0.09)
+        lo_a, lo_b = (s * (w - 0.1), g0, zc + 0.02), (s * (w - 0.1), g1 - 0.13, zc + 0.02)
+        tiled_slope(m, hi_a, hi_b, lo_a, lo_b)
+    m.box(0, gcy - 0.03, 0.012, 0.52, 0.2, 0.012, "green")
+    m.box(0, gcy - 0.03, 0.014, 0.16, 0.09, 0.02, "stone_light", bevel=0.005)
+    m.box(0, gcy - 0.03, 0.03, 0.12, 0.06, 0.006, "water")
+    for s in (-1, 1):
+        m.box(s * 0.2, gcy - 0.03, 0.012, 0.03, 0.18, 0.035, "green_dark", bevel=0.012)
+        m.lathe(s * 0.2, gcy - 0.03, [(0.012, 0.01), (0.05, 0.026), (0.12, 0.02), (0.2, 0.004)], "green_dark", n=8)
     return m
 
 
@@ -462,8 +499,12 @@ def shrine():
             m.column(x, y, 0.214, 0.56, r=0.045)
     m.box(0, 0.2, 0.774, 1.16, 1.36, 0.07, "marble")
     m.gable(0, 0.2, 0.844, 1.24, 1.44, 0.3, "terracotta", axis="y")
-    m.gable(0, -0.5, 0.86, 0.96, 0.02, 0.22, "ochre", axis="y")
-    m.ball(0, 0.2, 1.17, 0.045, "bronze")
+    m.gable(0, -0.5, 0.86, 0.96, 0.02, 0.22, "marble", axis="y")
+    m.box(0, -0.52, 0.89, 0.34, 0.012, 0.1, "ochre")
+    m.box(0, 0.2, 0.2, 1.26, 1.46, 0.03, "marble", bevel=0.008)
+    m.ball(0, -0.5, 1.17, 0.04, "bronze")
+    for x in (-0.6, 0.6):
+        m.lathe(x, -0.5, [(0.85, 0.03), (0.9, 0.012), (0.95, 0.03), (0.97, 0.004)], "marble", n=8)
     # altar with flame
     m.box(0, -1.0, 0.014, 0.3, 0.22, 0.16, "marble")
     m.box(0, -1.0, 0.174, 0.34, 0.26, 0.025, "stone_light")

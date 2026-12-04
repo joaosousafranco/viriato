@@ -1,47 +1,402 @@
-import * as THREE from 'three';
-import { createBuildingLayer } from './render/models';
+import { createKeys } from './input/keys';
+import { Gesture, Tool, attachPointer, createGestures, lineTiles, rectTiles } from './input/pointer';
+import { ticksFor } from './loop';
+import { CamMode, createRig } from './render/cameras';
+import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createWalkersView } from './render/walkersView';
-import { paint, place } from './sim/build';
+import { clearSave, loadGame, saveGame } from './save/save';
+import { CLEAR_COST, PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place } from './sim/build';
 import { createLevel1 } from './sim/level1';
 import { step } from './sim/step';
+import { GameState, KINDS, Kind, T, TICKS_PER_MONTH, idx, inMap } from './sim/types';
+import { createHud } from './ui/hud';
+import { S } from './ui/strings';
+
+type TilePos = { x: number; y: number };
+const TOOL_KEYS: Exclude<Tool, null>[] = ['road', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum'];
+const CAM_ORDER: CamMode[] = ['classic', 'free', 'street'];
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const view = createView(canvas);
-const state = createLevel1();
-view.setTerrain(state);
-// TEMP debug scenario
-const line = [];
-for (let x = 6; x <= 26; x++) line.push({ x, y: 30 });
-paint(state, 'road', line);
-for (let x = 7; x < 13; x++) place(state, 'house', x, 29);
-place(state, 'well', 9, 27);
-place(state, 'prefecture', 13, 29);
-place(state, 'market', 14, 28);
-place(state, 'shrine', 16, 28);
-place(state, 'forum', 18, 28);
-place(state, 'granary', 20, 27);
-place(state, 'well', 8, 31);
-state.rubble.push(31 * 60 + 10);
-for (let x = 11; x < 16; x++) place(state, 'house', x, 31);
-state.buildings.filter((b) => b.kind === 'house').forEach((b, i) => { b.level = i % 5; });
-for (let x = 26; x < 34; x++) if (place(state, 'farm', x, 31)) break;
+const rig = createRig();
 
-const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 500);
-cam.position.set(15, 7, 41);
-cam.lookAt(15.5, 0, 30);
-const layer = await createBuildingLayer(view.scene);
-const walkers = await createWalkersView(view.scene);
-function frame(t: number): void {
-  step(state);
-  cam.aspect = window.innerWidth / window.innerHeight;
-  cam.updateProjectionMatrix();
+let state: GameState = createLevel1();
+let tool: Tool = null;
+let anchor: TilePos | null = null; // where a build drag started
+let preview: TilePos[] = []; // tiles currently previewed
+let pending = false; // a touch drag waiting for confirm
+let lastCam: CamMode = 'classic';
+let saveBroken = false;
+
+const hud = createHud(document.getElementById('hud')!, {
+  onTool: (t) => setTool(t),
+  onSpeed: (sp) => {
+    state.speed = sp;
+    hud.update(state);
+  },
+  onCamera: () => setCamera(CAM_ORDER[(CAM_ORDER.indexOf(rig.mode) + 1) % CAM_ORDER.length]),
+  onExitStreet: () => setCamera(lastCam),
+  onConfirm: () => commit(),
+  onCancel: () => clearPreview(),
+  onSave: () => hud.toast(save() ? S.notices.saved : S.notices.saveFailed),
+  onLoad: () => {
+    const r = loadGame();
+    if (r.ok) {
+      adopt(r.state);
+      hud.toast(S.notices.loaded);
+    } else hud.toast(r.reason === 'none' ? S.notices.noSave : r.reason === 'unavailable' ? S.notices.saveOff : S.notices.corrupt);
+  },
+  onNewGame: () => {
+    clearSave();
+    adopt(createLevel1());
+    hud.showIntro();
+  },
+  onContinue: () => {
+    state.status = 'playing';
+  },
+});
+
+function save(): boolean {
+  const ok = saveGame(state);
+  if (!ok && !saveBroken) hud.toast(S.notices.saveFailed);
+  saveBroken = !ok;
+  return ok;
+}
+
+function adopt(next: GameState): void {
+  state = next;
+  view.setTerrain(state);
+  clearPreview();
+  setTool(null);
+  hud.showInfo(state, null);
+  hud.update(state);
+  if (rig.mode === 'street') setCamera(lastCam);
+}
+
+function setTool(t: Tool): void {
+  tool = t;
+  clearPreview();
+  hud.setTool(t);
+  if (t) hud.showInfo(state, null);
+}
+
+function setCamera(m: CamMode): void {
+  if (m === rig.mode) return;
+  if (m === 'street') {
+    lastCam = rig.mode;
+    setTool(null);
+  }
+  rig.setMode(m, state);
+  if (rig.mode !== m) hud.toast(S.notices.noStreet);
+  hud.setCamera(rig.mode);
+}
+
+// ---- building
+
+function tileOk(t: TilePos): boolean {
+  if (!tool || !inMap(t.x, t.y)) return false;
+  const i = idx(t.x, t.y);
+  if (tool === 'clear') return state.tiles[i] === T.forest || state.rubble.includes(i);
+  if (tool === 'demolish') return state.occ[i] !== 0;
+  return canPlace(state, tool, t.x, t.y) === null || canPlace(state, tool, t.x, t.y) === 'funds';
+}
+
+function costOf(tiles: TilePos[]): { count: number; cost: number } {
+  const ok = tiles.filter(tileOk);
+  const each = tool === 'clear' ? CLEAR_COST : tool === 'demolish' || !tool ? 0 : KINDS[tool].cost;
+  return { count: ok.length, cost: ok.length * each };
+}
+
+function showPreview(tiles: TilePos[]): void {
+  preview = tiles;
+  layer?.setGhost(tool, tiles.map((t) => ({ ...t, ok: tileOk(t) })));
+}
+
+function clearPreview(): void {
+  preview = [];
+  anchor = null;
+  pending = false;
+  layer?.setGhost(null, []);
+  hud.setPending(null);
+}
+
+/** Top-left tile for a building centred under the pointer. */
+function originFor(t: TilePos): TilePos {
+  if (!tool || tool === 'clear' || tool === 'demolish') return t;
+  const off = Math.floor((KINDS[tool].size - 1) / 2);
+  return { x: t.x - off, y: t.y - off };
+}
+
+function shape(a: TilePos, b: TilePos): TilePos[] {
+  if (tool === 'road') return lineTiles(a, b);
+  if (tool === 'house' || tool === 'clear' || tool === 'demolish') return rectTiles(a, b);
+  return [originFor(b)];
+}
+
+function explain(err: PlaceError | 'nothing'): void {
+  hud.toast(S.errors[err]);
+}
+
+function commit(): void {
+  const tiles = preview;
+  const t = tool;
+  clearPreview();
+  if (!t || !tiles.length) return;
+  if (t === 'clear') {
+    let n = 0;
+    for (const p of tiles) if (clearLand(state, p.x, p.y)) n++;
+    if (n) view.setTerrain(state);
+    else explain(tiles.some(tileOkFor('clear')) ? 'funds' : 'nothing');
+  } else if (t === 'demolish') {
+    let n = 0;
+    for (const p of tiles) if (demolish(state, p.x, p.y)) n++;
+    if (!n) explain('nothing');
+  } else if (t === 'road' || t === 'house') {
+    const firstError = tiles.map((p) => canPlace(state, t, p.x, p.y)).find((e) => e !== null);
+    if (!paint(state, t, tiles) && firstError) explain(firstError);
+    else if (firstError === 'funds') explain('funds');
+  } else {
+    const err = canPlace(state, t, tiles[0].x, tiles[0].y);
+    if (err) explain(err);
+    else place(state, t, tiles[0].x, tiles[0].y);
+  }
+  hud.update(state);
+}
+
+const tileOkFor = (kind: 'clear') => (p: TilePos): boolean =>
+  kind === 'clear' && inMap(p.x, p.y) && (state.tiles[idx(p.x, p.y)] === T.forest || state.rubble.includes(idx(p.x, p.y)));
+
+// ---- input
+
+let dragButton = 0;
+let dragType = 'mouse';
+let building = false; // the current drag is drawing with a tool
+
+function onGesture(g: Gesture): void {
+  if (hud.modalOpen()) return;
+  const streetMode = rig.mode === 'street';
+  switch (g.type) {
+    case 'tap': {
+      if (streetMode || g.button !== 0) {
+        if (g.button === 2 && tool) setTool(null);
+        return;
+      }
+      const t = view.tileAt(g.x, g.y, rig.camera);
+      if (!t) return;
+      if (tool) {
+        if (pending) clearPreview();
+        preview = shape(t, t);
+        commit();
+        if (g.pointerType === 'mouse') showPreview(shape(t, t));
+      } else hud.showInfo(state, buildingAt(state, t.x, t.y) ?? null);
+      return;
+    }
+    case 'dragStart': {
+      dragButton = g.button;
+      dragType = g.pointerType;
+      building = false;
+      if (!streetMode && tool && g.button === 0) {
+        const t = view.tileAt(g.x, g.y, rig.camera);
+        if (t) {
+          building = true;
+          pending = false;
+          hud.setPending(null);
+          anchor = t;
+        }
+      }
+      return;
+    }
+    case 'drag': {
+      if (streetMode) return rig.look(g.dx, g.dy);
+      if (building && anchor) {
+        const t = view.tileAt(g.x, g.y, rig.camera);
+        if (t) showPreview(shape(anchor, t));
+        return;
+      }
+      if (dragButton === 2) {
+        rig.rotate(-g.dx * 0.006);
+        rig.tilt(g.dy * 0.005);
+      } else rig.pan(g.dx, g.dy);
+      return;
+    }
+    case 'dragEnd': {
+      if (building) {
+        building = false;
+        if (dragType === 'mouse') {
+          commit();
+        } else if (preview.length) {
+          pending = true;
+          hud.setPending(costOf(preview));
+        }
+      } else if (dragButton === 2) rig.snap();
+      return;
+    }
+    case 'pinch': {
+      if (streetMode) return rig.look(g.dx, g.dy);
+      rig.zoom(1 / g.scale);
+      rig.rotate(-g.rotation);
+      rig.tilt(0);
+      rig.pan(g.dx, g.dy);
+      pinching = true;
+      return;
+    }
+  }
+}
+
+let pinching = false;
+const gestures = createGestures(onGesture);
+attachPointer(
+  canvas,
+  gestures,
+  (x, y) => {
+    if (!tool || pending || building || rig.mode === 'street' || hud.modalOpen()) return;
+    const t = view.tileAt(x, y, rig.camera);
+    if (t) showPreview(shape(t, t));
+    else showPreview([]);
+  },
+  (delta) => {
+    if (!hud.modalOpen()) rig.zoom(delta > 0 ? 1.12 : 0.89);
+  },
+);
+canvas.addEventListener('pointerup', () => {
+  if (pinching) {
+    pinching = false;
+    rig.snap();
+  }
+});
+
+const keys = createKeys((k) => {
+  if (k === 'Escape') {
+    if (hud.modalOpen()) hud.closeModal();
+    else if (rig.mode === 'street') setCamera(lastCam);
+    else if (pending || preview.length > 1) clearPreview();
+    else setTool(null);
+    return;
+  }
+  if (hud.modalOpen()) return;
+  if (k === ' ') {
+    state.speed = state.speed === 0 ? 1 : 0;
+    hud.update(state);
+  } else if (k === '+' || k === '=') {
+    state.speed = Math.min(3, state.speed + 1) as 0 | 1 | 2 | 3;
+    hud.update(state);
+  } else if (k === '-') {
+    state.speed = Math.max(0, state.speed - 1) as 0 | 1 | 2 | 3;
+    hud.update(state);
+  } else if (k === 'c') setCamera(CAM_ORDER[(CAM_ORDER.indexOf(rig.mode) + 1) % CAM_ORDER.length]);
+  else if (rig.mode === 'street') return;
+  else if (k >= '1' && k <= '9') setTool(tool === TOOL_KEYS[+k - 1] ? null : TOOL_KEYS[+k - 1]);
+  else if (k === '0') setTool(tool === 'demolish' ? null : 'demolish');
+  else if (rig.mode === 'classic' && (k === 'q' || k === 'e')) {
+    rig.rotate(k === 'q' ? 0.8 : -0.8);
+    rig.snap();
+  }
+});
+
+function heldAxis(neg: string[], pos: string[]): number {
+  return (pos.some((k) => keys.held(k)) ? 1 : 0) - (neg.some((k) => keys.held(k)) ? 1 : 0);
+}
+
+// ---- boot
+
+function resize(): void {
   view.resize();
-  view.focusShadows(15, 30, 20);
-  view.update(t / 1000);
-  layer.sync(state);
-  walkers.sync(state, 0, t / 1000);
-  view.renderer.render(view.scene, cam);
+  rig.resize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', resize);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) save();
+});
+window.addEventListener('pagehide', () => save());
+
+let firstRun = false;
+const loaded = loadGame();
+if (loaded.ok) state = loaded.state;
+else firstRun = true;
+view.setTerrain(state);
+resize();
+hud.update(state);
+hud.setCamera(rig.mode);
+
+let layer: Awaited<ReturnType<typeof createBuildingLayer>> | null = null;
+const [builtLayer, walkers] = await Promise.all([createBuildingLayer(view.scene), createWalkersView(view.scene)]);
+layer = builtLayer;
+renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum']).then((t) => hud.setThumbs(t));
+
+if (!loaded.ok && loaded.reason !== 'none') hud.toast(loaded.reason === 'unavailable' ? S.notices.saveOff : S.notices.corrupt);
+else if (firstRun) hud.showIntro();
+if (state.status !== 'playing') hud.showEnd(state.status);
+
+let last = performance.now();
+let carry = 0;
+let hudClock = 0;
+let buildingCount = state.buildings.length;
+
+function frame(now: number): void {
+  const elapsed = now - last;
+  last = now;
+  const dt = Math.min(elapsed, 100) / 1000;
+
+  const before = state.status;
+  const run = ticksFor(hud.modalOpen() ? 0 : elapsed, state.speed, carry);
+  carry = run.carryMs;
+  for (let i = 0; i < run.ticks; i++) {
+    const rubble = state.rubble.length;
+    step(state);
+    if (state.rubble.length > rubble) hud.toast(S.notices.fire);
+    if (state.tick % TICKS_PER_MONTH === 0) save();
+  }
+  if (state.status !== before && state.status !== 'playing') {
+    hud.showEnd(state.status);
+    save();
+  }
+  if (state.buildings.length !== buildingCount) {
+    buildingCount = state.buildings.length;
+    if (pending) hud.setPending(costOf(preview));
+  }
+
+  if (!hud.modalOpen()) {
+    const ax = heldAxis(['a', 'ArrowLeft'], ['d', 'ArrowRight']);
+    const ay = heldAxis(['s', 'ArrowDown'], ['w', 'ArrowUp']);
+    if (rig.mode === 'street') {
+      rig.move(ay - hud.stick.y, -ax - hud.stick.x, dt, state);
+      const turn = heldAxis(['e'], ['q']);
+      if (turn) rig.look(-turn * dt * 320, 0);
+    } else {
+      if (ax || ay) rig.pan(-ax * dt * 900, ay * dt * 900);
+      if (rig.mode === 'free') {
+        const turn = heldAxis(['e'], ['q']);
+        if (turn) rig.rotate(turn * dt * 1.6);
+      }
+    }
+  }
+
+  rig.update(dt);
+  view.focusShadows(rig.target.x, rig.target.z, rig.radius());
+  if (rig.mode === 'classic') view.setFog(900, 1000);
+  else if (rig.mode === 'street') view.setFog(18, 110);
+  else view.setFog(rig.distance + 50, rig.distance + 190);
+  view.update(now / 1000);
+  layer?.sync(state);
+  walkers.sync(state, carry / 100, now / 1000);
+  view.renderer.render(view.scene, rig.camera);
+
+  hudClock += elapsed;
+  if (hudClock > 250) {
+    hudClock = 0;
+    hud.update(state);
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// Handy for debugging from the console.
+(window as unknown as { viriato: unknown }).viriato = {
+  get state() {
+    return state;
+  },
+  rig,
+  setTool: (t: Kind | null) => setTool(t),
+};

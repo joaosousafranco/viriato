@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LAYER, applyDetail, setDetail } from './textures';
 import { GameState, MAP_SIZE, T, hash, idx, inMap } from '../sim/types';
 
 export interface View {
@@ -12,6 +13,8 @@ export interface View {
   /** Keep the shadow area centred on what the camera looks at. */
   focusShadows(x: number, z: number, radius: number): void;
   update(time: number): void;
+  /** Fog start and end distance from the camera. */
+  setFog(near: number, far: number): void;
 }
 
 const COLORS: Record<number, THREE.Color> = {
@@ -100,14 +103,17 @@ export function createView(canvas: HTMLCanvasElement): View {
   water.receiveShadow = true;
   scene.add(water);
 
-  const landMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  const landMat = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 1.14);
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#6b4a2f', roughness: 1 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true });
-  const rockMat = new THREE.MeshStandardMaterial({ color: '#a39a8a', roughness: 1, flatShading: true });
+  const leafMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), 1.3);
+  const rockMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#a39a8a', roughness: 1, flatShading: true }));
   const trunkGeo = new THREE.CylinderGeometry(0.035, 0.055, 1, 5).translate(0, 0.5, 0);
   const pineGeo = new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.55, 1);
   const cypressGeo = new THREE.ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0);
   const rockGeo = new THREE.DodecahedronGeometry(0.5, 0);
+  setDetail(pineGeo, LAYER.foliage, 4);
+  setDetail(cypressGeo, LAYER.foliage, 4);
+  setDetail(rockGeo, LAYER.soil, 2);
 
   function setTerrain(s: GameState): void {
     for (const c of terrain.children.slice()) {
@@ -149,6 +155,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(index);
+    setDetail(geo, LAYER.grass, 0.9);
     geo.computeVertexNormals();
     const land = new THREE.Mesh(geo, landMat);
     land.receiveShadow = true;
@@ -255,6 +262,11 @@ export function createView(canvas: HTMLCanvasElement): View {
       const fz = Math.round(z);
       sun.target.position.set(fx, 0, fz);
       sun.position.set(fx, 0, fz).addScaledVector(sunDir, 110);
+    },
+    setFog(near, far) {
+      const fog = scene.fog as THREE.Fog;
+      fog.near = near;
+      fog.far = far;
     },
     update(time) {
       water.position.y = WATER_LEVEL + Math.sin(time * 0.8) * 0.012;

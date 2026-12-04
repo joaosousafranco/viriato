@@ -1,0 +1,429 @@
+import './hud.css';
+import { Tool } from '../input/pointer';
+import { CamMode } from '../render/cameras';
+import { roadNextTo } from '../sim/paths';
+import { houseCapacity, needs } from '../sim/houses';
+import { date, report } from '../sim/step';
+import { Building, GameState, KINDS, Kind, WIN_POPULATION } from '../sim/types';
+import { CART_LOAD } from '../sim/walkers';
+import { S } from './strings';
+
+export interface HudHandlers {
+  onTool(tool: Tool): void;
+  onSpeed(speed: 0 | 1 | 2 | 3): void;
+  onCamera(): void;
+  onExitStreet(): void;
+  onConfirm(): void;
+  onCancel(): void;
+  onSave(): void;
+  onLoad(): void;
+  onNewGame(): void;
+  onContinue(): void;
+}
+
+export interface Hud {
+  update(s: GameState): void;
+  setTool(t: Tool): void;
+  setCamera(m: CamMode): void;
+  setPending(p: { count: number; cost: number } | null): void;
+  setThumbs(t: Record<string, string>): void;
+  toast(msg: string): void;
+  showInfo(s: GameState, b: Building | null): void;
+  showEnd(status: 'won' | 'lost'): void;
+  showIntro(): void;
+  modalOpen(): boolean;
+  closeModal(): void;
+  /** Virtual stick position in street view, each axis -1..1. */
+  stick: { x: number; y: number };
+}
+
+const TOOLS: Exclude<Tool, null>[] = ['road', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'clear', 'demolish'];
+
+const ICONS: Record<string, string> = {
+  coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#d9a441" stroke="#8a6420" stroke-width="2"/><path d="M12 7v10M9 9.5h4.5a1.8 1.8 0 010 3.6H9.5" fill="none" stroke="#8a6420" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  people: '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.4" fill="currentColor"/><path d="M2 20c0-4 2.6-6.5 6-6.5s6 2.5 6 6.500z" fill="currentColor"/><circle cx="17" cy="9" r="2.6" fill="currentColor" opacity=".7"/><path d="M15 20c0-2.8-.6-4.6-1.7-5.8 3.8-1.4 8.2.4 8.2 5.800z" fill="currentColor" opacity=".7"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.5" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4.5" height="14" rx="1" fill="currentColor"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>',
+  camera: '<svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  scroll: '<svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9 9h7M9 13h7M9 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  road: '<svg viewBox="0 0 48 48"><path d="M6 40L20 8h8l14 32z" fill="#b9b09c" stroke="#7f786c" stroke-width="2" stroke-linejoin="round"/><path d="M24 12v6M24 23v6M24 34v5" stroke="#7f786c" stroke-width="2.5" stroke-linecap="round"/></svg>',
+  clear: '<svg viewBox="0 0 48 48"><path d="M24 6l11 16h-6l8 12H11l8-12h-6z" fill="#5f8b36" stroke="#3f6b2b" stroke-width="2" stroke-linejoin="round"/><rect x="21" y="34" width="6" height="8" fill="#6e4a2c"/><path d="M8 40l32-30" stroke="#a3322a" stroke-width="4" stroke-linecap="round"/></svg>',
+  demolish: '<svg viewBox="0 0 48 48"><path d="M10 38l18-18" stroke="#6e4a2c" stroke-width="5" stroke-linecap="round"/><path d="M24 10l14 14-6 6-14-14z" fill="#7f786c" stroke="#4d4840" stroke-width="2" stroke-linejoin="round"/></svg>',
+  exit: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.500l4.5 4.500L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+
+function icon(name: string, cls = 'icon'): HTMLSpanElement {
+  const s = el('span', cls);
+  s.innerHTML = ICONS[name];
+  s.setAttribute('aria-hidden', 'true');
+  return s;
+}
+
+function button(cls: string, label: string, onClick: () => void, iconName?: string, text?: string): HTMLButtonElement {
+  const b = el('button', cls);
+  b.type = 'button';
+  b.setAttribute('aria-label', label);
+  b.title = label;
+  if (iconName) b.append(icon(iconName));
+  if (text) b.append(el('span', 'label', text));
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+export function createHud(root: HTMLElement, h: HudHandlers): Hud {
+  root.textContent = '';
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  let tool: Tool = null;
+  let latest: GameState | null = null;
+  let infoId = 0;
+  let sheetKind: 'advisor' | 'menu' | 'intro' | 'end' | null = null;
+
+  // ---- top bar
+  const top = el('header', 'topbar');
+  const brand = el('div', 'brand');
+  brand.append(el('strong', '', S.title), el('span', '', S.level));
+  const stats = el('div', 'stats');
+  const funds = el('div', 'stat funds');
+  const fundsValue = el('b');
+  funds.append(icon('coin'), fundsValue);
+  funds.title = S.funds;
+  const pop = el('div', 'stat pop');
+  const popValue = el('b');
+  const popBar = el('i', 'bar');
+  const popFill = el('i');
+  popBar.append(popFill);
+  pop.append(icon('people'), popValue, popBar);
+  pop.title = `${S.population} — ${S.goal} ${WIN_POPULATION}`;
+  const when = el('div', 'stat date');
+  stats.append(funds, pop, when);
+
+  const actions = el('div', 'actions');
+  const speeds = el('div', 'speeds');
+  const speedButtons = ([0, 1, 2, 3] as const).map((sp) => {
+    const b = button('speed', sp === 0 ? S.pause : `${S.speed} ${sp}×`, () => h.onSpeed(sp), sp === 0 ? 'pause' : undefined, sp === 0 ? undefined : `${sp}×`);
+    speeds.append(b);
+    return b;
+  });
+  const speedCycle = button('speed cycle', S.speed, () => h.onSpeed((((latest?.speed ?? 1) + 1) % 4) as 0 | 1 | 2 | 3));
+  const cameraBtn = button('action camera', S.camera.classic, () => h.onCamera(), 'camera', S.cameraShort.classic);
+  const advisorBtn = button('action', S.advisor, () => openSheet('advisor'), 'scroll');
+  const menuBtn = button('action', S.menu, () => openSheet('menu'), 'menu');
+  actions.append(speeds, speedCycle, cameraBtn, advisorBtn, menuBtn);
+  top.append(brand, stats, actions);
+
+  // ---- build menu
+  const build = el('nav', 'build');
+  build.setAttribute('aria-label', S.build);
+  const toolButtons = new Map<string, HTMLButtonElement>();
+  const thumbs = new Map<string, HTMLImageElement>();
+  for (const t of TOOLS) {
+    const b = el('button', 'tool');
+    b.type = 'button';
+    b.title = S.toolHelp[t];
+    const pic = el('span', 'pic');
+    if (t === 'road' || t === 'clear' || t === 'demolish') pic.innerHTML = ICONS[t];
+    else {
+      const img = el('img');
+      img.alt = '';
+      img.draggable = false;
+      thumbs.set(t, img);
+      pic.append(img);
+    }
+    const cost = t === 'clear' ? 2 : t === 'demolish' ? 0 : KINDS[t as Kind].cost;
+    const meta = el('span', 'meta');
+    meta.append(el('span', 'name', S.tools[t]), el('span', 'cost', cost ? String(cost) : '—'));
+    b.append(pic, meta);
+    b.addEventListener('click', () => h.onTool(tool === t ? null : t));
+    toolButtons.set(t, b);
+    build.append(b);
+  }
+  const hint = el('div', 'hint');
+
+  // ---- confirm bar (touch drags)
+  const confirm = el('div', 'confirm');
+  const confirmText = el('span');
+  const ok = button('ok', S.confirm, () => h.onConfirm(), 'check', S.confirm);
+  const no = button('no', S.cancel, () => h.onCancel(), 'exit');
+  confirm.append(confirmText, ok, no);
+
+  // ---- info card, toast, sheet
+  const info = el('aside', 'info');
+  const toastEl = el('div', 'toast');
+  toastEl.setAttribute('role', 'status');
+  const backdrop = el('div', 'backdrop');
+  const sheet = el('section', 'sheet');
+  sheet.setAttribute('role', 'dialog');
+  backdrop.append(sheet);
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop && sheetKind !== 'end' ) closeSheet();
+  });
+
+  // ---- street view controls
+  const street = el('div', 'street');
+  const exit = button('exit', S.exitStreet, () => h.onExitStreet(), 'exit', S.exitStreet);
+  const stickEl = el('div', 'stick');
+  const knob = el('i');
+  stickEl.append(knob);
+  street.append(exit);
+  if (coarse) street.append(stickEl);
+  const stick = { x: 0, y: 0 };
+  let stickId = -1;
+  const moveStick = (e: PointerEvent): void => {
+    const r = stickEl.getBoundingClientRect();
+    let x = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+    let y = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+    const len = Math.hypot(x, y);
+    if (len > 1) {
+      x /= len;
+      y /= len;
+    }
+    stick.x = x;
+    stick.y = y;
+    knob.style.transform = `translate(${x * 34}px, ${y * 34}px)`;
+  };
+  const endStick = (): void => {
+    stickId = -1;
+    stick.x = stick.y = 0;
+    knob.style.transform = '';
+  };
+  stickEl.addEventListener('pointerdown', (e) => {
+    stickId = e.pointerId;
+    stickEl.setPointerCapture(e.pointerId);
+    moveStick(e);
+  });
+  stickEl.addEventListener('pointermove', (e) => e.pointerId === stickId && moveStick(e));
+  stickEl.addEventListener('pointerup', endStick);
+  stickEl.addEventListener('pointercancel', endStick);
+
+  root.append(top, build, hint, confirm, info, street, toastEl, backdrop);
+
+  // ---- sheets
+  function row(label: string, value: string): HTMLElement {
+    const r = el('div', 'row');
+    r.append(el('span', '', label), el('b', '', value));
+    return r;
+  }
+
+  function fillAdvisor(): void {
+    if (!latest) return;
+    const r = report(latest);
+    const body = sheet.querySelector('.body')!;
+    body.textContent = '';
+    body.append(
+      row(S.advisorLines.population, `${r.pop} / ${WIN_POPULATION}`),
+      row(S.advisorLines.housing, String(r.housingFree)),
+      row(S.advisorLines.workers, `${r.workers} / ${r.jobs}`),
+      row(S.advisorLines.food, String(r.foodStored)),
+      row(S.advisorLines.wages, String(r.wages)),
+      row(S.advisorLines.taxes, String(r.taxCollected)),
+    );
+    const tips = el('ul', 'tips');
+    const tip = (n: number, text: string): void => {
+      if (n > 0) tips.append(el('li', '', `${n} ${text}`));
+    };
+    tip(r.needs.road, S.advisorLines.tipRoad);
+    tip(r.needs.water, S.advisorLines.tipWater);
+    tip(r.needs.food, S.advisorLines.tipFood);
+    tip(r.needs.shrine, S.advisorLines.tipShrine);
+    if (r.workers < r.jobs) tips.append(el('li', '', S.advisorLines.tipWorkers));
+    if (r.pop > 20 && !latest.buildings.some((b) => b.kind === 'forum')) tips.append(el('li', '', S.advisorLines.tipForum));
+    if (!tips.children.length) tips.append(el('li', 'good', S.advisorLines.allGood));
+    body.append(el('h3', '', S.advisorLines.needs), tips);
+  }
+
+  function openSheet(kind: 'advisor' | 'menu' | 'intro' | 'end', end?: 'won' | 'lost'): void {
+    sheetKind = kind;
+    sheet.textContent = '';
+    const head = el('header');
+    const body = el('div', 'body');
+    const foot = el('footer');
+    const closeBtn = button('primary', S.close, closeSheet, undefined, S.close);
+    if (kind === 'advisor') {
+      head.append(el('h2', '', S.advisor));
+      sheet.append(head, body, foot);
+      foot.append(closeBtn);
+      fillAdvisor();
+    } else if (kind === 'menu') {
+      head.append(el('h2', '', S.menu));
+      const act = (label: string, fn: () => void): HTMLButtonElement => button('wide', label, fn, undefined, label);
+      const fresh = act(S.menuItems.newGame, () => {
+        if (fresh.dataset.armed) {
+          closeSheet();
+          h.onNewGame();
+        } else {
+          fresh.dataset.armed = '1';
+          fresh.querySelector('.label')!.textContent = S.menuItems.yes;
+          fresh.classList.add('danger');
+          note.textContent = S.menuItems.confirmNew;
+        }
+      });
+      const note = el('p', 'note');
+      body.append(
+        act(S.menuItems.save, () => {
+          closeSheet();
+          h.onSave();
+        }),
+        act(S.menuItems.load, () => {
+          closeSheet();
+          h.onLoad();
+        }),
+        act(S.menuItems.help, () => openSheet('intro')),
+        fresh,
+        note,
+      );
+      foot.append(closeBtn);
+      sheet.append(head, body, foot);
+    } else if (kind === 'intro') {
+      head.append(el('h2', '', S.intro.heading));
+      const list = el('ol');
+      for (const s of S.intro.steps) list.append(el('li', '', s));
+      body.append(list, el('p', 'goal', S.intro.goal), el('p', 'note', coarse ? S.intro.controlsTouch : S.intro.controlsMouse));
+      foot.append(button('primary', S.intro.start, closeSheet, undefined, S.intro.start));
+      sheet.append(head, body, foot);
+    } else {
+      const won = end === 'won';
+      sheet.classList.toggle('lost', !won);
+      head.append(el('h2', '', won ? S.end.won : S.end.lost));
+      body.append(el('p', '', won ? S.end.wonText : S.end.lostText));
+      if (won)
+        foot.append(
+          button('primary', S.end.keepPlaying, () => {
+            closeSheet();
+            h.onContinue();
+          }, undefined, S.end.keepPlaying),
+        );
+      foot.append(
+        button(won ? 'wide' : 'primary', S.end.newGame, () => {
+          closeSheet();
+          h.onNewGame();
+        }, undefined, S.end.newGame),
+      );
+      sheet.append(head, body, foot);
+    }
+    backdrop.classList.add('open');
+  }
+
+  function closeSheet(): void {
+    sheetKind = null;
+    sheet.classList.remove('lost');
+    backdrop.classList.remove('open');
+  }
+
+  // ---- info card
+  function fillInfo(s: GameState, b: Building): void {
+    info.textContent = '';
+    const head = el('header');
+    const title = b.kind === 'house' ? S.houseLevels[b.level] : S.tools[b.kind];
+    head.append(el('h3', '', title), button('x', S.close, () => api.showInfo(s, null), 'exit'));
+    info.append(head);
+    if (b.kind === 'house') {
+      info.append(row(S.info.residents, `${b.pop} / ${houseCapacity(b)}`));
+      const n = needs(s, b);
+      const chips = el('div', 'chips');
+      const chip = (label: string, met: boolean): void => {
+        chips.append(el('span', met ? 'chip ok' : 'chip', label));
+      };
+      chip(S.info.road, n.road);
+      chip(S.info.water, n.water);
+      chip(S.info.food, n.food);
+      chip(S.info.shrine, n.shrine);
+      info.append(chips);
+      const next = [S.info.road, S.info.water, S.info.food, S.info.shrine][Math.max(b.level, 1)];
+      info.append(el('p', 'note', b.level >= 4 ? S.info.top : b.level === 0 ? S.toolHelp.house : `${S.info.wantsNext}: ${next.toLowerCase()}.`));
+    } else {
+      info.append(el('p', 'note', S.toolHelp[b.kind]));
+      const def = KINDS[b.kind];
+      if (roadNextTo(s, b) === null && b.kind !== 'well') info.append(el('p', 'warn', S.info.noRoad));
+      else if (def.workers) info.append(el('p', b.staffed ? 'fine' : 'warn', b.staffed ? S.info.staffed : S.info.unstaffed));
+      if (b.kind === 'farm') info.append(row(S.info.growth, `${Math.round((b.food / CART_LOAD) * 100)}%`));
+      if (b.kind === 'granary' || b.kind === 'market') info.append(row(S.info.stock, String(Math.round(b.food))));
+    }
+    if (b.kind !== 'well' && !(b.kind === 'house' && b.level === 0)) info.append(row(S.info.fire, `${Math.round(b.fire)}%`));
+  }
+
+  let toastTimer = 0;
+  const api: Hud = {
+    stick,
+    update(s) {
+      latest = s;
+      fundsValue.textContent = String(Math.floor(s.funds));
+      funds.classList.toggle('debt', s.funds < 0);
+      const r = s.buildings.reduce((n, b) => n + b.pop, 0);
+      popValue.textContent = `${r} / ${WIN_POPULATION}`;
+      popFill.style.width = `${Math.min(100, (r / WIN_POPULATION) * 100)}%`;
+      const d = date(s);
+      when.textContent = `${S.months[d.month]} · ${S.year} ${d.year + 1}`;
+      speedButtons.forEach((b, i) => b.classList.toggle('on', s.speed === i));
+      speedCycle.textContent = s.speed === 0 ? 'Ⅱ' : `${s.speed}×`;
+      speedCycle.classList.toggle('on', s.speed === 0);
+      for (const [t, b] of toolButtons) {
+        const cost = t === 'clear' ? 2 : t === 'demolish' ? 0 : KINDS[t as Kind].cost;
+        b.classList.toggle('poor', s.funds < cost);
+      }
+      if (sheetKind === 'advisor') fillAdvisor();
+      if (infoId) {
+        const b = s.buildings.find((x) => x.id === infoId);
+        if (b) fillInfo(s, b);
+        else api.showInfo(s, null);
+      }
+    },
+    setTool(t) {
+      tool = t;
+      for (const [name, b] of toolButtons) b.classList.toggle('on', name === t);
+      hint.textContent = t ? S.toolHelp[t] : '';
+      hint.classList.toggle('open', !!t);
+      if (t) toolButtons.get(t)!.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    },
+    setCamera(m) {
+      root.classList.toggle('street-mode', m === 'street');
+      cameraBtn.title = S.camera[m];
+      cameraBtn.setAttribute('aria-label', S.camera[m]);
+      cameraBtn.querySelector('.label')!.textContent = S.cameraShort[m];
+      if (m !== 'street') endStick();
+    },
+    setPending(p) {
+      confirm.classList.toggle('open', !!p);
+      if (p) {
+        confirmText.textContent = p.cost ? `${p.count} × · ${p.cost}` : `${p.count} ×`;
+        ok.disabled = p.count === 0;
+      }
+    },
+    setThumbs(t) {
+      for (const [name, img] of thumbs) {
+        const src = t[name === 'house' ? 'house3' : name];
+        if (src) img.src = src;
+      }
+    },
+    toast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('open');
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => toastEl.classList.remove('open'), 2600);
+    },
+    showInfo(s, b) {
+      infoId = b ? b.id : 0;
+      info.classList.toggle('open', !!b);
+      if (b) fillInfo(s, b);
+    },
+    showEnd(status) {
+      openSheet('end', status);
+    },
+    showIntro() {
+      openSheet('intro');
+    },
+    modalOpen: () => sheetKind !== null,
+    closeModal() {
+      if (sheetKind && sheetKind !== 'end') closeSheet();
+    },
+  };
+  return api;
+}

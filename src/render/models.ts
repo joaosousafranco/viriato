@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roadNear, roadNextTo } from '../sim/paths';
+import { applyDetail, detailFor } from './textures';
 import { Building, GameState, KINDS, Kind, MAP_SIZE, ROAD, hash } from '../sim/types';
 
 export interface BuildingLayer {
@@ -12,10 +13,51 @@ export interface BuildingLayer {
 const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'rubble'];
 
 const loader = new GLTFLoader();
-const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
 
-/** Load a model and flatten it into one geometry with baked vertex colours. */
-export async function loadModel(name: string): Promise<THREE.BufferGeometry> {
+const cache = new Map<string, Promise<THREE.BufferGeometry>>();
+
+/** Load a model (once) and flatten it into one geometry with baked vertex colours. */
+export function loadModel(name: string): Promise<THREE.BufferGeometry> {
+  if (!cache.has(name)) cache.set(name, fetchModel(name));
+  return cache.get(name)!;
+}
+
+/** Small pictures of the models for the build menu, as data URLs. */
+export async function renderThumbnails(names: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  const canvas = document.createElement('canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setSize(128, 128, false);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8a7a55', 1.6));
+  const sun = new THREE.DirectionalLight('#fff0d6', 2.4);
+  sun.position.set(-2, 4, 3);
+  scene.add(sun);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
+  const mesh = new THREE.Mesh<THREE.BufferGeometry>(new THREE.BufferGeometry(), material);
+  scene.add(mesh);
+  for (const name of names) {
+    mesh.geometry = await loadModel(name);
+    mesh.geometry.computeBoundingSphere();
+    const bs = mesh.geometry.boundingSphere!;
+    const r = bs.radius * 0.92;
+    cam.left = -r;
+    cam.right = r;
+    cam.top = r;
+    cam.bottom = -r;
+    cam.updateProjectionMatrix();
+    cam.position.set(bs.center.x + 6, bs.center.y + 5.5, bs.center.z + 8);
+    cam.lookAt(bs.center);
+    renderer.render(scene, cam);
+    out[name] = canvas.toDataURL('image/png');
+  }
+  renderer.dispose();
+  renderer.forceContextLoss();
+  return out;
+}
+
+async function fetchModel(name: string): Promise<THREE.BufferGeometry> {
   const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`);
   const parts: THREE.BufferGeometry[] = [];
   gltf.scene.updateMatrixWorld(true);
@@ -25,11 +67,18 @@ export async function loadModel(name: string): Promise<THREE.BufferGeometry> {
     const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
     g.applyMatrix4(mesh.matrixWorld);
     for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal') g.deleteAttribute(key);
-    const color = (mesh.material as THREE.MeshStandardMaterial).color;
+    const mat = mesh.material as THREE.MeshStandardMaterial;
+    const color = mat.color;
+    const [layer, scale] = detailFor(mat.name);
     const n = g.attributes.position.count;
     const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.set([color.r, color.g, color.b], i * 3);
+    const det = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      col.set([color.r, color.g, color.b], i * 3);
+      det.set([layer, scale], i * 2);
+    }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('detail', new THREE.BufferAttribute(det, 2));
     parts.push(g);
   });
   return mergeGeometries(parts);
@@ -155,8 +204,8 @@ export async function createBuildingLayer(scene: THREE.Scene): Promise<BuildingL
   ghostTiles.frustumCulled = false;
   ghostTiles.renderOrder = 5;
   scene.add(ghostTiles);
-  const ghostMat = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false });
-  const ghostModel = new THREE.Mesh<THREE.BufferGeometry>(roadGeo, ghostMat);
+  const ghostMat = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false }));
+  const ghostModel = new THREE.Mesh<THREE.BufferGeometry>(geos.get('well')!, ghostMat);
   ghostModel.visible = false;
   ghostModel.renderOrder = 6;
   scene.add(ghostModel);

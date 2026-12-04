@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canPlace, clearLand, demolish, paint, place, buildingAt } from '../../src/sim/build';
+import { canPlace, clearLand, demolish, paint, place, buildingAt, quote } from '../../src/sim/build';
 import { createLevel1 } from '../../src/sim/level1';
 import { GameState, ROAD, T, idx } from '../../src/sim/types';
 
@@ -64,6 +64,16 @@ describe('placement', () => {
     const placed = paint(s, 'road', [8, 9, 10, 11, 12].map((x) => ({ x, y: 27 })));
     expect(placed).toBe(2);
     expect(s.funds).toBe(2);
+  });
+  it('quotes the full price of a drag regardless of funds', () => {
+    const s = createLevel1();
+    s.funds = 10;
+    const tiles = [8, 9, 10, 11, 12].map((x) => ({ x, y: 27 }));
+    expect(quote(s, 'road', [...tiles, { x: 2, y: 30 }, { x: -1, y: 0 }])).toEqual({ count: 5, cost: 20 });
+    const f = find(s, T.forest);
+    expect(quote(s, 'clear', [f, { x: 10, y: 27 }])).toEqual({ count: 1, cost: 2 });
+    expect(quote(s, 'demolish', [{ x: 2, y: 30 }, { x: 10, y: 27 }])).toEqual({ count: 1, cost: 0 });
+    expect(quote(s, 'granary', [{ x: 10, y: 24 }])).toEqual({ count: 1, cost: 120 });
   });
   it('demolishes every footprint tile of a granary and its walkers', () => {
     const s = createLevel1();

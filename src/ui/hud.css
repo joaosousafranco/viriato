@@ -278,3 +278,4 @@
   .actions { gap: 4px; }
   #hud .action, #hud .speed.cycle { min-width: 42px; width: 42px; padding: 0; }
 }
+.confirm.short span { color: #a5321f; }

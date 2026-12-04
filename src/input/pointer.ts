@@ -10,14 +10,12 @@ export type Gesture =
   | { type: 'pinch'; scale: number; rotation: number; cx: number; cy: number; dx: number; dy: number };
 
 export const TAP_SLOP = 8;
-export const TAP_MS = 300;
 
 interface Pointer {
   x: number;
   y: number;
   startX: number;
   startY: number;
-  startT: number;
   button: number;
   pointerType: string;
 }
@@ -30,7 +28,7 @@ export interface Gestures {
 }
 
 /** Turns raw pointer events into taps, drags and two-finger pinches. No DOM needed. */
-export function createGestures(onGesture: (g: Gesture) => void, now: () => number = () => performance.now()): Gestures {
+export function createGestures(onGesture: (g: Gesture) => void): Gestures {
   const pointers = new Map<number, Pointer>();
   let dragging = false;
   let multi = false; // a second finger touched down during this gesture
@@ -48,7 +46,7 @@ export function createGestures(onGesture: (g: Gesture) => void, now: () => numbe
     if (dragging) {
       dragging = false;
       onGesture({ type: 'dragEnd' });
-    } else if (tap && !multi && now() - p.startT <= TAP_MS) {
+    } else if (tap && !multi) {
       onGesture({ type: 'tap', x: p.x, y: p.y, button: p.button, pointerType: p.pointerType });
     }
     pinch = pointers.size >= 2 ? pinchState() : null;
@@ -61,7 +59,7 @@ export function createGestures(onGesture: (g: Gesture) => void, now: () => numbe
 
   return {
     down(id, x, y, button, pointerType) {
-      pointers.set(id, { x, y, startX: x, startY: y, startT: now(), button, pointerType });
+      pointers.set(id, { x, y, startX: x, startY: y, button, pointerType });
       if (pointers.size >= 2) {
         multi = true;
         if (dragging) {

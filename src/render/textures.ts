@@ -131,7 +131,8 @@ function blocks(g: Ctx, r: () => number, rows: number, cols: number, mortar: num
         const v = Math.round(lo + rr() * (250 - lo));
         g.fillStyle = grey(v);
         g.beginPath();
-        g.roundRect(x + 1.5, y + 1.5, w - 3, h - 3, round);
+        if (g.roundRect) g.roundRect(x + 1.5, y + 1.5, w - 3, h - 3, round);
+        else g.rect(x + 1.5, y + 1.5, w - 3, h - 3);
         g.fill();
         g.fillStyle = grey(255, 0.22);
         g.fillRect(x + 3, y + 2.5, w - 6, 1.5);

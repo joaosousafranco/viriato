@@ -25,7 +25,9 @@ export interface Hud {
   update(s: GameState): void;
   setTool(t: Tool): void;
   setCamera(m: CamMode): void;
-  setPending(p: { count: number; cost: number } | null): void;
+  setPending(p: { count: number; cost: number; affordable: boolean } | null): void;
+  /** Show an error that stops the game, with a reload button. */
+  fatal(msg: string): void;
   setThumbs(t: Record<string, string>): void;
   toast(msg: string): void;
   showInfo(s: GameState, b: Building | null): void;
@@ -395,7 +397,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       confirm.classList.toggle('open', !!p);
       if (p) {
         confirmText.textContent = p.cost ? `${p.count} × · ${p.cost}` : `${p.count} ×`;
-        ok.disabled = p.count === 0;
+        ok.disabled = p.count === 0 || !p.affordable;
+        confirm.classList.toggle('short', !p.affordable);
       }
     },
     setThumbs(t) {
@@ -414,6 +417,16 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       infoId = b ? b.id : 0;
       info.classList.toggle('open', !!b);
       if (b) fillInfo(s, b);
+    },
+    fatal(msg) {
+      sheetKind = 'end';
+      sheet.textContent = '';
+      const body = el('div', 'body');
+      body.append(el('p', '', msg));
+      const foot = el('footer');
+      foot.append(button('primary', S.notices.reload, () => location.reload(), undefined, S.notices.reload));
+      sheet.append(body, foot);
+      backdrop.classList.add('open');
     },
     showEnd(status) {
       openSheet('end', status);

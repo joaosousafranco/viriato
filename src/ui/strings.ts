@@ -104,6 +104,9 @@ export const S = {
     noSave: 'There is no saved game yet.',
     paused: 'Paused',
     fire: 'A building burned down!',
+    loadFailed: 'The game could not load its models. Check your connection and try again.',
+    crashed: 'Something went wrong. Your city was saved.',
+    reload: 'Reload',
     noStreet: 'There is nowhere to stand yet.',
   },
   intro: {

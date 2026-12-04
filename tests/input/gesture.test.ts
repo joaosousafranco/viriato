@@ -4,7 +4,7 @@ import { Gesture, createGestures, lineTiles, rectTiles } from '../../src/input/p
 function setup() {
   const out: Gesture[] = [];
   let now = 0;
-  const g = createGestures((e) => out.push(e), () => now);
+  const g = createGestures((e) => out.push(e));
   return { out, g, tick: (ms: number) => (now += ms) };
 }
 
@@ -17,12 +17,12 @@ describe('gestures', () => {
     g.up(1);
     expect(out).toEqual([{ type: 'tap', x: 104, y: 103, button: 0, pointerType: 'touch' }]);
   });
-  it('does not tap after a long press', () => {
+  it('still taps after a slow, careful press', () => {
     const { out, g, tick } = setup();
     g.down(1, 100, 100, 0, 'touch');
-    tick(600);
+    tick(900);
     g.up(1);
-    expect(out).toEqual([]);
+    expect(out.map((e) => e.type)).toEqual(['tap']);
   });
   it('reports movement past 8 px as a drag that ends on release', () => {
     const { out, g } = setup();

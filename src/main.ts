@@ -6,7 +6,7 @@ import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createWalkersView } from './render/walkersView';
 import { clearSave, loadGame, saveGame } from './save/save';
-import { CLEAR_COST, PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place } from './sim/build';
+import { PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
 import { createLevel1 } from './sim/level1';
 import { step } from './sim/step';
 import { GameState, KINDS, Kind, T, TICKS_PER_MONTH, idx, inMap } from './sim/types';
@@ -102,10 +102,9 @@ function tileOk(t: TilePos): boolean {
   return canPlace(state, tool, t.x, t.y) === null || canPlace(state, tool, t.x, t.y) === 'funds';
 }
 
-function costOf(tiles: TilePos[]): { count: number; cost: number } {
-  const ok = tiles.filter(tileOk);
-  const each = tool === 'clear' ? CLEAR_COST : tool === 'demolish' || !tool ? 0 : KINDS[tool].cost;
-  return { count: ok.length, cost: ok.length * each };
+function costOf(tiles: TilePos[]): { count: number; cost: number; affordable: boolean } {
+  const q = tool ? quote(state, tool, tiles) : { count: 0, cost: 0 };
+  return { ...q, affordable: q.cost <= state.funds };
 }
 
 function showPreview(tiles: TilePos[]): void {
@@ -141,13 +140,16 @@ function explain(err: PlaceError | 'nothing'): void {
 function commit(): void {
   const tiles = preview;
   const t = tool;
+  const price = costOf(tiles);
   clearPreview();
   if (!t || !tiles.length) return;
+  // All or nothing: never build part of a drag because the money ran out.
+  if (!price.affordable) return explain('funds');
   if (t === 'clear') {
     let n = 0;
     for (const p of tiles) if (clearLand(state, p.x, p.y)) n++;
     if (n) view.setTerrain(state);
-    else explain(tiles.some(tileOkFor('clear')) ? 'funds' : 'nothing');
+    else explain('nothing');
   } else if (t === 'demolish') {
     let n = 0;
     for (const p of tiles) if (demolish(state, p.x, p.y)) n++;
@@ -155,7 +157,6 @@ function commit(): void {
   } else if (t === 'road' || t === 'house') {
     const firstError = tiles.map((p) => canPlace(state, t, p.x, p.y)).find((e) => e !== null);
     if (!paint(state, t, tiles) && firstError) explain(firstError);
-    else if (firstError === 'funds') explain('funds');
   } else {
     const err = canPlace(state, t, tiles[0].x, tiles[0].y);
     if (err) explain(err);
@@ -163,9 +164,6 @@ function commit(): void {
   }
   hud.update(state);
 }
-
-const tileOkFor = (kind: 'clear') => (p: TilePos): boolean =>
-  kind === 'clear' && inMap(p.x, p.y) && (state.tiles[idx(p.x, p.y)] === T.forest || state.rubble.includes(idx(p.x, p.y)));
 
 // ---- input
 
@@ -236,8 +234,11 @@ function onGesture(g: Gesture): void {
       if (streetMode) return rig.look(g.dx, g.dy);
       rig.zoom(1 / g.scale);
       rig.rotate(-g.rotation);
-      rig.tilt(0);
-      rig.pan(g.dx, g.dy);
+      // In the free camera two fingers moving up or down tilt the view, as in map apps.
+      if (rig.mode === 'free') {
+        rig.tilt(g.dy * 0.006);
+        rig.pan(g.dx, 0);
+      } else rig.pan(g.dx, g.dy);
       pinching = true;
       return;
     }
@@ -321,8 +322,14 @@ hud.update(state);
 hud.setCamera(rig.mode);
 
 let layer: Awaited<ReturnType<typeof createBuildingLayer>> | null = null;
-const [builtLayer, walkers] = await Promise.all([createBuildingLayer(view.scene), createWalkersView(view.scene)]);
-layer = builtLayer;
+let walkers: Awaited<ReturnType<typeof createWalkersView>>;
+try {
+  [layer, walkers] = await Promise.all([createBuildingLayer(view.scene), createWalkersView(view.scene)]);
+} catch (err) {
+  console.error(err);
+  hud.fatal(S.notices.loadFailed);
+  throw err;
+}
 renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum']).then((t) => hud.setThumbs(t));
 
 if (!loaded.ok && loaded.reason !== 'none') hud.toast(loaded.reason === 'unavailable' ? S.notices.saveOff : S.notices.corrupt);
@@ -335,6 +342,18 @@ let hudClock = 0;
 let buildingCount = state.buildings.length;
 
 function frame(now: number): void {
+  try {
+    tick(now);
+  } catch (err) {
+    console.error(err);
+    save();
+    hud.fatal(S.notices.crashed);
+    return;
+  }
+  requestAnimationFrame(frame);
+}
+
+function tick(now: number): void {
   const elapsed = now - last;
   last = now;
   const dt = Math.min(elapsed, 100) / 1000;
@@ -388,7 +407,6 @@ function frame(now: number): void {
     hudClock = 0;
     hud.update(state);
   }
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 

@@ -123,3 +123,21 @@ export function paint(s: GameState, kind: 'road' | 'house', tiles: { x: number; 
   for (const t of tiles) if (place(s, kind, t.x, t.y)) placed++;
   return placed;
 }
+
+/** What a tool would do over a set of tiles, and its full price, ignoring current funds. */
+export function quote(
+  s: GameState,
+  tool: Kind | 'clear' | 'demolish',
+  tiles: { x: number; y: number }[],
+): { count: number; cost: number } {
+  let count = 0;
+  for (const t of tiles) {
+    if (!inMap(t.x, t.y)) continue;
+    const i = idx(t.x, t.y);
+    if (tool === 'clear') count += s.tiles[i] === T.forest || s.rubble.includes(i) ? 1 : 0;
+    else if (tool === 'demolish') count += s.occ[i] !== 0 ? 1 : 0;
+    else count += terrainError(s, tool, t.x, t.y) === null ? 1 : 0;
+  }
+  const each = tool === 'clear' ? CLEAR_COST : tool === 'demolish' ? 0 : KINDS[tool].cost;
+  return { count, cost: count * each };
+}

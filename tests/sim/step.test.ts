@@ -106,6 +106,17 @@ describe('simulation', () => {
     expect(s.walkers.length).toBe(0);
   });
 
+  it('frees reserved house slots when settlers are lost on the way', () => {
+    const s = town();
+    const hs = houses(s, 3, 24);
+    run(s, 200, () => s.walkers.some((w) => w.role === 'settler' && w.x > 8));
+    expect(hs.reduce((n, h) => n + h.incoming, 0)).toBeGreaterThan(0);
+    for (let x = 10; x <= 20; x++) demolish(s, x, 30);
+    run(s, 400);
+    expect(s.walkers.filter((w) => w.role === 'settler').length).toBe(0);
+    expect(hs.map((h) => h.incoming)).toEqual([0, 0, 0]);
+  });
+
   it('is deterministic', () => {
     const make = () => {
       const s = town();

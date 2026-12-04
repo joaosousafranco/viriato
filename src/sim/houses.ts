@@ -71,6 +71,11 @@ export function stepHouses(s: GameState): void {
 /** Send settlers from the map entry to houses with room. */
 export function stepImmigration(s: GameState): void {
   if (s.tick % SETTLER_INTERVAL !== 0) return;
+  // Recount reservations from the settlers actually on the road, so slots held
+  // by settlers who were lost (road demolished) are released.
+  const reserved = new Map<number, number>();
+  for (const w of s.walkers) if (w.role === 'settler') reserved.set(w.target, (reserved.get(w.target) ?? 0) + w.cargo);
+  for (const b of s.buildings) if (b.kind === 'house') b.incoming = reserved.get(b.id) ?? 0;
   if (!attractive(s)) return;
   if (s.walkers.filter((w) => w.role === 'settler').length >= MAX_SETTLERS) return;
   const entry = idx(s.entry.x, s.entry.y);

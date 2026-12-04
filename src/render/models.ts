@@ -103,7 +103,8 @@ function cobbles(): THREE.Texture {
       g.fillStyle = `rgb(${shade + 8},${shade},${shade - 22})`;
       for (const ox of [0]) {
         g.beginPath();
-        g.roundRect(x + ox + 2, y + 2, w - 4, w - 4, 7);
+        if (g.roundRect) g.roundRect(x + ox + 2, y + 2, w - 4, w - 4, 7);
+        else g.rect(x + ox + 2, y + 2, w - 4, w - 4);
         g.fill();
       }
     }

@@ -34,6 +34,7 @@ const hud = createHud(document.getElementById('hud')!, {
     hud.update(state);
   },
   onCamera: () => setCamera(nextCamera(rig.mode)),
+  onLamp: (on) => view.setLamp(on),
   onExitStreet: () => setCamera(leaveStreet()),
   onConfirm: () => commit(),
   onCancel: () => clearPreview(),
@@ -401,7 +402,7 @@ function tick(now: number): void {
   if (rig.mode === 'classic') view.setFog(900, 1000);
   else if (rig.mode === 'street') view.setFog(18, 110);
   else view.setFog(rig.distance + 50, rig.distance + 190);
-  view.update(now / 1000, state);
+  view.update(now / 1000, state, state.tick + carry / 100);
   layer?.sync(state);
   walkers.sync(state, carry / 100);
   view.renderer.render(view.scene, rig.camera);

@@ -77,6 +77,7 @@
   display: flex; align-items: center; justify-content: center; gap: 6px;
   border: 1px solid rgb(201 154 59 / 0.45); border-radius: 6px;
 }
+#hud .action.lamp.on { background: var(--gold); color: #2b1d14; }
 #hud .action:hover, #hud .speed:hover { background: rgb(255 255 255 / 0.12); }
 #hud .speed.on:hover { background: var(--gold); }
 

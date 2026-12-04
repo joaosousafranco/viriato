@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { daylight, hourOf } from './daylight';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { fbm, foliageMaterial, treeModel, tuftGeometry, tuftMaterial, waterMaterial } from './nature';
 import { LAYER, applyDetail, detailClock, setDetail } from './textures';
@@ -15,7 +16,10 @@ export interface View {
   groundAt(clientX: number, clientY: number, cam: THREE.Camera): THREE.Vector3 | null;
   /** Keep the shadow area centred on what the camera looks at. */
   focusShadows(x: number, z: number, radius: number): void;
-  update(time: number, s: GameState): void;
+  /** `tick` may carry a fraction so the light moves smoothly between simulation ticks. */
+  update(time: number, s: GameState, tick?: number): void;
+  /** Extra working light after dark. */
+  setLamp(on: boolean): void;
   /** One texel per tile: white where something is built. */
   occupancy: THREE.Texture;
   /** Fog start and end distance from the camera. */
@@ -91,6 +95,8 @@ export function createView(canvas: HTMLCanvasElement): View {
   scene.background = haze;
   scene.fog = new THREE.Fog(haze, 70, 190);
 
+  const WATER_ZENITH = new THREE.Color('#3f74b5');
+  const WATER_HORIZON = new THREE.Color('#c9dbe6');
   const sunDir = new THREE.Vector3(-0.62, 0.66, 0.42).normalize();
   const sky = new Sky();
   sky.scale.setScalar(550);
@@ -103,7 +109,9 @@ export function createView(canvas: HTMLCanvasElement): View {
   su.sunPosition.value.copy(sunDir);
   scene.add(sky);
 
-  scene.add(new THREE.HemisphereLight('#cfe0ff', '#9b8a62', 1.15));
+  let lamp = false;
+  const hemi = new THREE.HemisphereLight('#cfe0ff', '#9b8a62', 1.15);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight('#ffe9c4', 3.1);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(coarse ? 1024 : 4096);
@@ -470,9 +478,29 @@ export function createView(canvas: HTMLCanvasElement): View {
       fog.near = near;
       fog.far = far;
     },
-    update(time, s) {
+    setLamp(on) {
+      lamp = on;
+    },
+    update(time, s, tick = s.tick) {
       detailClock.value = time;
       waterMat.uniforms.uTime.value = time;
+      // Time of day: move the sun (or moon), and recolour the light, sky and haze to match.
+      const d = daylight(hourOf(tick), lamp);
+      sunDir.set(d.light.x, d.light.y, d.light.z);
+      su.sunPosition.value.set(d.sun.x, d.sun.y, d.sun.z);
+      sun.color.setRGB(d.lightColor.r, d.lightColor.g, d.lightColor.b);
+      sun.intensity = d.intensity;
+      hemi.color.setRGB(d.skyColor.r, d.skyColor.g, d.skyColor.b);
+      hemi.groundColor.setRGB(d.groundColor.r, d.groundColor.g, d.groundColor.b);
+      hemi.intensity = d.ambient;
+      haze.setRGB(d.haze.r, d.haze.g, d.haze.b);
+      (scene.fog as THREE.Fog).color.copy(haze);
+      renderer.toneMappingExposure = d.exposure;
+      const wu = waterMat.uniforms;
+      wu.uSun.value.copy(sunDir);
+      const dim = 1 - 0.86 * d.night;
+      wu.uZenith.value.copy(WATER_ZENITH).multiplyScalar(dim);
+      wu.uHorizon.value.setRGB(d.haze.r, d.haze.g, d.haze.b).lerp(WATER_HORIZON, 1 - d.night);
       syncOccupancy(s);
     },
   };

@@ -14,6 +14,7 @@ export interface HudHandlers {
   onTool(tool: Tool): void;
   onSpeed(speed: 0 | 1 | 2 | 3): void;
   onCamera(): void;
+  onLamp(on: boolean): void;
   onExitStreet(): void;
   onConfirm(): void;
   onCancel(): void;
@@ -49,6 +50,7 @@ const ICONS: Record<string, string> = {
   people: '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.4" fill="currentColor"/><path d="M2 20c0-4 2.6-6.5 6-6.5s6 2.5 6 6.500z" fill="currentColor"/><circle cx="17" cy="9" r="2.6" fill="currentColor" opacity=".7"/><path d="M15 20c0-2.8-.6-4.6-1.7-5.8 3.8-1.4 8.2.4 8.2 5.800z" fill="currentColor" opacity=".7"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.5" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4.5" height="14" rx="1" fill="currentColor"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>',
+  lamp: '<svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 00-3.6 10.800c.7.6 1.100 1.300 1.100 2.200h5c0-.9.400-1.600 1.100-2.200A6 6 0 0012 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.500 19h5M10.500 21.500h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   camera: '<svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   scroll: '<svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9 9h7M9 13h7M9 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
@@ -123,7 +125,28 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   const cameraBtn = button('action camera', S.camera.classic, () => h.onCamera(), 'camera', S.cameraShort.classic);
   const advisorBtn = button('action', S.advisor, () => openSheet('advisor'), 'scroll');
   const menuBtn = button('action', S.menu, () => openSheet('menu'), 'menu');
-  actions.append(speeds, speedCycle, cameraBtn, advisorBtn, menuBtn);
+  const LAMP_KEY = 'viriato.lamp';
+  let lampOn = false;
+  try {
+    lampOn = localStorage.getItem(LAMP_KEY) === '1';
+  } catch {
+    // no storage: the lamp just starts off
+  }
+  const lampBtn = button('action lamp', S.lamp, () => setLamp(!lampOn), 'lamp');
+  lampBtn.title = S.lamp;
+  function setLamp(on: boolean): void {
+    lampOn = on;
+    lampBtn.classList.toggle('on', on);
+    lampBtn.setAttribute('aria-pressed', String(on));
+    try {
+      localStorage.setItem(LAMP_KEY, on ? '1' : '0');
+    } catch {
+      // not remembered, still works
+    }
+    h.onLamp(on);
+  }
+  queueMicrotask(() => setLamp(lampOn));
+  actions.append(speeds, speedCycle, lampBtn, cameraBtn, advisorBtn, menuBtn);
   top.append(brand, stats, actions);
 
   // ---- build menu

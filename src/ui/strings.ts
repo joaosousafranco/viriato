@@ -15,6 +15,7 @@ export const S = {
   camera: { classic: 'Fixed-angle view', free: '3D camera', street: 'Street view' },
   cameraShort: { classic: 'Fixed', free: '3D', street: 'Street' },
   exitStreet: 'Leave street view',
+  lamp: 'Light the town at night',
   advisor: 'Advisor',
   menu: 'Menu',
   build: 'Build',

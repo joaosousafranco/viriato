@@ -34,9 +34,9 @@ export function createLevel1(): GameState {
     for (let x = 0; x < MAP_SIZE; x++) {
       const d = x - rx;
       let t: number = T.grass;
-      if (Math.abs(d) < 1.7) t = T.water;
-      else if (d < -1.7 && d > -10 && noise(x, y, 5, 11) > 0.22) t = T.fertile;
-      else if (d > 1.7 && d < 5 && noise(x, y, 4, 12) > 0.55) t = T.fertile;
+      if (Math.abs(d) < 2.3) t = T.water;
+      else if (d < -2.3 && d > -11 && noise(x, y, 5, 11) > 0.22) t = T.fertile;
+      else if (d > 2.3 && d < 6 && noise(x, y, 4, 12) > 0.55) t = T.fertile;
       else {
         const forest = noise(x, y, 7, 3) * 0.7 + noise(x, y, 3, 4) * 0.3;
         const rock = noise(x, y, 6, 7) * 0.6 + noise(x, y, 2.5, 8) * 0.4;

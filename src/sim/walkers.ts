@@ -37,6 +37,43 @@ export function hasWalker(s: GameState, home: number, role: WalkerRole): boolean
   return s.walkers.some((w) => w.home === home && w.role === role);
 }
 
+/** The nearest house with room that can be walked to from `cur`, and the way there. */
+function freeHouse(s: GameState, cur: number): { house: Building; path: number[] } | null {
+  let best: { house: Building; path: number[] } | null = null;
+  for (const b of s.buildings) {
+    if (b.kind !== 'house' || houseCapacity(b) - b.pop - b.incoming <= 0) continue;
+    const road = roadNear(s, b);
+    const path = road === null ? null : roadPath(s, cur, road);
+    if (path && (!best || path.length < best.path.length)) best = { house: b, path };
+  }
+  return best;
+}
+
+/** Point a homeless group at a house with room, or failing that at the road out of the province. */
+function rehome(s: GameState, w: Walker, cur: number): boolean {
+  const found = freeHouse(s, cur);
+  if (found) {
+    w.target = found.house.id;
+    w.returning = false;
+    w.path = found.path;
+    found.house.incoming += w.cargo;
+    return true;
+  }
+  w.target = 0;
+  w.returning = true;
+  const out = roadPath(s, cur, idx(s.entry.x, s.entry.y));
+  if (!out) return false;
+  w.path = out;
+  return true;
+}
+
+/** Put `count` people who lost their home onto the road at `road` to look for another. */
+export function evict(s: GameState, from: Building, count: number, road: number | null): void {
+  if (count <= 0 || road === null) return;
+  const w = spawn(s, 'homeless', from, road, { home: 0, cargo: count });
+  if (!rehome(s, w, road)) s.walkers.splice(s.walkers.indexOf(w), 1);
+}
+
 function serve(s: GameState, w: Walker, x: number, y: number): void {
   const home = byId(s, w.home);
   for (const b of s.buildings) {
@@ -60,9 +97,10 @@ function serve(s: GameState, w: Walker, x: number, y: number): void {
 
 /** Where a walker with a destination should be heading right now. */
 function goal(s: GameState, w: Walker): number | null {
+  if (w.role === 'homeless' && w.returning) return idx(s.entry.x, s.entry.y);
   const b = byId(s, w.returning ? w.home : w.target);
   if (!b) return null;
-  return w.role === 'settler' ? roadNear(s, b) : roadNextTo(s, b);
+  return w.role === 'settler' || w.role === 'homeless' ? roadNear(s, b) : roadNextTo(s, b);
 }
 
 function arrive(s: GameState, w: Walker, cur: number): boolean {
@@ -90,6 +128,17 @@ function arrive(s: GameState, w: Walker, cur: number): boolean {
     return true;
   }
   const target = byId(s, w.target);
+  if (w.role === 'homeless') {
+    if (w.returning) return false; // reached the edge of the map: gone for good
+    if (target) {
+      const moved = Math.max(0, Math.min(houseCapacity(target) - target.pop, w.cargo));
+      target.pop += moved;
+      target.incoming = Math.max(0, target.incoming - w.cargo);
+      if (moved > 0 && target.level < 1) target.level = 1;
+      w.cargo -= moved;
+    }
+    return w.cargo > 0 && rehome(s, w, cur);
+  }
   if (w.role === 'settler') {
     if (target) {
       const room = houseCapacity(target) - target.pop;
@@ -134,8 +183,19 @@ export function stepWalkers(s: GameState): void {
     const cur = idx(Math.round(w.x), Math.round(w.y));
     if (s.occ[cur] !== ROAD) continue;
     const roamer = ROAMERS.includes(w.role);
-    if (!roamer && !w.returning && !byId(s, w.target)) continue;
-    if (!byId(s, w.home) && w.role !== 'settler') continue;
+    if (w.role === 'homeless') {
+      // Lost the house they were heading for, or still looking: try again from each tile they reach.
+      const lost = !w.returning && !byId(s, w.target);
+      const looking = w.returning && Number.isInteger(w.x) && Number.isInteger(w.y) && freeHouse(s, cur) !== null;
+      if (lost || looking) {
+        w.x = cur % MAP_SIZE;
+        w.y = Math.floor(cur / MAP_SIZE);
+        if (!rehome(s, w, cur)) continue;
+      }
+    } else {
+      if (!roamer && !w.returning && !byId(s, w.target)) continue;
+      if (!byId(s, w.home) && w.role !== 'settler') continue;
+    }
 
     if (w.path.length && s.occ[w.path[0]] !== ROAD) {
       // The road ahead is gone: step back onto the current tile and re-plan.

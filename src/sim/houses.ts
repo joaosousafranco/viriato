@@ -1,5 +1,5 @@
 import { distanceTo, roadNear, roadPath } from './paths';
-import { spawn } from './walkers';
+import { evict, spawn } from './walkers';
 import { Building, GameState, HOUSE_CAPACITY, TICKS_PER_MONTH, hash, idx } from './types';
 
 export const WELL_RADIUS = 4;
@@ -56,7 +56,12 @@ export function stepHouses(s: GameState): void {
       if (h.progress <= -DEVOLVE_TICKS && h.level > 1) {
         h.level--;
         h.progress = 0;
-        h.pop = Math.min(h.pop, houseCapacity(h));
+        const over = h.pop - houseCapacity(h);
+        if (over > 0) {
+          // no room left for everyone in the smaller house
+          h.pop -= over;
+          evict(s, h, over, roadNear(s, h));
+        }
       }
     } else if (h.level < 4 && meets(n, h.level + 1)) {
       h.progress = Math.max(h.progress, 0) + 1;
@@ -74,7 +79,7 @@ export function stepImmigration(s: GameState): void {
   // Recount reservations from the settlers actually on the road, so slots held
   // by settlers who were lost (road demolished) are released.
   const reserved = new Map<number, number>();
-  for (const w of s.walkers) if (w.role === 'settler') reserved.set(w.target, (reserved.get(w.target) ?? 0) + w.cargo);
+  for (const w of s.walkers) if (w.role === 'settler' || w.role === 'homeless') reserved.set(w.target, (reserved.get(w.target) ?? 0) + w.cargo);
   for (const b of s.buildings) if (b.kind === 'house') b.incoming = reserved.get(b.id) ?? 0;
   if (!attractive(s)) return;
   if (s.walkers.filter((w) => w.role === 'settler').length >= MAX_SETTLERS) return;

@@ -1,3 +1,5 @@
+import { roadNear } from './paths';
+import { evict } from './walkers';
 import { Building, GameState, KINDS, Kind, ROAD, T, idx, inMap } from './types';
 
 export type PlaceError = 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile';
@@ -96,13 +98,15 @@ export function clearLand(s: GameState, x: number, y: number): boolean {
   return true;
 }
 
-/** Remove a building from the map without any refund. */
+/** Remove a building from the map without any refund. People living there take to the road. */
 export function removeBuilding(s: GameState, b: Building): void {
   const size = KINDS[b.kind].size;
+  const road = b.kind === 'house' ? roadNear(s, b) : null;
   for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) s.occ[idx(b.x + dx, b.y + dy)] = 0;
   s.buildings.splice(s.buildings.indexOf(b), 1);
   s.walkers = s.walkers.filter((w) => w.home !== b.id);
   for (const w of s.walkers) if (w.target === b.id) w.target = 0;
+  if (b.kind === 'house') evict(s, b, b.pop, road);
 }
 
 export function demolish(s: GameState, x: number, y: number): boolean {

@@ -4,7 +4,7 @@ import { WALK_SPEED } from '../sim/walkers';
 import { loadModel } from './models';
 import { applyDetail } from './textures';
 
-const ROLES: WalkerRole[] = ['settler', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman'];
+const ROLES: WalkerRole[] = ['settler', 'homeless', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman'];
 const CAPACITY = 256;
 /** Models are built 0.27 tall; a tile is about ten metres, so a person stands about 0.165. */
 const SCALE = 0.62;
@@ -18,7 +18,7 @@ export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: G
   await Promise.all(
     ROLES.map(async (role) => {
       // Each role owns its geometry so it can carry a per-walker stride phase.
-      const geo = (await loadModel(`walker_${role}`)).clone();
+      const geo = (await loadModel(`walker_${role === 'homeless' ? 'settler' : role}`)).clone();
       const phase = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY), 1);
       phase.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('walk', phase);

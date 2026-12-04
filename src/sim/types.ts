@@ -61,7 +61,7 @@ export interface Building {
   tax: number; // houses: uncollected tax
 }
 
-export type WalkerRole = 'settler' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman';
+export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman';
 
 export interface Walker {
   id: number;

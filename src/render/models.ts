@@ -90,20 +90,20 @@ export function modelMaterial(): THREE.Material {
 
 function cobbles(): THREE.Texture {
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  c.width = c.height = 256;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#8f8573';
-  g.fillRect(0, 0, 128, 128);
-  for (let row = 0; row < 6; row++)
-    for (let colI = 0; colI < 6; colI++) {
-      const w = 128 / 6;
+  g.fillStyle = '#857b68';
+  g.fillRect(0, 0, 256, 256);
+  for (let row = 0; row < 8; row++)
+    for (let colI = 0; colI < 9; colI++) {
+      const w = 256 / 8;
       const x = colI * w + (row % 2 ? w / 2 : 0) - w / 2;
       const y = row * w;
-      const shade = 168 + Math.floor(hash(row, colI, 7) * 40);
+      const shade = 150 + Math.floor(hash(row, colI, 7) * 55);
       g.fillStyle = `rgb(${shade + 8},${shade},${shade - 22})`;
-      for (const ox of [0, 128]) {
+      for (const ox of [0]) {
         g.beginPath();
-        g.roundRect(x + ox + 1.5, y + 1.5, w - 3, w - 3, 4);
+        g.roundRect(x + ox + 2, y + 2, w - 4, w - 4, 7);
         g.fill();
       }
     }

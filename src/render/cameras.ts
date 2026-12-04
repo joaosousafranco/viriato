@@ -76,8 +76,8 @@ export function createRig(): Rig {
   let yawGoal: number | null = null;
   let pitch = CLASSIC_PITCH;
   let freePitch = 48 * DEG;
-  let distance = 26;
-  let distanceGoal = 26;
+  let distance = 20;
+  let distanceGoal = 20;
   let lookYaw = 0;
   let lookPitch = 0;
   const dir = new THREE.Vector3();

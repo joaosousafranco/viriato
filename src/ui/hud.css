@@ -271,3 +271,10 @@
 @media (prefers-reduced-motion: reduce) {
   #hud * { transition: none !important; }
 }
+.sheet .tips li.bad { color: #a5321f; font-weight: 600; }
+@media (max-width: 560px) {
+  .topbar { gap: 4px; }
+  .stats { gap: 4px; overflow: hidden; }
+  .actions { gap: 4px; }
+  #hud .action, #hud .speed.cycle { min-width: 42px; width: 42px; padding: 0; }
+}

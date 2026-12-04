@@ -230,6 +230,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     const tip = (n: number, text: string): void => {
       if (n > 0) tips.append(el('li', '', `${n} ${text}`));
     };
+    if (r.hungry) tips.append(el('li', 'bad', S.advisorLines.tipHungry));
     tip(r.needs.road, S.advisorLines.tipRoad);
     tip(r.needs.water, S.advisorLines.tipWater);
     tip(r.needs.food, S.advisorLines.tipFood);

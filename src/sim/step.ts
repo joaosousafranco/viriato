@@ -1,5 +1,5 @@
 import { population, stepFire, stepMoney, stepServices, stepStaffing } from './economy';
-import { houseCapacity, needs, stepHouses, stepImmigration } from './houses';
+import { attractive, houseCapacity, needs, stepHouses, stepImmigration } from './houses';
 import { stepWalkers } from './walkers';
 import { DAYS_PER_MONTH, GameState, KINDS, TICKS_PER_DAY, TICKS_PER_MONTH } from './types';
 import { WORKER_SHARE } from './economy';
@@ -35,6 +35,8 @@ export interface Report {
   workers: number;
   wages: number;
   taxCollected: number;
+  /** Settlers have stopped coming because the town lacks food. */
+  hungry: boolean;
   needs: { water: number; food: number; shrine: number; road: number };
 }
 
@@ -47,6 +49,7 @@ export function report(s: GameState): Report {
     workers: 0,
     wages: 0,
     taxCollected: s.taxCollected,
+    hungry: !attractive(s),
     needs: { water: 0, food: 0, shrine: 0, road: 0 },
   };
   r.workers = Math.floor(r.pop * WORKER_SHARE);

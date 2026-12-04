@@ -11,6 +11,19 @@ export const LARDER_MONTHS = 3;
 export const SETTLER_INTERVAL = 20;
 export const SETTLER_GROUP = 4;
 export const MAX_SETTLERS = 8;
+/** Past this many people, settlers only keep coming while at least half the town is fed. */
+export const HUNGER_LIMIT = 60;
+
+/** Is the town still drawing settlers? Small camps always do; larger towns must have food. */
+export function attractive(s: GameState): boolean {
+  let pop = 0;
+  let fed = 0;
+  for (const b of s.buildings) {
+    pop += b.pop + b.incoming;
+    if (b.kind === 'house' && b.food > 0) fed += b.pop;
+  }
+  return pop < HUNGER_LIMIT || fed >= pop * 0.5;
+}
 
 export const houseCapacity = (b: Building): number => HOUSE_CAPACITY[Math.max(1, b.level)];
 export const larderCap = (b: Building): number => b.pop * FOOD_PER_PERSON_MONTH * LARDER_MONTHS + 4;
@@ -58,6 +71,7 @@ export function stepHouses(s: GameState): void {
 /** Send settlers from the map entry to houses with room. */
 export function stepImmigration(s: GameState): void {
   if (s.tick % SETTLER_INTERVAL !== 0) return;
+  if (!attractive(s)) return;
   if (s.walkers.filter((w) => w.role === 'settler').length >= MAX_SETTLERS) return;
   const entry = idx(s.entry.x, s.entry.y);
   const open = s.buildings.filter((b) => b.kind === 'house' && houseCapacity(b) - b.pop - b.incoming > 0);

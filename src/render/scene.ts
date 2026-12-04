@@ -80,14 +80,14 @@ export function createView(canvas: HTMLCanvasElement): View {
   skirt.position.y = -0.001;
   skirt.receiveShadow = true;
   scene.add(skirt);
-  const hillGeo = new THREE.ConeGeometry(1, 1, 7);
+  const hillGeo = new THREE.SphereGeometry(0.5, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, -0.5, 0).scale(1, 2, 1);
   const hills = new THREE.InstancedMesh(hillGeo, new THREE.MeshStandardMaterial({ color: '#6f8452', roughness: 1, flatShading: true }), 40);
   const m = new THREE.Matrix4();
   for (let i = 0; i < 40; i++) {
     const a = (i / 40) * Math.PI * 2 + hash(i, 1) * 0.2;
     const r = 78 + hash(i, 2) * 45;
-    const h = 9 + hash(i, 3) * 16;
-    const w = 18 + hash(i, 4) * 16;
+    const h = 7 + hash(i, 3) * 13;
+    const w = 34 + hash(i, 4) * 30;
     m.compose(
       new THREE.Vector3(MAP_SIZE / 2 + Math.cos(a) * r, h / 2 - 0.5, MAP_SIZE / 2 + Math.sin(a) * r),
       new THREE.Quaternion(),

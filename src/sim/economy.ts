@@ -23,13 +23,24 @@ export function population(s: GameState): number {
   return p;
 }
 
+/** Order in which kinds get workers: the food chain first, then taxes, safety and religion. */
+const STAFF_ORDER: Building['kind'][] = ['farm', 'granary', 'market', 'forum', 'prefecture', 'shrine'];
+
+/**
+ * Hand out workers one building of each kind at a time, so a short-handed town
+ * still runs a whole food chain instead of three farms and no granary.
+ */
 export function stepStaffing(s: GameState): void {
   let free = Math.floor(population(s) * WORKER_SHARE);
-  for (const b of s.buildings) {
-    const need = KINDS[b.kind].workers;
-    if (!need) continue;
-    b.staffed = free >= need;
-    if (b.staffed) free -= need;
+  const queues = STAFF_ORDER.map((kind) => s.buildings.filter((b) => b.kind === kind));
+  for (let round = 0; queues.some((q) => round < q.length); round++) {
+    for (const q of queues) {
+      const b = q[round];
+      if (!b) continue;
+      const need = KINDS[b.kind].workers;
+      b.staffed = free >= need;
+      if (b.staffed) free -= need;
+    }
   }
 }
 

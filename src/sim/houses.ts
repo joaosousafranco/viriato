@@ -1,6 +1,6 @@
 import { distanceTo, roadNear, roadPath } from './paths';
 import { evict, spawn } from './walkers';
-import { Building, GameState, HOUSE_CAPACITY, TICKS_PER_MONTH, hash, idx } from './types';
+import { Building, GameState, HOUSE_CAPACITY, MAX_HOUSE_LEVEL, TICKS_PER_MONTH, hash, idx } from './types';
 
 export const WELL_RADIUS = 4;
 export const WATER_TICKS = 30;
@@ -28,13 +28,41 @@ export function wellFed(s: GameState): boolean {
 export const houseCapacity = (b: Building): number => HOUSE_CAPACITY[Math.max(1, b.level)];
 export const larderCap = (b: Building): number => b.pop * FOOD_PER_PERSON_MONTH * LARDER_MONTHS + 4;
 
-/** Which needs a house has met right now. */
-export function needs(s: GameState, b: Building): { road: boolean; water: boolean; food: boolean; shrine: boolean } {
-  return { road: roadNear(s, b) !== null, water: b.water > 0, food: b.food > 0, shrine: b.shrine > 0 };
+export const GARDEN_RADIUS = 3;
+
+export interface Needs {
+  road: boolean;
+  water: boolean;
+  food: boolean;
+  shrine: boolean;
+  baths: boolean;
+  health: boolean;
+  school: boolean;
+  fun: boolean;
+  garden: boolean;
 }
 
-function meets(n: ReturnType<typeof needs>, level: number): boolean {
-  return n.road && (level < 2 || n.water) && (level < 3 || n.food) && (level < 4 || n.shrine);
+/** What a house must have to hold each level, cumulatively. */
+export const LEVEL_NEEDS: (keyof Needs)[][] = [[], ['road'], ['water'], ['food'], ['shrine'], ['baths', 'health'], ['school', 'fun', 'garden']];
+
+/** Which needs a house has met right now. */
+export function needs(s: GameState, b: Building): Needs {
+  return {
+    road: roadNear(s, b) !== null,
+    water: b.water > 0,
+    food: b.food > 0,
+    shrine: b.shrine > 0,
+    baths: b.baths > 0,
+    health: b.health > 0,
+    school: b.school > 0,
+    fun: b.fun > 0,
+    garden: s.buildings.some((g) => g.kind === 'garden' && distanceTo(g, b.x, b.y) <= GARDEN_RADIUS),
+  };
+}
+
+function meets(n: Needs, level: number): boolean {
+  for (let l = 1; l <= level; l++) if (!LEVEL_NEEDS[l].every((k) => n[k])) return false;
+  return true;
 }
 
 export function stepHouses(s: GameState): void {
@@ -48,6 +76,7 @@ export function stepHouses(s: GameState): void {
     if (h.kind !== 'house') continue;
     if (h.water > 0) h.water--;
     if (h.shrine > 0) h.shrine--;
+    for (const k of ['baths', 'health', 'school', 'fun'] as const) if (h[k] > 0) h[k]--;
     if (h.level < 1) continue;
     h.food = Math.max(0, h.food - (h.pop * FOOD_PER_PERSON_MONTH) / TICKS_PER_MONTH);
     const n = needs(s, h);
@@ -63,7 +92,7 @@ export function stepHouses(s: GameState): void {
           evict(s, h, over, roadNear(s, h));
         }
       }
-    } else if (h.level < 4 && meets(n, h.level + 1)) {
+    } else if (h.level < MAX_HOUSE_LEVEL && meets(n, h.level + 1)) {
       h.progress = Math.max(h.progress, 0) + 1;
       if (h.progress >= EVOLVE_TICKS) {
         h.level++;

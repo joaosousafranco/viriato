@@ -3,9 +3,9 @@ import { Tool } from '../input/pointer';
 import { SPEED_LABEL } from '../loop';
 import { CamMode } from '../render/cameras';
 import { roadNextTo } from '../sim/paths';
-import { houseCapacity, needs } from '../sim/houses';
+import { LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
 import { date, report } from '../sim/step';
-import { Building, GameState, KINDS, Kind, WIN_POPULATION } from '../sim/types';
+import { Building, GameState, KINDS, Kind, MAX_HOUSE_LEVEL, WIN_POPULATION } from '../sim/types';
 import { CART_LOAD } from '../sim/walkers';
 import { S } from './strings';
 
@@ -42,7 +42,7 @@ export interface Hud {
   orbit: { x: number; y: number };
 }
 
-const TOOLS: Exclude<Tool, null>[] = ['road', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'clear', 'demolish'];
+const TOOLS: Exclude<Tool, null>[] = ['road', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'clear', 'demolish'];
 
 const ICONS: Record<string, string> = {
   coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#d9a441" stroke="#8a6420" stroke-width="2"/><path d="M12 7v10M9 9.5h4.5a1.8 1.8 0 010 3.6H9.5" fill="none" stroke="#8a6420" stroke-width="1.8" stroke-linecap="round"/></svg>',
@@ -370,17 +370,16 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       const chip = (label: string, met: boolean): void => {
         chips.append(el('span', met ? 'chip ok' : 'chip', label));
       };
-      chip(S.info.road, n.road);
-      chip(S.info.water, n.water);
-      chip(S.info.food, n.food);
-      chip(S.info.shrine, n.shrine);
+      // Show what the house has to keep now, plus what the next level asks for.
+      const upTo = Math.min(MAX_HOUSE_LEVEL, Math.max(b.level, 1) + 1);
+      for (let l = 1; l <= upTo; l++) for (const k of LEVEL_NEEDS[l]) chip(S.info[k], n[k]);
       info.append(chips);
-      const next = [S.info.road, S.info.water, S.info.food, S.info.shrine][Math.max(b.level, 1)];
-      info.append(el('p', 'note', b.level >= 4 ? S.info.top : b.level === 0 ? S.toolHelp.house : `${S.info.wantsNext}: ${next.toLowerCase()}.`));
+      const next = b.level < MAX_HOUSE_LEVEL ? LEVEL_NEEDS[Math.max(b.level, 1) + 1].map((k) => S.info[k].toLowerCase()).join(', ') : '';
+      info.append(el('p', 'note', b.level >= MAX_HOUSE_LEVEL ? S.info.top : b.level === 0 ? S.toolHelp.house : `${S.info.wantsNext}: ${next}.`));
     } else {
       info.append(el('p', 'note', S.toolHelp[b.kind]));
       const def = KINDS[b.kind];
-      if (roadNextTo(s, b) === null && b.kind !== 'well') info.append(el('p', 'warn', S.info.noRoad));
+      if (roadNextTo(s, b) === null && b.kind !== 'well' && b.kind !== 'garden') info.append(el('p', 'warn', S.info.noRoad));
       else if (def.workers) {
         const full = b.workers >= def.workers;
         info.append(el('p', full ? 'fine' : 'warn', full ? S.info.staffed : b.workers > 0 ? S.info.shortStaffed : S.info.unstaffed));
@@ -389,7 +388,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       if (b.kind === 'farm') info.append(row(S.info.growth, `${Math.round((b.food / CART_LOAD) * 100)}%`));
       if (b.kind === 'granary' || b.kind === 'market') info.append(row(S.info.stock, String(Math.round(b.food))));
     }
-    if (b.kind !== 'well' && !(b.kind === 'house' && b.level === 0)) info.append(row(S.info.fire, `${Math.round(b.fire)}%`));
+    if (b.kind !== 'well' && b.kind !== 'garden' && !(b.kind === 'house' && b.level === 0)) info.append(row(S.info.fire, `${Math.round(b.fire)}%`));
   }
 
   let toastTimer = 0;

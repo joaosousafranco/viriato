@@ -16,6 +16,10 @@ const ROAMER_OF: Partial<Record<Building['kind'], WalkerRole>> = {
   prefecture: 'prefect',
   shrine: 'priest',
   forum: 'taxman',
+  baths: 'attendant',
+  clinic: 'doctor',
+  school: 'teacher',
+  theatre: 'actor',
 };
 
 export function population(s: GameState): number {
@@ -24,8 +28,8 @@ export function population(s: GameState): number {
   return p;
 }
 
-/** Order in which kinds get workers: the food chain first, then taxes, safety and religion. */
-const STAFF_ORDER: Building['kind'][] = ['farm', 'granary', 'market', 'forum', 'prefecture', 'shrine'];
+/** Order in which kinds get workers: the food chain first, then taxes, safety, religion and comforts. */
+const STAFF_ORDER: Building['kind'][] = ['farm', 'granary', 'market', 'forum', 'prefecture', 'shrine', 'baths', 'clinic', 'school', 'theatre'];
 
 /** Share of its full crew a building has, 0..1: it works that much slower when short-handed. */
 export function crew(b: Building): number {
@@ -111,7 +115,7 @@ export function stepServices(s: GameState): void {
 
 export function stepFire(s: GameState): void {
   for (const b of s.buildings.slice()) {
-    if (b.kind === 'well' || (b.kind === 'house' && b.level < 1)) continue;
+    if (b.kind === 'well' || b.kind === 'garden' || (b.kind === 'house' && b.level < 1)) continue;
     b.fire = Math.min(100, b.fire + FIRE_PER_TICK);
     if (b.fire >= 100 && hash(s.tick, b.id, 23) < FIRE_CHANCE) {
       const size = KINDS[b.kind].size;

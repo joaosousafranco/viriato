@@ -5,7 +5,8 @@ export const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
 export const START_FUNDS = 3000;
 export const WIN_POPULATION = 150;
 export const LOSE_FUNDS = -500;
-export const HOUSE_CAPACITY = [0, 5, 9, 15, 22];
+export const HOUSE_CAPACITY = [0, 5, 9, 15, 22, 30, 40];
+export const MAX_HOUSE_LEVEL = 6;
 
 export type Tile = 0 | 1 | 2 | 3 | 4;
 export const T = { grass: 0, fertile: 1, water: 2, forest: 3, rock: 4 } as const;
@@ -19,7 +20,12 @@ export type Kind =
   | 'market'
   | 'prefecture'
   | 'shrine'
-  | 'forum';
+  | 'forum'
+  | 'baths'
+  | 'clinic'
+  | 'school'
+  | 'theatre'
+  | 'garden';
 
 export interface KindDef {
   size: number;
@@ -38,6 +44,11 @@ export const KINDS: Record<Kind, KindDef> = {
   prefecture: { size: 1, cost: 40, workers: 4, wage: 6 },
   shrine: { size: 2, cost: 70, workers: 2, wage: 4 },
   forum: { size: 2, cost: 100, workers: 4, wage: 6 },
+  baths: { size: 2, cost: 150, workers: 6, wage: 8 },
+  clinic: { size: 1, cost: 60, workers: 3, wage: 5 },
+  school: { size: 2, cost: 90, workers: 4, wage: 6 },
+  theatre: { size: 3, cost: 200, workers: 6, wage: 8 },
+  garden: { size: 1, cost: 12, workers: 0, wage: 0 },
 };
 
 /** Value stored in `occ` for a road tile. Building ids are positive. */
@@ -48,11 +59,15 @@ export interface Building {
   kind: Kind;
   x: number;
   y: number;
-  level: number; // houses 0..4 (0 = vacant plot); others 1
+  level: number; // houses 0..6 (0 = vacant plot); others 1
   pop: number; // houses only
   food: number; // house larder / farm growth / granary and market stock
   water: number; // house service timers, ticks remaining
   shrine: number;
+  baths: number;
+  health: number;
+  school: number;
+  fun: number;
   fire: number; // 0..100 risk
   cooldown: number; // ticks until next walker
   staffed: boolean; // has at least one worker
@@ -62,7 +77,7 @@ export interface Building {
   tax: number; // houses: uncollected tax
 }
 
-export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman';
+export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor';
 
 export interface Walker {
   id: number;

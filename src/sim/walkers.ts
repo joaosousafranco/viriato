@@ -12,7 +12,15 @@ export const BUYER_LOAD = 200;
 export const GRANARY_CAP = 2400;
 export const MARKET_CAP = 400;
 
-const ROAMERS: WalkerRole[] = ['seller', 'prefect', 'priest', 'taxman'];
+const ROAMERS: WalkerRole[] = ['seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor'];
+/** The house need each visiting walker tops up. */
+export const VISIT: Partial<Record<WalkerRole, 'shrine' | 'baths' | 'health' | 'school' | 'fun'>> = {
+  priest: 'shrine',
+  attendant: 'baths',
+  doctor: 'health',
+  teacher: 'school',
+  actor: 'fun',
+};
 
 export function spawn(s: GameState, role: WalkerRole, home: Building, at: number, init: Partial<Walker> = {}): Walker {
   const w: Walker = {
@@ -80,7 +88,7 @@ function serve(s: GameState, w: Walker, x: number, y: number): void {
     if (distanceTo(b, x, y) > SERVICE_RADIUS) continue;
     if (w.role === 'prefect') b.fire = 0;
     else if (b.kind !== 'house' || b.level < 1) continue;
-    else if (w.role === 'priest') b.shrine = SHRINE_TICKS;
+    else if (VISIT[w.role]) b[VISIT[w.role]!] = SHRINE_TICKS;
     else if (w.role === 'taxman') {
       s.funds += Math.floor(b.tax);
       s.taxCollected += Math.floor(b.tax);

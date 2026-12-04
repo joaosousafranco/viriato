@@ -10,7 +10,7 @@ export interface BuildingLayer {
   setGhost(kind: Kind | 'clear' | 'demolish' | null, tiles: { x: number; y: number; ok: boolean }[]): void;
 }
 
-const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'rubble'];
+const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'rubble'];
 
 const loader = new GLTFLoader();
 const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
@@ -38,7 +38,9 @@ export async function renderThumbnails(names: string[]): Promise<Record<string, 
   const mesh = new THREE.Mesh<THREE.BufferGeometry>(new THREE.BufferGeometry(), material);
   scene.add(mesh);
   for (const name of names) {
-    mesh.geometry = await loadModel(name);
+    const geo = await loadModel(name).catch(() => null);
+    if (!geo) continue;
+    mesh.geometry = geo;
     mesh.geometry.computeBoundingSphere();
     const bs = mesh.geometry.boundingSphere!;
     const r = bs.radius * 0.92;
@@ -107,7 +109,9 @@ function facing(s: GameState, b: Building): number {
 
 export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.Texture): Promise<BuildingLayer> {
   const geos = new Map<string, THREE.BufferGeometry>();
-  await Promise.all(BUILDING_MODELS.map(async (n) => geos.set(n, await loadModel(n))));
+  // A model that fails to load must not take the whole town down with it: show rubble in its place.
+  const rubble = await loadModel('rubble');
+  await Promise.all(BUILDING_MODELS.map(async (n) => geos.set(n, await loadModel(n).catch(() => rubble))));
 
   const group = new THREE.Group();
   scene.add(group);

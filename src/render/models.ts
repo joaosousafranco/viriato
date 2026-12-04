@@ -113,7 +113,7 @@ export async function createBuildingLayer(scene: THREE.Scene): Promise<BuildingL
   const meshes = new Map<string, THREE.InstancedMesh>();
   const roadGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   // Roads use the same worn flagstone pattern as courtyards, lit with relief.
-  const roadMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#b3a892', roughness: 1 }), { bump: 0.7, grime: 0, sway: 0 });
+  const roadMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#b3a892', roughness: 1 }), { bump: 0.35, grime: 0, sway: 0 });
   setDetail(roadGeo, LAYER.paving, 1.5);
   geos.set('road', roadGeo);
 

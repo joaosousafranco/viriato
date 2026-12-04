@@ -228,7 +228,7 @@ function masonry(
         const pr = 3 + rr() * Math.min(gw, gh) * 0.6;
         const grad = g.createRadialGradient(px, py, 0, px, py, pr);
         const tone: RGB = rr() < 0.5 ? [40, 34, 28] : [255, 250, 240];
-        grad.addColorStop(0, rgba(tone, 0.13));
+        grad.addColorStop(0, rgba(tone, 0.06));
         grad.addColorStop(1, rgba(tone, 0));
         g.fillStyle = grad;
         g.fillRect(px - pr, py - pr, pr * 2, pr * 2);
@@ -238,7 +238,7 @@ function masonry(
         const s = 0.8 + rr() * 1.2;
         g.fillRect(gx + rr() * gw, gy + rr() * gh, s, s);
       }
-      if (rr() < 0.4) {
+      if (rr() < 0.1) {
         g.fillStyle = rgba(o.mortar, 0.9);
         g.beginPath();
         const cx = rr() < 0.5 ? gx : gx + gw;
@@ -275,7 +275,7 @@ const PAINTERS: Record<number, (g: Ctx, r: () => number) => void> = {
       g.fillRect(x, y, 1.5 + r() * 4, len);
     }
     cracks(g, r, 3, [110, 100, 88], 0.16, 7, 9);
-    grain(g, r, 7000, [190, 182, 168], [255, 255, 252], 0.1, 0.8);
+    grain(g, r, 1200, [200, 192, 178], [255, 255, 252], 0.06, 1.6);
   },
 
   // Clay roof tiles in overlapping courses; the raised ridges are real geometry, so only the
@@ -319,20 +319,19 @@ const PAINTERS: Record<number, (g: Ctx, r: () => number) => void> = {
       moss: 1,
     }),
 
-  // Street and courtyard flagstones: bigger, rounder, more worn, with weeds in the joints.
+  // Street and courtyard flagstones: big, close-fitted, worn smooth.
   [LAYER.paving]: (g, r) => {
     masonry(g, r, {
-      rows: 5,
-      minW: 34,
-      maxW: 78,
-      mortar: [104, 96, 80],
-      stones: [[230, 224, 210], [212, 204, 188], [240, 232, 216], [198, 194, 186], [224, 206, 180], [188, 180, 166]],
-      gap: 3.4,
-      round: 6,
-      moss: 1.6,
+      rows: 4,
+      minW: 44,
+      maxW: 92,
+      mortar: [150, 140, 122],
+      stones: [[230, 224, 212], [218, 210, 196], [236, 230, 216], [210, 206, 198], [224, 212, 194]],
+      gap: 2.2,
+      round: 5,
+      moss: 0.3,
     });
-    clouds(g, r, 18, 40, [[120, 104, 82], [255, 250, 240]], 0.14);
-    cracks(g, r, 10, [60, 52, 42], 0.4, 6, 6);
+    clouds(g, r, 12, 46, [[150, 136, 112], [255, 250, 240]], 0.08);
   },
 
   [LAYER.marble]: (g, r) => {
@@ -611,7 +610,7 @@ export function detailTexture(): THREE.DataArrayTexture {
  */
 export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, opts: { gain?: number; bump?: number; grime?: number; sway?: number; walk?: boolean } = {}): M {
   const gain = opts.gain ?? 1.36;
-  const bump = opts.bump ?? 0.28;
+  const bump = opts.bump ?? 0.14;
   const sway = opts.sway ?? 1;
   // Walking figures: bare limbs (the flat layer) swing from hip and shoulder, driven by a
   // per-instance `walk` phase that advances with distance travelled.
@@ -622,7 +621,7 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
             float swing = 0.0;
             float pivot = 0.0;
             if (position.y < 0.095) { swing = sin(walk) * 0.75 * side; pivot = 0.095; }
-            else if (position.y < 0.19 && abs(position.x) > 0.04) { swing = -sin(walk) * 0.55 * side; pivot = 0.185; }
+            else if (position.y < 0.2 && abs(position.x) > 0.018) { swing = -sin(walk) * 0.5 * side; pivot = 0.19; }
             if (pivot > 0.0) {
               float dy = transformed.y - pivot;
               float dz = transformed.z;

@@ -63,56 +63,111 @@ def sack(m, x, y, z=0.0):
     m.ball(x, y, z + 0.035, 0.05, "linen", sz=0.75)
 
 
+def firepit(m, x, y, z=0.012):
+    for i in range(7):
+        a = i * 2 * math.pi / 7
+        m.ball(x + math.cos(a) * 0.06, y + math.sin(a) * 0.06, z + 0.012, 0.024, "stone_dark", sz=0.7, seg=6, rings=4)
+    m.box(x, y, z, 0.09, 0.02, 0.018, "char", rot=0.4)
+    m.box(x, y, z, 0.09, 0.02, 0.018, "char", rot=2.0)
+    m.lathe(x, y, [(z + 0.01, 0.022), (z + 0.04, 0.016), (z + 0.085, 0.002)], "ochre", n=6)
+
+
+def woodpile(m, x, y, z=0.012, rot=0.0, n=4):
+    c, s = math.cos(rot), math.sin(rot)
+    for row in range(2):
+        for i in range(n - row):
+            d = (i - (n - row - 1) / 2) * 0.036
+            m.capsule((x + d * c - 0.07 * -s, y + d * s - 0.07 * c, z + 0.018 + row * 0.032),
+                      (x + d * c + 0.07 * -s, y + d * s + 0.07 * c, z + 0.018 + row * 0.032), 0.017, 0.017, "timber_light", n=6)
+
+
 def house0():
+    """A plot pegged out for settlers: boundary stones, stakes and cord, building materials waiting."""
     m = Model("house0")
     m.box(0, 0, 0, 0.84, 0.84, 0.012, "soil_light")
     for sx in (-1, 1):
         for sy in (-1, 1):
-            m.box(sx * 0.4, sy * 0.4, 0, 0.035, 0.035, 0.16, "timber")
+            m.lathe(sx * 0.39, sy * 0.39, [(0.0, 0.014), (0.13, 0.012), (0.15, 0.004)], "timber", n=6)
+            m.ball(sx * 0.33, sy * 0.39, 0.02, 0.03, "stone", sz=0.7, seg=6, rings=4)
     for s in (-1, 1):
-        m.box(0, s * 0.4, 0.12, 0.8, 0.012, 0.012, "linen")
-        m.box(s * 0.4, 0, 0.12, 0.012, 0.8, 0.012, "linen")
-    m.box(0.12, 0.1, 0.012, 0.16, 0.1, 0.05, "stone")
-    m.box(0.2, 0.02, 0.012, 0.1, 0.09, 0.035, "stone_dark", rot=0.5)
-    m.box(-0.18, -0.12, 0.012, 0.3, 0.05, 0.035, "timber_light", rot=0.3)
-    m.box(-0.16, -0.05, 0.012, 0.3, 0.05, 0.035, "timber_light", rot=0.2)
+        m.beam((-0.39, s * 0.39, 0.105), (0.39, s * 0.39, 0.105), 0.006, 0.006, "linen")
+        m.beam((s * 0.39, -0.39, 0.105), (s * 0.39, 0.39, 0.105), 0.006, 0.006, "linen")
+    # dressed stone, timber and a barrow of lime
+    for i, (x, y, r) in enumerate(((0.12, 0.12, 0.1), (0.22, 0.06, 0.6), (0.15, 0.03, 1.2), (0.17, 0.1, 0.3))):
+        m.box(x, y, 0.012 + (0.045 if i == 3 else 0), 0.1, 0.07, 0.045, "stone" if i % 2 else "stone_light", rot=r, bevel=0.008)
+    woodpile(m, -0.16, -0.1, rot=0.3, n=5)
+    m.box(-0.12, 0.2, 0.012, 0.16, 0.11, 0.05, "timber_light", rot=-0.2)
+    m.box(-0.12, 0.2, 0.05, 0.13, 0.08, 0.02, "plaster", rot=-0.2)
     return m
 
 
 def house1():
+    """Settlers' camp: a hide tent on a ridge pole, guy ropes, a fire and their baggage."""
     m = Model("house1")
     m.box(0, 0, 0, 0.86, 0.86, 0.012, "soil_light")
-    m.gable(-0.08, 0.06, 0.012, 0.5, 0.62, 0.4, "hide", axis="y")
-    m.gable(-0.08, 0.06, 0.012, 0.3, 0.64, 0.25, "dark", axis="y")
-    m.gable(-0.08, 0.1, 0.012, 0.52, 0.2, 0.41, "hide_dark", axis="y")
-    for y in (-0.27, 0.39):
-        m.box(-0.08, y, 0, 0.022, 0.022, 0.47, "timber")
-    m.box(-0.08, 0.06, 0.42, 0.02, 0.7, 0.02, "timber")
-    # camp fire
-    for i in range(6):
-        a = i * math.pi / 3
-        m.box(0.27 + math.cos(a) * 0.07, -0.25 + math.sin(a) * 0.07, 0.012, 0.045, 0.04, 0.03, "stone_dark", rot=a)
-    m.frustum(0.27, -0.25, 0.012, 0.04, 0.0, 0.08, "ochre", n=5)
-    m.box(0.3, 0.22, 0.012, 0.1, 0.22, 0.05, "timber_light", rot=0.2)
-    sack(m, 0.3, 0.02)
+    cx, y0, y1 = -0.1, -0.24, 0.38
+    # sagging hide: a curved cross-section swept along the ridge
+    prof = [(-0.3, 0.0), (-0.2, 0.13), (-0.1, 0.27), (0.0, 0.38), (0.1, 0.27), (0.2, 0.13), (0.3, 0.0)]
+    ys = [y0 + (y1 - y0) * i / 5 for i in range(6)]
+    verts = []
+    for i, y in enumerate(ys):
+        sag = 1.0 - 0.07 * math.sin(math.pi * i / 5)
+        for u, w in prof:
+            verts.append((cx + u, y, 0.012 + w * sag))
+    k = len(prof)
+    faces = []
+    for i in range(len(ys) - 1):
+        for j in range(k - 1):
+            a = i * k + j
+            faces.append((a, a + 1, a + k + 1, a + k))
+    faces.append(tuple(range((len(ys) - 1) * k, len(ys) * k)))  # closed back
+    m._add(verts, faces, "hide")
+    # inside seen through the open front, flaps tied back
+    m._add([(cx - 0.29, y0 + 0.01, 0.012), (cx + 0.29, y0 + 0.01, 0.012), (cx, y0 + 0.01, 0.37)], [(0, 1, 2)], "dark")
+    for s in (-1, 1):
+        m._add([(cx + s * 0.3, y0 - 0.004, 0.012), (cx + s * 0.13, y0 - 0.004, 0.012), (cx + s * 0.02, y0 - 0.004, 0.36)],
+               [(0, 1, 2) if s < 0 else (0, 2, 1)], "hide_dark")
+    for y in (y0 - 0.01, y1 + 0.01):
+        m.lathe(cx, y, [(0.0, 0.013), (0.43, 0.01)], "timber", n=6)
+    m.beam((cx, y0 - 0.03, 0.4), (cx, y1 + 0.03, 0.4), 0.018, 0.016, "timber")
+    for s in (-1, 1):
+        for y in (y0 + 0.05, y1 - 0.05):
+            m.beam((cx + s * 0.2, y, 0.14), (cx + s * 0.4, y, 0.012), 0.005, 0.005, "linen")
+            m.lathe(cx + s * 0.4, y, [(0.0, 0.008), (0.05, 0.006)], "timber", n=5)
+    firepit(m, 0.27, -0.26)
+    woodpile(m, 0.31, -0.02, rot=1.3, n=3)
+    sack(m, 0.3, 0.2)
+    sack(m, 0.24, 0.27)
+    amphora(m, 0.34, 0.33, s=0.9)
     return m
 
 
 def house2():
+    """A round stone hut with a conical thatch, as in the hill villages, with a small walled yard."""
     m = Model("house2")
     m.box(0, 0, 0, 0.88, 0.88, 0.012, "soil_light")
-    m.frustum(-0.04, 0.06, 0.012, 0.31, 0.3, 0.27, "stone", n=10)
-    m.frustum(-0.04, 0.06, 0.012, 0.32, 0.32, 0.06, "stone_dark", n=10)
-    m.frustum(-0.04, 0.06, 0.26, 0.42, 0.03, 0.42, "thatch", n=10)
-    m.frustum(-0.04, 0.06, 0.25, 0.44, 0.38, 0.05, "thatch_dark", n=10)
-    m.box(-0.04, -0.245, 0.012, 0.12, 0.03, 0.19, "dark")
-    m.box(-0.04, -0.26, 0.2, 0.16, 0.03, 0.025, "timber")
-    # wattle fence and pots
-    for i in range(5):
-        m.box(0.36, -0.36 + i * 0.13, 0.012, 0.022, 0.022, 0.14, "timber")
-    m.box(0.36, -0.1, 0.09, 0.014, 0.56, 0.02, "timber_light")
-    amphora(m, 0.25, -0.33)
-    amphora(m, 0.17, -0.37, s=0.8)
+    cx, cy = -0.05, 0.07
+    m.lathe(cx, cy, [(0.012, 0.31), (0.05, 0.305), (0.16, 0.295), (0.27, 0.29)], "stone", n=16)
+    m.lathe(cx, cy, [(0.012, 0.325), (0.06, 0.32), (0.07, 0.3)], "stone_dark", n=16)
+    # thatch in three shaggy tiers
+    m.lathe(cx, cy, [(0.23, 0.43), (0.25, 0.44), (0.4, 0.3), (0.42, 0.27)], "thatch_dark", n=16)
+    m.lathe(cx, cy, [(0.38, 0.32), (0.4, 0.33), (0.55, 0.17), (0.57, 0.14)], "thatch", n=16)
+    m.lathe(cx, cy, [(0.53, 0.19), (0.55, 0.2), (0.7, 0.03), (0.73, 0.012)], "thatch_dark", n=12)
+    m.lathe(cx, cy, [(0.7, 0.03), (0.74, 0.04), (0.76, 0.02)], "timber", n=8)
+    # doorway facing the street
+    m.box(cx, cy - 0.3, 0.012, 0.11, 0.05, 0.19, "dark")
+    for s in (-1, 1):
+        m.box(cx + s * 0.07, cy - 0.31, 0.012, 0.03, 0.05, 0.2, "stone_light", bevel=0.008)
+    m.box(cx, cy - 0.31, 0.205, 0.2, 0.06, 0.035, "stone_light", bevel=0.008)
+    m.box(cx, cy - 0.34, 0.012, 0.16, 0.06, 0.012, "stone_light")
+    # dry-stone yard wall along two sides
+    for i in range(7):
+        m.ball(0.37, -0.38 + i * 0.1, 0.045, 0.055, "stone" if i % 2 else "stone_dark", sz=0.85, seg=7, rings=5)
+    for i in range(4):
+        m.ball(0.3 - i * 0.1, -0.39, 0.04, 0.05, "stone_dark" if i % 2 else "stone", sz=0.85, seg=7, rings=5)
+    amphora(m, 0.25, -0.28)
+    amphora(m, 0.18, -0.3, s=0.8)
+    woodpile(m, 0.27, 0.3, rot=0.2)
     return m
 
 
@@ -196,34 +251,43 @@ def well():
 
 
 def farm():
+    """Wheat fields with stooks drying, a tiled farmhouse, hay ricks, a threshing floor and a cart."""
     m = Model("farm")
     m.box(0, 0, 0, 2.9, 2.9, 0.014, "soil")
-    # wheat rows
-    for i in range(9):
-        y = -1.25 + i * 0.3
-        length = 2.6 if i < 5 else 1.55
-        cx = 0.0 if i < 5 else -0.52
-        m.box(cx, y, 0.014, length, 0.17, 0.13, "wheat")
-        m.box(cx, y, 0.014, length + 0.02, 0.05, 0.16, "thatch")
-    # farmhouse in the back right corner
-    m.box(0.86, 0.9, 0.014, 0.8, 0.66, 0.06, "stone")
-    m.box(0.86, 0.9, 0.07, 0.78, 0.64, 0.34, "plaster_warm")
-    m.gable(0.86, 0.9, 0.41, 0.88, 0.78, 0.26, "thatch", axis="x")
-    m.box(0.86, 0.9, 0.395, 0.88, 0.78, 0.02, "thatch_dark")
-    door(m, 0.7, 0.576, 0.07, w=0.11, h=0.19)
-    window(m, 1.0, 0.578, 0.2)
-    # hay stacks, cart and fence
-    m.frustum(0.5, 0.38, 0.014, 0.14, 0.02, 0.24, "thatch", n=8)
-    m.frustum(0.82, 0.3, 0.014, 0.11, 0.02, 0.19, "thatch_dark", n=8)
-    m.box(1.2, 0.3, 0.06, 0.26, 0.16, 0.07, "timber_light")
+    for i in range(13):
+        y = -1.3 + i * 0.2
+        length = 2.6 if i < 8 else 1.5
+        cx = 0.0 if i < 8 else -0.55
+        m.box(cx, y, 0.014, length, 0.13, 0.11, "wheat", bevel=0.03)
+    # stooks of cut sheaves along the track
+    for i in range(5):
+        x = -1.15 + i * 0.26
+        m.lathe(x, 0.42, [(0.014, 0.05), (0.08, 0.03), (0.13, 0.045), (0.15, 0.03)], "thatch", n=8)
+    # farmhouse
+    m.box(0.86, 0.92, 0.014, 0.84, 0.66, 0.03, "stone")
+    walls(m, 0.86, 0.92, 0.04, 0.8, 0.62, 0.34, mat="plaster_warm", dado="ochre", dado_h=0.08)
+    m.gable(0.86, 0.92, 0.38, 0.92, 0.76, 0.2, "terracotta", axis="x", fill="plaster_warm")
+    door(m, 0.68, 0.608, 0.04, w=0.11, h=0.19)
+    window(m, 1.02, 0.608, 0.19)
+    window(m, 1.262, 0.92, 0.19, facing="side", shutters=False)
+    # lean-to byre
+    m.box(0.3, 1.02, 0.014, 0.26, 0.4, 0.2, "plaster_warm", bevel=0.006)
+    m.box(0.3, 1.02, 0.214, 0.32, 0.46, 0.018, "thatch_dark")
+    # hay ricks, threshing floor, cart
+    m.lathe(0.42, 0.34, [(0.014, 0.13), (0.1, 0.15), (0.2, 0.1), (0.27, 0.02)], "thatch", n=12)
+    m.lathe(0.74, 0.28, [(0.014, 0.1), (0.08, 0.12), (0.16, 0.08), (0.21, 0.02)], "thatch_dark", n=12)
+    m.lathe(1.12, -0.2, [(0.014, 0.24), (0.024, 0.235)], "paving", n=16)
+    m.box(1.2, 0.3, 0.07, 0.3, 0.17, 0.06, "timber_light")
     for s in (-1, 1):
-        m.frustum(1.2, 0.3 + s * 0.09, 0.03, 0.055, 0.055, 0.02, "timber", n=8)
+        m.capsule((1.2, 0.3 + s * 0.095, 0.06), (1.2, 0.3 + s * 0.11, 0.06), 0.06, 0.06, "timber", n=10)
+        m.beam((1.34, 0.3 + s * 0.06, 0.09), (1.56, 0.3 + s * 0.06, 0.05), 0.012, 0.012, "timber")
     for i in range(12):
         t = -1.42 + i * 0.258
         for (x, y) in ((t, -1.42), (t, 1.42), (-1.42, t), (1.42, t)):
-            m.box(x, y, 0.014, 0.03, 0.03, 0.15, "timber")
-    for (x, y, sx, sy) in ((0, -1.42, 2.84, 0.015), (0, 1.42, 2.84, 0.015), (-1.42, 0, 0.015, 2.84), (1.42, 0, 0.015, 2.84)):
-        m.box(x, y, 0.1, sx, sy, 0.02, "timber_light")
+            m.lathe(x, y, [(0.014, 0.014), (0.15, 0.012), (0.165, 0.004)], "timber", n=6)
+    for z in (0.07, 0.12):
+        for (x, y, sx, sy) in ((0, -1.42, 2.84, 0.012), (0, 1.42, 2.84, 0.012), (-1.42, 0, 0.012, 2.84), (1.42, 0, 0.012, 2.84)):
+            m.box(x, y, z, sx, sy, 0.016, "timber_light")
     return m
 
 
@@ -243,8 +307,7 @@ def granary():
             m.box(x + 0.22, -0.205, 0.66, 0.16, 0.012, 0.05, "dark")
     m.gable(0, 0.5, 0.91, 2.5, 1.62, 0.42, "terracotta", axis="x")
     # loading door, ramp and steps
-    m.box(0, -0.205, 0.21, 0.34, 0.03, 0.42, "timber")
-    m.box(0, -0.215, 0.63, 0.42, 0.04, 0.03, "timber_light")
+    door(m, 0, -0.206, 0.21, w=0.32, h=0.42)
     for i in range(4):
         m.box(0, -0.3 - i * 0.07, 0.014, 0.5, 0.08, 0.16 - i * 0.04, "stone_light")
     # yard goods
@@ -444,8 +507,8 @@ def walker(role):
 
 
 if __name__ == "__main__":
+    # People are built separately by art/people.py.
     builders = [house0, house1, house2, house3, house4, well, farm, granary, market, prefecture, shrine, forum, rubble]
-    models = [b() for b in builders] + [walker(r) for r in ("settler", "cart", "buyer", "seller", "prefect", "priest", "taxman")]
-    for model in models:
+    for model in [b() for b in builders]:
         path = model.export(OUT)
         print("exported", os.path.basename(path), os.path.getsize(path))

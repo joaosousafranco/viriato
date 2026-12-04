@@ -105,15 +105,15 @@ export function createView(canvas: HTMLCanvasElement): View {
   const sun = new THREE.DirectionalLight('#ffe9c4', 3.1);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(coarse ? 1024 : 4096);
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.025;
+  sun.shadow.bias = -0.0012;
+  sun.shadow.normalBias = 0.06;
   sun.shadow.radius = 2.5;
   scene.add(sun, sun.target);
 
   const terrain = new THREE.Group();
   scene.add(terrain);
 
-  const landMat = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), { gain: 1.3, bump: 0.12, grime: 0, sway: 0 });
+  const landMat = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), { gain: 1.3, bump: 0.05, grime: 0, sway: 0 });
   const barkMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#7a6450', roughness: 1 }), { grime: 0, sway: 0, bump: 0.5 });
   const leafMat = foliageMaterial();
   const rockMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#a59c8b', roughness: 1 }), { grime: 0, bump: 0.5 });

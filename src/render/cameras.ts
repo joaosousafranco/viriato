@@ -10,9 +10,9 @@ export const MIN_PITCH = 6 * DEG;
 export const MAX_PITCH = 86 * DEG;
 export const MIN_DISTANCE = 6;
 export const MAX_DISTANCE = 90;
-export const EYE_HEIGHT = 0.32;
-export const WALK_SPEED = 1.6; // tiles per second
-const BODY = 0.12;
+export const EYE_HEIGHT = 0.155;
+export const WALK_SPEED = 0.9; // tiles per second
+const BODY = 0.07;
 
 export interface Rig {
   readonly mode: CamMode;

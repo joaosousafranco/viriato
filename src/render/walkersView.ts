@@ -6,7 +6,9 @@ import { applyDetail } from './textures';
 
 const ROLES: WalkerRole[] = ['settler', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman'];
 const CAPACITY = 256;
-const STRIDE = 0.2;
+/** Models are built 0.27 tall; a tile is about ten metres, so a person stands about 0.165. */
+const SCALE = 0.62;
+const STRIDE = 0.2 * SCALE;
 
 export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: GameState, alpha: number): void }> {
   const meshes = new Map<WalkerRole, THREE.InstancedMesh>();
@@ -32,7 +34,7 @@ export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: G
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
-  const one = new THREE.Vector3(1, 1, 1);
+  const size = new THREE.Vector3(SCALE, SCALE, SCALE);
   const p = new THREE.Vector3();
 
   return {
@@ -67,7 +69,7 @@ export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: G
         // One full stride every STRIDE tiles, so the feet keep pace with the ground at any game speed.
         phases.get(w.role)!.setX(i, moving ? ((x + z) / STRIDE) * Math.PI * 2 + w.id : 0);
         q.setFromAxisAngle(up, a);
-        m.compose(p, q, one);
+        m.compose(p, q, size);
         mesh.setMatrixAt(i, m);
         counts.set(w.role, i + 1);
       }

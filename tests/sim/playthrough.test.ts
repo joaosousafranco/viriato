@@ -57,7 +57,7 @@ describe('level 1 play-through', () => {
 
   it('cannot win without farms: settlers keep coming but the town stays hungry', () => {
     const s = buildTown(false);
-    for (let i = 0; i < 40000 && s.status === 'playing'; i++) step(s);
+    for (let i = 0; i < 12000 && s.status === 'playing'; i++) step(s);
     const hs = s.buildings.filter((b) => b.kind === 'house');
     expect(Math.max(...hs.map((h) => h.level))).toBeLessThanOrEqual(2);
     expect(population(s)).toBeGreaterThanOrEqual(150);

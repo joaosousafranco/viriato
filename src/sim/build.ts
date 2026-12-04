@@ -1,0 +1,124 @@
+import { Building, GameState, KINDS, Kind, ROAD, T, idx, inMap } from './types';
+
+export type PlaceError = 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile';
+
+export const CLEAR_COST = 2;
+
+const cache = new WeakMap<GameState, { key: string; map: Map<number, Building> }>();
+
+/** Look up a building by id. */
+export function byId(s: GameState, id: number): Building | undefined {
+  if (id <= 0) return undefined;
+  const key = `${s.nextId}:${s.buildings.length}`;
+  let c = cache.get(s);
+  if (!c || c.key !== key) {
+    c = { key, map: new Map(s.buildings.map((b) => [b.id, b])) };
+    cache.set(s, c);
+  }
+  return c.map.get(id);
+}
+
+export function buildingAt(s: GameState, x: number, y: number): Building | undefined {
+  if (!inMap(x, y)) return undefined;
+  return byId(s, s.occ[idx(x, y)]);
+}
+
+export function isRoad(s: GameState, x: number, y: number): boolean {
+  return inMap(x, y) && s.occ[idx(x, y)] === ROAD;
+}
+
+function terrainError(s: GameState, kind: Kind, x: number, y: number): PlaceError | null {
+  const size = KINDS[kind].size;
+  if (!inMap(x, y) || !inMap(x + size - 1, y + size - 1)) return 'bounds';
+  let fertile = true;
+  for (let dy = 0; dy < size; dy++)
+    for (let dx = 0; dx < size; dx++) {
+      const i = idx(x + dx, y + dy);
+      const t = s.tiles[i];
+      if (t !== T.grass && t !== T.fertile) return 'terrain';
+      if (s.occ[i] !== 0) return 'occupied';
+      if (t !== T.fertile) fertile = false;
+    }
+  if (kind === 'farm' && !fertile) return 'needsFertile';
+  return null;
+}
+
+export function canPlace(s: GameState, kind: Kind, x: number, y: number): PlaceError | null {
+  const err = terrainError(s, kind, x, y);
+  if (err) return err;
+  if (s.funds < KINDS[kind].cost) return 'funds';
+  return null;
+}
+
+export function place(s: GameState, kind: Kind, x: number, y: number): boolean {
+  if (canPlace(s, kind, x, y)) return false;
+  const def = KINDS[kind];
+  s.funds -= def.cost;
+  const id = kind === 'road' ? ROAD : s.nextId++;
+  for (let dy = 0; dy < def.size; dy++)
+    for (let dx = 0; dx < def.size; dx++) {
+      const i = idx(x + dx, y + dy);
+      s.occ[i] = id;
+      const r = s.rubble.indexOf(i);
+      if (r >= 0) s.rubble.splice(r, 1);
+    }
+  if (kind !== 'road') {
+    s.buildings.push({
+      id,
+      kind,
+      x,
+      y,
+      level: kind === 'house' ? 0 : 1,
+      pop: 0,
+      food: 0,
+      water: 0,
+      shrine: 0,
+      fire: 0,
+      cooldown: 20 + (id % 7) * 5,
+      staffed: false,
+      progress: 0,
+      incoming: 0,
+    });
+  }
+  return true;
+}
+
+export function clearLand(s: GameState, x: number, y: number): boolean {
+  if (!inMap(x, y)) return false;
+  const i = idx(x, y);
+  const r = s.rubble.indexOf(i);
+  if (s.tiles[i] !== T.forest && r < 0) return false;
+  if (s.funds < CLEAR_COST) return false;
+  s.funds -= CLEAR_COST;
+  if (r >= 0) s.rubble.splice(r, 1);
+  if (s.tiles[i] === T.forest) s.tiles[i] = T.grass;
+  return true;
+}
+
+/** Remove a building from the map without any refund. */
+export function removeBuilding(s: GameState, b: Building): void {
+  const size = KINDS[b.kind].size;
+  for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) s.occ[idx(b.x + dx, b.y + dy)] = 0;
+  s.buildings.splice(s.buildings.indexOf(b), 1);
+  s.walkers = s.walkers.filter((w) => w.home !== b.id);
+  for (const w of s.walkers) if (w.target === b.id) w.target = 0;
+}
+
+export function demolish(s: GameState, x: number, y: number): boolean {
+  if (!inMap(x, y)) return false;
+  const i = idx(x, y);
+  if (s.occ[i] === ROAD) {
+    s.occ[i] = 0;
+    return true;
+  }
+  const b = byId(s, s.occ[i]);
+  if (!b) return false;
+  removeBuilding(s, b);
+  return true;
+}
+
+export function paint(s: GameState, kind: 'road' | 'house', tiles: { x: number; y: number }[]): number {
+  let placed = 0;
+  for (const t of tiles) if (place(s, kind, t.x, t.y)) placed++;
+  return placed;
+}

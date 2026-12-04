@@ -3,6 +3,7 @@ import { Tool } from '../input/pointer';
 import { SPEED_LABEL } from '../loop';
 import { CamMode } from '../render/cameras';
 import { roadNextTo } from '../sim/paths';
+import { CATEGORIES, CategoryId, categoryOf } from './categories';
 import { LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
 import { date, report } from '../sim/step';
 import { Building, GameState, KINDS, Kind, MAX_HOUSE_LEVEL, WIN_POPULATION } from '../sim/types';
@@ -42,7 +43,6 @@ export interface Hud {
   orbit: { x: number; y: number };
 }
 
-const TOOLS: Exclude<Tool, null>[] = ['road', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'clear', 'demolish'];
 
 const ICONS: Record<string, string> = {
   coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#d9a441" stroke="#8a6420" stroke-width="2"/><path d="M12 7v10M9 9.5h4.5a1.8 1.8 0 010 3.6H9.5" fill="none" stroke="#8a6420" stroke-width="1.8" stroke-linecap="round"/></svg>',
@@ -130,27 +130,48 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   build.setAttribute('aria-label', S.build);
   const toolButtons = new Map<string, HTMLButtonElement>();
   const thumbs = new Map<string, HTMLImageElement>();
-  for (const t of TOOLS) {
-    const b = el('button', 'tool');
-    b.type = 'button';
-    b.title = S.toolHelp[t];
-    const pic = el('span', 'pic');
-    if (t === 'road' || t === 'clear' || t === 'demolish') pic.innerHTML = ICONS[t];
-    else {
-      const img = el('img');
-      img.alt = '';
-      img.draggable = false;
-      thumbs.set(t, img);
-      pic.append(img);
+  const groups = new Map<CategoryId, HTMLElement>();
+  const openGroup = (id: CategoryId): void => {
+    for (const [g, node] of groups) {
+      node.classList.toggle('open', g === id);
+      node.querySelector('.cat')!.setAttribute('aria-expanded', String(g === id));
     }
-    const cost = t === 'clear' ? 2 : t === 'demolish' ? 0 : KINDS[t as Kind].cost;
-    const meta = el('span', 'meta');
-    meta.append(el('span', 'name', S.tools[t]), el('span', 'cost', cost ? String(cost) : '—'));
-    b.append(pic, meta);
-    b.addEventListener('click', () => h.onTool(tool === t ? null : t));
-    toolButtons.set(t, b);
-    build.append(b);
+  };
+  for (const c of CATEGORIES) {
+    const group = el('div', 'group');
+    const cat = el('button', 'cat', S.categories[c.id]);
+    cat.type = 'button';
+    cat.addEventListener('click', () => {
+      openGroup(c.id);
+      if (tool && categoryOf(tool) !== c.id) h.onTool(null);
+      group.scrollIntoView({ block: 'nearest', inline: 'start', behavior: 'smooth' });
+    });
+    group.append(cat);
+    groups.set(c.id, group);
+    build.append(group);
+    for (const t of c.tools) {
+      const b = el('button', 'tool');
+      b.type = 'button';
+      b.title = S.toolHelp[t];
+      const pic = el('span', 'pic');
+      if (t === 'road' || t === 'clear' || t === 'demolish') pic.innerHTML = ICONS[t];
+      else {
+        const img = el('img');
+        img.alt = '';
+        img.draggable = false;
+        thumbs.set(t, img);
+        pic.append(img);
+      }
+      const cost = t === 'clear' ? 2 : t === 'demolish' ? 0 : KINDS[t as Kind].cost;
+      const meta = el('span', 'meta');
+      meta.append(el('span', 'name', S.tools[t]), el('span', 'cost', cost ? String(cost) : '—'));
+      b.append(pic, meta);
+      b.addEventListener('click', () => h.onTool(tool === t ? null : t));
+      toolButtons.set(t, b);
+      group.append(b);
+    }
   }
+  openGroup('homes');
   const hint = el('div', 'hint');
 
   // ---- confirm bar (touch drags)
@@ -423,6 +444,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       for (const [name, b] of toolButtons) b.classList.toggle('on', name === t);
       hint.textContent = t ? S.toolHelp[t] : '';
       hint.classList.toggle('open', !!t);
+      if (t) openGroup(categoryOf(t));
       if (t) toolButtons.get(t)!.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
     },
     setCamera(m) {

@@ -57,6 +57,17 @@ export const S = {
     clear: 'Remove trees or rubble.',
     demolish: 'Remove a road or building. No refund.',
   } as Record<Kind | 'clear' | 'demolish', string>,
+  categories: {
+    homes: 'Roads & homes',
+    water: 'Water',
+    food: 'Food',
+    health: 'Health',
+    culture: 'Culture',
+    faith: 'Faith',
+    order: 'Government',
+    gardens: 'Gardens',
+    land: 'Land',
+  },
   houseLevels: ['Vacant plot', 'Tent', 'Hut', 'Stone house', 'Villa', 'Town house', 'Mansion'],
   errors: {
     bounds: 'Outside the map',

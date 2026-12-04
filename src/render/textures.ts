@@ -620,7 +620,18 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
             float side = position.x < 0.0 ? 1.0 : -1.0;
             float swing = 0.0;
             float pivot = 0.0;
-            if (position.y < 0.095) { swing = sin(walk) * 0.75 * side; pivot = 0.095; }
+            if (position.y < 0.095) {
+              swing = sin(walk) * 0.75 * side;
+              pivot = 0.095;
+              // the knee folds while the leg swings forward, so the foot clears the ground
+              if (position.y < 0.047) {
+                float knee = -1.0 * max(0.0, cos(walk) * side);
+                float ky = transformed.y - 0.047;
+                float kz = transformed.z;
+                transformed.z = kz * cos(knee) - ky * sin(knee);
+                transformed.y = 0.047 + kz * sin(knee) + ky * cos(knee);
+              }
+            }
             else if (position.y < 0.2 && abs(position.x) > 0.018) { swing = -sin(walk) * 0.5 * side; pivot = 0.19; }
             if (pivot > 0.0) {
               float dy = transformed.y - pivot;
@@ -630,7 +641,8 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
             }
           }
           // the body rises a little twice per stride
-          transformed.y += abs(cos(walk)) * 0.006;`
+          transformed.y += abs(cos(walk)) * 0.004;
+          transformed.x += sin(walk) * 0.003;`
     : '';
   const grime = opts.grime ?? 1;
   material.onBeforeCompile = (shader) => {

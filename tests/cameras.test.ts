@@ -49,7 +49,7 @@ describe('camera rig', () => {
     expect(rig.distance).toBeCloseTo(90, 3);
     rig.zoom(0.00001);
     rig.update(5);
-    expect(rig.distance).toBeCloseTo(6, 3);
+    expect(rig.distance).toBeCloseTo(2.2, 3);
   });
   it('walks in street view without entering buildings', () => {
     const s = createLevel1();

@@ -323,41 +323,65 @@ def granary():
     return m
 
 
-def stall(m, x, y, awning, rot=0.0):
-    c, s = math.cos(rot), math.sin(rot)
-    def at(dx, dy):
-        return x + dx * c - dy * s, y + dx * s + dy * c
+def basket(m, x, y, z, goods, r=0.045):
+    """A wicker basket heaped with produce."""
+    m.lathe(x, y, [(z, r * 0.7), (z + 0.03, r), (z + 0.04, r * 0.96)], "thatch_dark", n=10)
+    for i in range(6):
+        a = i * math.pi / 3
+        m.ball(x + math.cos(a) * r * 0.5, y + math.sin(a) * r * 0.5, z + 0.045, r * 0.34, goods, seg=6, rings=4)
+    m.ball(x, y, z + 0.055, r * 0.36, goods, seg=6, rings=4)
+
+
+def stall(m, x, y, awning, goods=("green", "ochre", "red")):
+    """A trestle counter under a sloping cloth awning on four poles, baskets of goods on top."""
     for dx in (-0.2, 0.2):
-        for dy in (-0.13, 0.13):
-            px, py = at(dx, dy)
-            m.box(px, py, 0.014, 0.025, 0.025, 0.3 if dy > 0 else 0.26, "timber")
-    m.box(x, y, 0.014 + 0.1, 0.42, 0.24, 0.025, "timber_light", rot=rot)
-    px, py = at(0, -0.02)
-    m.box(px, py, 0.29, 0.5, 0.36, 0.02, awning, rot=rot)
-    px, py = at(0, -0.19)
-    m.box(px, py, 0.25, 0.5, 0.02, 0.05, "linen", rot=rot)
-    for i, mat in enumerate(("green", "ochre", "red")):
-        px, py = at(-0.12 + i * 0.12, 0)
-        m.box(px, py, 0.14, 0.09, 0.14, 0.035, mat, rot=rot)
+        m.lathe(x + dx, y + 0.13, [(0.014, 0.011), (0.32, 0.009)], "timber", n=6)
+        m.lathe(x + dx, y - 0.13, [(0.014, 0.011), (0.25, 0.009)], "timber", n=6)
+        m.beam((x + dx, y + 0.13, 0.31), (x + dx, y - 0.17, 0.235), 0.012, 0.012, "timber")
+    # awning: a thin cloth panel sloping to the front, with a hanging edge
+    hw = 0.25
+    v = [(x - hw, y + 0.15, 0.325), (x + hw, y + 0.15, 0.325), (x + hw, y - 0.19, 0.24), (x - hw, y - 0.19, 0.24),
+         (x - hw, y + 0.15, 0.317), (x + hw, y + 0.15, 0.317), (x + hw, y - 0.19, 0.232), (x - hw, y - 0.19, 0.232)]
+    m._add(v, [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], awning)
+    m.box(x, y - 0.19, 0.2, 2 * hw, 0.006, 0.04, awning)
+    # counter on trestles
+    m.box(x, y, 0.1, 0.4, 0.2, 0.014, "timber_light")
+    for dx in (-0.15, 0.15):
+        m.box(x + dx, y, 0.014, 0.02, 0.16, 0.086, "timber")
+    for i, g in enumerate(goods):
+        basket(m, x - 0.12 + i * 0.12, y, 0.114, g, r=0.042)
 
 
 def market():
+    """A market square: a tiled store with an open colonnade, cloth-covered stalls, goods stacked about."""
     m = Model("market")
     m.box(0, 0, 0, 1.92, 1.92, 0.014, "paving")
-    # store house at the back
-    m.box(0, 0.6, 0.014, 1.5, 0.5, 0.05, "stone")
-    walls(m, 0, 0.6, 0.06, 1.46, 0.46, 0.36, dado="ochre")
-    m.gable(0, 0.6, 0.42, 1.56, 0.58, 0.2, "terracotta", axis="x")
-    for x in (-0.45, 0, 0.45):
-        m.box(x, 0.365, 0.06, 0.2, 0.02, 0.24, "dark")
-    stall(m, -0.55, -0.1, "red")
-    stall(m, 0.55, -0.1, "blue")
-    stall(m, 0, -0.6, "ochre")
-    for (x, y) in ((-0.75, -0.7), (-0.66, -0.62), (0.7, -0.7)):
-        sack(m, x, y)
+    # store range at the back with three shop openings
+    m.box(0, 0.62, 0.014, 1.6, 0.52, 0.03, "stone_light")
+    walls(m, 0, 0.66, 0.044, 1.5, 0.4, 0.4, dado="red", dado_h=0.1)
+    for x in (-0.48, 0, 0.48):
+        m.box(x, 0.458, 0.044, 0.26, 0.014, 0.25, "dark")
+        m.box(x, 0.452, 0.294, 0.32, 0.026, 0.022, "timber")
+        m.box(x, 0.44, 0.044, 0.2, 0.05, 0.085, "timber_light")
+    # colonnade and one roof over store and walk
+    for x in (-0.72, -0.24, 0.24, 0.72):
+        m.column(x, 0.27, 0.044, 0.4, mat="stone_light", r=0.028)
+    m.box(0, 0.27, 0.444, 1.56, 0.07, 0.03, "timber")
+    m.gable(0, 0.55, 0.474, 1.68, 0.74, 0.2, "terracotta", axis="x")
+    # stalls in the square
+    stall(m, -0.55, -0.12, "red", ("green", "ochre", "red"))
+    stall(m, 0.55, -0.12, "blue", ("linen", "green_dark", "ochre"))
+    stall(m, 0, -0.58, "ochre", ("red", "wheat", "green"))
+    # goods standing about
+    for (x, y) in ((-0.8, -0.66), (-0.7, -0.6), (-0.76, -0.54)):
+        sack(m, x, y, 0.014)
     for i in range(3):
-        amphora(m, 0.62 + i * 0.1, -0.52, s=1.1)
-    m.box(-0.2, 0.2, 0.014, 0.16, 0.16, 0.12, "timber_light")
+        amphora(m, 0.68 + i * 0.09, -0.6, 0.014, s=1.0)
+    amphora(m, 0.73, -0.69, 0.014, s=1.0)
+    basket(m, -0.2, -0.86, 0.014, "wheat", r=0.055)
+    basket(m, 0.42, -0.84, 0.014, "red", r=0.05)
+    m.box(-0.08, 0.02, 0.014, 0.14, 0.14, 0.11, "timber_light")
+    m.box(0.07, 0.04, 0.014, 0.12, 0.12, 0.09, "timber")
     return m
 
 

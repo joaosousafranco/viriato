@@ -8,7 +8,8 @@ const ROLES: WalkerRole[] = ['settler', 'cart', 'buyer', 'seller', 'prefect', 'p
 const CAPACITY = 256;
 /** Models are built 0.27 tall; a tile is about ten metres, so a person stands about 0.165. */
 const SCALE = 0.62;
-const STRIDE = 0.2 * SCALE;
+/** Ground covered by one full stride (two steps): matches the leg swing so feet do not slide. */
+const STRIDE = 0.15;
 
 export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: GameState, alpha: number): void }> {
   const meshes = new Map<WalkerRole, THREE.InstancedMesh>();

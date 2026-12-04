@@ -1,5 +1,6 @@
 import './hud.css';
 import { Tool } from '../input/pointer';
+import { SPEED_LABEL } from '../loop';
 import { CamMode } from '../render/cameras';
 import { roadNextTo } from '../sim/paths';
 import { houseCapacity, needs } from '../sim/houses';
@@ -113,7 +114,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   const actions = el('div', 'actions');
   const speeds = el('div', 'speeds');
   const speedButtons = ([0, 1, 2, 3] as const).map((sp) => {
-    const b = button('speed', sp === 0 ? S.pause : `${S.speed} ${sp}×`, () => h.onSpeed(sp), sp === 0 ? 'pause' : undefined, sp === 0 ? undefined : `${sp}×`);
+    const b = button('speed', sp === 0 ? S.pause : `${S.speed} ${SPEED_LABEL[sp]}`, () => h.onSpeed(sp), sp === 0 ? 'pause' : undefined, sp === 0 ? undefined : SPEED_LABEL[sp]);
     speeds.append(b);
     return b;
   });
@@ -401,7 +402,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       const d = date(s);
       when.textContent = `${S.months[d.month]} · ${S.year} ${d.year + 1}`;
       speedButtons.forEach((b, i) => b.classList.toggle('on', s.speed === i));
-      speedCycle.textContent = s.speed === 0 ? 'Ⅱ' : `${s.speed}×`;
+      speedCycle.textContent = s.speed === 0 ? 'Ⅱ' : SPEED_LABEL[s.speed];
       speedCycle.classList.toggle('on', s.speed === 0);
       for (const [t, b] of toolButtons) {
         const cost = t === 'clear' ? 2 : t === 'demolish' ? 0 : KINDS[t as Kind].cost;

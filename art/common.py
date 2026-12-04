@@ -421,7 +421,13 @@ class Model:
             poly.material_index = mi
         bm = bmesh.new()
         bm.from_mesh(mesh)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.faces.ensure_lookup_table()
+        # Orient each part on its own: done all together, a part standing inside or
+        # against another can come out inside-out and vanish in the game.
+        start = 0
+        for _pv, pf, _mat in self.parts:
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[start:start + len(pf)])
+            start += len(pf)
         bm.to_mesh(mesh)
         bm.free()
         mesh.update()

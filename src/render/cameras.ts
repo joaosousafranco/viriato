@@ -8,10 +8,10 @@ const DEG = Math.PI / 180;
 export const CLASSIC_PITCH = 35 * DEG;
 export const MIN_PITCH = 6 * DEG;
 export const MAX_PITCH = 86 * DEG;
-export const MIN_DISTANCE = 6;
+export const MIN_DISTANCE = 2.2;
 export const MAX_DISTANCE = 90;
 export const EYE_HEIGHT = 0.155;
-export const WALK_SPEED = 0.9; // tiles per second
+export const WALK_SPEED = 0.4; // tiles per second
 const BODY = 0.07;
 
 export interface Rig {
@@ -65,7 +65,7 @@ function canStandBody(s: GameState, x: number, z: number): boolean {
 
 export function createRig(): Rig {
   const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
-  const persp = new THREE.PerspectiveCamera(45, 1, 0.3, 600);
+  const persp = new THREE.PerspectiveCamera(45, 1, 0.15, 600);
   const street = new THREE.PerspectiveCamera(70, 1, 0.03, 400);
   let mode: CamMode = 'free';
   let aspect = 1;

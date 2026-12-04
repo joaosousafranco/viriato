@@ -5,8 +5,8 @@ export const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
 export const START_FUNDS = 3000;
 export const WIN_POPULATION = 150;
 export const LOSE_FUNDS = -500;
-export const HOUSE_CAPACITY = [0, 5, 9, 15, 22, 30, 40];
-export const MAX_HOUSE_LEVEL = 6;
+export const HOUSE_CAPACITY = [0, 5, 9, 15, 22, 30, 40, 50, 60];
+export const MAX_HOUSE_LEVEL = 8;
 
 export type Tile = 0 | 1 | 2 | 3 | 4;
 export const T = { grass: 0, fertile: 1, water: 2, forest: 3, rock: 4 } as const;
@@ -25,7 +25,14 @@ export type Kind =
   | 'clinic'
   | 'school'
   | 'theatre'
-  | 'garden';
+  | 'garden'
+  | 'amphitheatre'
+  | 'library'
+  | 'barber'
+  | 'temple'
+  | 'fountain'
+  | 'statue'
+  | 'plaza';
 
 export interface KindDef {
   size: number;
@@ -49,6 +56,28 @@ export const KINDS: Record<Kind, KindDef> = {
   school: { size: 2, cost: 90, workers: 4, wage: 6 },
   theatre: { size: 3, cost: 200, workers: 6, wage: 8 },
   garden: { size: 1, cost: 12, workers: 0, wage: 0 },
+  amphitheatre: { size: 3, cost: 300, workers: 8, wage: 10 },
+  library: { size: 2, cost: 140, workers: 4, wage: 6 },
+  barber: { size: 1, cost: 50, workers: 2, wage: 4 },
+  temple: { size: 3, cost: 260, workers: 6, wage: 8 },
+  fountain: { size: 1, cost: 50, workers: 0, wage: 0 },
+  statue: { size: 1, cost: 40, workers: 0, wage: 0 },
+  plaza: { size: 1, cost: 8, workers: 0, wage: 0 },
+};
+
+/** Things that only stand there: no crew, no fire. */
+export const PASSIVE: Kind[] = ['well', 'garden', 'fountain', 'statue', 'plaza'];
+
+/** How much each kind adds to (or takes from) the surroundings of houses within its radius. */
+export const APPEAL: Partial<Record<Kind, { value: number; radius: number }>> = {
+  garden: { value: 2, radius: 3 },
+  statue: { value: 3, radius: 3 },
+  plaza: { value: 1, radius: 2 },
+  fountain: { value: 1, radius: 3 },
+  temple: { value: 3, radius: 4 },
+  theatre: { value: 1, radius: 3 },
+  library: { value: 1, radius: 3 },
+  granary: { value: -2, radius: 2 },
 };
 
 /** Value stored in `occ` for a road tile. Building ids are positive. */
@@ -59,7 +88,7 @@ export interface Building {
   kind: Kind;
   x: number;
   y: number;
-  level: number; // houses 0..6 (0 = vacant plot); others 1
+  level: number; // houses 0..8 (0 = vacant plot); others 1
   pop: number; // houses only
   food: number; // house larder / farm growth / granary and market stock
   water: number; // house service timers, ticks remaining
@@ -68,6 +97,9 @@ export interface Building {
   health: number;
   school: number;
   fun: number;
+  games: number;
+  books: number;
+  groom: number;
   fire: number; // 0..100 risk
   cooldown: number; // ticks until next walker
   staffed: boolean; // has at least one worker
@@ -77,7 +109,7 @@ export interface Building {
   tax: number; // houses: uncollected tax
 }
 
-export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor';
+export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor' | 'gladiator' | 'librarian' | 'barber';
 
 export interface Walker {
   id: number;

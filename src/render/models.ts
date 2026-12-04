@@ -10,7 +10,7 @@ export interface BuildingLayer {
   setGhost(kind: Kind | 'clear' | 'demolish' | null, tiles: { x: number; y: number; ok: boolean }[]): void;
 }
 
-const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'rubble'];
+const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'house7', 'house8', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'rubble'];
 
 const loader = new GLTFLoader();
 const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));

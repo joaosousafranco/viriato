@@ -326,7 +326,7 @@ try {
   hud.fatal(S.notices.loadFailed);
   throw err;
 }
-renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden']).then((t) => hud.setThumbs(t));
+renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza']).then((t) => hud.setThumbs(t));
 
 if (!loaded.ok && loaded.reason !== 'none') hud.toast(loaded.reason === 'unavailable' ? S.notices.saveOff : S.notices.corrupt);
 else if (firstRun) hud.showIntro();

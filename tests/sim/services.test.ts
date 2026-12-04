@@ -20,6 +20,9 @@ describe('town services', () => {
     ['clinic', 'doctor', 'health'],
     ['school', 'teacher', 'school'],
     ['theatre', 'actor', 'fun'],
+    ['amphitheatre', 'gladiator', 'games'],
+    ['library', 'librarian', 'books'],
+    ['barber', 'barber', 'groom'],
   ];
   for (const [kind, role, field] of cases) {
     it(`a staffed ${kind} sends a ${role} who serves the houses along the road`, () => {
@@ -53,7 +56,7 @@ describe('town services', () => {
     expect(h.level).toBe(5);
   });
 
-  it('needs a school, a theatre and a garden nearby for the finest house', () => {
+  it('needs a school, a theatre and pleasant surroundings for a mansion', () => {
     const s = town();
     const [h] = houses(s, 1);
     h.level = 5;
@@ -61,11 +64,73 @@ describe('town services', () => {
     const all: (keyof Building)[] = [...BASIC, 'baths', 'health', 'school', 'fun'];
     sustain(s, h, all, 200);
     expect(h.level).toBe(5);
-    expect(needs(s, h).garden).toBe(false);
-    expect(place(s, 'garden', h.x, h.y - 2 > 0 && h.y < 30 ? h.y - 1 : h.y + 1)).toBe(true);
-    expect(needs(s, h).garden).toBe(true);
+    expect(needs(s, h).appeal).toBe(0);
+    expect(place(s, 'garden', h.x, h.y < 30 ? h.y - 1 : h.y + 1)).toBe(true);
+    expect(needs(s, h).appeal).toBe(2);
     sustain(s, h, all, 200);
     expect(h.level).toBe(6);
+  });
+
+  it('adds up statues, plazas and gardens nearby, and loses appeal next to a granary', () => {
+    const s = town();
+    const [h] = houses(s, 1, 20);
+    h.level = 6;
+    const dy = h.y < 30 ? -1 : 1;
+    place(s, 'statue', h.x, h.y + dy);
+    place(s, 'plaza', h.x + 1, h.y + dy);
+    place(s, 'garden', h.x - 1, h.y + dy);
+    expect(needs(s, h).appeal).toBe(6);
+    place(s, 'granary', h.x + 1, h.y + (dy < 0 ? -4 : 2));
+    expect(needs(s, h).appeal).toBe(4);
+  });
+
+  it('grows a mansion into a great house with a barber, a library and finer surroundings', () => {
+    const s = town();
+    const [h] = houses(s, 1, 20);
+    h.level = 6;
+    h.pop = 10;
+    const dy = h.y < 30 ? -1 : 1;
+    place(s, 'statue', h.x, h.y + dy);
+    place(s, 'garden', h.x - 1, h.y + dy);
+    const six: (keyof Building)[] = [...BASIC, 'baths', 'health', 'school', 'fun'];
+    sustain(s, h, [...six, 'groom', 'books'], 200);
+    expect(h.level).toBe(7);
+    expect(houseCapacity(h)).toBe(50);
+  });
+
+  it('crowns the ladder with a palace once there are games and grand surroundings', () => {
+    const s = town();
+    const [h] = houses(s, 1, 20);
+    h.level = 7;
+    h.pop = 10;
+    const dy = h.y < 30 ? -1 : 1;
+    for (const dx of [-1, 0, 1]) place(s, 'statue', h.x + dx, h.y + dy);
+    const all: (keyof Building)[] = [...BASIC, 'baths', 'health', 'school', 'fun', 'groom', 'books', 'games'];
+    sustain(s, h, all, 200);
+    expect(h.level).toBe(8);
+    expect(houseCapacity(h)).toBe(60);
+  });
+
+  it('waters houses within six tiles of a fountain', () => {
+    const s = town();
+    const [h] = houses(s, 1, 20);
+    h.level = 1;
+    h.pop = 3;
+    place(s, 'fountain', h.x + 6, h.y);
+    run(s, 16);
+    expect(h.water).toBeGreaterThan(0);
+  });
+
+  it('sends priests out from a great temple', () => {
+    const s = town();
+    const hs = houses(s, 4);
+    for (const h of hs) {
+      h.level = 3;
+      h.pop = 15;
+    }
+    const t = beside(s, 'temple', 9);
+    run(s, 400, () => s.walkers.some((w) => w.role === 'priest' && w.home === t.id));
+    expect(s.walkers.some((w) => w.role === 'priest' && w.home === t.id)).toBe(true);
   });
 
   it('shrinks a town house that loses its baths and puts the extra people on the road', () => {

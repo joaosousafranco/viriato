@@ -2,7 +2,7 @@ import { removeBuilding } from './build';
 import { wellFed } from './houses';
 import { roadNextTo, roadPath } from './paths';
 import { BUYER_LOAD, CART_LOAD, GRANARY_CAP, MARKET_CAP, ROAM_STEPS, hasWalker, spawn } from './walkers';
-import { Building, GameState, KINDS, LOSE_FUNDS, TICKS_PER_MONTH, WIN_POPULATION, WalkerRole, hash, idx } from './types';
+import { Building, GameState, KINDS, LOSE_FUNDS, PASSIVE, TICKS_PER_MONTH, WIN_POPULATION, WalkerRole, hash, idx } from './types';
 
 export const WORKER_SHARE = 0.45;
 export const FARM_GROW_TICKS = 200;
@@ -20,6 +20,10 @@ const ROAMER_OF: Partial<Record<Building['kind'], WalkerRole>> = {
   clinic: 'doctor',
   school: 'teacher',
   theatre: 'actor',
+  amphitheatre: 'gladiator',
+  library: 'librarian',
+  barber: 'barber',
+  temple: 'priest',
 };
 
 export function population(s: GameState): number {
@@ -29,7 +33,7 @@ export function population(s: GameState): number {
 }
 
 /** Order in which kinds get workers: the food chain first, then taxes, safety, religion and comforts. */
-const STAFF_ORDER: Building['kind'][] = ['farm', 'granary', 'market', 'forum', 'prefecture', 'shrine', 'baths', 'clinic', 'school', 'theatre'];
+const STAFF_ORDER: Building['kind'][] = ['farm', 'granary', 'market', 'forum', 'prefecture', 'shrine', 'baths', 'clinic', 'school', 'theatre', 'temple', 'barber', 'library', 'amphitheatre'];
 
 /** Share of its full crew a building has, 0..1: it works that much slower when short-handed. */
 export function crew(b: Building): number {
@@ -115,7 +119,7 @@ export function stepServices(s: GameState): void {
 
 export function stepFire(s: GameState): void {
   for (const b of s.buildings.slice()) {
-    if (b.kind === 'well' || b.kind === 'garden' || (b.kind === 'house' && b.level < 1)) continue;
+    if (PASSIVE.includes(b.kind) || (b.kind === 'house' && b.level < 1)) continue;
     b.fire = Math.min(100, b.fire + FIRE_PER_TICK);
     if (b.fire >= 100 && hash(s.tick, b.id, 23) < FIRE_CHANCE) {
       const size = KINDS[b.kind].size;

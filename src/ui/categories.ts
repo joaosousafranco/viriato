@@ -6,13 +6,13 @@ export type CategoryId = 'homes' | 'water' | 'food' | 'health' | 'culture' | 'fa
 /** The build menu, grouped by what a building is for. */
 export const CATEGORIES: { id: CategoryId; tools: ToolName[] }[] = [
   { id: 'homes', tools: ['road', 'house'] },
-  { id: 'water', tools: ['well'] },
+  { id: 'water', tools: ['well', 'fountain'] },
   { id: 'food', tools: ['farm', 'granary', 'market'] },
-  { id: 'health', tools: ['baths', 'clinic'] },
-  { id: 'culture', tools: ['school', 'theatre'] },
-  { id: 'faith', tools: ['shrine'] },
+  { id: 'health', tools: ['baths', 'clinic', 'barber'] },
+  { id: 'culture', tools: ['school', 'library', 'theatre', 'amphitheatre'] },
+  { id: 'faith', tools: ['shrine', 'temple'] },
   { id: 'order', tools: ['prefecture', 'forum'] },
-  { id: 'gardens', tools: ['garden'] },
+  { id: 'gardens', tools: ['garden', 'plaza', 'statue'] },
   { id: 'land', tools: ['clear', 'demolish'] },
 ];
 

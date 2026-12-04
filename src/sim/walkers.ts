@@ -12,14 +12,17 @@ export const BUYER_LOAD = 200;
 export const GRANARY_CAP = 2400;
 export const MARKET_CAP = 400;
 
-const ROAMERS: WalkerRole[] = ['seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor'];
+const ROAMERS: WalkerRole[] = ['seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
 /** The house need each visiting walker tops up. */
-export const VISIT: Partial<Record<WalkerRole, 'shrine' | 'baths' | 'health' | 'school' | 'fun'>> = {
+export const VISIT: Partial<Record<WalkerRole, 'shrine' | 'baths' | 'health' | 'school' | 'fun' | 'games' | 'books' | 'groom'>> = {
   priest: 'shrine',
   attendant: 'baths',
   doctor: 'health',
   teacher: 'school',
   actor: 'fun',
+  gladiator: 'games',
+  librarian: 'books',
+  barber: 'groom',
 };
 
 export function spawn(s: GameState, role: WalkerRole, home: Building, at: number, init: Partial<Walker> = {}): Walker {

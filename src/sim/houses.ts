@@ -1,8 +1,9 @@
 import { distanceTo, roadNear, roadPath } from './paths';
 import { evict, spawn } from './walkers';
-import { Building, GameState, HOUSE_CAPACITY, MAX_HOUSE_LEVEL, TICKS_PER_MONTH, hash, idx } from './types';
+import { APPEAL, Building, GameState, HOUSE_CAPACITY, MAX_HOUSE_LEVEL, TICKS_PER_MONTH, hash, idx } from './types';
 
 export const WELL_RADIUS = 4;
+export const FOUNTAIN_RADIUS = 6;
 export const WATER_TICKS = 30;
 export const EVOLVE_TICKS = 60;
 export const DEVOLVE_TICKS = 160;
@@ -28,8 +29,6 @@ export function wellFed(s: GameState): boolean {
 export const houseCapacity = (b: Building): number => HOUSE_CAPACITY[Math.max(1, b.level)];
 export const larderCap = (b: Building): number => b.pop * FOOD_PER_PERSON_MONTH * LARDER_MONTHS + 4;
 
-export const GARDEN_RADIUS = 3;
-
 export interface Needs {
   road: boolean;
   water: boolean;
@@ -39,11 +38,30 @@ export interface Needs {
   health: boolean;
   school: boolean;
   fun: boolean;
-  garden: boolean;
+  groom: boolean;
+  books: boolean;
+  games: boolean;
+  /** How pleasant the surroundings are. Only worked out for houses grand enough to care. */
+  appeal: number;
 }
+export type Service = Exclude<keyof Needs, 'appeal'>;
 
 /** What a house must have to hold each level, cumulatively. */
-export const LEVEL_NEEDS: (keyof Needs)[][] = [[], ['road'], ['water'], ['food'], ['shrine'], ['baths', 'health'], ['school', 'fun', 'garden']];
+export const LEVEL_NEEDS: Service[][] = [[], ['road'], ['water'], ['food'], ['shrine'], ['baths', 'health'], ['school', 'fun'], ['groom', 'books'], ['games']];
+/** How pleasant the surroundings must be to hold each level. */
+export const LEVEL_APPEAL = [0, 0, 0, 0, 0, 0, 2, 5, 9];
+/** Needs kept up by a visiting walker, counted down tick by tick. */
+const VISITED = ['baths', 'health', 'school', 'fun', 'groom', 'books', 'games'] as const;
+
+/** Sum of what nearby buildings add to or take from a spot's surroundings. */
+export function appeal(s: GameState, b: Building): number {
+  let a = 0;
+  for (const g of s.buildings) {
+    const v = APPEAL[g.kind];
+    if (v && distanceTo(g, b.x, b.y) <= v.radius) a += v.value;
+  }
+  return a;
+}
 
 /** Which needs a house has met right now. */
 export function needs(s: GameState, b: Building): Needs {
@@ -56,27 +74,31 @@ export function needs(s: GameState, b: Building): Needs {
     health: b.health > 0,
     school: b.school > 0,
     fun: b.fun > 0,
-    garden: s.buildings.some((g) => g.kind === 'garden' && distanceTo(g, b.x, b.y) <= GARDEN_RADIUS),
+    groom: b.groom > 0,
+    books: b.books > 0,
+    games: b.games > 0,
+    appeal: b.level >= 5 ? appeal(s, b) : 0,
   };
 }
 
 function meets(n: Needs, level: number): boolean {
-  for (let l = 1; l <= level; l++) if (!LEVEL_NEEDS[l].every((k) => n[k])) return false;
+  for (let l = 1; l <= level; l++) if (n.appeal < LEVEL_APPEAL[l] || !LEVEL_NEEDS[l].every((k) => n[k])) return false;
   return true;
 }
 
 export function stepHouses(s: GameState): void {
   if (s.tick % 8 === 0) {
     for (const w of s.buildings) {
-      if (w.kind !== 'well') continue;
-      for (const h of s.buildings) if (h.kind === 'house' && distanceTo(w, h.x, h.y) <= WELL_RADIUS) h.water = WATER_TICKS;
+      if (w.kind !== 'well' && w.kind !== 'fountain') continue;
+      const reach = w.kind === 'well' ? WELL_RADIUS : FOUNTAIN_RADIUS;
+      for (const h of s.buildings) if (h.kind === 'house' && distanceTo(w, h.x, h.y) <= reach) h.water = WATER_TICKS;
     }
   }
   for (const h of s.buildings) {
     if (h.kind !== 'house') continue;
     if (h.water > 0) h.water--;
     if (h.shrine > 0) h.shrine--;
-    for (const k of ['baths', 'health', 'school', 'fun'] as const) if (h[k] > 0) h[k]--;
+    for (const k of VISITED) if (h[k] > 0) h[k]--;
     if (h.level < 1) continue;
     h.food = Math.max(0, h.food - (h.pop * FOOD_PER_PERSON_MONTH) / TICKS_PER_MONTH);
     const n = needs(s, h);

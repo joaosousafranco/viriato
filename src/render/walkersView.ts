@@ -4,9 +4,9 @@ import { WALK_SPEED } from '../sim/walkers';
 import { loadModel } from './models';
 import { applyDetail } from './textures';
 
-const ROLES: WalkerRole[] = ['settler', 'homeless', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor'];
+const ROLES: WalkerRole[] = ['settler', 'homeless', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
 /** Roles still waiting for a figure of their own borrow another's. */
-const STAND_IN: Partial<Record<WalkerRole, WalkerRole>> = { homeless: 'settler', attendant: 'seller', doctor: 'taxman', teacher: 'priest', actor: 'buyer' };
+const STAND_IN: Partial<Record<WalkerRole, WalkerRole>> = { homeless: 'settler', attendant: 'seller', doctor: 'taxman', teacher: 'priest', actor: 'buyer', gladiator: 'prefect', librarian: 'priest', barber: 'seller' };
 const CAPACITY = 256;
 /** Models are built 0.27 tall; a tile is about ten metres, so a person stands about 0.165. */
 const SCALE = 0.62;

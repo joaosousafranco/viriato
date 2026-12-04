@@ -4,9 +4,9 @@ import { SPEED_LABEL } from '../loop';
 import { CamMode } from '../render/cameras';
 import { roadNextTo } from '../sim/paths';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
-import { LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
+import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
 import { date, report } from '../sim/step';
-import { Building, GameState, KINDS, Kind, MAX_HOUSE_LEVEL, WIN_POPULATION } from '../sim/types';
+import { Building, GameState, KINDS, Kind, MAX_HOUSE_LEVEL, PASSIVE, WIN_POPULATION } from '../sim/types';
 import { CART_LOAD } from '../sim/walkers';
 import { S } from './strings';
 
@@ -394,13 +394,16 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       // Show what the house has to keep now, plus what the next level asks for.
       const upTo = Math.min(MAX_HOUSE_LEVEL, Math.max(b.level, 1) + 1);
       for (let l = 1; l <= upTo; l++) for (const k of LEVEL_NEEDS[l]) chip(S.info[k], n[k]);
+      if (LEVEL_APPEAL[upTo] > 0) chip(`${S.info.appeal} ${n.appeal} / ${LEVEL_APPEAL[upTo]}`, n.appeal >= LEVEL_APPEAL[upTo]);
       info.append(chips);
-      const next = b.level < MAX_HOUSE_LEVEL ? LEVEL_NEEDS[Math.max(b.level, 1) + 1].map((k) => S.info[k].toLowerCase()).join(', ') : '';
+      const wants = b.level < MAX_HOUSE_LEVEL ? LEVEL_NEEDS[upTo].map((k) => S.info[k].toLowerCase()) : [];
+      if (b.level < MAX_HOUSE_LEVEL && LEVEL_APPEAL[upTo] > LEVEL_APPEAL[b.level]) wants.push(S.info.finer);
+      const next = wants.join(', ');
       info.append(el('p', 'note', b.level >= MAX_HOUSE_LEVEL ? S.info.top : b.level === 0 ? S.toolHelp.house : `${S.info.wantsNext}: ${next}.`));
     } else {
       info.append(el('p', 'note', S.toolHelp[b.kind]));
       const def = KINDS[b.kind];
-      if (roadNextTo(s, b) === null && b.kind !== 'well' && b.kind !== 'garden') info.append(el('p', 'warn', S.info.noRoad));
+      if (roadNextTo(s, b) === null && !PASSIVE.includes(b.kind)) info.append(el('p', 'warn', S.info.noRoad));
       else if (def.workers) {
         const full = b.workers >= def.workers;
         info.append(el('p', full ? 'fine' : 'warn', full ? S.info.staffed : b.workers > 0 ? S.info.shortStaffed : S.info.unstaffed));
@@ -409,7 +412,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       if (b.kind === 'farm') info.append(row(S.info.growth, `${Math.round((b.food / CART_LOAD) * 100)}%`));
       if (b.kind === 'granary' || b.kind === 'market') info.append(row(S.info.stock, String(Math.round(b.food))));
     }
-    if (b.kind !== 'well' && b.kind !== 'garden' && !(b.kind === 'house' && b.level === 0)) info.append(row(S.info.fire, `${Math.round(b.fire)}%`));
+    if (!PASSIVE.includes(b.kind) && !(b.kind === 'house' && b.level === 0)) info.append(row(S.info.fire, `${Math.round(b.fire)}%`));
   }
 
   let toastTimer = 0;

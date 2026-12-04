@@ -1,4 +1,5 @@
 import { removeBuilding } from './build';
+import { wellFed } from './houses';
 import { roadNextTo, roadPath } from './paths';
 import { BUYER_LOAD, CART_LOAD, GRANARY_CAP, MARKET_CAP, ROAM_STEPS, hasWalker, spawn } from './walkers';
 import { Building, GameState, KINDS, LOSE_FUNDS, TICKS_PER_MONTH, WIN_POPULATION, WalkerRole, hash, idx } from './types';
@@ -125,7 +126,7 @@ export function stepMoney(s: GameState): void {
     for (const b of s.buildings) if (b.staffed) s.funds -= wageBill(b);
   }
   if (s.funds < LOSE_FUNDS) s.status = 'lost';
-  else if (!s.wonOnce && s.funds >= 0 && population(s) >= WIN_POPULATION) {
+  else if (!s.wonOnce && s.funds >= 0 && population(s) >= WIN_POPULATION && wellFed(s)) {
     s.status = 'won';
     s.wonOnce = true;
   }

@@ -67,7 +67,7 @@ describe('simulation', () => {
     expect(s.funds).toBe(before - KINDS.prefecture.wage);
   });
 
-  it('loses below -500 denarii and wins at 150 people', () => {
+  it('loses below -500 denarii and wins at 150 people once at least half of them are fed', () => {
     const broke = town();
     broke.funds = -501;
     step(broke);
@@ -84,6 +84,9 @@ describe('simulation', () => {
     }
     step(big);
     expect(population(big)).toBe(150);
+    expect(big.status).toBe('playing'); // nobody has food yet
+    for (const h of hs.slice(0, 5)) h.food = 10;
+    step(big);
     expect(big.status).toBe('won');
   });
 

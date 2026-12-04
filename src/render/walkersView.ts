@@ -5,8 +5,6 @@ import { loadModel } from './models';
 import { applyDetail } from './textures';
 
 const ROLES: WalkerRole[] = ['settler', 'homeless', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
-/** Roles still waiting for a figure of their own borrow another's. */
-const STAND_IN: Partial<Record<WalkerRole, WalkerRole>> = { homeless: 'settler', attendant: 'seller', doctor: 'taxman', teacher: 'priest', actor: 'buyer', gladiator: 'prefect', librarian: 'priest', barber: 'seller' };
 const CAPACITY = 256;
 /** Models are built 0.27 tall; a tile is about ten metres, so a person stands about 0.165. */
 const SCALE = 0.62;
@@ -20,7 +18,7 @@ export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: G
   await Promise.all(
     ROLES.map(async (role) => {
       // Each role owns its geometry so it can carry a per-walker stride phase.
-      const geo = (await loadModel(`walker_${STAND_IN[role] ?? role}`)).clone();
+      const geo = (await loadModel(`walker_${role}`)).clone();
       const phase = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY), 1);
       phase.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('walk', phase);

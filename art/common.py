@@ -51,6 +51,15 @@ PALETTE = {
     "tunic_red": "#9c3a2e",
     "tunic_white": "#efeade",
     "tunic_purple": "#70456f",
+    "tunic_drab": "#7b6750",
+    "tunic_patch": "#b9a57e",
+    "tunic_paleblue": "#a9c6da",
+    "tunic_darkgreen": "#2f5a3c",
+    "tunic_ochre": "#c99a34",
+    "tunic_violet": "#8650b4",
+    "tunic_yellow": "#e6bd3c",
+    "tunic_dark": "#4a3d3a",
+    "tunic_slate": "#6f8598",
 }
 
 

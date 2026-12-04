@@ -42,7 +42,22 @@ ROLES = {
                    robe=True, grey=True),
     "taxman": dict(tunic="tunic_purple", macro=dict(gender=1.0, age=0.75, muscle=0.35, weight=0.85), h=0.96,
                    robe=True, grey=True),
+    "homeless": dict(tunic="tunic_drab", macro=dict(gender=1.0, age=0.5, muscle=0.3, weight=0.25), h=0.97,
+                     barefoot=True),
+    "attendant": dict(tunic="tunic_paleblue", macro=dict(gender=1.0, age=0.42, muscle=0.5, weight=0.45), h=0.97),
+    "doctor": dict(tunic="tunic_cream", macro=dict(gender=1.0, age=0.85, muscle=0.4, weight=0.5), h=0.98,
+                   robe=True, grey=True, beard=True),
+    "teacher": dict(tunic="tunic_ochre", macro=dict(gender=1.0, age=0.8, muscle=0.3, weight=0.2), h=0.99,
+                    robe=True, grey=True, hairline=0.005),
+    "actor": dict(tunic="tunic_violet", macro=dict(gender=1.0, age=0.45, muscle=0.5, weight=0.45), h=0.98),
+    "gladiator": dict(tunic="tunic_dark", macro=dict(gender=1.0, age=0.5, muscle=1.0, weight=0.65), h=1.0),
+    "librarian": dict(tunic="tunic_slate", macro=dict(gender=1.0, age=0.6, muscle=0.35, weight=0.5), h=0.97,
+                      robe=True),
+    "barber": dict(tunic="tunic_white", macro=dict(gender=1.0, age=0.55, muscle=0.5, weight=0.65), h=0.97),
 }
+
+
+NEW_ROLES = ("homeless", "attendant", "doctor", "teacher", "actor", "gladiator", "librarian", "barber")
 
 
 # ----------------------------------------------------------------------------- MakeHuman body
@@ -252,13 +267,13 @@ class Figure:
         # sandals: sole, ankle strap and a strap over the instep
         leather = self.mat("leather")
         up = Vector((0, 0, 1))
-        for z in (0.017, 0.022):
+        for z in (() if spec.get("barefoot") else (0.017, 0.022)):
             self._cut(Vector((0, 0, z)), up, [f for f in bm.faces if f[self.kind] == 2])
-        for y in (-0.012, -0.019):
+        for y in (() if spec.get("barefoot") else (-0.012, -0.019)):
             self._cut(Vector((0, y, 0)), Vector((0, 1, 0)),
                       [f for f in bm.faces if f[self.kind] == 2 and f.calc_center_median().z < 0.017])
         for f in bm.faces:
-            if f[self.kind] != 2:
+            if f[self.kind] != 2 or spec.get("barefoot"):
                 continue
             c = f.calc_center_median()
             if c.z < 0.004 or 0.017 < c.z < 0.022 or (c.z < 0.017 and -0.019 < c.y < -0.012):
@@ -322,6 +337,7 @@ class Figure:
             tip = [p for p in pts if p.z < low + 0.012]
             self.hands[sgn] = Vector((sum(p.x for p in tip) / len(tip), sum(p.y for p in tip) / len(tip), low))
         self.back_y = max(p.y for p in wrap if p.z > belt)
+        self.front_y = min(p.y for p in wrap if p.z > belt)
         self.chest_z = (sleeve + belt) / 2 + 0.008
         self.accessories()
         self._measure()
@@ -389,6 +405,105 @@ class Figure:
         tmp.free()
         self.add(verts, faces, mat, smooth=True, kind=4)
 
+    def panel(self, cols, z_top, z_bot, mats, extra=0.0022, steps=3):
+        """Cloth lying on the skirt: the skirt columns `cols` (consecutive ring indices) between two heights.
+
+        `mats` is cycled over the columns, so several names make vertical stripes.
+        """
+        n = len(self.skirt[2])
+        dirs, cyc = self.skirt[2], self.skirt[3]
+        zs = [z_top + (z_bot - z_top) * k / steps for k in range(steps + 1)]
+        rows = [self._skirt_radius(z) for z in zs]
+        for c, i in enumerate(cols[:-1]):
+            j = cols[c + 1]
+            verts = []
+            for z, row in zip(zs, rows):
+                for k in (i, j):
+                    r = row[k % n] + extra
+                    verts.append((r * dirs[k % n][0], cyc + r * dirs[k % n][1], z))
+            faces = [(2 * s, 2 * s + 2, 2 * s + 3, 2 * s + 1) for s in range(steps)]
+            self.add(verts, faces, mats[c % len(mats)], smooth=True, kind=4)
+
+    def spin(self, p0, axis, profile, mat, n=6, smooth=True, sq=1.0):
+        """Surface of revolution about any axis from p0: (distance along the axis, radius) pairs, capped."""
+        p0, t = Vector(p0), Vector(axis).normalized()
+        ref = Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((0, 1, 0))
+        u = t.cross(ref).normalized()
+        v = t.cross(u)
+        verts = []
+        for d, r in profile:
+            for i in range(n):
+                a = i * 2 * math.pi / n
+                verts.append(tuple(p0 + t * d + (u * math.cos(a) + v * math.sin(a) * sq) * max(r, 0.0004)))
+        rings = len(profile) - 1
+        faces = [tuple(reversed(range(n))), tuple(range(rings * n, (rings + 1) * n))]
+        for k in range(rings):
+            for i in range(n):
+                j = (i + 1) % n
+                faces.append((k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i))
+        out = self.add(verts, faces, mat, smooth=smooth)
+        for f in out[:2]:
+            f.smooth = False
+        return out
+
+    def tube(self, p0, p1, r, mat, n=6, smooth=True):
+        d = Vector(p1) - Vector(p0)
+        return self.spin(p0, d, [(0.0, r), (d.length, r)], mat, n=n, smooth=smooth)
+
+    def _dome(self, rx, ry, rz, cz, mat="bronze", seg=10, rows=4):
+        """Helmet bowl over the head: open half ellipsoid with its rim at cz."""
+        hx, hy = self.head_x, self.head_y
+        verts, faces = [], []
+        for j in range(rows + 1):
+            phi = (math.pi / 2) * (1 - j / rows)  # 90 deg (rim) .. 0 (crown)
+            for i in range(seg):
+                a = i * 2 * math.pi / seg
+                verts.append((hx + math.sin(phi) * math.cos(a) * rx, hy + math.sin(phi) * math.sin(a) * ry,
+                              cz + math.cos(phi) * rz))
+        faces.append(tuple(range(seg)))
+        for j in range(rows):
+            for i in range(seg):
+                i2 = (i + 1) % seg
+                faces.append((j * seg + i, j * seg + i2, (j + 1) * seg + i2, (j + 1) * seg + i))
+        self.add(verts, faces, mat, smooth=True)
+
+    def _recolour(self, kind, sgn, z0, z1, mat):
+        """Paint a band of one bare limb (kind 1 arm, 2 leg; sgn picks the side) between two heights."""
+        bm = self.bm
+        side = lambda f: f[self.kind] == kind and f.calc_center_median().x * sgn > 0
+        for z in (z0, z1):
+            self._cut(Vector((0, 0, z)), Vector((0, 0, 1)), [f for f in bm.faces if side(f)])
+        mi = self.mat(mat)
+        skin = self.mat("skin")
+        for f in bm.faces:
+            if side(f) and f.material_index == skin and z0 < f.calc_center_median().z < z1:
+                f.material_index = mi
+
+    def _beard(self, mat):
+        """Jaw and chin of the face painted as hair and puffed out a little."""
+        bm = self.bm
+        skin = self.mat("skin")
+        face = [f for f in bm.faces if f[self.kind] == 3 and f.material_index == skin]
+        nose = min((v.co for f in face for v in f.verts), key=lambda p: p.y)
+        co = Vector((0, nose.y, nose.z - 0.0085))
+        no = Vector((0, -0.55, 1)).normalized()
+        self._cut(co, no, face)
+        bm.normal_update()
+        mi = self.mat(mat)
+        chosen = []
+        for f in bm.faces:
+            if f[self.kind] != 3 or f.material_index != skin:
+                continue
+            c = f.calc_center_median()
+            if (c - co).dot(no) < 0 and c.y < self.head_y + self.head_ry * 0.15 and f.normal.z < 0.75 \
+                    and (f.normal.y < 0.1 or c.z > nose.z - 0.02) and c.z > nose.z - 0.026:
+                chosen.append(f)
+        cs = set(chosen)
+        for f in chosen:
+            f.material_index = mi
+        for v in {v for f in chosen for v in f.verts}:
+            v.co += v.normal * (0.0028 if all(lf in cs for lf in v.link_faces) else 0.001)
+
     # ------------------------------------------------------------------ accessories
     def accessories(self):
         role = self.role
@@ -399,20 +514,7 @@ class Figure:
             # bronze helmet with a red crest, bucket in the hand
             rx, ry, rz = self.head_rx + 0.006, self.head_ry + 0.006, 0.0235
             cz = ht - 0.0205
-            verts, faces = [], []
-            seg, rows = 10, 4
-            for j in range(rows + 1):
-                phi = (math.pi / 2) * (1 - j / rows)  # 90 deg (rim) .. 0 (crown)
-                for i in range(seg):
-                    a = i * 2 * math.pi / seg
-                    verts.append((hx + math.sin(phi) * math.cos(a) * rx, hy + math.sin(phi) * math.sin(a) * ry,
-                                  cz + math.cos(phi) * rz))
-            faces.append(tuple(range(seg)))
-            for j in range(rows):
-                for i in range(seg):
-                    i2 = (i + 1) % seg
-                    faces.append((j * seg + i, j * seg + i2, (j + 1) * seg + i2, (j + 1) * seg + i))
-            self.add(verts, faces, "bronze", smooth=True)
+            self._dome(rx, ry, rz, cz)
             m.lathe(hx, hy, [(cz - 0.002, rx + 0.0025), (cz + 0.001, rx + 0.0025)], "bronze", n=10, sy=ry / rx)
             m.plain_box(hx, hy + 0.003, cz + rz - 0.004, 0.007, ry * 2.0, 0.015, "red")
             bz = hand.z - 0.034
@@ -448,6 +550,8 @@ class Figure:
                 m.plain_box(0, y, 0.058, 0.104, 0.008, 0.032, "timber_light")
             m.ball(-0.022, cy + 0.02, 0.092, 0.036, "linen", sz=0.7, seg=8, rings=5)
             m.ball(0.024, cy - 0.03, 0.09, 0.036, "linen", sz=0.7, seg=8, rings=5)
+        elif role in NEW_ROLES:
+            self.new_accessories(m)
         else:
             # basket carried on the head
             z = ht - 0.003
@@ -456,6 +560,140 @@ class Figure:
         round_mats = ("linen", "ochre", "thatch")
         for verts, faces, mat in m.parts:
             self.add(verts, faces, mat, smooth=mat in round_mats)
+
+    def new_accessories(self, m):
+        role = self.role
+        hx, hy, ht = self.head_x, self.head_y, self.head_top
+        hand, other = self.hands[1], self.hands[-1]
+        belt, chest = self.belt, self.chest_z
+        front, back = (0, 1, 0), (0, -1, 0)   # overlay planes keeping the front / the back of the body
+        above = lambda z: ((0, 0, z), (0, 0, -1))
+        below = lambda z: ((0, 0, z), (0, 0, 1))
+        right_of = lambda x: ((x, 0, 0), (-1, 0, 0))
+        left_of = lambda x: ((x, 0, 0), (1, 0, 0))
+        mid_y = (self.front_y + self.back_y) / 2
+
+        def sash(mat, w=0.0075, flip=1.0, extra=0.002):
+            c = Vector((0, 0, chest - 0.004))
+            no = Vector((flip, 0, 1)).normalized()
+            self.overlay(mat, extra, [(c + no * w, no), (c - no * w, -no), above(belt + 0.004),
+                                      left_of(0.031), right_of(-0.031)])
+
+        if role == "homeless":
+            # patches on chest and skirt, a sack hung over one shoulder down the back
+            self.overlay("tunic_patch", 0.0012, [((0, mid_y, 0), front), right_of(0.002), left_of(0.017),
+                                                 above(chest - 0.012), below(chest + 0.006)])
+            self.overlay("tunic_brown", 0.0012, [((0, mid_y, 0), front), right_of(-0.019), left_of(-0.007),
+                                                 above(belt + 0.006), below(belt + 0.02)])
+            self.panel([10, 11, 12], self.hem + 0.034, self.hem + 0.008, ["tunic_patch"], extra=0.0014, steps=2)
+            self.panel([5, 6, 7], self.hem + 0.036, self.hem + 0.012, ["tunic_brown"], extra=0.0014, steps=2)
+            self.overlay("hide_dark", 0.003, [right_of(-0.027), left_of(-0.015), above(chest - 0.012)])
+            sx, sy_, sz_ = -0.012, self.back_y + 0.02, chest - 0.012
+            m.ball(sx, sy_, sz_, 0.027, "hide", sz=1.25, seg=8, rings=6)
+            self.spin((sx - 0.004, sy_ - 0.004, sz_ + 0.028), (-0.2, -0.25, 1),
+                      [(0.0, 0.011), (0.008, 0.006), (0.012, 0.009)], "hide", n=6)
+        elif role == "attendant":
+            # folded towel over the shoulder, oil flask in one hand and strigil in the other
+            self.overlay("white", 0.004, [right_of(0.011), left_of(0.027), above(chest - 0.016)])
+            fz = hand.z + 0.011
+            fy = hand.y - 0.013
+            self.spin((hand.x, fy, fz - 0.009), (0, 0, 1),
+                      [(0.0, 0.004), (0.003, 0.009), (0.009, 0.0095), (0.014, 0.004), (0.019, 0.003), (0.02, 0.005)],
+                      "bronze", n=7)
+            # strigil: a handle in the fist and a curved scraper blade ahead of it
+            pts = [(0.0, 0.004, 0.006), (0.0, -0.016, 0.004), (0.0, -0.03, 0.008), (0.0, -0.038, 0.018), (0.0, -0.04, 0.03)]
+            for a, b in zip(pts, pts[1:]):
+                m.beam(tuple(other[i] + a[i] for i in range(3)), tuple(other[i] + b[i] for i in range(3)),
+                       0.006, 0.003, "bronze")
+        elif role == "doctor":
+            # dark green cloak over the shoulders and down the back, medicine box in the hand
+            self._beard("hair_grey")
+            self.overlay("tunic_darkgreen", 0.0024, [((0, mid_y - 0.002, 0), back), above(belt - 0.004)])
+            for s in (-1, 1):
+                self.overlay("tunic_darkgreen", 0.0024, [((0, mid_y - 0.002, 0), front), above(belt + 0.004),
+                                                         ((s * 0.0105, 0, 0), (-s, 0, 0))])
+            self.panel([0, 1, 2, 3, 4, 5, 6, 7], belt + 0.005, self.hem + 0.03, ["tunic_darkgreen"], extra=0.004, steps=3)
+            bx, by, bz = hand.x + 0.004, hand.y, hand.z - 0.03
+            m.plain_box(bx, by, bz, 0.026, 0.036, 0.022, "timber_light")
+            m.plain_box(bx, by, bz + 0.022, 0.028, 0.038, 0.004, "timber")
+            m.plain_box(bx, by, bz + 0.026, 0.005, 0.016, 0.005, "dark")
+        elif role == "teacher":
+            # bundle of scrolls carried in one hand, wax tablet in the other
+            x, y0, y1, z = hand.x + 0.003, hand.y - 0.034, hand.y + 0.026, hand.z - 0.009
+            self.tube((x - 0.0062, y0, z), (x - 0.0062, y1, z), 0.006, "linen")
+            self.tube((x + 0.0062, y0 + 0.004, z), (x + 0.0062, y1 + 0.004, z), 0.006, "linen")
+            self.tube((x, y0 - 0.005, z - 0.0105), (x, y1 - 0.005, z - 0.0105), 0.006, "linen")
+            m.plain_box(x, (y0 + y1) / 2, z - 0.018, 0.027, 0.006, 0.026, "tunic_red")
+            tx = other.x - 0.006
+            m.plain_box(tx, other.y - 0.004, other.z - 0.034, 0.006, 0.034, 0.03, "timber")
+            m.plain_box(tx - 0.0034, other.y - 0.004, other.z - 0.031, 0.001, 0.028, 0.024, "dark")
+        elif role == "actor":
+            # yellow sash and hem, comedy mask pushed up on the head
+            sash("tunic_yellow", w=0.008)
+            n = len(self.skirt[2])
+            self.panel(list(range(n + 1)), self.hem + 0.014, self.hem, ["tunic_yellow"], extra=0.0024, steps=1)
+            mm = Model("mask")
+            mm.ball(0, 0, 0, 0.0175, "white", seg=10, rings=6)
+            for s in (-1, 1):
+                mm.plain_box(s * 0.0065, -0.0145, 0.002, 0.006, 0.006, 0.0045, "dark")
+            mm.plain_box(0, -0.0135, -0.0115, 0.011, 0.006, 0.005, "dark")
+            mat = (Matrix.Translation((hx, hy - self.head_ry * 0.8, ht - 0.0065))
+                   @ Matrix.Rotation(math.radians(-42), 4, "X") @ Matrix.Diagonal((1.0, 0.38, 1.22, 1.0)))
+            for verts, faces, name in mm.parts:
+                self.add([tuple(mat @ Vector(v)) for v in verts], faces, name, smooth=name == "white")
+        elif role == "gladiator":
+            # crested, broad-brimmed helmet, wide belt, arm guard and greave, round shield on the other arm
+            rx, ry, rz = self.head_rx + 0.006, self.head_ry + 0.006, 0.0235
+            cz = ht - 0.0205
+            self._dome(rx, ry, rz, cz)
+            m.lathe(hx, hy, [(cz - 0.0025, rx + 0.0055), (cz + 0.0005, rx + 0.005), (cz + 0.003, rx)], "bronze",
+                    n=10, sy=(ry + 0.005) / (rx + 0.005))
+            m.plain_box(hx, hy + 0.002, cz + rz - 0.005, 0.009, ry * 1.5, 0.014, "white")
+            m.plain_box(hx, hy + ry * 0.8, cz + rz - 0.016, 0.007, ry * 0.6, 0.016, "white")
+            dirs, cyc = self.skirt[2], self.skirt[3]
+            bz = [belt - 0.008, belt + 0.008]
+            brow = [r + 0.0032 for r in self._skirt_radius(belt)]
+            self._rings(bz, [brow, brow], dirs, cyc, "hide_dark", smooth=False, kind=4)
+            m.plain_box(0, cyc - brow[10] - 0.0005, belt - 0.006, 0.012, 0.004, 0.012, "ochre")
+            self._recolour(1, -1, other.z + 0.02, self.sleeve - 0.012, "leather")
+            self._recolour(2, 1, 0.03, 0.074, "bronze")
+            sx, sz_ = hand.x - 0.001, hand.z + 0.036
+            self.spin((sx, hand.y - 0.004, sz_), (1, 0, 0),
+                      [(0.0, 0.03), (0.004, 0.03), (0.007, 0.022), (0.008, 0.009), (0.013, 0.004)],
+                      "bronze", n=9)
+        elif role == "librarian":
+            # scroll case slung across the back on a strap, scroll in one hand and stylus in the other
+            c = Vector((0, 0, chest - 0.004))
+            no = Vector((-1, 0, 1)).normalized()
+            self.overlay("hide_dark", 0.002, [(c + no * 0.0035, no), (c - no * 0.0035, -no), above(belt + 0.004),
+                                              left_of(0.031), right_of(-0.031)])
+            by = self.back_y + 0.012
+            p0 = Vector((-0.024, by, belt - 0.012))
+            ax = Vector((0.62, 0.0, 1.0)).normalized()
+            self.spin(p0, ax, [(0.0, 0.0105), (0.006, 0.0105), (0.006, 0.009), (0.056, 0.009), (0.056, 0.0105),
+                               (0.064, 0.0105)], "hide", n=7)
+            self.spin(p0 + ax * 0.064, ax, [(0.0, 0.006), (0.003, 0.004)], "ochre", n=6)
+            x, z = hand.x + 0.003, hand.z - 0.008
+            self.tube((x, hand.y - 0.03, z), (x, hand.y + 0.024, z), 0.0068, "linen", n=7)
+            for y in (hand.y - 0.03, hand.y + 0.021):
+                self.tube((x, y - 0.003, z), (x, y + 0.006, z), 0.003, "timber")
+            m.beam((other.x, other.y - 0.002, other.z + 0.005), (other.x, other.y - 0.034, other.z + 0.016),
+                   0.004, 0.004, "bronze")
+        elif role == "barber":
+            # striped apron with a bib, bronze basin in one hand and a razor case in the other
+            stripes = ["tunic_red", "linen"]
+            self.panel([8, 9, 10, 11, 12, 13], belt + 0.004, self.hem + 0.012, stripes, extra=0.0026, steps=3)
+            w = 0.0064
+            for k in range(-2, 3):
+                self.overlay(stripes[k % 2], 0.0016, [((0, mid_y - 0.004, 0), front), right_of((k - 0.5) * w),
+                                                      left_of((k + 0.5) * w), above(belt + 0.003),
+                                                      below(chest + 0.012)])
+            self.overlay("linen", 0.0016, [right_of(0.0105), left_of(0.0155), above(chest + 0.012)])
+            self.overlay("linen", 0.0016, [right_of(-0.0155), left_of(-0.0105), above(chest + 0.012)])
+            self.spin((hand.x + 0.002, hand.y - 0.02, hand.z - 0.002), (0, 0, 1),
+                      [(0.0, 0.007), (0.003, 0.013), (0.009, 0.018), (0.0095, 0.016), (0.004, 0.011)], "bronze", n=9)
+            m.plain_box(other.x - 0.003, other.y, other.z - 0.022, 0.012, 0.03, 0.014, "timber")
+            m.plain_box(other.x - 0.003, other.y, other.z - 0.008, 0.013, 0.008, 0.003, "ochre")
 
     def _wheel(self, cx, cy, cz, r, w, mat, n=10):
         verts = []

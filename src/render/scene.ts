@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { LAYER, applyDetail, setDetail } from './textures';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { LAYER, applyDetail, detailClock, setDetail } from './textures';
 import { GameState, MAP_SIZE, T, hash, idx, inMap } from '../sim/types';
 
 export interface View {
@@ -18,8 +19,8 @@ export interface View {
 }
 
 const COLORS: Record<number, THREE.Color> = {
-  [T.grass]: new THREE.Color('#7fa043'),
-  [T.fertile]: new THREE.Color('#5c8a2c'),
+  [T.grass]: new THREE.Color('#8fa851'),
+  [T.fertile]: new THREE.Color('#6f9436'),
   [T.water]: new THREE.Color('#8a8560'),
   [T.forest]: new THREE.Color('#557a33'),
   [T.rock]: new THREE.Color('#9c9079'),
@@ -56,7 +57,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   scene.background = skyTexture();
   scene.fog = new THREE.Fog('#dfe3d2', 70, 190);
 
-  scene.add(new THREE.HemisphereLight('#cfe2ff', '#6f6a45', 0.85));
+  scene.add(new THREE.HemisphereLight('#d6e6ff', '#b3a273', 1.25));
   const sun = new THREE.DirectionalLight('#fff0d6', 2.6);
   const sunDir = new THREE.Vector3(-0.55, 1, 0.42).normalize();
   sun.castShadow = true;
@@ -103,17 +104,34 @@ export function createView(canvas: HTMLCanvasElement): View {
   water.receiveShadow = true;
   scene.add(water);
 
-  const landMat = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), 1.14);
+  const landMat = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), { gain: 1.45, bump: 0.2, grime: 0, sway: 0 });
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#6b4a2f', roughness: 1 });
-  const leafMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), 1.3);
-  const rockMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#a39a8a', roughness: 1, flatShading: true }));
+  const leafMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), { gain: 1.9, bump: 0.4, grime: 0, sway: 2.2 });
+  const rockMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#a39a8a', roughness: 1, flatShading: true }), { grime: 0 });
   const trunkGeo = new THREE.CylinderGeometry(0.035, 0.055, 1, 5).translate(0, 0.5, 0);
-  const pineGeo = new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.55, 1);
-  const cypressGeo = new THREE.ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0);
+  // A canopy is a clump of several lumpy blobs rather than one faceted ball.
+  const blobs: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 6; i++) {
+    const b = new THREE.IcosahedronGeometry(0.26 + hash(i, 201) * 0.12, 1);
+    const a = (i / 5) * Math.PI * 2;
+    const rad = i === 5 ? 0 : 0.24;
+    b.translate(Math.cos(a) * rad, i === 5 ? 0.12 : (hash(i, 202) - 0.5) * 0.12, Math.sin(a) * rad);
+    blobs.push(b);
+  }
+  const pineGeo = mergeGeometries(blobs).scale(1, 0.62, 1);
+  {
+    const p = pineGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const k = 1 + (hash(Math.round(p.getX(i) * 40), Math.round(p.getY(i) * 40), Math.round(p.getZ(i) * 40)) - 0.5) * 0.22;
+      p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k);
+    }
+    pineGeo.computeVertexNormals();
+  }
+  const cypressGeo = new THREE.ConeGeometry(0.5, 1, 9, 3).translate(0, 0.5, 0);
   const rockGeo = new THREE.DodecahedronGeometry(0.5, 0);
   setDetail(pineGeo, LAYER.foliage, 4);
   setDetail(cypressGeo, LAYER.foliage, 4);
-  setDetail(rockGeo, LAYER.soil, 2);
+  setDetail(rockGeo, LAYER.marble, 1.5);
 
   function setTerrain(s: GameState): void {
     for (const c of terrain.children.slice()) {
@@ -155,8 +173,8 @@ export function createView(canvas: HTMLCanvasElement): View {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(index);
-    setDetail(geo, LAYER.grass, 0.9);
     geo.computeVertexNormals();
+    setDetail(geo, LAYER.grass, 0.9);
     const land = new THREE.Mesh(geo, landMat);
     land.receiveShadow = true;
     terrain.add(land);
@@ -269,6 +287,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       fog.far = far;
     },
     update(time) {
+      detailClock.value = time;
       water.position.y = WATER_LEVEL + Math.sin(time * 0.8) * 0.012;
       waterMat.opacity = 0.84 + Math.sin(time * 0.5) * 0.03;
     },

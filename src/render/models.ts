@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roadNear, roadNextTo } from '../sim/paths';
-import { applyDetail, detailFor } from './textures';
+import { LAYER, applyDetail, detailFor, setDetail } from './textures';
 import { Building, GameState, KINDS, Kind, MAP_SIZE, ROAD, hash } from '../sim/types';
 
 export interface BuildingLayer {
@@ -13,7 +13,7 @@ export interface BuildingLayer {
 const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'rubble'];
 
 const loader = new GLTFLoader();
-const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
+const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
 
 const cache = new Map<string, Promise<THREE.BufferGeometry>>();
 
@@ -79,39 +79,15 @@ async function fetchModel(name: string): Promise<THREE.BufferGeometry> {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('detail', new THREE.BufferAttribute(det, 2));
-    parts.push(g);
+    // Keep the true face normals for texture projection, then round the shading over bevels.
+    g.setAttribute('fnormal', g.attributes.normal.clone());
+    parts.push(toCreasedNormals(g, 0.95));
   });
   return mergeGeometries(parts);
 }
 
 export function modelMaterial(): THREE.Material {
   return material;
-}
-
-function cobbles(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#857b68';
-  g.fillRect(0, 0, 256, 256);
-  for (let row = 0; row < 8; row++)
-    for (let colI = 0; colI < 9; colI++) {
-      const w = 256 / 8;
-      const x = colI * w + (row % 2 ? w / 2 : 0) - w / 2;
-      const y = row * w;
-      const shade = 150 + Math.floor(hash(row, colI, 7) * 55);
-      g.fillStyle = `rgb(${shade + 8},${shade},${shade - 22})`;
-      for (const ox of [0]) {
-        g.beginPath();
-        if (g.roundRect) g.roundRect(x + ox + 2, y + 2, w - 4, w - 4, 7);
-        else g.rect(x + ox + 2, y + 2, w - 4, w - 4);
-        g.fill();
-      }
-    }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
 }
 
 /** Quarter turns so the model's front (+z) faces the nearest road. */
@@ -133,7 +109,9 @@ export async function createBuildingLayer(scene: THREE.Scene): Promise<BuildingL
   scene.add(group);
   const meshes = new Map<string, THREE.InstancedMesh>();
   const roadGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const roadMat = new THREE.MeshStandardMaterial({ map: cobbles(), roughness: 1 });
+  // Roads use the same worn flagstone pattern as courtyards, lit with relief.
+  const roadMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#b3a892', roughness: 1 }), { bump: 0.7, grime: 0, sway: 0 });
+  setDetail(roadGeo, LAYER.paving, 1.5);
   geos.set('road', roadGeo);
 
   function ensure(name: string, count: number): THREE.InstancedMesh {

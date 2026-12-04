@@ -58,6 +58,7 @@ export interface Building {
   staffed: boolean;
   progress: number; // houses: ticks towards evolving (+) or devolving (-)
   incoming: number; // houses: settlers on their way
+  tax: number; // houses: uncollected tax
 }
 
 export type WalkerRole = 'settler' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman';
@@ -89,7 +90,7 @@ export interface GameState {
   nextId: number;
   entry: { x: number; y: number };
   status: 'playing' | 'won' | 'lost';
-  taxDue: number;
+  taxCollected: number;
   wonOnce: boolean;
 }
 

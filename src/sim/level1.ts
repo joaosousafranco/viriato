@@ -77,7 +77,7 @@ export function createLevel1(): GameState {
     nextId: 1,
     entry,
     status: 'playing',
-    taxDue: 0,
+    taxCollected: 0,
     wonOnce: false,
   };
 }

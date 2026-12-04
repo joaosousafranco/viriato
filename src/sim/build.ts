@@ -78,6 +78,7 @@ export function place(s: GameState, kind: Kind, x: number, y: number): boolean {
       staffed: false,
       progress: 0,
       incoming: 0,
+      tax: 0,
     });
   }
   return true;

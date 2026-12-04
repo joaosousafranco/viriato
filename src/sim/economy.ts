@@ -1,0 +1,110 @@
+import { removeBuilding } from './build';
+import { roadNextTo, roadPath } from './paths';
+import { BUYER_LOAD, CART_LOAD, GRANARY_CAP, MARKET_CAP, ROAM_STEPS, hasWalker, spawn } from './walkers';
+import { Building, GameState, KINDS, LOSE_FUNDS, TICKS_PER_MONTH, WIN_POPULATION, WalkerRole, hash, idx } from './types';
+
+export const WORKER_SHARE = 0.45;
+export const FARM_GROW_TICKS = 200;
+export const TAX_PER_PERSON_MONTH = 0.9;
+export const TAX_CAP_MONTHS = 4;
+export const FIRE_PER_TICK = 0.012;
+export const FIRE_CHANCE = 0.004;
+export const WALKER_COOLDOWN = 60;
+
+const ROAMER_OF: Partial<Record<Building['kind'], WalkerRole>> = {
+  prefecture: 'prefect',
+  shrine: 'priest',
+  forum: 'taxman',
+};
+
+export function population(s: GameState): number {
+  let p = 0;
+  for (const b of s.buildings) p += b.pop;
+  return p;
+}
+
+export function stepStaffing(s: GameState): void {
+  let free = Math.floor(population(s) * WORKER_SHARE);
+  for (const b of s.buildings) {
+    const need = KINDS[b.kind].workers;
+    if (!need) continue;
+    b.staffed = free >= need;
+    if (b.staffed) free -= need;
+  }
+}
+
+/** Nearest building of a kind reachable by road, with its path. */
+function nearest(s: GameState, from: number, ok: (b: Building) => boolean): { b: Building; path: number[] } | null {
+  let best: { b: Building; path: number[] } | null = null;
+  for (const b of s.buildings) {
+    if (!ok(b)) continue;
+    const road = roadNextTo(s, b);
+    if (road === null) continue;
+    const path = roadPath(s, from, road);
+    if (path && (!best || path.length < best.path.length)) best = { b, path };
+  }
+  return best;
+}
+
+export function stepServices(s: GameState): void {
+  for (const b of s.buildings.slice()) {
+    if (b.kind === 'house') {
+      if (b.level >= 1) b.tax = Math.min(b.tax + (b.pop * TAX_PER_PERSON_MONTH) / TICKS_PER_MONTH, b.pop * TAX_PER_PERSON_MONTH * TAX_CAP_MONTHS);
+      continue;
+    }
+    if (!b.staffed) continue;
+    if (b.kind === 'farm' && b.food < CART_LOAD) b.food = Math.min(CART_LOAD, b.food + CART_LOAD / FARM_GROW_TICKS);
+    if (b.cooldown > 0) {
+      b.cooldown--;
+      continue;
+    }
+    const road = roadNextTo(s, b);
+    if (road === null) continue;
+    const roamer = ROAMER_OF[b.kind];
+    if (roamer) {
+      if (hasWalker(s, b.id, roamer)) continue;
+      spawn(s, roamer, b, road, { steps: ROAM_STEPS });
+      b.cooldown = WALKER_COOLDOWN;
+    } else if (b.kind === 'farm') {
+      if (b.food < CART_LOAD || hasWalker(s, b.id, 'cart')) continue;
+      const g = nearest(s, road, (o) => o.kind === 'granary' && o.staffed && o.food + CART_LOAD <= GRANARY_CAP);
+      b.cooldown = 20;
+      if (!g) continue;
+      b.food = 0;
+      spawn(s, 'cart', b, road, { target: g.b.id, path: g.path, cargo: CART_LOAD });
+    } else if (b.kind === 'market') {
+      if (b.food > 0 && !hasWalker(s, b.id, 'seller')) {
+        spawn(s, 'seller', b, road, { steps: ROAM_STEPS });
+        b.cooldown = WALKER_COOLDOWN;
+      }
+      if (b.food + BUYER_LOAD <= MARKET_CAP && !hasWalker(s, b.id, 'buyer')) {
+        const g = nearest(s, road, (o) => o.kind === 'granary' && o.food > 0);
+        if (g) spawn(s, 'buyer', b, road, { target: g.b.id, path: g.path });
+        b.cooldown = b.cooldown || 20;
+      }
+    }
+  }
+}
+
+export function stepFire(s: GameState): void {
+  for (const b of s.buildings.slice()) {
+    if (b.kind === 'well' || (b.kind === 'house' && b.level < 1)) continue;
+    b.fire = Math.min(100, b.fire + FIRE_PER_TICK);
+    if (b.fire >= 100 && hash(s.tick, b.id, 23) < FIRE_CHANCE) {
+      const size = KINDS[b.kind].size;
+      for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) s.rubble.push(idx(b.x + dx, b.y + dy));
+      removeBuilding(s, b);
+    }
+  }
+}
+
+export function stepMoney(s: GameState): void {
+  if (s.tick % TICKS_PER_MONTH === 0) {
+    for (const b of s.buildings) if (b.staffed) s.funds -= KINDS[b.kind].wage;
+  }
+  if (s.funds < LOSE_FUNDS) s.status = 'lost';
+  else if (!s.wonOnce && s.funds >= 0 && population(s) >= WIN_POPULATION) {
+    s.status = 'won';
+    s.wonOnce = true;
+  }
+}

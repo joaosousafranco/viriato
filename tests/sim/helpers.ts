@@ -1,0 +1,42 @@
+import { paint, place, canPlace, buildingAt } from '../../src/sim/build';
+import { createLevel1 } from '../../src/sim/level1';
+import { step } from '../../src/sim/step';
+import { Building, GameState, Kind, KINDS } from '../../src/sim/types';
+
+export const ROAD_Y = 30;
+
+/** Level 1 with the entry road extended east along y = 30 to x = 30. */
+export function town(): GameState {
+  const s = createLevel1();
+  const line = [];
+  for (let x = 6; x <= 30; x++) line.push({ x, y: ROAD_Y });
+  paint(s, 'road', line);
+  return s;
+}
+
+/** Place a building touching the main road, at the first spot from x = from that fits. */
+export function beside(s: GameState, kind: Kind, from = 7): Building {
+  const size = KINDS[kind].size;
+  for (let x = from; x <= 31 - size; x++)
+    for (const y of [ROAD_Y - size, ROAD_Y + 1]) {
+      if (canPlace(s, kind, x, y) === null) {
+        place(s, kind, x, y);
+        return buildingAt(s, x, y)!;
+      }
+    }
+  throw new Error(`no room for ${kind}`);
+}
+
+export function houses(s: GameState, n: number, from = 7): Building[] {
+  const out: Building[] = [];
+  for (let i = 0; i < n; i++) out.push(beside(s, 'house', from));
+  return out;
+}
+
+export function run(s: GameState, ticks: number, until?: () => boolean): number {
+  for (let i = 0; i < ticks; i++) {
+    if (until && until()) return i;
+    step(s);
+  }
+  return ticks;
+}

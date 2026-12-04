@@ -53,6 +53,7 @@ const ICONS: Record<string, string> = {
   scroll: '<svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9 9h7M9 13h7M9 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
   road: '<svg viewBox="0 0 48 48"><path d="M6 40L20 8h8l14 32z" fill="#b9b09c" stroke="#7f786c" stroke-width="2" stroke-linejoin="round"/><path d="M24 12v6M24 23v6M24 34v5" stroke="#7f786c" stroke-width="2.5" stroke-linecap="round"/></svg>',
+  roadblock: '<svg viewBox="0 0 48 48"><path d="M6 40L20 8h8l14 32z" fill="#b9b09c" stroke="#7f786c" stroke-width="2" stroke-linejoin="round"/><path d="M9 20v14M39 20v14" stroke="#6e4a2c" stroke-width="4" stroke-linecap="round"/><rect x="7" y="22" width="34" height="7" rx="1.5" fill="#a3322a" stroke="#6b1f19" stroke-width="1.5"/></svg>',
   clear: '<svg viewBox="0 0 48 48"><path d="M24 6l11 16h-6l8 12H11l8-12h-6z" fill="#5f8b36" stroke="#3f6b2b" stroke-width="2" stroke-linejoin="round"/><rect x="21" y="34" width="6" height="8" fill="#6e4a2c"/><path d="M8 40l32-30" stroke="#a3322a" stroke-width="4" stroke-linecap="round"/></svg>',
   demolish: '<svg viewBox="0 0 48 48"><path d="M10 38l18-18" stroke="#6e4a2c" stroke-width="5" stroke-linecap="round"/><path d="M24 10l14 14-6 6-14-14z" fill="#7f786c" stroke="#4d4840" stroke-width="2" stroke-linejoin="round"/></svg>',
   exit: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
@@ -154,7 +155,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       b.type = 'button';
       b.title = S.toolHelp[t];
       const pic = el('span', 'pic');
-      if (t === 'road' || t === 'clear' || t === 'demolish') pic.innerHTML = ICONS[t];
+      if (t === 'road' || t === 'roadblock' || t === 'clear' || t === 'demolish') pic.innerHTML = ICONS[t];
       else {
         const img = el('img');
         img.alt = '';

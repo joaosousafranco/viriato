@@ -139,6 +139,19 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     return mesh;
   }
 
+  // Road blockers: two posts and a painted bar across the road, turned to span it.
+  const post = new THREE.BoxGeometry(0.05, 0.14, 0.05);
+  const blockGeo = mergeGeometries([
+    post.clone().translate(-0.36, 0.07, 0),
+    post.clone().translate(0.36, 0.07, 0),
+    new THREE.BoxGeometry(0.8, 0.045, 0.03).translate(0, 0.105, 0),
+  ]);
+  const blockMesh = new THREE.InstancedMesh(blockGeo, new THREE.MeshStandardMaterial({ color: '#8f2f24', roughness: 0.8 }), 64);
+  blockMesh.count = 0;
+  blockMesh.castShadow = true;
+  blockMesh.frustumCulled = false;
+  group.add(blockMesh);
+
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
@@ -153,7 +166,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     for (const b of s.buildings) levels += b.level * (b.id % 97);
     let roads = 0;
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === ROAD) roads += i;
-    sig += `${levels}:${roads}`;
+    sig += `${levels}:${roads}:${s.blocks.join(',')}`;
     if (sig === signature) return;
     signature = sig;
 
@@ -171,6 +184,17 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     for (const i of s.rubble) push('rubble', (i % MAP_SIZE) + 0.5, Math.floor(i / MAP_SIZE) + 0.5, Math.floor(hash(i, 9) * 4));
     for (let i = 0; i < s.occ.length; i++)
       if (s.occ[i] === ROAD) push('road', (i % MAP_SIZE) + 0.5, Math.floor(i / MAP_SIZE) + 0.5, Math.floor(hash(i, 5) * 4), 0.012);
+
+    s.blocks.slice(0, 64).forEach((i, n) => {
+      const x = i % MAP_SIZE;
+      const y = Math.floor(i / MAP_SIZE);
+      // span the road: face along it if the neighbours east and west are road
+      const along = s.occ[i - 1] === ROAD || s.occ[i + 1] === ROAD;
+      q.setFromAxisAngle(up, along ? Math.PI / 2 : 0);
+      blockMesh.setMatrixAt(n, m4.compose(p.set(x + 0.5, 0.012, y + 0.5), q, one));
+    });
+    blockMesh.count = Math.min(64, s.blocks.length);
+    blockMesh.instanceMatrix.needsUpdate = true;
 
     for (const name of new Set([...meshes.keys(), ...lists.keys()])) {
       const list = lists.get(name) ?? [];
@@ -226,7 +250,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     ghostTiles.count = n;
     ghostTiles.instanceMatrix.needsUpdate = true;
     if (ghostTiles.instanceColor) ghostTiles.instanceColor.needsUpdate = true;
-    const single = tiles.length === 1 && kind && kind !== 'road' && kind !== 'clear' && kind !== 'demolish';
+    const single = tiles.length === 1 && kind && kind !== 'road' && kind !== 'roadblock' && kind !== 'clear' && kind !== 'demolish';
     ghostModel.visible = !!single;
     if (single) {
       ghostModel.geometry = geos.get(kind === 'house' ? 'house1' : kind)!;

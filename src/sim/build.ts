@@ -2,7 +2,7 @@ import { roadNear } from './paths';
 import { evict } from './walkers';
 import { Building, GameState, KINDS, Kind, ROAD, T, idx, inMap } from './types';
 
-export type PlaceError = 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile';
+export type PlaceError = 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad';
 
 export const CLEAR_COST = 2;
 
@@ -45,8 +45,15 @@ function terrainError(s: GameState, kind: Kind, x: number, y: number): PlaceErro
   return null;
 }
 
+/** A road blocker sits on an existing road tile that has none yet. */
+function blockError(s: GameState, x: number, y: number): PlaceError | null {
+  if (!inMap(x, y)) return 'bounds';
+  if (s.occ[idx(x, y)] !== ROAD) return 'needsRoad';
+  return s.blocks.includes(idx(x, y)) ? 'occupied' : null;
+}
+
 export function canPlace(s: GameState, kind: Kind, x: number, y: number): PlaceError | null {
-  const err = terrainError(s, kind, x, y);
+  const err = kind === 'roadblock' ? blockError(s, x, y) : terrainError(s, kind, x, y);
   if (err) return err;
   if (s.funds < KINDS[kind].cost) return 'funds';
   return null;
@@ -56,6 +63,10 @@ export function place(s: GameState, kind: Kind, x: number, y: number): boolean {
   if (canPlace(s, kind, x, y)) return false;
   const def = KINDS[kind];
   s.funds -= def.cost;
+  if (kind === 'roadblock') {
+    s.blocks.push(idx(x, y));
+    return true;
+  }
   const id = kind === 'road' ? ROAD : s.nextId++;
   for (let dy = 0; dy < def.size; dy++)
     for (let dx = 0; dx < def.size; dx++) {
@@ -121,7 +132,10 @@ export function demolish(s: GameState, x: number, y: number): boolean {
   if (!inMap(x, y)) return false;
   const i = idx(x, y);
   if (s.occ[i] === ROAD) {
-    s.occ[i] = 0;
+    // A blocker comes off first; the road underneath stays until asked again.
+    const k = s.blocks.indexOf(i);
+    if (k >= 0) s.blocks.splice(k, 1);
+    else s.occ[i] = 0;
     return true;
   }
   const b = byId(s, s.occ[i]);
@@ -148,6 +162,7 @@ export function quote(
     const i = idx(t.x, t.y);
     if (tool === 'clear') count += s.tiles[i] === T.forest || s.rubble.includes(i) ? 1 : 0;
     else if (tool === 'demolish') count += s.occ[i] !== 0 ? 1 : 0;
+    else if (tool === 'roadblock') count += blockError(s, t.x, t.y) === null ? 1 : 0;
     else count += terrainError(s, tool, t.x, t.y) === null ? 1 : 0;
   }
   const each = tool === 'clear' ? CLEAR_COST : tool === 'demolish' ? 0 : KINDS[tool].cost;

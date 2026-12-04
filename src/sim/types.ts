@@ -32,7 +32,8 @@ export type Kind =
   | 'temple'
   | 'fountain'
   | 'statue'
-  | 'plaza';
+  | 'plaza'
+  | 'roadblock';
 
 export interface KindDef {
   size: number;
@@ -63,6 +64,8 @@ export const KINDS: Record<Kind, KindDef> = {
   fountain: { size: 1, cost: 50, workers: 0, wage: 0 },
   statue: { size: 1, cost: 40, workers: 0, wage: 0 },
   plaza: { size: 1, cost: 8, workers: 0, wage: 0 },
+  // Not a building: a marker on a road tile that patrolling walkers will not pass.
+  roadblock: { size: 1, cost: 10, workers: 0, wage: 0 },
 };
 
 /** Things that only stand there: no crew, no fire. */
@@ -135,6 +138,7 @@ export interface GameState {
   buildings: Building[];
   walkers: Walker[];
   rubble: number[]; // tile indices
+  blocks: number[]; // road tiles patrolling walkers turn back at
   nextId: number;
   entry: { x: number; y: number };
   status: 'playing' | 'won' | 'lost';

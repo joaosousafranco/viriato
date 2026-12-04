@@ -5,7 +5,7 @@ export type CategoryId = 'homes' | 'water' | 'food' | 'health' | 'culture' | 'fa
 
 /** The build menu, grouped by what a building is for. */
 export const CATEGORIES: { id: CategoryId; tools: ToolName[] }[] = [
-  { id: 'homes', tools: ['road', 'house'] },
+  { id: 'homes', tools: ['road', 'roadblock', 'house'] },
   { id: 'water', tools: ['well', 'fountain'] },
   { id: 'food', tools: ['farm', 'granary', 'market'] },
   { id: 'health', tools: ['baths', 'clinic', 'barber'] },

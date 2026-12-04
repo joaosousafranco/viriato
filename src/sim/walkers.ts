@@ -121,7 +121,7 @@ function arrive(s: GameState, w: Walker, cur: number): boolean {
     if (w.returning) return false;
     serve(s, w, x, y);
     if (w.steps > 0) {
-      const options = neighbours(cur).filter((n) => s.occ[n] === ROAD);
+      const options = neighbours(cur).filter((n) => s.occ[n] === ROAD && !s.blocks.includes(n));
       const fresh = options.filter((n) => n !== w.prev);
       const pool = fresh.length ? fresh : options;
       if (!pool.length) return false;

@@ -79,6 +79,7 @@ export function loadGame(store?: Store): LoadResult {
   if (!valid(data) || data.version !== 1) return { ok: false, reason: 'corrupt' };
   // Saves from before buildings tracked their crew: count a staffed building as fully crewed.
   for (const b of data.buildings) if (!isNum(b.workers)) b.workers = b.staffed ? KINDS[b.kind]?.workers ?? 0 : 0;
+  if (!numbers(data.blocks)) data.blocks = [];
   // Saves from before the comforts existed.
   for (const b of data.buildings) for (const k of ['baths', 'health', 'school', 'fun', 'games', 'books', 'groom'] as const) if (!isNum(b[k])) b[k] = 0;
   return { ok: true, state: data };

@@ -59,6 +59,17 @@ describe('raiders', () => {
     expect(s.rubble.length).toBe(1);
   });
 
+  it('walk past wells and gardens to rob a house', () => {
+    const s = town();
+    const [h] = settled(s, 1, 14);
+    for (let x = 4; x <= 26; x++) for (const y of [20, 40]) if (canPlace(s, 'well', x, y) === null) place(s, 'well', x, y);
+    const wells = s.buildings.length - 1;
+    spawnRaid(s, 1);
+    run(s, 3000, () => s.raiders.length === 0);
+    expect(s.buildings.includes(h)).toBe(false);
+    expect(s.buildings.length).toBe(wells);
+  });
+
   it('fall to a manned watchtower before they reach the houses', () => {
     const s = town();
     settled(s, 6, 14);

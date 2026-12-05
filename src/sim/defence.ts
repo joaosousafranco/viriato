@@ -1,7 +1,7 @@
 import { byId } from './build';
 import { population, ruin, tell } from './economy';
 import { distanceTo, neighbours } from './paths';
-import { GameState, MAP_SIZE, PIPE, ROAD, Raider, T, TICKS_PER_MONTH, WALL, hash, idx } from './types';
+import { GameState, MAP_SIZE, PASSIVE, PIPE, ROAD, Raider, T, TICKS_PER_MONTH, WALL, hash, idx } from './types';
 
 /** Raiders leave small settlements alone. */
 export const RAID_MIN_POP = 120;
@@ -59,7 +59,11 @@ function seek(s: GameState, from: number, found: (i: number) => boolean): number
   return null;
 }
 
-const isBuilding = (s: GameState, i: number): boolean => s.occ[i] > 0;
+/** Something worth robbing: raiders do not bother with wells, gardens and monuments. */
+const isBuilding = (s: GameState, i: number): boolean => {
+  const b = s.occ[i] > 0 ? byId(s, s.occ[i]) : undefined;
+  return !!b && !PASSIVE.includes(b.kind);
+};
 const isBarrier = (s: GameState, i: number): boolean => s.occ[i] === WALL || s.gates.includes(i);
 
 /** Pick the nearest building the raider can walk up to; if walls keep him from all of them, the nearest wall or gate. */

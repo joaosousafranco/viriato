@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { CROP_KINDS, cropStage } from '../sim/crops';
 import { roadNear, roadNextTo } from '../sim/paths';
 import { LAYER, applyDetail, detailFor, setDetail } from './textures';
 import { Building, GameState, KINDS, Kind, MAP_SIZE, ROAD, T, TILE_KINDS, WALL, hash } from '../sim/types';
@@ -12,6 +13,9 @@ export interface BuildingLayer {
 
 const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'house7', 'house8', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'rubble', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort'];
 
+/** The crop on a farm is its own model, one for each stage, drawn over the farm. */
+const CROP_MODELS = CROP_KINDS.flatMap((k) => [0, 1, 2, 3].map((n) => `${k}_crop${n}`));
+
 const loader = new GLTFLoader();
 const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
 
@@ -21,6 +25,14 @@ const cache = new Map<string, Promise<THREE.BufferGeometry>>();
 export function loadModel(name: string): Promise<THREE.BufferGeometry> {
   if (!cache.has(name)) cache.set(name, fetchModel(name));
   return cache.get(name)!;
+}
+
+/** A farm with its crop ripe, as one piece: for menu pictures and the placement preview. */
+async function loadWhole(name: string): Promise<THREE.BufferGeometry> {
+  const base = await loadModel(name);
+  if (!CROP_KINDS.includes(name as Kind)) return base;
+  const crop = await loadModel(`${name}_crop3`).catch(() => null);
+  return crop ? mergeGeometries([base, crop]) : base;
 }
 
 /** Small pictures of the models for the build menu, as data URLs. */
@@ -38,7 +50,7 @@ export async function renderThumbnails(names: string[]): Promise<Record<string, 
   const mesh = new THREE.Mesh<THREE.BufferGeometry>(new THREE.BufferGeometry(), material);
   scene.add(mesh);
   for (const name of names) {
-    const geo = await loadModel(name).catch(() => null);
+    const geo = await loadWhole(name).catch(() => null);
     if (!geo) continue;
     mesh.geometry = geo;
     mesh.geometry.computeBoundingSphere();
@@ -122,6 +134,11 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   // A model that fails to load must not take the whole town down with it: show rubble in its place.
   const rubble = await loadModel('rubble');
   await Promise.all(BUILDING_MODELS.map(async (n) => geos.set(n, await loadModel(n).catch(() => rubble))));
+  // a crop that fails to load just leaves its field bare
+  const none = new THREE.BufferGeometry();
+  await Promise.all(CROP_MODELS.map(async (n) => geos.set(n, await loadModel(n).catch(() => none))));
+  const whole = new Map<string, THREE.BufferGeometry>();
+  await Promise.all(CROP_KINDS.map(async (k) => whole.set(k, await loadWhole(k).catch(() => geos.get(k)!))));
 
   const group = new THREE.Group();
   scene.add(group);
@@ -212,7 +229,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   function sync(s: GameState): void {
     let sig = `${s.nextId}:${s.buildings.length}:${s.rubble.length}:`;
     let levels = 0;
-    for (const b of s.buildings) levels += b.level * (b.id % 97);
+    for (const b of s.buildings) levels += (b.level + (cropStage(b) ?? 0) * 11) * (b.id % 97);
     let roads = 0;
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === ROAD) roads += i;
     let walls = 0;
@@ -230,7 +247,10 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     };
     for (const b of s.buildings) {
       const size = KINDS[b.kind].size;
-      push(b.kind === 'house' ? `house${b.level}` : b.kind, b.x + size / 2, b.y + size / 2, facing(s, b));
+      const turns = facing(s, b);
+      push(b.kind === 'house' ? `house${b.level}` : b.kind, b.x + size / 2, b.y + size / 2, turns);
+      const stage = cropStage(b);
+      if (stage !== null) push(`${b.kind}_crop${stage}`, b.x + size / 2, b.y + size / 2, turns);
     }
     for (const i of s.rubble) push('rubble', (i % MAP_SIZE) + 0.5, Math.floor(i / MAP_SIZE) + 0.5, Math.floor(hash(i, 9) * 4));
     for (let i = 0; i < s.occ.length; i++)
@@ -346,7 +366,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     const single = tiles.length === 1 && kind && kind !== 'clear' && kind !== 'demolish' && !TILE_KINDS.includes(kind);
     ghostModel.visible = !!single;
     if (single) {
-      ghostModel.geometry = geos.get(kind === 'house' ? 'house1' : kind)!;
+      ghostModel.geometry = whole.get(kind) ?? geos.get(kind === 'house' ? 'house1' : kind)!;
       ghostModel.position.set(tiles[0].x + size / 2, 0.02, tiles[0].y + size / 2);
     }
   }

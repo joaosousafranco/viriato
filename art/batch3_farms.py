@@ -266,6 +266,41 @@ def tuft(m, x, y, s=1.0, mat="green"):
 
 # ---------------------------------------------------------------- 3 x 3 farms
 
+def orchard_spots():
+    """Where the orchard's trees stand and what they are. Shared with art/crops.py, which hangs the fruit."""
+    rnd = random.Random(111)
+    xs = (-1.0, -0.42, 0.24, 0.84)
+    ys = (-0.95, -0.33, 0.29, 0.93)
+    kinds = (
+        dict(h=0.42, r=0.165, crown=("green", "green_dark"), flat=0.82),
+        dict(h=0.5, r=0.14, crown=("green", "green"), flat=1.05),
+        dict(h=0.36, r=0.185, crown=("green_dark", "green"), flat=0.7, trunk="tunic_drab"),
+        dict(h=0.42, r=0.165, crown=("green", "green_dark"), flat=0.82),
+    )
+    out = []
+    for j, y in enumerate(ys):
+        for i, x in enumerate(xs):
+            if j == 3 and i >= 2:
+                continue
+            out.append((x + rnd.uniform(-0.03, 0.03), y + rnd.uniform(-0.03, 0.03), dict(kinds[j])))
+    return out
+
+
+def olive_spots():
+    """Where the olive trees stand and how big each is. Shared with art/crops.py."""
+    rnd = random.Random(231)
+    out = []
+    for j, y in enumerate((-1.06, -0.46, 0.14, 0.74)):
+        xs = (-1.05, -0.35, 0.35, 1.05) if j % 2 == 0 else (-0.7, 0.0, 0.7)
+        for x in xs:
+            if j == 3 and x < -0.5:
+                continue
+            out.append((x + rnd.uniform(-0.05, 0.05), y + rnd.uniform(-0.05, 0.05), rnd.uniform(0.95, 1.18), True))
+    for x in (-0.35, 0.35, 1.05):
+        out.append((x + rnd.uniform(-0.04, 0.04), 1.22, 0.95, False))
+    return out
+
+
 def orchard():
     """A walled fruit orchard: rows of apple, pear and fig trees inside a dry-stone wall, a tiled
     tool shed, a picker's ladder against a tree and baskets of fruit by the gate path."""
@@ -278,24 +313,9 @@ def orchard():
         m.box(x, -e, G, 0.085, 0.085, 0.17, "stone_light", bevel=0.01)
     m.plain_box(-0.09, -0.325, G, 0.2, 2.07, 0.005, "earth")
     m.plain_box(0.41, 0.62, G, 0.8, 0.18, 0.005, "earth")
-    xs = (-1.0, -0.42, 0.24, 0.84)
-    ys = (-0.95, -0.33, 0.29, 0.93)
-    kinds = (
-        dict(h=0.42, r=0.165, crown=("green", "green_dark"), fruit="red", flat=0.82),
-        dict(h=0.5, r=0.14, crown=("green", "green"), fruit="tunic_yellow", flat=1.05),
-        dict(h=0.36, r=0.185, crown=("green_dark", "green"), fruit="purple", flat=0.7, trunk="tunic_drab"),
-        dict(h=0.42, r=0.165, crown=("green", "green_dark"), fruit="red", flat=0.82),
-    )
-    for j, y in enumerate(ys):
-        for i, x in enumerate(xs):
-            if j == 3 and i >= 2:
-                continue
-            k = dict(kinds[j])
-            if (i + j) % 3 == 2:
-                k["fruit"] = None
-            jx, jy = rnd.uniform(-0.03, 0.03), rnd.uniform(-0.03, 0.03)
-            m.lathe(x + jx, y + jy, [(G, 0.11), (G + 0.005, 0.1)], "loam", n=8)
-            tree(m, x + jx, y + jy, rnd, **k)
+    for (x, y, k) in orchard_spots():
+        m.lathe(x, y, [(G, 0.11), (G + 0.005, 0.1)], "loam", n=8)
+        tree(m, x, y, rnd, **k)
     # tool shed in the back corner
     sx, sy_, cx, cy = 0.6, 0.44, 0.84, 1.0
     m.box(cx, cy, G, sx + 0.04, sy_ + 0.04, 0.02, "stone")
@@ -310,19 +330,8 @@ def orchard():
     basket(m, 0.3, 0.76, G, "purple", r=0.05)
     m.plain_box(1.2, 0.68, G, 0.14, 0.14, 0.1, "timber_light")
     basket(m, 1.2, 0.68, G + 0.1, "red", r=0.05)
-    # picking: ladder against an apple tree, baskets under the trees
     ladder(m, (-0.42 + 0.2, -0.99, G), (-0.42 + 0.07, -0.97, G + 0.31))
-    basket(m, -0.2, -0.82, G, "red", r=0.05)
-    basket(m, -0.72, -0.72, G, "red", r=0.045)
-    basket(m, 0.52, -0.3, G, "tunic_yellow", r=0.05)
-    basket(m, -0.7, 0.42, G, "purple", r=0.05)
     handcart(m, 0.1, -0.66, G, along="y")
-    basket(m, 0.1, -0.61, G + 0.115, "tunic_yellow", r=0.048)
-    basket(m, 0.1, -0.71, G + 0.115, "red", r=0.048)
-    # windfalls
-    for (x, y, c) in ((-1.1, -0.78, "red"), (-0.9, -1.1, "red"), (0.34, -1.08, "red"), (0.95, -0.2, "tunic_yellow"),
-                      (-0.3, -0.2, "tunic_yellow"), (0.1, 0.42, "purple"), (-0.88, 0.2, "purple")):
-        m.ball(x, y, G + 0.012, 0.018, c, seg=4, rings=2)
     return m
 
 
@@ -406,35 +415,11 @@ def olivegrove():
     m = Model("olivegrove")
     rnd = random.Random(23)
     slab(m, 2.9, 2.9, G, "earth")
-    rows = (-1.06, -0.46, 0.14, 0.74)
-    cloth_tree = (0.0, -0.46)
-    for j, y in enumerate(rows):
-        xs = (-1.05, -0.35, 0.35, 1.05) if j % 2 == 0 else (-0.7, 0.0, 0.7)
-        for x in xs:
-            if j == 3 and x < -0.5:
-                continue
-            tx, ty = (x, y) if (x, y) == cloth_tree else (x + rnd.uniform(-0.05, 0.05), y + rnd.uniform(-0.05, 0.05))
-            if (x, y) != cloth_tree:
-                m.lathe(tx, ty, [(G, 0.14), (G + 0.005, 0.125)], "loam", n=8)
-            olive(m, tx, ty, rnd, s=rnd.uniform(0.95, 1.18))
-    for x in (-0.35, 0.35, 1.05):
-        olive(m, x + rnd.uniform(-0.04, 0.04), 1.22, rnd, s=0.95)
-    # harvest cloth, fallen olives, beating poles, ladder
-    cx, cy = cloth_tree
-    c, s = math.cos(0.3), math.sin(0.3)
-    hw = 0.3
-    cs = [(cx + (a * c - b * s) * hw, cy + (a * s + b * c) * hw, G + 0.009) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    sheet(m, cs[0], cs[1], cs[2], cs[3], "linen", t=0.008)
-    for i in range(20):
-        a = rnd.uniform(0, TAU)
-        d = rnd.uniform(0.07, 0.25)
-        m.ball(cx + math.cos(a) * d, cy + math.sin(a) * d, G + 0.014, 0.011, "char" if i % 4 else "green_dark", seg=4, rings=2)
-    m.beam((cx + 0.26, cy - 0.2, G), (cx + 0.1, cy - 0.06, G + 0.42), 0.009, 0.009, "timber_light")
-    m.beam((cx - 0.3, cy - 0.1, G + 0.012), (cx - 0.05, cy - 0.34, G + 0.012), 0.009, 0.009, "timber_light")
+    for (x, y, sc, ring) in olive_spots():
+        if ring:
+            m.lathe(x, y, [(G, 0.14), (G + 0.005, 0.125)], "loam", n=8)
+        olive(m, x, y, rnd, s=sc)
     ladder(m, (0.7 + 0.2, -0.46 - 0.04, G), (0.7 + 0.06, -0.46, G + 0.3))
-    basket(m, cx - 0.36, cy + 0.12, G, "char", r=0.055)
-    basket(m, cx + 0.38, cy + 0.1, G, "char", r=0.05)
-    basket(m, 0.92, -0.62, G, "green_dark", r=0.05)
     # rubble hut with a lean-to store
     hx, hy, sx, sy_ = -0.98, 0.98, 0.6, 0.46
     m.box(hx, hy, G, sx + 0.04, sy_ + 0.04, 0.02, "stone_dark")
@@ -450,8 +435,6 @@ def olivegrove():
     for i in range(3):
         amphora(m, -0.6 + (i % 2) * 0.1, 0.9 + i * 0.1, G, s=1.1)
     basket(m, -0.5, 1.1, G, "char", r=0.05)
-    basket(m, -0.98, 0.6, G, "char", r=0.055)
-    basket(m, -0.84, 0.64, G, "green_dark", r=0.05)
     handcart(m, -0.2, 0.84, G, along="x")
     basket(m, -0.26, 0.84, G + 0.115, "char", r=0.05)
     basket(m, -0.14, 0.84, G + 0.115, "char", r=0.05)
@@ -464,19 +447,23 @@ def olivegrove():
     return m
 
 
+def vine_rows():
+    """The vineyard's rows as (x0, x1, y). Shared with art/crops.py, which grows the vines on the stakes."""
+    out = []
+    for i in range(13):
+        y = -1.28 + i * 0.2
+        out.append((-1.3, -0.2, y))
+        if i < 9:
+            out.append((0.2, 1.3, y))
+    return out
+
+
 def vine_row(m, x0, x1, y, rnd):
+    """The stakes of one row."""
     length = x1 - x0
     n = max(1, int(round(length / 0.37)))
     for i in range(n + 1):
         post(m, x0 + length * i / n, y, G, 0.225, w=0.024, mat="timber_light")
-    hedge(m, x0 - 0.03, x1 + 0.03, y, G + 0.075, 0.075, 0.095, "green")
-    k = max(1, int(length / 0.16))
-    for i in range(k):
-        x = x0 + (i + 0.5) * length / k + rnd.uniform(-0.03, 0.03)
-        sd = -1 if i % 2 == 0 else 1
-        m.ball(x, y + sd * 0.04, G + 0.075, 0.026, "purple", sz=1.3, seg=5, rings=3)
-        if i % 3 == 1:
-            m.ball(x + 0.06, y, G + 0.155, 0.045, "green_dark", sz=0.55, seg=5, rings=3)
 
 
 def vineyard():
@@ -487,11 +474,8 @@ def vineyard():
     slab(m, 2.9, 2.9, G, "loam")
     m.plain_box(0.0, -0.3, G, 0.22, 2.28, 0.005, "earth")
     m.plain_box(0.735, 0.66, G, 1.25, 0.2, 0.005, "earth")
-    for i in range(13):
-        y = -1.28 + i * 0.2
-        vine_row(m, -1.3, -0.2, y, rnd)
-        if i < 9:
-            vine_row(m, 0.2, 1.3, y, rnd)
+    for (x0, x1, y) in vine_rows():
+        vine_row(m, x0, x1, y, rnd)
     # press-house
     cx, cy, sx, sy_ = 0.78, 1.04, 0.84, 0.5
     m.box(cx, cy, G, sx + 0.04, sy_ + 0.04, 0.02, "stone")
@@ -511,10 +495,6 @@ def vineyard():
     dolium(m, 1.28, 0.9, G, s=0.9)
     dolium(m, 1.28, 1.07, G, s=0.9, top="purple")
     handcart(m, 0.0, -0.4, G, along="y")
-    basket(m, 0.0, -0.35, G + 0.115, "purple", r=0.05)
-    basket(m, 0.0, -0.45, G + 0.115, "purple", r=0.05)
-    basket(m, -0.06, 0.6, G, "purple", r=0.05)
-    basket(m, 0.07, -1.2, G, "purple", r=0.05)
     for i in range(4):
         amphora(m, 0.22 + i * 0.09, 1.3, G, s=1.0)
     return m

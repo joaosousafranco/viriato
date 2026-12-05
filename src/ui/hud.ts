@@ -2,6 +2,7 @@ import './hud.css';
 import { Tool } from '../input/pointer';
 import { SPEED_LABEL } from '../loop';
 import { CamMode } from '../render/cameras';
+import { cropStage } from '../sim/crops';
 import { roadNextTo } from '../sim/paths';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
 import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
@@ -456,6 +457,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       if (def.workers) info.append(row(S.info.crew, `${b.workers} / ${def.workers}`));
       const made = PRODUCES[b.kind];
       if (made) info.append(row(made === 'food' ? S.info.growth : `${S.info.ready}: ${S.goods[made]}`, `${Math.round((b.food / (made === 'food' ? CART_LOAD : GOODS_LOAD)) * 100)}%`));
+      const crop = cropStage(b);
+      if (crop !== null) info.append(row(S.info.crop, S.info.cropStage[crop]));
       const input = CONSUMES[b.kind];
       if (input) info.append(row(`${S.info.material}: ${S.goods[input]}`, String(Math.floor(b.goods[input] ?? 0))));
       if (b.kind === 'granary' || b.kind === 'market') info.append(row(S.info.stock, String(Math.round(b.food))));

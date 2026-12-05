@@ -288,18 +288,10 @@ def well():
 
 
 def farm():
-    """Wheat fields with stooks drying, a tiled farmhouse, hay ricks, a threshing floor and a cart."""
+    """The ground and yard of a wheat farm: a tiled farmhouse, hay ricks, a threshing floor and a cart."""
     m = Model("farm")
     m.box(0, 0, 0, 2.9, 2.9, 0.014, "soil")
-    for i in range(13):
-        y = -1.3 + i * 0.2
-        length = 2.6 if i < 8 else 1.5
-        cx = 0.0 if i < 8 else -0.55
-        m.box(cx, y, 0.014, length, 0.13, 0.11, "wheat", bevel=0.03)
-    # stooks of cut sheaves along the track
-    for i in range(5):
-        x = -1.15 + i * 0.26
-        m.lathe(x, 0.42, [(0.014, 0.05), (0.08, 0.03), (0.13, 0.045), (0.15, 0.03)], "thatch", n=8)
+    # the wheat itself is drawn by art/crops.py, one model for each stage of the year
     # farmhouse
     m.box(0.86, 0.92, 0.014, 0.84, 0.66, 0.03, "stone")
     walls(m, 0.86, 0.92, 0.04, 0.8, 0.62, 0.34, mat="plaster_warm", dado="ochre", dado_h=0.08)

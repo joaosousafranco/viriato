@@ -191,6 +191,8 @@ export const S = {
     wine: 'Wine',
     wear: 'Wear',
     ready: 'Ready to cart',
+    crop: 'Fields',
+    cropStage: ['Just harvested', 'Sprouting', 'Growing', 'Ripe for harvest'],
     material: 'Material in hand',
     stored: 'In store',
     empty: 'Nothing in store',

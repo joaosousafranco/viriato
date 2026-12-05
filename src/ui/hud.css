@@ -319,3 +319,21 @@
 .trade .deal.export { background: #cfe0b8; border-color: #6d9447; }
 .trade .deal.import { background: #cfe0ee; border-color: #4f7fa3; }
 .fine { margin: 6px 0 2px; color: #36601f; font-weight: 600; }
+
+/* ---------- stepping inside buildings */
+#hud .info .enter { width: 100%; min-height: 42px; margin-top: 10px; }
+.info .closed { font-style: italic; }
+.inside-mode > .build, .inside-mode > .hint, .inside-mode > .confirm, .inside-mode > .info, .inside-mode > .topbar, .inside-mode > .orbit { display: none; }
+.inside-mode > .street { display: block; position: absolute; inset: 0; pointer-events: none !important; }
+#hud .street .door {
+  pointer-events: auto; position: absolute; left: 50%; bottom: calc(34px + var(--sab));
+  transform: translateX(-50%);
+  min-height: 50px; padding: 0 24px; display: none; align-items: center; justify-content: center;
+  background: var(--red); color: var(--parchment);
+  border: 2px solid var(--gold); border-radius: 25px;
+  font-family: var(--display); font-size: 17px; font-weight: 600; white-space: nowrap;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.45);
+}
+#hud .street .door.open { display: flex; }
+#hud .street .door:hover { background: var(--red-dark); }
+.inside-mode .street .door { display: none !important; }

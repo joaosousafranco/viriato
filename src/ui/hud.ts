@@ -8,6 +8,7 @@ import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
 import { date, report } from '../sim/step';
 import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, MAX_HOUSE_LEVEL, PASSIVE, PRICES, PRODUCES, TICKS_PER_MONTH, WIN_POPULATION } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
+import { enterable } from './enter';
 import { S } from './strings';
 
 export interface HudHandlers {
@@ -16,6 +17,10 @@ export interface HudHandlers {
   onCamera(): void;
   onLamp(on: boolean): void;
   onExitStreet(): void;
+  /** Step inside a building from its info card. */
+  onEnter(b: Building): void;
+  /** Step inside the building the street walker is standing beside. */
+  onDoor(): void;
   onConfirm(): void;
   onCancel(): void;
   onSave(): void;
@@ -28,6 +33,10 @@ export interface Hud {
   update(s: GameState): void;
   setTool(t: Tool): void;
   setCamera(m: CamMode): void;
+  /** The player is inside a building (give its name) or back outside (null). */
+  setInside(name: string | null): void;
+  /** Street view: offer the door of the building beside the walker, or take the offer away (null). */
+  setDoor(name: string | null): void;
   setPending(p: { count: number; cost: number; affordable: boolean } | null): void;
   /** Show an error that stops the game, with a reload button. */
   fatal(msg: string): void;
@@ -259,7 +268,9 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   const stickEl = el('div', 'stick');
   const knob = el('i');
   stickEl.append(knob);
-  street.append(exit);
+  const doorBtn = button('door', S.inside.enter, () => h.onDoor(), undefined, S.inside.enter);
+  let doorName: string | null = null;
+  street.append(exit, doorBtn);
   if (coarse) street.append(stickEl);
   const stick = { x: 0, y: 0 };
   let stickId = -1;
@@ -479,6 +490,17 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       if (def.size >= 2 && def.workers) info.append(row(S.info.wear, `${Math.round(b.wear)}%`));
     }
     if (!PASSIVE.includes(b.kind) && !(b.kind === 'house' && b.level === 0)) info.append(row(S.info.fire, `${Math.round(b.fire)}%`));
+    const way = enterable(b);
+    if (way === 'open') {
+      const go = button('primary enter', S.inside.enter, () => undefined, undefined, S.inside.enter);
+      // the card is rebuilt several times a second: act on the press, not on a click that may never land
+      go.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        h.onEnter(b);
+      });
+      go.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && h.onEnter(b));
+      info.append(go);
+    } else if (way === 'closed' && !(b.kind === 'house' && b.level === 0)) info.append(el('p', 'note closed', b.kind === 'house' ? S.inside.empty : S.inside.closed));
   }
 
   let toastTimer = 0;
@@ -523,6 +545,24 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       cameraBtn.setAttribute('aria-label', S.camera[m]);
       cameraBtn.querySelector('.label')!.textContent = S.cameraShort[m];
       if (m !== 'street') endStick();
+    },
+    setInside(name) {
+      root.classList.toggle('inside-mode', name !== null);
+      const label = name === null ? S.exitStreet : S.inside.leave;
+      exit.title = label;
+      exit.setAttribute('aria-label', label);
+      exit.querySelector('.label')!.textContent = label;
+      endStick();
+    },
+    setDoor(name) {
+      if (name === doorName) return;
+      doorName = name;
+      doorBtn.classList.toggle('open', name !== null);
+      if (name === null) return;
+      const label = `${S.inside.enterThe} ${name}`;
+      doorBtn.title = label;
+      doorBtn.setAttribute('aria-label', label);
+      doorBtn.querySelector('.label')!.textContent = label;
     },
     setPending(p) {
       confirm.classList.toggle('open', !!p);

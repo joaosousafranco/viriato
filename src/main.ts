@@ -2,6 +2,7 @@ import { createKeys } from './input/keys';
 import { Gesture, Tool, attachPointer, createGestures, lineTiles, rectTiles } from './input/pointer';
 import { ticksFor } from './loop';
 import { CamMode, createRig, leaveStreet, nextCamera } from './render/cameras';
+import { createInteriors } from './render/interiors';
 import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createWalkersView } from './render/walkersView';
@@ -11,6 +12,8 @@ import { createLevel1 } from './sim/level1';
 import { createSandbox } from './sim/sandbox';
 import { step } from './sim/step';
 import { GameState, KINDS, Kind, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
+import { enterable, nearestOpen } from './ui/enter';
+import type { Building } from './sim/types';
 import { createHud } from './ui/hud';
 import { S } from './ui/strings';
 
@@ -20,6 +23,10 @@ const TOOL_KEYS: Exclude<Tool, null>[] = ['road', 'house', 'well', 'farm', 'gran
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const view = createView(canvas);
 const rig = createRig();
+const interiors = createInteriors();
+/** Street view: the open building the walker stands beside, if any. */
+let door: Building | null = null;
+let insideHintShown = false;
 
 let state: GameState = createLevel1();
 let tool: Tool = null;
@@ -38,7 +45,11 @@ const hud = createHud(document.getElementById('hud')!, {
   },
   onCamera: () => setCamera(nextCamera(rig.mode)),
   onLamp: (on) => view.setLamp(on),
-  onExitStreet: () => setCamera(leaveStreet()),
+  onExitStreet: () => (interiors.active ? stepOutside() : setCamera(leaveStreet())),
+  onEnter: (b) => stepInside(b),
+  onDoor: () => {
+    if (door) stepInside(door);
+  },
   onConfirm: () => commit(),
   onCancel: () => clearPreview(),
   onSave: () => hud.toast(save() ? S.notices.saved : S.notices.saveFailed),
@@ -68,6 +79,7 @@ function save(): boolean {
 }
 
 function adopt(next: GameState): void {
+  if (interiors.active) stepOutside();
   state = next;
   view.setTerrain(state);
   clearPreview();
@@ -90,6 +102,31 @@ function setCamera(m: CamMode): void {
   rig.setMode(m, state);
   if (rig.mode !== m) hud.toast(S.notices.noStreet);
   hud.setCamera(rig.mode);
+}
+
+// ---- stepping inside
+
+function nameOf(b: Building): string {
+  return (b.kind === 'house' ? S.houseLevels[b.level] : S.tools[b.kind]).toLowerCase();
+}
+
+function stepInside(b: Building): void {
+  if (hud.modalOpen() || enterable(b) !== 'open') return;
+  setTool(null);
+  hud.showInfo(state, null);
+  interiors.enter(b, state);
+  door = null;
+  hud.setDoor(null);
+  hud.setInside(nameOf(b));
+  if (!insideHintShown) hud.toast(window.matchMedia('(pointer: coarse)').matches ? S.inside.hintTouch : S.inside.hintMouse);
+  insideHintShown = true;
+}
+
+/** Back to wherever the camera was. `why` explains it when it was not the player's idea. */
+function stepOutside(why?: string): void {
+  interiors.leave();
+  hud.setInside(null);
+  if (why) hud.toast(why);
 }
 
 // ---- building
@@ -173,6 +210,10 @@ let building = false; // the current drag is drawing with a tool
 
 function onGesture(g: Gesture): void {
   if (hud.modalOpen()) return;
+  if (interiors.active) {
+    if (g.type === 'drag' || g.type === 'pinch') interiors.look(g.dx, g.dy);
+    return;
+  }
   const streetMode = rig.mode === 'street';
   switch (g.type) {
     case 'tap': {
@@ -258,7 +299,7 @@ attachPointer(
     else showPreview([]);
   },
   (delta) => {
-    if (!hud.modalOpen()) rig.zoom(delta > 0 ? 1.12 : 0.89);
+    if (!hud.modalOpen() && !interiors.active) rig.zoom(delta > 0 ? 1.12 : 0.89);
   },
 );
 canvas.addEventListener('pointerup', () => {
@@ -271,12 +312,14 @@ canvas.addEventListener('pointerup', () => {
 const keys = createKeys((k) => {
   if (k === 'Escape') {
     if (hud.modalOpen()) hud.closeModal();
+    else if (interiors.active) stepOutside();
     else if (rig.mode === 'street') setCamera(leaveStreet());
     else if (pending || preview.length > 1) clearPreview();
     else setTool(null);
     return;
   }
   if (hud.modalOpen()) return;
+  if ((k === 'Enter' || k === 'f') && door && !interiors.active) return stepInside(door);
   if (k === ' ') {
     state.speed = state.speed === 0 ? 1 : 0;
     hud.update(state);
@@ -286,7 +329,8 @@ const keys = createKeys((k) => {
   } else if (k === '-') {
     state.speed = Math.max(0, state.speed - 1) as 0 | 1 | 2 | 3;
     hud.update(state);
-  } else if (k === 'c') setCamera(nextCamera(rig.mode));
+  } else if (interiors.active) return;
+  else if (k === 'c') setCamera(nextCamera(rig.mode));
   else if (rig.mode === 'street') return;
   else if (k >= '1' && k <= '9') setTool(tool === TOOL_KEYS[+k - 1] ? null : TOOL_KEYS[+k - 1]);
   else if (k === '0') setTool(tool === 'demolish' ? null : 'demolish');
@@ -380,7 +424,11 @@ function tick(now: number): void {
   if (!hud.modalOpen()) {
     const ax = heldAxis(['a', 'ArrowLeft'], ['d', 'ArrowRight']);
     const ay = heldAxis(['s', 'ArrowDown'], ['w', 'ArrowUp']);
-    if (rig.mode === 'street') {
+    if (interiors.active) {
+      interiors.move(ay - hud.stick.y, -ax - hud.stick.x, dt);
+      const turn = heldAxis(['e'], ['q']);
+      if (turn) interiors.look(-turn * dt * 320, 0);
+    } else if (rig.mode === 'street') {
       rig.move(ay - hud.stick.y, -ax - hud.stick.x, dt, state);
       const turn = heldAxis(['e'], ['q']);
       if (turn) rig.look(-turn * dt * 320, 0);
@@ -401,20 +449,30 @@ function tick(now: number): void {
     }
   }
 
-  rig.update(dt);
-  view.focusShadows(rig.target.x, rig.target.z, rig.radius());
-  if (rig.mode === 'classic') view.setFog(900, 1000);
-  else if (rig.mode === 'street') view.setFog(18, 110);
-  else view.setFog(rig.distance + 50, rig.distance + 190);
-  view.update(now / 1000, state, state.tick + carry / 100);
-  layer?.sync(state);
-  walkers.sync(state, carry / 100);
-  view.renderer.render(view.scene, rig.camera);
+  if (interiors.active) {
+    // The doors close behind the last worker, and a building can burn or be pulled down.
+    const within = state.buildings.find((b) => b.id === interiors.buildingId);
+    if (!within || enterable(within) !== 'open') stepOutside(within ? S.inside.shut : S.inside.gone);
+  }
+  if (interiors.active) interiors.render(view.renderer, now / 1000, dt, state.tick + carry / 100);
+  else {
+    rig.update(dt);
+    view.focusShadows(rig.target.x, rig.target.z, rig.radius());
+    if (rig.mode === 'classic') view.setFog(900, 1000);
+    else if (rig.mode === 'street') view.setFog(18, 110);
+    else view.setFog(rig.distance + 50, rig.distance + 190);
+    view.update(now / 1000, state, state.tick + carry / 100);
+    layer?.sync(state);
+    walkers.sync(state, carry / 100);
+    view.renderer.render(view.scene, rig.camera);
+  }
 
   hudClock += elapsed;
   if (hudClock > 250) {
     hudClock = 0;
     hud.update(state);
+    door = rig.mode === 'street' && !interiors.active ? nearestOpen(state, rig.target.x, rig.target.z) : null;
+    hud.setDoor(door ? nameOf(door) : null);
   }
 }
 requestAnimationFrame(frame);
@@ -425,5 +483,7 @@ requestAnimationFrame(frame);
     return state;
   },
   rig,
+  interiors,
+  enter: (b: Building) => stepInside(b),
   setTool: (t: Kind | null) => setTool(t),
 };

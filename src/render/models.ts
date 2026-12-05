@@ -109,7 +109,7 @@ export function modelMaterial(): THREE.Material {
 }
 
 /** Quarter turns so the model's front (+z) faces the nearest road. */
-function facing(s: GameState, b: Building): number {
+export function facing(s: GameState, b: Building): number {
   const size = KINDS[b.kind].size;
   if (b.kind === 'fishery') {
     // the jetty is at the back: turn the back to the water

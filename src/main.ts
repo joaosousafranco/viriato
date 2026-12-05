@@ -5,6 +5,7 @@ import { CamMode, createRig, leaveStreet, nextCamera } from './render/cameras';
 import { createInteriors } from './render/interiors';
 import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
+import { createActivityLayer } from './render/activity';
 import { createWalkersView } from './render/walkersView';
 import { clearSave, loadGame, saveGame } from './save/save';
 import { PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
@@ -369,6 +370,7 @@ resize();
 hud.update(state);
 hud.setCamera(rig.mode);
 
+const activity = createActivityLayer(view.scene);
 let layer: Awaited<ReturnType<typeof createBuildingLayer>> | null = null;
 let walkers: Awaited<ReturnType<typeof createWalkersView>>;
 try {
@@ -466,6 +468,7 @@ function tick(now: number): void {
     view.update(now / 1000, state, state.tick + carry / 100);
     layer?.sync(state);
     walkers.sync(state, carry / 100);
+    activity.sync(state, carry / 100, now / 1000);
     view.renderer.render(view.scene, rig.camera);
   }
 

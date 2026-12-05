@@ -60,6 +60,7 @@ ROLES = {
     "porter": dict(tunic="tunic_sack", macro=dict(gender=1.0, age=0.45, muscle=1.0, weight=0.6), h=0.98),
     "caravan": dict(tunic="tunic_ochre", macro=dict(gender=1.0, age=0.6, muscle=0.5, weight=0.6), h=0.98,
                     tris=1500),
+    "peasant": dict(tunic="tunic_drab", macro=dict(gender=1.0, age=0.5, muscle=0.8, weight=0.45), h=0.98),
     "raider": dict(tunic="tunic_wool", macro=dict(gender=1.0, age=0.45, muscle=0.95, weight=0.5), h=1.0,
                    hairline=0.011),
 }
@@ -569,6 +570,13 @@ class Figure:
                 m.plain_box(0, y, 0.058, 0.104, 0.008, 0.032, "timber_light")
             m.ball(-0.022, cy + 0.02, 0.092, 0.036, "linen", sz=0.7, seg=8, rings=5)
             m.ball(0.024, cy - 0.03, 0.09, 0.036, "linen", sz=0.7, seg=8, rings=5)
+        elif role == "peasant":
+            # broad straw hat against the sun, a hoe carried in the hand
+            z = ht - 0.012
+            m.lathe(hx, hy, [(z, 0.05), (z + 0.004, 0.048), (z + 0.008, 0.026), (z + 0.024, 0.02), (z + 0.03, 0.008)], "thatch", n=12)
+            sx, sy_ = hand.x + 0.012, hand.y - 0.014
+            m.plain_box(sx, sy_, 0.0, 0.006, 0.006, 0.24, "timber")
+            m.plain_box(sx, sy_ - 0.014, 0.0, 0.03, 0.03, 0.005, "iron")
         elif role in NEW_ROLES:
             self.new_accessories(m)
         elif role in FIELD_ROLES:

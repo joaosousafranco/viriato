@@ -337,3 +337,17 @@
 #hud .street .door.open { display: flex; }
 #hud .street .door:hover { background: var(--red-dark); }
 .inside-mode .street .door { display: none !important; }
+
+/* on/off switches on the road blocker card */
+.switches { display: flex; flex-direction: column; margin: 8px 0 4px; border-top: 1px solid rgb(156 123 71 / 0.35); }
+#hud .switch { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'what track' 'state track'; align-items: center; column-gap: 12px; width: 100%; min-height: 46px; padding: 6px 2px; border: 0; border-bottom: 1px solid rgb(156 123 71 / 0.35); border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+#hud .switch .what { grid-area: what; font-size: 13px; font-weight: 600; line-height: 1.25; }
+#hud .switch .state { grid-area: state; font-size: 11.5px; color: #a5321f; }
+#hud .switch[aria-checked='true'] .state { color: #36601f; }
+#hud .switch .track { grid-area: track; position: relative; width: 42px; height: 24px; border-radius: 12px; background: #b9ac93; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25); transition: background 0.15s; }
+#hud .switch .track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fffaf0; box-shadow: 0 1px 2px rgb(0 0 0 / 0.35); transition: transform 0.15s; }
+#hud .switch[aria-checked='true'] .track { background: #5f8b36; }
+#hud .switch[aria-checked='true'] .track::after { transform: translateX(18px); }
+#hud .switch:focus-visible { outline: 2px solid #7a4a1c; outline-offset: 1px; }
+.switch-all { display: flex; gap: 8px; margin-top: 10px; }
+#hud .switch-all .plain { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid rgb(156 123 71 / 0.6); background: #f3ead6; color: inherit; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; touch-action: manipulation; }

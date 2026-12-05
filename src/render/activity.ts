@@ -1,0 +1,122 @@
+import * as THREE from 'three';
+import { GameState, KINDS, hash } from '../sim/types';
+
+const FLAMES = 256;
+const PUFFS = 256;
+const DROPS = 128;
+const FRAMES = 32;
+
+/** Fires, their smoke, the water thrown on them, and the scaffolding of buildings under repair. */
+export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, alpha: number, seconds: number): void } {
+  const make = (geo: THREE.BufferGeometry, mat: THREE.Material, max: number, shadow = false): THREE.InstancedMesh => {
+    const mesh = new THREE.InstancedMesh(geo, mat, max);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.castShadow = shadow;
+    scene.add(mesh);
+    return mesh;
+  };
+  const flameGeo = new THREE.SphereGeometry(1, 7, 5).scale(0.55, 1.3, 0.55).translate(0, 1, 0);
+  const flames = make(flameGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }), FLAMES);
+  const smoke = make(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshLambertMaterial({ color: '#6b6661', transparent: true, opacity: 0.3, depthWrite: false }), PUFFS);
+  const water = make(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: '#9fd2f2', toneMapped: false }), DROPS);
+  // scaffolding: poles and two plank walks, 0.8 long, drawn along +x with the wall behind it (-z)
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  const parts: THREE.BufferGeometry[] = [];
+  for (const x of [-0.38, 0, 0.38]) for (const z of [-0.07, 0.07]) parts.push(box(0.022, 0.56, 0.022, x, 0.28, z));
+  for (const y of [0.2, 0.4]) parts.push(box(0.82, 0.016, 0.17, 0, y, 0), box(0.8, 0.016, 0.016, 0, y + 0.1, 0.07));
+  const merged = new THREE.BufferGeometry();
+  {
+    const pos: number[] = [];
+    const nor: number[] = [];
+    for (const g of parts) {
+      const ng = g.toNonIndexed();
+      pos.push(...(ng.attributes.position.array as Float32Array));
+      nor.push(...(ng.attributes.normal.array as Float32Array));
+    }
+    merged.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    merged.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  }
+  const frames = make(merged, new THREE.MeshStandardMaterial({ color: '#8a6238', roughness: 0.9 }), FRAMES, true);
+
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const none = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const p = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  const tint = new THREE.Color();
+  const hot = new THREE.Color('#ffd76a');
+  const red = new THREE.Color('#ff6a1f');
+
+  return {
+    sync(s, alpha, seconds) {
+      let nf = 0;
+      let np = 0;
+      let nd = 0;
+      let ns = 0;
+      for (const b of s.buildings) {
+        if (!(b.burn > 0)) continue;
+        const size = KINDS[b.kind].size;
+        const cx = b.x + size / 2;
+        const cz = b.y + size / 2;
+        const tongues = Math.min(22, 6 + size * size * 2);
+        for (let k = 0; k < tongues && nf < FLAMES; k++) {
+          const fx = cx + (hash(b.id, k, 51) - 0.5) * size * 0.7;
+          const fz = cz + (hash(b.id, k, 52) - 0.5) * size * 0.7;
+          const flick = 0.75 + 0.25 * Math.sin(seconds * (9 + hash(b.id, k, 53) * 6) + k * 2.1);
+          const big = (0.05 + hash(b.id, k, 54) * 0.07) * Math.sqrt(size) * flick;
+          flames.setMatrixAt(nf, m.compose(p.set(fx, 0.1 + hash(b.id, k, 55) * (0.3 + size * 0.2), fz), none, sc.set(big, big * (1 + flick * 0.4), big)));
+          flames.setColorAt(nf, tint.copy(red).lerp(hot, hash(b.id, k, 56) * 0.5 + flick * 0.5));
+          nf++;
+        }
+        const puffs = 10 + size * 3;
+        for (let k = 0; k < puffs && np < PUFFS; k++) {
+          const age = (seconds * 0.22 + k / puffs + hash(b.id, 57)) % 1;
+          const r = (0.07 + age * 0.22) * Math.sqrt(size) * (age > 0.8 ? (1 - age) * 5 : 1);
+          smoke.setMatrixAt(
+            np++,
+            m.compose(p.set(cx + (hash(b.id, k, 58) - 0.5) * size * 0.5 + age * 0.9, 0.5 + age * (2.2 + size * 0.5), cz + (hash(b.id, k, 59) - 0.5) * size * 0.5 + age * 0.3), none, sc.set(r, r, r)),
+          );
+        }
+      }
+      for (const w of s.walkers) {
+        if (!w.work || !w.site) continue;
+        const b = s.buildings.find((x) => x.id === w.site);
+        if (!b) continue;
+        const size = KINDS[b.kind].size;
+        const wx = w.x + 0.5;
+        const wz = w.y + 0.5;
+        if (w.role === 'prefect') {
+          // bucketfuls arcing from the prefect onto the fire
+          const tx = b.x + size / 2;
+          const tz = b.y + size / 2;
+          const d = Math.hypot(tx - wx, tz - wz) || 1;
+          const reach = Math.min(1, (0.5 + size * 0.25) / d + 0.35);
+          for (let k = 0; k < 10 && nd < DROPS; k++) {
+            const u = (seconds * 1.3 + k * 0.035 + (k > 4 ? 0.5 : 0)) % 1;
+            p.set(wx + (tx - wx) * reach * u, 0.13 + u * 0.2 + 0.45 * 4 * u * (1 - u), wz + (tz - wz) * reach * u);
+            const r = 0.022 * (1 - u * 0.4);
+            water.setMatrixAt(nd++, m.compose(p, none, sc.set(r, r, r)));
+          }
+        } else if (w.role === 'engineer' && ns < FRAMES) {
+          // against the wall nearest the engineer
+          const ex = Math.max(b.x, Math.min(b.x + size, wx));
+          const ez = Math.max(b.y, Math.min(b.y + size, wz));
+          const sideways = ex === b.x || ex === b.x + size;
+          const out = 0.1;
+          p.set(sideways ? ex + (ex === b.x ? -out : out) : Math.max(b.x + 0.4, Math.min(b.x + size - 0.4, ex)), 0.012, sideways ? Math.max(b.y + 0.4, Math.min(b.y + size - 0.4, ez)) : ez + (ez === b.y ? -out : out));
+          q.setFromAxisAngle(up, sideways ? Math.PI / 2 : 0);
+          frames.setMatrixAt(ns++, m.compose(p, q, sc.set(1, 1, 1)));
+        }
+      }
+      void alpha;
+      flames.count = nf;
+      smoke.count = np;
+      water.count = nd;
+      frames.count = ns;
+      for (const mesh of [flames, smoke, water, frames]) mesh.instanceMatrix.needsUpdate = true;
+      if (flames.instanceColor) flames.instanceColor.needsUpdate = true;
+    },
+  };
+}

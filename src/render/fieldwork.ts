@@ -1,0 +1,101 @@
+import { Building, GameState, KINDS, Kind, hash } from '../sim/types';
+
+/** Someone drawn at work who is not one of the town's walkers. */
+export interface Hand {
+  id: number;
+  x: number; // world position
+  z: number;
+  angle: number; // heading, as for walkers
+  stride: number; // leg phase; 0 when standing
+  lean: number; // how far bent over the work, in radians
+}
+
+type P = [number, number];
+
+/** A serpentine up the gaps between rows: from x0 to x1 and back, stepping in y. */
+function rows(x0: number, x1: number, y0: number, dy: number, n: number): P[] {
+  const out: P[] = [];
+  for (let i = 0; i < n; i++) {
+    const y = y0 + i * dy;
+    out.push(i % 2 ? [x1, y] : [x0, y], i % 2 ? [x0, y] : [x1, y]);
+  }
+  return out;
+}
+
+/**
+ * The way the hands walk through each farm, in the model's own plan (x right, y towards the back),
+ * kept clear of the trees, stakes, huts and carts drawn by the art scripts.
+ */
+const ROUNDS: Partial<Record<Kind, P[]>> = {
+  farm: rows(-1.25, 1.25, -1.2, 0.2, 7),
+  vineyard: rows(-1.28, -0.22, -1.18, 0.2, 12),
+  orchard: [[-0.71, -0.64], [-0.71, -0.02], [0.54, -0.02], [0.54, 0.61], [-0.71, 0.61]],
+  olivegrove: [[-1.15, -0.76], [1.15, -0.76], [1.15, -0.16], [-1.15, -0.16]],
+};
+
+const MAX_HANDS = 3;
+/** Ticks to take one pace forward and then work the spot. */
+const BOUT = 40;
+/** Ground gained each bout. */
+const PACE = 0.3;
+const STRIDE = 0.15;
+
+/** The point `d` along a polyline, and the heading there. */
+function along(line: P[], d: number): { x: number; y: number; dx: number; dy: number } {
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, ay] = line[i];
+    const [bx, by] = line[i + 1];
+    const len = Math.hypot(bx - ax, by - ay);
+    if (d <= len || i + 2 === line.length) {
+      const k = Math.min(1, d / len);
+      return { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, dx: (bx - ax) / len, dy: (by - ay) / len };
+    }
+    d -= len;
+  }
+  return { x: line[0][0], y: line[0][1], dx: 1, dy: 0 };
+}
+
+/**
+ * The people out working the fields at time `t` (in ticks). They are scenery: the farm's real
+ * output comes from its crew count. `turnsOf` says how many quarter turns each farm is drawn at.
+ */
+export function fieldWorkers(s: GameState, t: number, turnsOf: (b: Building) => number): Hand[] {
+  const out: Hand[] = [];
+  for (const b of s.buildings) {
+    const line = ROUNDS[b.kind];
+    if (!line || !b.staffed || b.workers <= 0 || b.burn > 0) continue;
+    const def = KINDS[b.kind];
+    const count = Math.max(1, Math.min(MAX_HANDS, Math.round((b.workers / def.workers) * MAX_HANDS)));
+    let length = 0;
+    for (let i = 0; i + 1 < line.length; i++) length += Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]);
+    const a = (turnsOf(b) * Math.PI) / 2;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    for (let n = 0; n < count; n++) {
+      // a pace forward, then stay bent over the spot
+      const u = (t + hash(b.id, n, 41) * BOUT) / BOUT + (n * length) / (count * PACE);
+      const part = u - Math.floor(u);
+      const walking = part < 0.3;
+      const d = (Math.floor(u) + Math.min(1, part / 0.3)) * PACE;
+      // out along the line and back again
+      const lap = d % (2 * length);
+      const back = lap > length;
+      const at = along(line, back ? 2 * length - lap : lap);
+      const dir = back ? -1 : 1;
+      // the model's plan to the map: its y runs towards the back, which is -z before turning
+      const lx = at.x;
+      const lz = -at.y;
+      const hx = at.dx * dir;
+      const hz = -at.dy * dir;
+      out.push({
+        id: b.id * 8 + n,
+        x: b.x + def.size / 2 + lx * cos + lz * sin,
+        z: b.y + def.size / 2 - lx * sin + lz * cos,
+        angle: Math.atan2(hx * cos + hz * sin, -hx * sin + hz * cos),
+        stride: walking ? (d / STRIDE) * Math.PI * 2 : 0,
+        lean: walking ? 0.08 : 0.45 + Math.sin((part - 0.3) * 30 + n) * 0.3,
+      });
+    }
+  }
+  return out;
+}

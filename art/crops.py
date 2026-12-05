@@ -99,7 +99,7 @@ def olivegrove_crop(stage):
             m.beam((x + 0.26, y - 0.2, G), (x + 0.1, y - 0.06, G + 0.42), 0.009, 0.009, "timber_light")
             basket(m, x - 0.34, y + 0.12, G, "char", r=0.055)
         else:
-            mat, count, size = ((None, 0, 0), ("blossom", 14, 0.024), ("unripe", 12, 0.022), ("char", 14, 0.026))[stage]
+            mat, count, size = ((None, 0, 0), ("blossom", 16, 0.02), ("unripe", 14, 0.017), ("char", 16, 0.018))[stage]
             dots(m, rnd, x, y, G + 0.27 * s, 0.215 * s, 0.14 * s, mat, count, size)
     return m
 

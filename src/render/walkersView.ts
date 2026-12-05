@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { GameState, MAP_SIZE, WalkerRole } from '../sim/types';
+import { GameState, KINDS, MAP_SIZE, WalkerRole } from '../sim/types';
+import { fieldWorkers } from './fieldwork';
 import { RAIDER_SPEED } from '../sim/defence';
 import { WALK_SPEED } from '../sim/walkers';
-import { loadModel } from './models';
+import { facing, loadModel } from './models';
 import { applyDetail } from './textures';
 
-type Figure = WalkerRole | 'raider';
-const ROLES: Figure[] = ['raider', 'charioteer', 'engineer', 'soldier', 'porter', 'caravan', 'settler', 'homeless', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
+type Figure = WalkerRole | 'raider' | 'peasant';
+const ROLES: Figure[] = ['peasant', 'raider', 'charioteer', 'engineer', 'soldier', 'porter', 'caravan', 'settler', 'homeless', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
 const CAPACITY = 256;
 /** Models are built 0.27 tall; a tile is about ten metres, so a person stands about 0.165. */
 const SCALE = 0.62;
@@ -39,13 +40,15 @@ export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: G
   const up = new THREE.Vector3(0, 1, 0);
   const size = new THREE.Vector3(SCALE, SCALE, SCALE);
   const p = new THREE.Vector3();
+  const bend = new THREE.Quaternion();
+  const across = new THREE.Vector3(1, 0, 0);
 
   return {
     sync(s, alpha) {
       const counts = new Map<Figure, number>();
       const alive = new Set<number>();
-      const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean }[] = [];
-      for (const w of s.walkers) people.push({ id: w.id, role: w.role, x: w.x, y: w.y, path: w.path, speed: WALK_SPEED, free: false });
+      const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number }[] = [];
+      for (const w of s.walkers) people.push({ id: w.id, role: w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: WALK_SPEED, free: false, work: w.work, site: w.site });
       for (const r of s.raiders) people.push({ id: r.id, role: 'raider', x: r.x, y: r.y, path: r.work < 0 ? [] : r.path, speed: RAIDER_SPEED, free: true });
       for (const w of people) {
         const mesh = meshes.get(w.role);
@@ -69,16 +72,36 @@ export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: G
           }
         }
         // Keep to the side of the road so two-way traffic does not overlap.
-        const a = heading.get(w.id) ?? 0;
-        const side = w.free ? (w.id % 5) * 0.07 - 0.14 : 0.16;
+        let a = heading.get(w.id) ?? 0;
+        // someone stopped at a job turns to it and bends to the work
+        const site = w.work ? s.buildings.find((b) => b.id === w.site) : undefined;
+        if (site) {
+          const half = KINDS[site.kind].size / 2;
+          a = Math.atan2(site.x + half - 0.5 - x, site.y + half - 0.5 - z);
+          heading.set(w.id, a);
+        }
+        const side = site ? 0 : w.free ? (w.id % 5) * 0.07 - 0.14 : 0.16;
         p.set(x + 0.5 + Math.cos(a) * side, 0.013, z + 0.5 - Math.sin(a) * side);
         // One full stride every STRIDE tiles, so the feet keep pace with the ground at any game speed.
         phases.get(w.role)!.setX(i, moving ? ((x + z) / STRIDE) * Math.PI * 2 + w.id : 0);
         q.setFromAxisAngle(up, a);
+        if (site) q.multiply(bend.setFromAxisAngle(across, 0.22 + Math.sin((s.tick + alpha) * 0.9 + w.id) * 0.2));
         m.compose(p, q, size);
         mesh.setMatrixAt(i, m);
         counts.set(w.role, i + 1);
       }
+      // the hands out in the fields
+      const field = meshes.get('peasant')!;
+      let n = 0;
+      for (const h of fieldWorkers(s, s.tick + (s.speed ? alpha : 0), (b) => facing(s, b))) {
+        if (n >= CAPACITY) break;
+        p.set(h.x, 0.02, h.z);
+        q.setFromAxisAngle(up, h.angle).multiply(bend.setFromAxisAngle(across, h.lean));
+        field.setMatrixAt(n, m.compose(p, q, size));
+        phases.get('peasant')!.setX(n, h.stride);
+        n++;
+      }
+      counts.set('peasant', n);
       for (const [role, mesh] of meshes) {
         mesh.count = counts.get(role) ?? 0;
         mesh.instanceMatrix.needsUpdate = true;

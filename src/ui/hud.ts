@@ -442,20 +442,21 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         fillBlock(s, tile);
       });
     };
-    const list = el('div', 'deals');
+    const list = el('div', 'switches');
     for (const g of groups) {
       const on = allowed.includes(g);
-      const bt = el('button', `deal ${on ? 'export' : 'keep'}`);
-      bt.setAttribute('aria-pressed', String(on));
-      bt.append(el('span', '', S.info.passGroups[g]), el('b', '', on ? S.info.passes : S.info.stopped));
+      const bt = el('button', 'switch');
+      bt.setAttribute('role', 'switch');
+      bt.setAttribute('aria-checked', String(on));
+      bt.append(el('span', 'what', S.info.passGroups[g]), el('span', 'state', on ? S.info.passes : S.info.stopped), el('i', 'track'));
       press(bt, () => setPass(s, tile, g, !on));
       list.append(bt);
     }
     info.append(list);
-    const all = el('div', 'deals');
+    const all = el('div', 'switch-all');
     for (const [label, on] of [[S.info.allPass, true], [S.info.nonePass, false]] as const) {
-      const bt = el('button', 'deal keep');
-      bt.append(el('span', '', label));
+      const bt = el('button', 'plain');
+      bt.textContent = label;
       press(bt, () => groups.forEach((g) => setPass(s, tile, g, on)));
       all.append(bt);
     }

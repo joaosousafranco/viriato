@@ -153,9 +153,13 @@ function finish(s: GameState, w: Walker): void {
   const b = byId(s, w.site ?? 0);
   w.work = undefined;
   w.site = undefined;
+  if (w.role === 'engineer') {
+    // one stop puts right everything within reach, not just the worst of it
+    for (const o of s.buildings) if (distanceTo(o, Math.round(w.x), Math.round(w.y)) <= SERVICE_RADIUS) o.wear = 0;
+    return;
+  }
   if (!b) return;
-  if (w.role === 'engineer') b.wear = 0;
-  else if (w.role === 'prefect' && b.burn > 0) {
+  if (w.role === 'prefect' && b.burn > 0) {
     b.burn = 0;
     b.fire = 0;
     s.news.length < 12 && s.news.push('doused');
@@ -326,6 +330,15 @@ export function stepWalkers(s: GameState): void {
         w.x = tx;
         w.y = ty;
         w.path.shift();
+        // on the way to a call or back home, a prefect or engineer still sees to what he passes
+        if (w.path.length && (w.role === 'prefect' || w.role === 'engineer')) {
+          for (const b of s.buildings) {
+            // the building he was called to gets his full attention on arrival
+            if (b.burn > 0 || b.id === w.site || distanceTo(b, tx, ty) > SERVICE_RADIUS) continue;
+            if (w.role === 'prefect') b.fire = 0;
+            else b.wear = 0;
+          }
+        }
       } else {
         w.x += Math.sign(dx) * Math.min(Math.abs(dx), WALK_SPEED);
         w.y += Math.sign(dy) * Math.min(Math.abs(dy), WALK_SPEED);

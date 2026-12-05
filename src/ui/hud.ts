@@ -576,11 +576,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         return r;
       };
       info.append(risk(S.info.fire, b.fire));
-      // only great buildings come down for want of an engineer; a house just grows shabby
-      if (b.kind !== 'house' && KINDS[b.kind].size >= 2) {
-        info.append(risk(S.info.wear, b.wear));
-        if (b.wear >= 70) info.append(el('p', 'warn', S.info.wearHigh));
-      }
+      info.append(risk(S.info.wear, b.wear));
+      if (b.wear >= 70) info.append(el('p', 'warn', S.info.wearHigh));
       if (b.fire >= 70 && !(b.burn > 0)) info.append(el('p', 'warn', S.info.fireHigh));
     }
     const way = enterable(b);

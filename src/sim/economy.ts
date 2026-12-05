@@ -10,7 +10,11 @@ export const FARM_GROW_TICKS = 200;
 export const TAX_PER_PERSON_MONTH = 0.9;
 export const TAX_CAP_MONTHS = 4;
 export const FIRE_PER_TICK = 0.012;
-export const FIRE_CHANCE = 0.004;
+/** Each tick a building at full risk may catch fire, or fall down: about a year and a half of warning on average. */
+export const FIRE_CHANCE = 0.0004;
+/** Risk at which a post sends its man straight to the building, and how far by road he will go. */
+export const CALL_AT = 60;
+export const CALL_RANGE = 45;
 export const WALKER_COOLDOWN = 60;
 /** Large buildings wear out over about thirteen years unless an engineer looks in. */
 export const WEAR_PER_TICK = 0.004;
@@ -198,7 +202,9 @@ export function stepServices(s: GameState): void {
     if (roamer) {
       // baths with no water in the pipes have nothing to offer
       if (hasWalker(s, b.id, roamer) || (b.kind === 'baths' && b.water <= 0)) continue;
-      spawn(s, roamer, b, road, { steps: ROAM_STEPS });
+      const call = b.kind === 'engineer' ? callOut(s, road, 'wear') : b.kind === 'prefecture' ? callOut(s, road, 'fire') : null;
+      if (call) spawn(s, roamer, b, road, { steps: ROAM_STEPS >> 1, site: call.b.id, path: call.path });
+      else spawn(s, roamer, b, road, { steps: ROAM_STEPS });
       b.cooldown = Math.round(WALKER_COOLDOWN / crew(b));
     } else if (made) ship(s, b, road, made);
     else if (b.kind === 'tradepost') runPost(s, b, road);
@@ -225,6 +231,23 @@ export function ruin(s: GameState, b: Building, cause: Ruin['cause']): void {
 /** Something the player should hear about. The screen takes these off the list as it shows them. */
 export function tell(s: GameState, what: News): void {
   if (s.news.length < 12) s.news.push(what);
+}
+
+/**
+ * The building most in need of an engineer (`wear`) or a prefect (`fire`) that this post can
+ * reach by road and nobody is already heading for. Patrols wander; this is what makes a post
+ * dependable for everything within its range.
+ */
+function callOut(s: GameState, road: number, risk: 'wear' | 'fire'): { b: Building; path: number[] } | null {
+  const role = risk === 'wear' ? 'engineer' : 'prefect';
+  const taken = new Set(s.walkers.filter((w) => w.role === role && w.site).map((w) => w.site));
+  const worst = s.buildings.filter((b) => b[risk] >= CALL_AT && !(b.burn > 0) && !taken.has(b.id)).sort((x, y) => y[risk] - x[risk]);
+  for (const b of worst.slice(0, 6)) {
+    const to = roadNextTo(s, b) ?? roadNear(s, b);
+    const path = to === null ? null : roadPath(s, road, to);
+    if (path && path.length <= CALL_RANGE) return { b, path };
+  }
+  return null;
 }
 
 /** Send a prefect running from the nearest working prefecture, unless one is already on the way. */
@@ -259,10 +282,8 @@ export function stepFire(s: GameState): void {
       callPrefect(s, b);
       continue;
     }
-    if (b.kind !== 'house' && KINDS[b.kind].size < 2) continue;
     b.wear = Math.min(100, b.wear + WEAR_PER_TICK);
-    // a shabby house is only shabby; a great building left alone comes down
-    if (b.kind !== 'house' && b.wear >= 100 && hash(s.tick, b.id, 29) < FIRE_CHANCE) {
+    if (b.wear >= 100 && hash(s.tick, b.id, 29) < FIRE_CHANCE) {
       ruin(s, b, 'collapse');
       tell(s, 'collapse');
     }

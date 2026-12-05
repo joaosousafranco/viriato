@@ -244,8 +244,18 @@ export interface Walker {
   steps: number; // roaming steps left
   prev: number; // previous tile index while roaming
   returning: boolean;
+  seen?: number[]; // road tiles already walked on this round, so a patrol tries new streets first
   work?: number; // ticks left standing at a job: dousing a fire, mending a building
   site?: number; // the building being worked on, or run to
+}
+
+/** A building that was lost: what it was, where it stood and how it went. */
+export interface Ruin {
+  kind: Kind;
+  x: number;
+  y: number;
+  cause: 'fire' | 'collapse' | 'raid';
+  tick: number;
 }
 
 /** Patrols a road blocker can be told to let through, and the walkers each covers. */
@@ -284,6 +294,7 @@ export interface GameState {
   buildings: Building[];
   walkers: Walker[];
   rubble: number[]; // tile indices
+  ruins: Ruin[]; // what the rubble used to be, for as long as any of it lies there
   blocks: number[]; // road tiles patrolling walkers turn back at
   passes: Record<number, PassGroup[]>; // by blocker tile: the patrols it lets through all the same
   pipes: number[]; // aqueduct tiles

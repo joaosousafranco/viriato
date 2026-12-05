@@ -145,7 +145,7 @@ function volleys(s: GameState): void {
 function sack(s: GameState, r: Raider, cur: number): void {
   const b = byId(s, s.occ[r.prey]);
   if (b) {
-    ruin(s, b);
+    ruin(s, b, 'raid');
     s.funds -= Math.min(LOOT, Math.max(0, s.funds));
     tell(s, 'sacked');
     flee(s, r, cur);
@@ -157,6 +157,7 @@ function sack(s: GameState, r: Raider, cur: number): void {
   else {
     s.occ[r.prey] = 0;
     s.rubble.push(r.prey);
+    s.ruins.push({ kind: 'wall', x: r.prey % MAP_SIZE, y: Math.floor(r.prey / MAP_SIZE), cause: 'raid', tick: s.tick });
   }
   tell(s, 'breach');
   r.prey = -1;

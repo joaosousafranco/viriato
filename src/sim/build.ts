@@ -1,6 +1,6 @@
 import { roadNear } from './paths';
 import { evict } from './walkers';
-import { Building, GameState, KINDS, Kind, PIPE, PassGroup, ROAD, SITE, T, WALL, idx, inMap } from './types';
+import { Building, GameState, KINDS, Kind, MAP_SIZE, PIPE, PassGroup, ROAD, Ruin, SITE, T, WALL, idx, inMap } from './types';
 
 export type PlaceError = 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock';
 
@@ -107,6 +107,7 @@ export function place(s: GameState, kind: Kind, x: number, y: number): boolean {
     s.occ[here] = kind === 'wall' ? WALL : ROAD;
     const r = s.rubble.indexOf(here);
     if (r >= 0) s.rubble.splice(r, 1);
+    forgetRuins(s);
     return true;
   }
   const id = kind === 'road' ? ROAD : s.nextId++;
@@ -117,6 +118,7 @@ export function place(s: GameState, kind: Kind, x: number, y: number): boolean {
       const r = s.rubble.indexOf(i);
       if (r >= 0) s.rubble.splice(r, 1);
     }
+  forgetRuins(s);
   if (kind !== 'road') {
     s.buildings.push({
       id,
@@ -151,6 +153,38 @@ export function place(s: GameState, kind: Kind, x: number, y: number): boolean {
   return true;
 }
 
+const footprint = (r: Ruin): number[] => {
+  const out: number[] = [];
+  const size = KINDS[r.kind].size;
+  for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) out.push(idx(r.x + dx, r.y + dy));
+  return out;
+};
+
+/** Drop the memory of ruins whose rubble is all gone. */
+function forgetRuins(s: GameState): void {
+  if (s.ruins.length) s.ruins = s.ruins.filter((r) => footprint(r).some((i) => s.rubble.includes(i)));
+}
+
+/** What the rubble on this tile used to be, if anyone remembers. The latest loss wins. */
+export function ruinAt(s: GameState, tile: number): Ruin | null {
+  if (!s.rubble.includes(tile)) return null;
+  for (let k = s.ruins.length - 1; k >= 0; k--) if (footprint(s.ruins[k]).includes(tile)) return s.ruins[k];
+  return null;
+}
+
+/** What it costs to put a ruin back as it was: carting off what rubble is left, then building anew. */
+export function rebuildCost(s: GameState, r: Ruin): number {
+  return footprint(r).filter((i) => s.rubble.includes(i)).length * CLEAR_COST + KINDS[r.kind].cost;
+}
+
+/** Clear a ruin and build the same thing again on the spot. All or nothing. */
+export function rebuild(s: GameState, r: Ruin): boolean {
+  const why = canPlace(s, r.kind, r.x, r.y);
+  if ((why !== null && why !== 'funds') || s.funds < rebuildCost(s, r)) return false;
+  for (const i of footprint(r)) clearLand(s, i % MAP_SIZE, Math.floor(i / MAP_SIZE));
+  return place(s, r.kind, r.x, r.y);
+}
+
 export function clearLand(s: GameState, x: number, y: number): boolean {
   if (!inMap(x, y)) return false;
   const i = idx(x, y);
@@ -160,6 +194,7 @@ export function clearLand(s: GameState, x: number, y: number): boolean {
   s.funds -= CLEAR_COST;
   if (r >= 0) s.rubble.splice(r, 1);
   if (s.tiles[i] === T.forest) s.tiles[i] = T.grass;
+  forgetRuins(s);
   return true;
 }
 

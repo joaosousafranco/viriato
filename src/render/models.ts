@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CROP_KINDS, cropStage } from '../sim/crops';
+import { waterworks } from '../sim/water';
 import { roadNear, roadNextTo } from '../sim/paths';
 import { LAYER, applyDetail, detailFor, setDetail } from './textures';
 import { Building, GameState, KINDS, Kind, MAP_SIZE, ROAD, T, TILE_KINDS, WALL, hash } from '../sim/types';
 
 export interface BuildingLayer {
-  sync(s: GameState): void;
+  sync(s: GameState, seconds?: number): void;
   setGhost(kind: Kind | 'clear' | 'demolish' | null, tiles: { x: number; y: number; ok: boolean }[]): void;
 }
 
@@ -194,10 +195,60 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     pieces.set(name, mesh);
     group.add(mesh);
   };
-  // aqueduct: a pier carrying half-arches and the covered channel; over a road, the channel alone on a flat arch
-  const channel = [box(1, 0.1, 0.24, 0, 0.47, 0), box(1, 0.03, 0.3, 0, 0.535, 0)];
-  piece('pipe', mergeGeometries([...channel, box(0.22, 0.42, 0.22, 0, 0.21, 0), box(0.5, 0.08, 0.2, 0, 0.39, 0), box(0.3, 0.03, 0.28, 0, 0.015, 0)]), stone, 1024);
-  piece('pipeSpan', mergeGeometries([...channel, box(1, 0.07, 0.2, 0, 0.39, 0)]), stone, 256);
+  // aqueduct: on every tile a round arch between two half piers, carrying an open stone channel
+  const flat = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
+    const n = g.index ? g.toNonIndexed() : g;
+    for (const key of Object.keys(n.attributes)) if (key !== 'position' && key !== 'normal') n.deleteAttribute(key);
+    return n;
+  };
+  const SPRING = 0.1;
+  const RADIUS = 0.34;
+  const DECK = 0.5;
+  const face = new THREE.Shape();
+  face.moveTo(-0.5, 0);
+  face.lineTo(-RADIUS, 0);
+  face.lineTo(-RADIUS, SPRING);
+  face.absarc(0, SPRING, RADIUS, Math.PI, 0, true);
+  face.lineTo(RADIUS, 0);
+  face.lineTo(0.5, 0);
+  face.lineTo(0.5, DECK);
+  face.lineTo(-0.5, DECK);
+  face.closePath();
+  const archGeo = mergeGeometries(
+    [
+      new THREE.ExtrudeGeometry(face, { depth: 0.2, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, -0.1),
+      // plinths and impost blocks on the piers, a cornice under the channel
+      ...[-1, 1].flatMap((sd) => [box(0.17, 0.035, 0.26, sd * 0.415, 0.0175, 0), box(0.165, 0.025, 0.24, sd * 0.4175, SPRING, 0)]),
+      box(1, 0.025, 0.25, 0, DECK - 0.0125, 0),
+      // the channel: a floor and two low walls, open to the sky
+      box(1, 0.02, 0.2, 0, DECK + 0.01, 0),
+      box(1, 0.075, 0.035, 0, DECK + 0.0575, 0.0875),
+      box(1, 0.075, 0.035, 0, DECK + 0.0575, -0.0875),
+    ].map(flat),
+  );
+  setDetail(archGeo, LAYER.stone, 3.2);
+  const masonry = applyDetail(new THREE.MeshStandardMaterial({ color: '#c9bca2', roughness: 0.95 }), { sway: 0, grime: 0 });
+  piece('pipe', archGeo, masonry, 2048);
+  // the water in the channel: drawn along +x, running that way
+  const flowTime = { value: 0 };
+  const flowMat = new THREE.MeshStandardMaterial({ color: '#3d86ad', roughness: 0.18, metalness: 0.1 });
+  flowMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uFlow = flowTime;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlow = uv;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFlow;\nvarying vec2 vFlow;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        // bright streaks sliding down the channel, the same on every tile so they join up
+        float along = vFlow.x * 6.2832;
+        float streak = sin(along * 2.0 - uFlow * 7.0 + sin(vFlow.y * 9.0 + along) * 1.6);
+        float glint = sin(along * 5.0 - uFlow * 11.0 + vFlow.y * 14.0);
+        diffuseColor.rgb += vec3(0.3, 0.36, 0.36) * smoothstep(0.55, 1.0, streak) + vec3(0.12) * smoothstep(0.8, 1.0, glint);`,
+      );
+  };
+  piece('pipeWater', new THREE.PlaneGeometry(1, 0.145).rotateX(-Math.PI / 2).translate(0, DECK + 0.07, 0), flowMat, 2048);
+  pieces.get('pipeWater')!.castShadow = false;
   // town wall: a square pier with merlons on every wall tile, and a curtain reaching to each neighbour
   const merlons = [-0.15, 0.15].flatMap((a) => [-0.15, 0.15].map((b) => box(0.12, 0.09, 0.12, a, 0.665, b)));
   piece('wallPost', mergeGeometries([box(0.46, 0.62, 0.46, 0, 0.31, 0), ...merlons]), stone, 1024);
@@ -226,7 +277,8 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   let signature = '';
   const tint = new THREE.Color();
 
-  function sync(s: GameState): void {
+  function sync(s: GameState, seconds = 0): void {
+    flowTime.value = seconds % 1000;
     let sig = `${s.nextId}:${s.buildings.length}:${s.rubble.length}:`;
     let levels = 0;
     for (const b of s.buildings) levels += (b.level + (cropStage(b) ?? 0) * 11) * (b.id % 97);
@@ -234,7 +286,9 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === ROAD) roads += i;
     let walls = 0;
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === WALL) walls += i + 1;
-    sig += `${levels}:${roads}:${s.blocks.join(',')}:${s.pipes.length}:${s.pipes.reduce((a, b) => a + b, 0)}:${s.gates.join(',')}:${walls}`;
+    let tanks = 0;
+    for (const b of s.buildings) if (b.kind === 'reservoir' && b.water > 0) tanks += b.id;
+    sig += `${tanks}:${levels}:${roads}:${s.blocks.join(',')}:${s.pipes.length}:${s.pipes.reduce((a, b) => a + b, 0)}:${s.gates.join(',')}:${walls}`;
     if (sig === signature) return;
     signature = sig;
 
@@ -281,12 +335,24 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     const beside = (i: number, d: number): number => (Math.abs(d) === 1 && Math.floor((i + d) / MAP_SIZE) !== Math.floor(i / MAP_SIZE) ? -1 : i + d);
     const pipes = new Set(s.pipes);
     const isTank = (i: number): boolean => i >= 0 && s.occ[i] > 0 && s.buildings.some((b) => b.id === s.occ[i] && b.kind === 'reservoir');
+    const { flow } = waterworks(s);
+    const upstream = (i: number, n: number): boolean => n >= 0 && flow.has(n) && flow.get(n)! < flow.get(i)!;
+    const joins = (n: number): boolean => n >= 0 && (pipes.has(n) || isTank(n));
     for (const i of s.pipes) {
-      const ew = [1, -1].some((d) => pipes.has(beside(i, d)) || isTank(beside(i, d)));
-      const ns = [MAP_SIZE, -MAP_SIZE].some((d) => pipes.has(i + d) || isTank(i + d));
-      const name = s.occ[i] === ROAD ? 'pipeSpan' : 'pipe';
-      if (ew || !ns) put(name, i, 0);
-      if (ns) put(name, i, Math.PI / 2);
+      const [e, w, so, no] = [beside(i, 1), beside(i, -1), i + MAP_SIZE, i - MAP_SIZE];
+      const ew = joins(e) || joins(w);
+      const ns = joins(so) || joins(no);
+      const wet = flow.has(i);
+      if (ew || !ns) {
+        put('pipe', i, 0);
+        // a piece points east; turn it to run with the water
+        if (wet) put('pipeWater', i, upstream(i, e) || (!upstream(i, w) && flow.has(w) && !flow.has(e)) ? Math.PI : 0);
+      }
+      if (ns) {
+        put('pipe', i, Math.PI / 2);
+        // turned a quarter, a piece points north
+        if (wet) put('pipeWater', i, upstream(i, no) || (!upstream(i, so) && flow.has(so) && !flow.has(no)) ? -Math.PI / 2 : Math.PI / 2);
+      }
     }
     const walled = (i: number): boolean => i >= 0 && (s.occ[i] === WALL || s.gates.includes(i) || (s.occ[i] > 0 && s.buildings.some((b) => b.id === s.occ[i] && (b.kind === 'tower' || b.kind === 'fort'))));
     for (let i = 0; i < s.occ.length; i++) {

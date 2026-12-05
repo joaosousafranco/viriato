@@ -191,8 +191,12 @@ function arrive(s: GameState, w: Walker, cur: number): boolean {
     }
     if (w.steps > 0) {
       const options = neighbours(cur).filter((n) => s.occ[n] === ROAD && !blocked(s, n, w.role));
-      const fresh = options.filter((n) => n !== w.prev);
-      const pool = fresh.length ? fresh : options;
+      // new streets first; failing that anywhere but straight back; failing that, back
+      const seen = (w.seen ??= []);
+      seen.push(cur);
+      const fresh = options.filter((n) => !seen.includes(n));
+      const onward = options.filter((n) => n !== w.prev);
+      const pool = fresh.length ? fresh : onward.length ? onward : options;
       if (!pool.length) return false;
       const next = pool[Math.floor(hash(s.tick, w.id, 5) * pool.length)];
       w.steps--;
@@ -257,7 +261,7 @@ function arrive(s: GameState, w: Walker, cur: number): boolean {
     w.cargo = Math.min(target.goods[w.good] ?? 0, GOODS_LOAD);
     target.goods[w.good] = (target.goods[w.good] ?? 0) - w.cargo;
   } else if (target) {
-    w.cargo = Math.min(target.food, BUYER_LOAD);
+    w.cargo = Math.max(0, Math.min(target.food, BUYER_LOAD, home ? MARKET_CAP - home.food : BUYER_LOAD));
     target.food -= w.cargo;
   }
   w.returning = true;

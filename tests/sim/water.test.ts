@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildingAt, canPlace, demolish, place } from '../../src/sim/build';
 import { PIPE, ROAD, T, idx } from '../../src/sim/types';
+import { waterworks } from '../../src/sim/water';
 import { ROAD_Y, beside, houses, run, settled, town } from './helpers';
 
 function pond(s: ReturnType<typeof town>, x: number, y: number): void {
@@ -29,6 +30,30 @@ describe('reservoirs and aqueducts', () => {
     demolish(s, 16, 24);
     run(s, 60);
     expect(buildingAt(s, 20, 23)!.water).toBe(0);
+  });
+
+  it('knows which channels carry water, and which way it runs', () => {
+    const s = town();
+    pond(s, 10, 22);
+    place(s, 'reservoir', 10, 23);
+    place(s, 'reservoir', 20, 23);
+    for (let x = 13; x < 20; x++) place(s, 'aqueduct', x, 24);
+    // a stretch joined to nothing, and one hanging off a dry reservoir
+    for (let x = 13; x < 16; x++) place(s, 'aqueduct', x, 20);
+    place(s, 'reservoir', 26, 26);
+    place(s, 'aqueduct', 29, 27);
+    const { full, flow } = waterworks(s);
+    expect(full.size).toBe(2);
+    for (let x = 13; x < 19; x++) expect(flow.get(idx(x + 1, 24))!).toBeGreaterThan(flow.get(idx(x, 24))!);
+    // the source reservoir is upstream of its first channel, the fed one downstream of its last
+    expect(flow.get(idx(12, 24))!).toBeLessThan(flow.get(idx(13, 24))!);
+    expect(flow.get(idx(20, 24))!).toBeGreaterThan(flow.get(idx(19, 24))!);
+    expect(flow.has(idx(14, 20))).toBe(false);
+    expect(flow.has(idx(29, 27))).toBe(false);
+    demolish(s, 16, 24);
+    const cut = waterworks(s).flow;
+    expect(cut.has(idx(15, 24))).toBe(true);
+    expect(cut.has(idx(17, 24))).toBe(false);
   });
 
   it('lets an aqueduct cross a road without cutting it', () => {

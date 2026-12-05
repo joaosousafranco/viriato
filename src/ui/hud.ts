@@ -2,13 +2,13 @@ import './hud.css';
 import { Tool } from '../input/pointer';
 import { SPEED_LABEL } from '../loop';
 import { CamMode } from '../render/cameras';
-import { setPass } from '../sim/build';
+import { CLEAR_COST, clearLand, rebuild, rebuildCost, ruinAt, setPass } from '../sim/build';
 import { cropStage } from '../sim/crops';
 import { roadNextTo } from '../sim/paths';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
 import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
 import { date, report } from '../sim/step';
-import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRICES, PRODUCES, TICKS_PER_MONTH, WIN_POPULATION } from '../sim/types';
+import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, MAP_SIZE, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRICES, PRODUCES, TICKS_PER_MONTH, WIN_POPULATION } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
 import { S } from './strings';
@@ -47,6 +47,8 @@ export interface Hud {
   showInfo(s: GameState, b: Building | null): void;
   /** The card of the road blocker on a tile: who it lets through. */
   showBlock(s: GameState, tile: number): void;
+  /** The card of the rubble on a tile: what it was, and the choice to rebuild or clear it. */
+  showRuin(s: GameState, tile: number): void;
   showEnd(status: 'won' | 'lost'): void;
   showIntro(): void;
   modalOpen(): boolean;
@@ -426,6 +428,41 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     backdrop.classList.remove('open');
   }
 
+  // ---- ruin card
+  function fillRuin(s: GameState, tile: number): void {
+    info.textContent = '';
+    const ruin = ruinAt(s, tile);
+    const head = el('header');
+    const name = ruin ? (ruin.kind === 'house' ? S.houseLevels[1] : S.tools[ruin.kind]) : '';
+    head.append(el('h3', '', ruin ? S.info.ruinsOf(name) : S.info.ruins), button('x', S.close, () => api.showInfo(s, null), 'exit'));
+    info.append(head);
+    const act = (label: string, cost: number, cls: string, run: () => void): HTMLButtonElement => {
+      const bt = button(cls, label, () => undefined, undefined, `${label} · ${cost}`);
+      bt.disabled = s.funds < cost;
+      bt.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (bt.disabled) return;
+        run();
+        api.showInfo(s, null);
+      });
+      return bt;
+    };
+    const tiles: number[] = [];
+    if (ruin) {
+      const month = Math.floor(ruin.tick / TICKS_PER_MONTH);
+      info.append(row(S.info.ruinCause[ruin.cause], `${S.months[month % 12]}, ${S.year} ${Math.floor(month / 12) + 1}`));
+      const size = KINDS[ruin.kind].size;
+      for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) if (s.rubble.includes((ruin.y + dy) * MAP_SIZE + ruin.x + dx)) tiles.push((ruin.y + dy) * MAP_SIZE + ruin.x + dx);
+    } else {
+      info.append(el('p', 'note', S.info.ruinUnknown));
+      tiles.push(tile);
+    }
+    const acts = el('div', 'switch-all');
+    if (ruin) acts.append(act(S.info.rebuild, rebuildCost(s, ruin), 'primary', () => rebuild(s, ruin)));
+    acts.append(act(S.info.clearRuin, tiles.length * CLEAR_COST, 'plain', () => tiles.forEach((i) => clearLand(s, i % MAP_SIZE, Math.floor(i / MAP_SIZE)))));
+    info.append(acts);
+  }
+
   // ---- road blocker card
   function fillBlock(s: GameState, tile: number): void {
     info.textContent = '';
@@ -530,10 +567,22 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         }
         info.append(list, el('p', 'note', S.info.tradeHint));
       }
-      if (def.size >= 2 && def.workers) info.append(row(S.info.wear, `${Math.round(b.wear)}%`));
     }
     if (b.burn > 0) info.append(el('p', 'warn', S.info.burning));
-    if (!PASSIVE.includes(b.kind) && !(b.kind === 'house' && b.level === 0)) info.append(row(S.info.fire, `${Math.round(b.fire)}%`));
+    if (!PASSIVE.includes(b.kind) && !(b.kind === 'house' && b.level === 0)) {
+      const risk = (label: string, v: number): HTMLElement => {
+        const r = row(label, `${Math.round(v)}%`);
+        if (v >= 70) r.classList.add('danger');
+        return r;
+      };
+      info.append(risk(S.info.fire, b.fire));
+      // only great buildings come down for want of an engineer; a house just grows shabby
+      if (b.kind !== 'house' && KINDS[b.kind].size >= 2) {
+        info.append(risk(S.info.wear, b.wear));
+        if (b.wear >= 70) info.append(el('p', 'warn', S.info.wearHigh));
+      }
+      if (b.fire >= 70 && !(b.burn > 0)) info.append(el('p', 'warn', S.info.fireHigh));
+    }
     const way = enterable(b);
     if (way === 'open') {
       const go = button('primary enter', S.inside.enter, () => undefined, undefined, S.inside.enter);
@@ -627,6 +676,11 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       toastEl.classList.add('open');
       window.clearTimeout(toastTimer);
       toastTimer = window.setTimeout(() => toastEl.classList.remove('open'), 2600);
+    },
+    showRuin(s, tile) {
+      infoId = 0;
+      info.classList.add('open');
+      fillRuin(s, tile);
     },
     showBlock(s, tile) {
       infoId = 0;

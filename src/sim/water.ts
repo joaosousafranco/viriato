@@ -22,35 +22,48 @@ function around(b: Building): number[] {
   return out;
 }
 
-/** Reservoirs with water in them: those standing by water, and those an aqueduct joins to one that is full. */
-export function fullReservoirs(s: GameState): Set<Building> {
+/**
+ * Where the water is: the reservoirs with water in them (those standing by water, and those an
+ * aqueduct joins to one that is full), and for every wet channel tile and every tile of a full
+ * reservoir, how far it is from the source. Water runs from lower numbers to higher.
+ */
+export function waterworks(s: GameState): { full: Set<Building>; flow: Map<number, number> } {
   const all = s.buildings.filter((b) => b.kind === 'reservoir');
   const full = new Set<Building>();
-  if (!all.length) return full;
+  const flow = new Map<number, number>();
+  if (!all.length) return { full, flow };
   const pipes = new Set(s.pipes);
-  const wet = new Set<number>();
-  const flood = (r: Building): void => {
+  const flood = (r: Building, from: number): void => {
     full.add(r);
-    const queue = around(r).filter((i) => pipes.has(i) && !wet.has(i));
-    for (const i of queue) wet.add(i);
-    while (queue.length) {
-      for (const n of neighbours(queue.pop()!)) {
-        if (!pipes.has(n) || wet.has(n)) continue;
-        wet.add(n);
+    const size = KINDS[r.kind].size;
+    for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) flow.set(idx(r.x + dx, r.y + dy), from);
+    const queue = around(r).filter((i) => pipes.has(i) && !flow.has(i));
+    for (const i of queue) flow.set(i, from + 1);
+    for (let head = 0; head < queue.length; head++) {
+      const d = flow.get(queue[head])!;
+      for (const n of neighbours(queue[head])) {
+        if (!pipes.has(n) || flow.has(n)) continue;
+        flow.set(n, d + 1);
         queue.push(n);
       }
     }
   };
-  for (const r of all) if (around(r).some((i) => s.tiles[i] === T.water)) flood(r);
+  for (const r of all) if (around(r).some((i) => s.tiles[i] === T.water)) flood(r, 0);
   for (let changed = true; changed; ) {
     changed = false;
     for (const r of all) {
-      if (full.has(r) || !around(r).some((i) => wet.has(i))) continue;
-      flood(r);
+      if (full.has(r)) continue;
+      const feeds = around(r).filter((i) => pipes.has(i) && flow.has(i));
+      if (!feeds.length) continue;
+      flood(r, Math.min(...feeds.map((i) => flow.get(i)!)) + 1);
       changed = true;
     }
   }
-  return full;
+  return { full, flow };
+}
+
+export function fullReservoirs(s: GameState): Set<Building> {
+  return waterworks(s).full;
 }
 
 /** Fill reservoirs, run the fountains and baths in their reach, and water the houses round wells and fountains. */

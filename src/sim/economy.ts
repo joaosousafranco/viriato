@@ -3,7 +3,7 @@ import { wellFed } from './houses';
 import { roadNear, roadNextTo, roadPath } from './paths';
 import { POST_CAP } from './trade';
 import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, WAREHOUSE_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
-import { Building, CONSUMES, GOODS, GameState, Good, HOUSE_GOODS, KINDS, Kind, LOSE_FUNDS, PASSIVE, PRODUCES, TICKS_PER_MONTH, WIN_POPULATION, WalkerRole, News, hash, idx } from './types';
+import { Building, CONSUMES, GOODS, GameState, Good, HOUSE_GOODS, KINDS, Kind, LOSE_FUNDS, PASSIVE, PRODUCES, TICKS_PER_MONTH, WIN_POPULATION, WalkerRole, News, Ruin, hash, idx } from './types';
 
 export const WORKER_SHARE = 0.45;
 export const FARM_GROW_TICKS = 200;
@@ -129,22 +129,25 @@ function fetch(s: GameState, b: Building, road: number, good: Good, role: 'porte
   return true;
 }
 
-/** A market's buyer goes for whatever the market is shortest of that can be had. */
+/** A market will send for food once it has room for this much. */
+export const MARKET_TOP_UP = 50;
+
+/**
+ * A market keeps two buyers: one for food, one for household goods, so a trip for a few pots
+ * never leaves the food stall empty. The food buyer goes to the nearest granary that can fill
+ * the basket, and only failing that to one with less.
+ */
 function restockMarket(s: GameState, b: Building, road: number): void {
-  const wants: { fill: number; good?: Good }[] = [];
-  if (b.food + BUYER_LOAD <= MARKET_CAP) wants.push({ fill: b.food / MARKET_CAP });
-  for (const g of HOUSE_GOODS) if ((b.goods[g] ?? 0) + GOODS_LOAD <= MARKET_GOODS_CAP) wants.push({ fill: (b.goods[g] ?? 0) / MARKET_GOODS_CAP, good: g });
-  wants.sort((x, y) => x.fill - y.fill);
-  for (const w of wants) {
-    if (w.good) {
-      if (fetch(s, b, road, w.good, 'buyer')) return;
-      continue;
-    }
-    const g = nearest(s, road, (o) => o.kind === 'granary' && o.food > 0);
-    if (!g) continue;
-    spawn(s, 'buyer', b, road, { target: g.b.id, path: g.path });
-    return;
+  const out = s.walkers.filter((w) => w.home === b.id && w.role === 'buyer');
+  const room = MARKET_CAP - b.food;
+  if (room >= MARKET_TOP_UP && !out.some((w) => !w.good)) {
+    const want = Math.min(room, BUYER_LOAD);
+    const g = nearest(s, road, (o) => o.kind === 'granary' && o.food >= want) ?? nearest(s, road, (o) => o.kind === 'granary' && o.food > 0);
+    if (g) spawn(s, 'buyer', b, road, { target: g.b.id, path: g.path });
   }
+  if (out.some((w) => w.good)) return;
+  const wants = HOUSE_GOODS.filter((g) => (b.goods[g] ?? 0) + GOODS_LOAD <= MARKET_GOODS_CAP).sort((x, y) => (b.goods[x] ?? 0) - (b.goods[y] ?? 0));
+  for (const g of wants) if (fetch(s, b, road, g, 'buyer')) return;
 }
 
 /** A trading post gathers exports from the warehouses and carts imports out to them. */
@@ -205,17 +208,16 @@ export function stepServices(s: GameState): void {
         spawn(s, 'seller', b, road, { steps: ROAM_STEPS });
         b.cooldown = Math.round(WALKER_COOLDOWN / crew(b));
       }
-      if (!hasWalker(s, b.id, 'buyer')) {
-        restockMarket(s, b, road);
-        b.cooldown = b.cooldown || 20;
-      }
+      restockMarket(s, b, road);
+      b.cooldown = b.cooldown || 20;
     }
   }
 }
 
 /** Turn a building to rubble where it stands. */
-export function ruin(s: GameState, b: Building): void {
+export function ruin(s: GameState, b: Building, cause: Ruin['cause']): void {
   const size = KINDS[b.kind].size;
+  s.ruins.push({ kind: b.kind, x: b.x, y: b.y, cause, tick: s.tick });
   for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) s.rubble.push(idx(b.x + dx, b.y + dy));
   removeBuilding(s, b);
 }
@@ -245,7 +247,7 @@ export function stepFire(s: GameState): void {
     if (PASSIVE.includes(b.kind) || (b.kind === 'house' && b.level < 1)) continue;
     if (b.burn > 0) {
       if (--b.burn <= 0) {
-        ruin(s, b);
+        ruin(s, b, 'fire');
         tell(s, 'fire');
       } else if (s.tick % 10 === 0) callPrefect(s, b);
       continue;
@@ -261,7 +263,7 @@ export function stepFire(s: GameState): void {
     b.wear = Math.min(100, b.wear + WEAR_PER_TICK);
     // a shabby house is only shabby; a great building left alone comes down
     if (b.kind !== 'house' && b.wear >= 100 && hash(s.tick, b.id, 29) < FIRE_CHANCE) {
-      ruin(s, b);
+      ruin(s, b, 'collapse');
       tell(s, 'collapse');
     }
   }

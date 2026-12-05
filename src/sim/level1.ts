@@ -74,6 +74,7 @@ export function createLevel1(): GameState {
     buildings: [],
     walkers: [],
     rubble: [],
+    ruins: [],
     blocks: [],
     passes: {},
     pipes: [],

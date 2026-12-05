@@ -231,6 +231,7 @@ function onGesture(g: Gesture): void {
         commit();
         if (g.pointerType === 'mouse') showPreview(shape(t, t));
       } else if (state.blocks.includes(t.y * MAP_SIZE + t.x)) hud.showBlock(state, t.y * MAP_SIZE + t.x);
+      else if (state.rubble.includes(t.y * MAP_SIZE + t.x)) hud.showRuin(state, t.y * MAP_SIZE + t.x);
       else hud.showInfo(state, buildingAt(state, t.x, t.y) ?? null);
       return;
     }
@@ -466,7 +467,7 @@ function tick(now: number): void {
     else if (rig.mode === 'street') view.setFog(18, 110);
     else view.setFog(rig.distance + 50, rig.distance + 190);
     view.update(now / 1000, state, state.tick + carry / 100);
-    layer?.sync(state);
+    layer?.sync(state, now / 1000);
     walkers.sync(state, carry / 100);
     activity.sync(state, carry / 100, now / 1000);
     view.renderer.render(view.scene, rig.camera);

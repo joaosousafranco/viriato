@@ -75,6 +75,19 @@ describe('placement', () => {
     expect(quote(s, 'demolish', [{ x: 2, y: 30 }, { x: 10, y: 27 }])).toEqual({ count: 1, cost: 0 });
     expect(quote(s, 'granary', [{ x: 10, y: 24 }])).toEqual({ count: 1, cost: 120 });
   });
+  it('the demolish tool fells trees and carts off rubble where nothing is built, at the clearing price', () => {
+    const s = createLevel1();
+    const f = find(s, T.forest);
+    expect(quote(s, 'demolish', [f, { x: 2, y: 30 }, { x: 10, y: 27 }])).toEqual({ count: 2, cost: 2 });
+    const before = s.funds;
+    expect(demolish(s, f.x, f.y)).toBe(true);
+    expect(s.tiles[idx(f.x, f.y)]).toBe(T.grass);
+    expect(s.funds).toBe(before - 2);
+    s.rubble.push(idx(10, 27));
+    expect(demolish(s, 10, 27)).toBe(true);
+    expect(s.rubble).toEqual([]);
+    expect(demolish(s, 10, 27)).toBe(false);
+  });
   it('demolishes every footprint tile of a granary and its walkers', () => {
     const s = createLevel1();
     place(s, 'granary', 10, 25);

@@ -1,6 +1,6 @@
 import { removeBuilding } from './build';
 import { wellFed } from './houses';
-import { roadNextTo, roadPath } from './paths';
+import { roadNear, roadNextTo, roadPath } from './paths';
 import { POST_CAP } from './trade';
 import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, WAREHOUSE_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
 import { Building, CONSUMES, GOODS, GameState, Good, HOUSE_GOODS, KINDS, Kind, LOSE_FUNDS, PASSIVE, PRODUCES, TICKS_PER_MONTH, WIN_POPULATION, WalkerRole, News, hash, idx } from './types';
@@ -14,6 +14,8 @@ export const FIRE_CHANCE = 0.004;
 export const WALKER_COOLDOWN = 60;
 /** Large buildings wear out over about thirteen years unless an engineer looks in. */
 export const WEAR_PER_TICK = 0.004;
+/** How long a building burns before it falls: time for a prefect to get there. */
+export const BURN_TICKS = 320;
 export const CURIA_TAX_BONUS = 1.25;
 export const FORT_ARMS_CAP = 24;
 export const CARAVAN_INTERVAL = TICKS_PER_MONTH * 2;
@@ -223,18 +225,42 @@ export function tell(s: GameState, what: News): void {
   if (s.news.length < 12) s.news.push(what);
 }
 
+/** Send a prefect running from the nearest working prefecture, unless one is already on the way. */
+function callPrefect(s: GameState, b: Building): void {
+  if (s.walkers.some((w) => w.site === b.id && w.role === 'prefect')) return;
+  const to = roadNextTo(s, b) ?? roadNear(s, b);
+  if (to === null) return;
+  let best: { from: Building; road: number; path: number[] } | null = null;
+  for (const p of s.buildings) {
+    if (p.kind !== 'prefecture' || !p.staffed) continue;
+    const road = roadNextTo(s, p);
+    const path = road === null ? null : roadPath(s, road, to);
+    if (road !== null && path && (!best || path.length < best.path.length)) best = { from: p, road, path };
+  }
+  if (best) spawn(s, 'prefect', best.from, best.road, { site: b.id, path: best.path });
+}
+
 export function stepFire(s: GameState): void {
   for (const b of s.buildings.slice()) {
     if (PASSIVE.includes(b.kind) || (b.kind === 'house' && b.level < 1)) continue;
-    b.fire = Math.min(100, b.fire + FIRE_PER_TICK);
-    if (b.fire >= 100 && hash(s.tick, b.id, 23) < FIRE_CHANCE) {
-      ruin(s, b);
-      tell(s, 'fire');
+    if (b.burn > 0) {
+      if (--b.burn <= 0) {
+        ruin(s, b);
+        tell(s, 'fire');
+      } else if (s.tick % 10 === 0) callPrefect(s, b);
       continue;
     }
-    if (b.kind === 'house' || KINDS[b.kind].size < 2) continue;
+    b.fire = Math.min(100, b.fire + FIRE_PER_TICK);
+    if (b.fire >= 100 && hash(s.tick, b.id, 23) < FIRE_CHANCE) {
+      b.burn = BURN_TICKS;
+      tell(s, 'ablaze');
+      callPrefect(s, b);
+      continue;
+    }
+    if (b.kind !== 'house' && KINDS[b.kind].size < 2) continue;
     b.wear = Math.min(100, b.wear + WEAR_PER_TICK);
-    if (b.wear >= 100 && hash(s.tick, b.id, 29) < FIRE_CHANCE) {
+    // a shabby house is only shabby; a great building left alone comes down
+    if (b.kind !== 'house' && b.wear >= 100 && hash(s.tick, b.id, 29) < FIRE_CHANCE) {
       ruin(s, b);
       tell(s, 'collapse');
     }

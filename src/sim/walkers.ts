@@ -2,7 +2,7 @@ import { byId } from './build';
 import { GOOD_LEVEL, goodsCap, houseCapacity, larderCap } from './houses';
 import { callAt } from './trade';
 import { distanceTo, neighbours, roadNear, roadNextTo, roadPath } from './paths';
-import { Building, GameState, HOUSE_GOODS, MAP_SIZE, ROAD, Walker, WalkerRole, hash, idx } from './types';
+import { Building, GameState, HOUSE_GOODS, MAP_SIZE, PASS_GROUPS, ROAD, Walker, WalkerRole, hash, idx } from './types';
 
 export const WALK_SPEED = 0.125; // tiles per tick
 export const ROAM_STEPS = 26;
@@ -18,6 +18,11 @@ export const WAREHOUSE_CAP = 320;
 export const MARKET_GOODS_CAP = 16;
 export const WORKSHOP_CAP = 24;
 export const SOLDIER_HIT = 4;
+/** How long a prefect stands throwing water on a fire, and an engineer mending a building. */
+export const DOUSE_TICKS = 40;
+export const REPAIR_TICKS = 30;
+/** Wear an engineer will stop for; less than this is put right in passing. */
+export const REPAIR_AT = 25;
 
 const ROAMERS: WalkerRole[] = ['seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber', 'charioteer', 'engineer', 'soldier'];
 /** The house need each visiting walker tops up. */
@@ -105,9 +110,15 @@ function serve(s: GameState, w: Walker, x: number, y: number): void {
   if (w.role === 'soldier') for (const r of s.raiders) if (Math.max(Math.abs(r.x - x), Math.abs(r.y - y)) <= SERVICE_RADIUS) r.hp -= SOLDIER_HIT;
   for (const b of s.buildings) {
     if (distanceTo(b, x, y) > SERVICE_RADIUS) continue;
-    if (w.role === 'prefect') b.fire = 0;
-    else if (w.role === 'engineer') b.wear = 0;
-    else if (b.kind !== 'house' || b.level < 1) continue;
+    if (w.role === 'prefect') {
+      // a fire is not put out in passing: stand and fight it
+      if (b.burn > 0) {
+        if (!w.work) [w.work, w.site] = [DOUSE_TICKS, b.id];
+      } else b.fire = 0;
+    } else if (w.role === 'engineer') {
+      if (b.wear < REPAIR_AT) b.wear = 0;
+      else if (!w.work || b.wear > (byId(s, w.site ?? 0)?.wear ?? 0)) [w.work, w.site] = [REPAIR_TICKS, b.id];
+    } else if (b.kind !== 'house' || b.level < 1) continue;
     else if (VISIT[w.role]) b[VISIT[w.role]!] = SHRINE_TICKS;
     else if (w.role === 'taxman') {
       s.funds += Math.floor(b.tax);
@@ -131,6 +142,26 @@ function serve(s: GameState, w: Walker, x: number, y: number): void {
   }
 }
 
+/** Whether a road blocker on this tile turns this patrol back. */
+export function blocked(s: GameState, tile: number, role: WalkerRole): boolean {
+  if (!s.blocks.includes(tile)) return false;
+  return !(s.passes[tile] ?? []).some((g) => (PASS_GROUPS[g] as readonly WalkerRole[]).includes(role));
+}
+
+/** The job a walker stood still for is done. */
+function finish(s: GameState, w: Walker): void {
+  const b = byId(s, w.site ?? 0);
+  w.work = undefined;
+  w.site = undefined;
+  if (!b) return;
+  if (w.role === 'engineer') b.wear = 0;
+  else if (w.role === 'prefect' && b.burn > 0) {
+    b.burn = 0;
+    b.fire = 0;
+    s.news.length < 12 && s.news.push('doused');
+  }
+}
+
 /** Where a walker with a destination should be heading right now. */
 function goal(s: GameState, w: Walker): number | null {
   if ((w.role === 'homeless' || w.role === 'caravan') && w.returning) return idx(s.entry.x, s.entry.y);
@@ -145,8 +176,21 @@ function arrive(s: GameState, w: Walker, cur: number): boolean {
   if (ROAMERS.includes(w.role)) {
     if (w.returning) return false;
     serve(s, w, x, y);
+    if (w.work) return true;
+    if (w.site) {
+      // sent for a fire and not there yet (the road changed), or it is already out
+      const fire = byId(s, w.site);
+      const to = fire && fire.burn > 0 ? (roadNextTo(s, fire) ?? roadNear(s, fire)) : null;
+      const path = to === null ? null : roadPath(s, cur, to);
+      w.site = undefined;
+      if (fire && path && path.length) {
+        w.site = fire.id;
+        w.path = path;
+        return true;
+      }
+    }
     if (w.steps > 0) {
-      const options = neighbours(cur).filter((n) => s.occ[n] === ROAD && !s.blocks.includes(n));
+      const options = neighbours(cur).filter((n) => s.occ[n] === ROAD && !blocked(s, n, w.role));
       const fresh = options.filter((n) => n !== w.prev);
       const pool = fresh.length ? fresh : options;
       if (!pool.length) return false;
@@ -236,6 +280,11 @@ export function stepWalkers(s: GameState): void {
     const cur = idx(Math.round(w.x), Math.round(w.y));
     if (s.occ[cur] !== ROAD) continue;
     const roamer = ROAMERS.includes(w.role);
+    if (w.work) {
+      if (--w.work <= 0) finish(s, w);
+      keep.push(w);
+      continue;
+    }
     if (w.role === 'homeless') {
       // Lost the house they were heading for, or still looking: try again from each tile they reach.
       const lost = !w.returning && !byId(s, w.target);

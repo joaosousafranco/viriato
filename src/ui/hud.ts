@@ -2,12 +2,13 @@ import './hud.css';
 import { Tool } from '../input/pointer';
 import { SPEED_LABEL } from '../loop';
 import { CamMode } from '../render/cameras';
+import { setPass } from '../sim/build';
 import { cropStage } from '../sim/crops';
 import { roadNextTo } from '../sim/paths';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
 import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
 import { date, report } from '../sim/step';
-import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, MAX_HOUSE_LEVEL, PASSIVE, PRICES, PRODUCES, TICKS_PER_MONTH, WIN_POPULATION } from '../sim/types';
+import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRICES, PRODUCES, TICKS_PER_MONTH, WIN_POPULATION } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
 import { S } from './strings';
@@ -44,6 +45,8 @@ export interface Hud {
   setThumbs(t: Record<string, string>): void;
   toast(msg: string): void;
   showInfo(s: GameState, b: Building | null): void;
+  /** The card of the road blocker on a tile: who it lets through. */
+  showBlock(s: GameState, tile: number): void;
   showEnd(status: 'won' | 'lost'): void;
   showIntro(): void;
   modalOpen(): boolean;
@@ -423,6 +426,42 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     backdrop.classList.remove('open');
   }
 
+  // ---- road blocker card
+  function fillBlock(s: GameState, tile: number): void {
+    info.textContent = '';
+    const head = el('header');
+    head.append(el('h3', '', S.tools.roadblock), button('x', S.close, () => api.showInfo(s, null), 'exit'));
+    info.append(head, el('p', 'note', S.info.blockHelp));
+    const allowed = s.passes[tile] ?? [];
+    const groups = Object.keys(PASS_GROUPS) as PassGroup[];
+    const press = (bt: HTMLButtonElement, act: () => void): void => {
+      bt.type = 'button';
+      bt.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        act();
+        fillBlock(s, tile);
+      });
+    };
+    const list = el('div', 'deals');
+    for (const g of groups) {
+      const on = allowed.includes(g);
+      const bt = el('button', `deal ${on ? 'export' : 'keep'}`);
+      bt.setAttribute('aria-pressed', String(on));
+      bt.append(el('span', '', S.info.passGroups[g]), el('b', '', on ? S.info.passes : S.info.stopped));
+      press(bt, () => setPass(s, tile, g, !on));
+      list.append(bt);
+    }
+    info.append(list);
+    const all = el('div', 'deals');
+    for (const [label, on] of [[S.info.allPass, true], [S.info.nonePass, false]] as const) {
+      const bt = el('button', 'deal keep');
+      bt.append(el('span', '', label));
+      press(bt, () => groups.forEach((g) => setPass(s, tile, g, on)));
+      all.append(bt);
+    }
+    info.append(all);
+  }
+
   // ---- info card
   function fillInfo(s: GameState, b: Building): void {
     info.textContent = '';
@@ -492,6 +531,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       }
       if (def.size >= 2 && def.workers) info.append(row(S.info.wear, `${Math.round(b.wear)}%`));
     }
+    if (b.burn > 0) info.append(el('p', 'warn', S.info.burning));
     if (!PASSIVE.includes(b.kind) && !(b.kind === 'house' && b.level === 0)) info.append(row(S.info.fire, `${Math.round(b.fire)}%`));
     const way = enterable(b);
     if (way === 'open') {
@@ -586,6 +626,11 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       toastEl.classList.add('open');
       window.clearTimeout(toastTimer);
       toastTimer = window.setTimeout(() => toastEl.classList.remove('open'), 2600);
+    },
+    showBlock(s, tile) {
+      infoId = 0;
+      info.classList.add('open');
+      fillBlock(s, tile);
     },
     showInfo(s, b) {
       infoId = b ? b.id : 0;

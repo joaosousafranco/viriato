@@ -80,11 +80,12 @@ export function loadGame(store?: Store): LoadResult {
   // Saves from before buildings tracked their crew: count a staffed building as fully crewed.
   for (const b of data.buildings) if (!isNum(b.workers)) b.workers = b.staffed ? KINDS[b.kind]?.workers ?? 0 : 0;
   if (!numbers(data.blocks)) data.blocks = [];
+  if (typeof data.passes !== 'object' || data.passes === null || Array.isArray(data.passes)) data.passes = {};
   // Saves from before the comforts existed.
   for (const b of data.buildings) for (const k of ['baths', 'health', 'school', 'fun', 'games', 'books', 'groom'] as const) if (!isNum(b[k])) b[k] = 0;
   // Saves from before workshops, trade, aqueducts, walls and raiders.
   for (const b of data.buildings) {
-    for (const k of ['races', 'wear'] as const) if (!isNum(b[k])) b[k] = 0;
+    for (const k of ['races', 'wear', 'burn'] as const) if (!isNum(b[k])) b[k] = 0;
     if (typeof b.goods !== 'object' || b.goods === null) b.goods = {};
   }
   for (const k of ['pipes', 'gates'] as const) if (!numbers(data[k])) data[k] = [];

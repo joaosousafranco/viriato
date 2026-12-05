@@ -217,7 +217,8 @@ export interface Building {
   books: number;
   groom: number;
   races: number;
-  wear: number; // 0..100, large buildings only: an engineer sets it back
+  wear: number; // 0..100: an engineer sets it back. Only large buildings fall down for it
+  burn: number; // ticks left alight before it falls; 0 when not on fire
   goods: Stock; // workshop materials, warehouse and market stock, a house's belongings, a fort's arms
   fire: number; // 0..100 risk
   cooldown: number; // ticks until next walker
@@ -243,9 +244,23 @@ export interface Walker {
   steps: number; // roaming steps left
   prev: number; // previous tile index while roaming
   returning: boolean;
+  work?: number; // ticks left standing at a job: dousing a fire, mending a building
+  site?: number; // the building being worked on, or run to
 }
 
-export type News = 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach';
+/** Patrols a road blocker can be told to let through, and the walkers each covers. */
+export const PASS_GROUPS = {
+  market: ['seller'],
+  order: ['prefect', 'engineer', 'soldier'],
+  taxes: ['taxman'],
+  faith: ['priest'],
+  health: ['doctor', 'attendant', 'barber'],
+  learning: ['teacher', 'librarian'],
+  shows: ['actor', 'gladiator', 'charioteer'],
+} as const satisfies Record<string, readonly WalkerRole[]>;
+export type PassGroup = keyof typeof PASS_GROUPS;
+
+export type News = 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach';
 
 /** A hill warrior come to rob the town. Not bound to roads. */
 export interface Raider {
@@ -270,6 +285,7 @@ export interface GameState {
   walkers: Walker[];
   rubble: number[]; // tile indices
   blocks: number[]; // road tiles patrolling walkers turn back at
+  passes: Record<number, PassGroup[]>; // by blocker tile: the patrols it lets through all the same
   pipes: number[]; // aqueduct tiles
   gates: number[]; // road tiles closed to raiders
   raiders: Raider[];

@@ -1,6 +1,6 @@
 import { roadNear } from './paths';
 import { evict } from './walkers';
-import { Building, GameState, KINDS, Kind, PIPE, ROAD, SITE, T, WALL, idx, inMap } from './types';
+import { Building, GameState, KINDS, Kind, PIPE, PassGroup, ROAD, SITE, T, WALL, idx, inMap } from './types';
 
 export type PlaceError = 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock';
 
@@ -137,6 +137,7 @@ export function place(s: GameState, kind: Kind, x: number, y: number): boolean {
       groom: 0,
       races: 0,
       wear: 0,
+      burn: 0,
       goods: {},
       fire: 0,
       cooldown: 20 + (id % 7) * 5,
@@ -173,6 +174,13 @@ export function removeBuilding(s: GameState, b: Building): void {
   if (b.kind === 'house') evict(s, b, b.pop, road);
 }
 
+/** Tell the road blocker on `tile` to let a kind of patrol through, or to stop it again. */
+export function setPass(s: GameState, tile: number, group: PassGroup, allowed: boolean): void {
+  if (!s.blocks.includes(tile)) return;
+  const rest = (s.passes[tile] ?? []).filter((g) => g !== group);
+  s.passes[tile] = allowed ? [...rest, group] : rest;
+}
+
 export function demolish(s: GameState, x: number, y: number): boolean {
   if (!inMap(x, y)) return false;
   const i = idx(x, y);
@@ -182,6 +190,7 @@ export function demolish(s: GameState, x: number, y: number): boolean {
       const k = list.indexOf(i);
       if (k < 0) continue;
       list.splice(k, 1);
+      if (list === s.blocks) delete s.passes[i];
       return true;
     }
     s.occ[i] = 0;
@@ -194,7 +203,8 @@ export function demolish(s: GameState, x: number, y: number): boolean {
     return true;
   }
   const b = byId(s, s.occ[i]);
-  if (!b) return false;
+  // nothing built here: fell the trees or cart off the rubble instead
+  if (!b) return clearLand(s, x, y);
   removeBuilding(s, b);
   return true;
 }
@@ -212,13 +222,19 @@ export function quote(
   tiles: { x: number; y: number }[],
 ): { count: number; cost: number } {
   let count = 0;
+  let cleared = 0;
   for (const t of tiles) {
     if (!inMap(t.x, t.y)) continue;
     const i = idx(t.x, t.y);
-    if (tool === 'clear') count += s.tiles[i] === T.forest || s.rubble.includes(i) ? 1 : 0;
-    else if (tool === 'demolish') count += s.occ[i] !== 0 ? 1 : 0;
+    const clearable = s.tiles[i] === T.forest || s.rubble.includes(i);
+    if (tool === 'clear') count += clearable ? 1 : 0;
+    else if (tool === 'demolish') {
+      count += s.occ[i] !== 0 || clearable ? 1 : 0;
+      if (s.occ[i] === 0 && clearable) cleared++;
+    }
     else count += siteError(s, tool, t.x, t.y) === null ? 1 : 0;
   }
-  const each = tool === 'clear' ? CLEAR_COST : tool === 'demolish' ? 0 : KINDS[tool].cost;
+  if (tool === 'demolish') return { count, cost: cleared * CLEAR_COST };
+  const each = tool === 'clear' ? CLEAR_COST : KINDS[tool].cost;
   return { count, cost: count * each };
 }

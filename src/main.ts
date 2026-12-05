@@ -11,7 +11,7 @@ import { PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place, qu
 import { createLevel1 } from './sim/level1';
 import { createSandbox } from './sim/sandbox';
 import { step } from './sim/step';
-import { GameState, KINDS, Kind, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
+import { GameState, KINDS, Kind, MAP_SIZE, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
 import { enterable, nearestOpen } from './ui/enter';
 import type { Building } from './sim/types';
 import { createHud } from './ui/hud';
@@ -135,7 +135,7 @@ function tileOk(t: TilePos): boolean {
   if (!tool || !inMap(t.x, t.y)) return false;
   const i = idx(t.x, t.y);
   if (tool === 'clear') return state.tiles[i] === T.forest || state.rubble.includes(i);
-  if (tool === 'demolish') return state.occ[i] !== 0;
+  if (tool === 'demolish') return state.occ[i] !== 0 || state.tiles[i] === T.forest || state.rubble.includes(i);
   return canPlace(state, tool, t.x, t.y) === null || canPlace(state, tool, t.x, t.y) === 'funds';
 }
 
@@ -190,7 +190,8 @@ function commit(): void {
   } else if (t === 'demolish') {
     let n = 0;
     for (const p of tiles) if (demolish(state, p.x, p.y)) n++;
-    if (!n) explain('nothing');
+    if (n) view.setTerrain(state);
+    else explain('nothing');
   } else if (t === 'house' || TILE_KINDS.includes(t)) {
     const firstError = tiles.map((p) => canPlace(state, t, p.x, p.y)).find((e) => e !== null);
     if (!paint(state, t, tiles) && firstError) explain(firstError);
@@ -228,7 +229,8 @@ function onGesture(g: Gesture): void {
         preview = shape(t, t);
         commit();
         if (g.pointerType === 'mouse') showPreview(shape(t, t));
-      } else hud.showInfo(state, buildingAt(state, t.x, t.y) ?? null);
+      } else if (state.blocks.includes(t.y * MAP_SIZE + t.x)) hud.showBlock(state, t.y * MAP_SIZE + t.x);
+      else hud.showInfo(state, buildingAt(state, t.x, t.y) ?? null);
       return;
     }
     case 'dragStart': {

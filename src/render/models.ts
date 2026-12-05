@@ -99,6 +99,16 @@ export function modelMaterial(): THREE.Material {
 /** Quarter turns so the model's front (+z) faces the nearest road. */
 function facing(s: GameState, b: Building): number {
   const size = KINDS[b.kind].size;
+  if (b.kind === 'fishery') {
+    // the jetty is at the back: turn the back to the water
+    const sides: [number, number, number][] = [[0, -1, 0], [-1, 0, 1], [0, 1, 2], [1, 0, 3]];
+    for (const [dx, dy, turns] of sides)
+      for (let k = 0; k < size; k++) {
+        const x = dx ? (dx > 0 ? b.x + size : b.x - 1) : b.x + k;
+        const y = dy ? (dy > 0 ? b.y + size : b.y - 1) : b.y + k;
+        if (x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && s.tiles[y * MAP_SIZE + x] === T.water) return turns;
+      }
+  }
   const road = b.kind === 'house' ? roadNear(s, b) : roadNextTo(s, b);
   if (road === null) return b.kind === 'house' ? Math.floor(hash(b.x, b.y, 3) * 4) : 0;
   const rx = (road % MAP_SIZE) + 0.5 - (b.x + size / 2);

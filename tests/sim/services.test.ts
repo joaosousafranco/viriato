@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { place } from '../../src/sim/build';
 import { houseCapacity, needs } from '../../src/sim/houses';
 import { Building, GameState, Kind, WalkerRole } from '../../src/sim/types';
-import { beside, houses, run, town } from './helpers';
+import { beside, houses, reservoir, run, town } from './helpers';
 
 /** Keep a house supplied with everything named, tick by tick. */
-function sustain(s: GameState, h: Building, keys: (keyof Building)[], ticks: number): void {
+function sustain(s: GameState, h: Building, keys: (keyof Building)[], ticks: number, goods = true): void {
   for (let i = 0; i < ticks; i++) {
+    h.goods = goods ? { pots: 5, oil: 5, furniture: 5, wine: 5 } : {};
     for (const k of keys) (h[k] as number) = 500;
     run(s, 1);
   }
@@ -33,6 +34,7 @@ describe('town services', () => {
         h.pop = 15;
       }
       beside(s, kind, 9);
+      if (kind === 'baths') reservoir(s, 9, 22);
       const seen = run(s, 400, () => s.walkers.some((w) => w.role === role));
       expect(seen).toBeLessThan(400);
       run(s, 300);
@@ -51,6 +53,9 @@ describe('town services', () => {
     h.level = 4;
     h.pop = 10;
     sustain(s, h, BASIC, 200);
+    expect(h.level).toBe(4);
+    // not without pots to cook and store in
+    sustain(s, h, [...BASIC, 'baths', 'health'], 200, false);
     expect(h.level).toBe(4);
     sustain(s, h, [...BASIC, 'baths', 'health'], 200);
     expect(h.level).toBe(5);
@@ -107,6 +112,8 @@ describe('town services', () => {
     for (const dx of [-1, 0, 1]) place(s, 'statue', h.x + dx, h.y + dy);
     const all: (keyof Building)[] = [...BASIC, 'baths', 'health', 'school', 'fun', 'groom', 'books', 'games'];
     sustain(s, h, all, 200);
+    expect(h.level).toBe(7);
+    sustain(s, h, [...all, 'races'], 200);
     expect(h.level).toBe(8);
     expect(houseCapacity(h)).toBe(60);
   });
@@ -117,6 +124,7 @@ describe('town services', () => {
     h.level = 1;
     h.pop = 3;
     place(s, 'fountain', h.x + 6, h.y);
+    reservoir(s, h.x + 6, 22);
     run(s, 16);
     expect(h.water).toBeGreaterThan(0);
   });

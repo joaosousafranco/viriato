@@ -4,7 +4,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { fbm, foliageMaterial, treeModel, tuftGeometry, tuftMaterial, waterMaterial } from './nature';
 import { LAYER, applyDetail, detailClock, setDetail } from './textures';
 import { riverX } from '../sim/level1';
-import { GameState, MAP_SIZE, T, hash, idx, inMap } from '../sim/types';
+import { GameState, MAP_SIZE, T, hash, idx, inMap, KINDS } from '../sim/types';
 
 export interface View {
   renderer: THREE.WebGLRenderer;
@@ -438,6 +438,61 @@ export function createView(canvas: HTMLCanvasElement): View {
     return ray.ray.intersectPlane(ground, new THREE.Vector3());
   }
 
+  // Night sky: stars that ride with the camera and fade in after dusk.
+  const starPos = new Float32Array(900 * 3);
+  for (let i = 0; i < 900; i++) {
+    const a = hash(i, 1, 91) * Math.PI * 2;
+    const h = 0.04 + hash(i, 2, 91) * 0.96; // none below the horizon
+    const r = Math.sqrt(1 - h * h);
+    starPos.set([Math.cos(a) * r * 300, h * 300, Math.sin(a) * r * 300], i * 3);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  const starMat = new THREE.PointsMaterial({ color: '#dfe6ff', size: 1.7, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const stars = new THREE.Points(starGeo, starMat);
+  stars.frustumCulled = false;
+  stars.renderOrder = -1;
+  stars.onBeforeRender = (_r, _s, cam) => void stars.matrixWorld.setPosition(cam.position);
+  scene.add(stars);
+
+  // Lamps: a warm glow at the door of every lived-in house and working building once it is dark.
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = glowCanvas.height = 64;
+  const gc = glowCanvas.getContext('2d')!;
+  const grad = gc.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,214,150,1)');
+  grad.addColorStop(0.25, 'rgba(255,170,80,0.55)');
+  grad.addColorStop(1, 'rgba(255,140,40,0)');
+  gc.fillStyle = grad;
+  gc.fillRect(0, 0, 64, 64);
+  const MAX_LAMPS = 1200;
+  const lampGeo = new THREE.BufferGeometry();
+  lampGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_LAMPS * 3), 3));
+  const lampMat = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(glowCanvas), size: 1.15, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false });
+  const lamps = new THREE.Points(lampGeo, lampMat);
+  lamps.frustumCulled = false;
+  lamps.renderOrder = 4;
+  lamps.visible = false;
+  scene.add(lamps);
+  let lampKey = '';
+  function syncLamps(s: GameState): void {
+    const key = `${s.buildings.length}:${s.nextId}:${Math.floor(s.tick / 50)}`;
+    if (key === lampKey) return;
+    lampKey = key;
+    const pos = lampGeo.attributes.position as THREE.BufferAttribute;
+    let n = 0;
+    for (const b of s.buildings) {
+      if (n >= MAX_LAMPS) break;
+      const lit = b.kind === 'house' ? b.pop > 0 : b.staffed;
+      if (!lit) continue;
+      const size = KINDS[b.kind].size;
+      // a little off centre so neighbours' lamps do not line up like a runway
+      pos.setXYZ(n++, b.x + size / 2 + (hash(b.id, 5, 93) - 0.5) * 0.5 * size, 0.2 + size * 0.06, b.y + size / 2 + (hash(b.id, 6, 93) - 0.5) * 0.5 * size);
+    }
+    lampGeo.setDrawRange(0, n);
+    pos.needsUpdate = true;
+  }
+
   return {
     renderer,
     scene,
@@ -502,6 +557,11 @@ export function createView(canvas: HTMLCanvasElement): View {
       wu.uZenith.value.copy(WATER_ZENITH).multiplyScalar(dim);
       wu.uHorizon.value.setRGB(d.haze.r, d.haze.g, d.haze.b).lerp(WATER_HORIZON, 1 - d.night);
       syncOccupancy(s);
+      starMat.opacity = d.night * 0.95;
+      stars.visible = d.night > 0.02;
+      lamps.visible = d.night > 0.05;
+      lampMat.opacity = d.night * 0.75;
+      if (lamps.visible) syncLamps(s);
     },
   };
 }

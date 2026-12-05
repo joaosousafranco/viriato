@@ -6,8 +6,8 @@ import { roadNextTo } from '../sim/paths';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
 import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
 import { date, report } from '../sim/step';
-import { Building, GameState, KINDS, Kind, MAX_HOUSE_LEVEL, PASSIVE, WIN_POPULATION } from '../sim/types';
-import { CART_LOAD } from '../sim/walkers';
+import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, MAX_HOUSE_LEVEL, PASSIVE, PRICES, PRODUCES, TICKS_PER_MONTH, WIN_POPULATION } from '../sim/types';
+import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { S } from './strings';
 
 export interface HudHandlers {
@@ -58,6 +58,10 @@ const ICONS: Record<string, string> = {
   roadblock: '<svg viewBox="0 0 48 48"><path d="M6 40L20 8h8l14 32z" fill="#b9b09c" stroke="#7f786c" stroke-width="2" stroke-linejoin="round"/><path d="M9 20v14M39 20v14" stroke="#6e4a2c" stroke-width="4" stroke-linecap="round"/><rect x="7" y="22" width="34" height="7" rx="1.5" fill="#a3322a" stroke="#6b1f19" stroke-width="1.5"/></svg>',
   clear: '<svg viewBox="0 0 48 48"><path d="M24 6l11 16h-6l8 12H11l8-12h-6z" fill="#5f8b36" stroke="#3f6b2b" stroke-width="2" stroke-linejoin="round"/><rect x="21" y="34" width="6" height="8" fill="#6e4a2c"/><path d="M8 40l32-30" stroke="#a3322a" stroke-width="4" stroke-linecap="round"/></svg>',
   demolish: '<svg viewBox="0 0 48 48"><path d="M10 38l18-18" stroke="#6e4a2c" stroke-width="5" stroke-linecap="round"/><path d="M24 10l14 14-6 6-14-14z" fill="#7f786c" stroke="#4d4840" stroke-width="2" stroke-linejoin="round"/></svg>',
+  aqueduct: '<svg viewBox="0 0 48 48"><rect x="4" y="12" width="40" height="7" fill="#b9b09c" stroke="#7f786c" stroke-width="2"/><path d="M8 40V19M24 40V19M40 40V19" stroke="#7f786c" stroke-width="5"/><path d="M10.500 24a5.500 6 0 0111 0M26.500 24a5.500 6 0 0111 0" fill="none" stroke="#7f786c" stroke-width="2.500"/><path d="M6 14.500h36" stroke="#4f8fb8" stroke-width="2.500"/></svg>',
+  bridge: '<svg viewBox="0 0 48 48"><path d="M2 36c5-3 9-3 14 0s9 3 14 0 9-3 16 0" fill="none" stroke="#4f8fb8" stroke-width="3" stroke-linecap="round"/><path d="M4 22h40v6H4z" fill="#b9b09c" stroke="#7f786c" stroke-width="2"/><path d="M12 28a12 12 0 0124 0" fill="none" stroke="#7f786c" stroke-width="3"/><path d="M4 22v-5M44 22v-5M4 17h40" stroke="#7f786c" stroke-width="2"/></svg>',
+  wall: '<svg viewBox="0 0 48 48"><path d="M4 40V16h6v5h6v-5h6v5h6v-5h6v5h6v-5h4v24z" fill="#b9b09c" stroke="#7f786c" stroke-width="2" stroke-linejoin="round"/><path d="M4 29h40M16 21v8M32 21v8M24 29v11" stroke="#7f786c" stroke-width="1.500"/></svg>',
+  gate: '<svg viewBox="0 0 48 48"><path d="M4 42V10h5v4h5v-4h5v6h10v-6h5v4h5v-4h5v32z" fill="#b9b09c" stroke="#7f786c" stroke-width="2" stroke-linejoin="round"/><path d="M17 42V28a7 7 0 0114 0v14z" fill="#6e4a2c" stroke="#4a2f1a" stroke-width="2"/><path d="M24 22v20" stroke="#4a2f1a" stroke-width="1.500"/></svg>',
   exit: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.500l4.5 4.500L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
@@ -178,7 +182,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       b.type = 'button';
       b.title = S.toolHelp[t];
       const pic = el('span', 'pic');
-      if (t === 'road' || t === 'roadblock' || t === 'clear' || t === 'demolish') pic.innerHTML = ICONS[t];
+      if (ICONS[t]) pic.innerHTML = ICONS[t];
       else {
         const img = el('img');
         img.alt = '';
@@ -307,16 +311,22 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       row(S.advisorLines.food, String(r.foodStored)),
       row(S.advisorLines.wages, String(r.wages)),
       row(S.advisorLines.taxes, String(r.taxCollected)),
+      row(S.advisorLines.trade, `${latest.tradeIncome} / ${latest.tradeSpent}`),
+      row(S.advisorLines.raids, `${latest.raids} / ${latest.raidersSlain}`),
     );
     const tips = el('ul', 'tips');
     const tip = (n: number, text: string): void => {
       if (n > 0) tips.append(el('li', '', `${n} ${text}`));
     };
+    if (latest.raiders.length) tips.append(el('li', 'bad', S.advisorLines.raidNow));
+    else if (r.pop >= 120 && latest.nextRaid - latest.tick < TICKS_PER_MONTH * 2) tips.append(el('li', 'bad', S.advisorLines.raidSoon));
     if (r.hungry) tips.append(el('li', 'bad', S.advisorLines.tipHungry));
     tip(r.needs.road, S.advisorLines.tipRoad);
     tip(r.needs.water, S.advisorLines.tipWater);
     tip(r.needs.food, S.advisorLines.tipFood);
     tip(r.needs.shrine, S.advisorLines.tipShrine);
+    tip(r.needs.comforts, S.advisorLines.tipComforts);
+    tip(r.needs.goods, S.advisorLines.tipGoods);
     if (r.workers < r.jobs) tips.append(el('li', '', S.advisorLines.tipWorkers));
     if (r.pop > 20 && !latest.buildings.some((b) => b.kind === 'forum')) tips.append(el('li', '', S.advisorLines.tipForum));
     if (!tips.children.length) tips.append(el('li', 'good', S.advisorLines.allGood));
@@ -433,8 +443,40 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         info.append(el('p', full ? 'fine' : 'warn', full ? S.info.staffed : b.workers > 0 ? S.info.shortStaffed : S.info.unstaffed));
       }
       if (def.workers) info.append(row(S.info.crew, `${b.workers} / ${def.workers}`));
-      if (b.kind === 'farm') info.append(row(S.info.growth, `${Math.round((b.food / CART_LOAD) * 100)}%`));
+      const made = PRODUCES[b.kind];
+      if (made) info.append(row(made === 'food' ? S.info.growth : `${S.info.ready}: ${S.goods[made]}`, `${Math.round((b.food / (made === 'food' ? CART_LOAD : GOODS_LOAD)) * 100)}%`));
+      const input = CONSUMES[b.kind];
+      if (input) info.append(row(`${S.info.material}: ${S.goods[input]}`, String(Math.floor(b.goods[input] ?? 0))));
       if (b.kind === 'granary' || b.kind === 'market') info.append(row(S.info.stock, String(Math.round(b.food))));
+      if (b.kind === 'warehouse' || b.kind === 'market' || b.kind === 'tradepost') {
+        const held = GOODS.filter((g) => (b.goods[g] ?? 0) >= 1);
+        if (held.length) info.append(row(S.info.stored, held.map((g) => `${S.goods[g]} ${Math.floor(b.goods[g]!)}`).join(', ')));
+        else if (b.kind !== 'market') info.append(row(S.info.stored, S.info.empty));
+      }
+      if (b.kind === 'fort') info.append(row(S.info.arms, String(Math.floor(b.goods.arms ?? 0))));
+      if (b.kind === 'reservoir') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.full : S.info.dry));
+      if (b.kind === 'fountain' || b.kind === 'baths') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.piped : S.info.noPipe));
+      if (b.kind === 'tradepost') {
+        info.append(el('h4', '', S.info.tradeHead));
+        const list = el('div', 'trade');
+        for (const g of GOODS) {
+          const mode = s.trade[g];
+          const bt = el('button', `deal ${mode ?? 'keep'}`);
+          bt.type = 'button';
+          const price = mode === 'import' ? Math.ceil(PRICES[g] * 1.5) : PRICES[g];
+          bt.append(el('span', '', S.goods[g]), el('b', '', `${mode === 'export' ? S.info.tradeExport : mode === 'import' ? S.info.tradeImport : S.info.tradeNone} · ${price}`));
+          bt.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (!mode) s.trade[g] = 'export';
+            else if (mode === 'export') s.trade[g] = 'import';
+            else delete s.trade[g];
+            fillInfo(s, b);
+          });
+          list.append(bt);
+        }
+        info.append(list, el('p', 'note', S.info.tradeHint));
+      }
+      if (def.size >= 2 && def.workers) info.append(row(S.info.wear, `${Math.round(b.wear)}%`));
     }
     if (!PASSIVE.includes(b.kind) && !(b.kind === 'house' && b.level === 0)) info.append(row(S.info.fire, `${Math.round(b.fire)}%`));
   }

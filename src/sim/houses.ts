@@ -1,10 +1,10 @@
 import { distanceTo, roadNear, roadPath } from './paths';
 import { evict, spawn } from './walkers';
-import { APPEAL, Building, GameState, HOUSE_CAPACITY, MAX_HOUSE_LEVEL, TICKS_PER_MONTH, hash, idx } from './types';
+import { APPEAL, Building, GameState, HOUSE_CAPACITY, HOUSE_GOODS, HouseGood, MAX_HOUSE_LEVEL, TICKS_PER_MONTH, hash, idx } from './types';
+import { FOUNTAIN_RADIUS, WATER_TICKS, WELL_RADIUS, stepWater } from './water';
 
-export const WELL_RADIUS = 4;
-export const FOUNTAIN_RADIUS = 6;
-export const WATER_TICKS = 30;
+export { FOUNTAIN_RADIUS, WATER_TICKS, WELL_RADIUS };
+
 export const EVOLVE_TICKS = 60;
 export const DEVOLVE_TICKS = 160;
 export const FOOD_PER_PERSON_MONTH = 1;
@@ -28,6 +28,11 @@ export function wellFed(s: GameState): boolean {
 
 export const houseCapacity = (b: Building): number => HOUSE_CAPACITY[Math.max(1, b.level)];
 export const larderCap = (b: Building): number => b.pop * FOOD_PER_PERSON_MONTH * LARDER_MONTHS + 4;
+/** The house level that cannot do without each good. Sellers start leaving it one level earlier. */
+export const GOOD_LEVEL: Record<HouseGood, number> = { pots: 5, oil: 6, furniture: 7, wine: 8 };
+/** People one unit of a good serves for a month. */
+export const PEOPLE_PER_GOOD = 30;
+export const goodsCap = (b: Building): number => 1 + b.pop / 10;
 
 export interface Needs {
   road: boolean;
@@ -41,17 +46,22 @@ export interface Needs {
   groom: boolean;
   books: boolean;
   games: boolean;
+  races: boolean;
+  pots: boolean;
+  oil: boolean;
+  furniture: boolean;
+  wine: boolean;
   /** How pleasant the surroundings are. Only worked out for houses grand enough to care. */
   appeal: number;
 }
 export type Service = Exclude<keyof Needs, 'appeal'>;
 
 /** What a house must have to hold each level, cumulatively. */
-export const LEVEL_NEEDS: Service[][] = [[], ['road'], ['water'], ['food'], ['shrine'], ['baths', 'health'], ['school', 'fun'], ['groom', 'books'], ['games']];
+export const LEVEL_NEEDS: Service[][] = [[], ['road'], ['water'], ['food'], ['shrine'], ['baths', 'health', 'pots'], ['school', 'fun', 'oil'], ['groom', 'books', 'furniture'], ['games', 'races', 'wine']];
 /** How pleasant the surroundings must be to hold each level. */
 export const LEVEL_APPEAL = [0, 0, 0, 0, 0, 0, 2, 5, 9];
 /** Needs kept up by a visiting walker, counted down tick by tick. */
-const VISITED = ['baths', 'health', 'school', 'fun', 'groom', 'books', 'games'] as const;
+const VISITED = ['baths', 'health', 'school', 'fun', 'groom', 'books', 'games', 'races'] as const;
 
 /** Sum of what nearby buildings add to or take from a spot's surroundings. */
 export function appeal(s: GameState, b: Building): number {
@@ -77,6 +87,11 @@ export function needs(s: GameState, b: Building): Needs {
     groom: b.groom > 0,
     books: b.books > 0,
     games: b.games > 0,
+    races: b.races > 0,
+    pots: (b.goods.pots ?? 0) > 0,
+    oil: (b.goods.oil ?? 0) > 0,
+    furniture: (b.goods.furniture ?? 0) > 0,
+    wine: (b.goods.wine ?? 0) > 0,
     appeal: b.level >= 5 ? appeal(s, b) : 0,
   };
 }
@@ -87,13 +102,7 @@ function meets(n: Needs, level: number): boolean {
 }
 
 export function stepHouses(s: GameState): void {
-  if (s.tick % 8 === 0) {
-    for (const w of s.buildings) {
-      if (w.kind !== 'well' && w.kind !== 'fountain') continue;
-      const reach = w.kind === 'well' ? WELL_RADIUS : FOUNTAIN_RADIUS;
-      for (const h of s.buildings) if (h.kind === 'house' && distanceTo(w, h.x, h.y) <= reach) h.water = WATER_TICKS;
-    }
-  }
+  if (s.tick % 8 === 0) stepWater(s);
   for (const h of s.buildings) {
     if (h.kind !== 'house') continue;
     if (h.water > 0) h.water--;
@@ -101,6 +110,7 @@ export function stepHouses(s: GameState): void {
     for (const k of VISITED) if (h[k] > 0) h[k]--;
     if (h.level < 1) continue;
     h.food = Math.max(0, h.food - (h.pop * FOOD_PER_PERSON_MONTH) / TICKS_PER_MONTH);
+    for (const g of HOUSE_GOODS) if (h.goods[g]) h.goods[g] = Math.max(0, h.goods[g]! - h.pop / PEOPLE_PER_GOOD / TICKS_PER_MONTH);
     const n = needs(s, h);
     if (!meets(n, h.level)) {
       h.progress = Math.min(h.progress, 0) - 1;

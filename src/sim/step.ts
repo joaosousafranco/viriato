@@ -1,5 +1,8 @@
 import { population, stepFire, stepMoney, stepServices, stepStaffing } from './economy';
-import { wellFed, houseCapacity, needs, stepHouses, stepImmigration } from './houses';
+import { LEVEL_NEEDS, Service, wellFed, houseCapacity, needs, stepHouses, stepImmigration } from './houses';
+
+const GOODS_NEEDED: Service[] = ['pots', 'oil', 'furniture', 'wine'];
+import { stepDefence } from './defence';
 import { stepWalkers } from './walkers';
 import { DAYS_PER_MONTH, GameState, KINDS, TICKS_PER_DAY, TICKS_PER_MONTH } from './types';
 import { WORKER_SHARE, wageBill } from './economy';
@@ -14,6 +17,7 @@ export function step(s: GameState): void {
   stepImmigration(s);
   stepServices(s);
   stepWalkers(s);
+  stepDefence(s);
   stepHouses(s);
   stepFire(s);
   stepMoney(s);
@@ -37,7 +41,8 @@ export interface Report {
   taxCollected: number;
   /** Settlers have stopped coming because the town lacks food. */
   hungry: boolean;
-  needs: { water: number; food: number; shrine: number; road: number };
+  /** Houses lacking each thing they need to hold their level. */
+  needs: { water: number; food: number; shrine: number; road: number; comforts: number; goods: number };
 }
 
 export function report(s: GameState): Report {
@@ -50,7 +55,7 @@ export function report(s: GameState): Report {
     wages: 0,
     taxCollected: s.taxCollected,
     hungry: !wellFed(s),
-    needs: { water: 0, food: 0, shrine: 0, road: 0 },
+    needs: { water: 0, food: 0, shrine: 0, road: 0, comforts: 0, goods: 0 },
   };
   r.workers = Math.floor(r.pop * WORKER_SHARE);
   for (const b of s.buildings) {
@@ -65,6 +70,10 @@ export function report(s: GameState): Report {
     if (!n.water) r.needs.water++;
     if (!n.food) r.needs.food++;
     if (!n.shrine) r.needs.shrine++;
+    const held: Service[] = [];
+    for (let l = 5; l <= b.level; l++) held.push(...LEVEL_NEEDS[l]);
+    if (held.some((k) => GOODS_NEEDED.includes(k) && !n[k])) r.needs.goods++;
+    if (held.some((k) => !GOODS_NEEDED.includes(k) && !n[k])) r.needs.comforts++;
   }
   r.foodStored = Math.round(r.foodStored);
   return r;

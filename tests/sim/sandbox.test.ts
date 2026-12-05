@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest';
+import { createSandbox } from '../../src/sim/sandbox';
+import { step } from '../../src/sim/step';
+import { KINDS, Kind } from '../../src/sim/types';
+
+describe('sandbox town', () => {
+  it('has one of every building, all with a crew after a moment', () => {
+    const s = createSandbox();
+    for (let i = 0; i < 20; i++) step(s);
+    const skip = ['road', 'roadblock', 'aqueduct', 'bridge', 'wall', 'gate'];
+    for (const kind of (Object.keys(KINDS) as Kind[]).filter((k) => !skip.includes(k))) {
+      const b = s.buildings.find((o) => o.kind === kind);
+      expect(b, kind).toBeDefined();
+      if (KINDS[kind].workers) expect(b!.staffed, kind).toBe(true);
+    }
+  });
+});

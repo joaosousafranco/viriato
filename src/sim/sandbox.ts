@@ -1,0 +1,66 @@
+import { buildingAt, canPlace, place } from './build';
+import { createLevel1 } from './level1';
+import { GameState, KINDS, Kind, MAP_SIZE, TILE_KINDS, T, idx } from './types';
+
+/** Kinds laid along a line or on top of a road rather than set down as a building. */
+const NOT_BUILDINGS: Kind[] = ['house', ...TILE_KINDS];
+
+/**
+ * A ready-made town with one of every building and enough people to crew them all.
+ * Only for looking at things during development (open the game with ?sandbox): it is never saved.
+ */
+export function createSandbox(): GameState {
+  const s = createLevel1();
+  s.funds = 1e6;
+  for (let y = 0; y < MAP_SIZE; y++)
+    for (let x = 0; x < 30; x++) {
+      // forest along the west edge, rock along the north, fertile soil in the upper rows
+      s.tiles[idx(x, y)] = x < 3 && y > 6 ? T.forest : y < 3 ? T.rock : y < 22 ? T.fertile : T.grass;
+    }
+  // a pond for the fishing wharf and the reservoir
+  for (let y = 32; y <= 35; y++) for (let x = 27; x <= 29; x++) s.tiles[idx(x, y)] = T.water;
+  const road = (x: number, y: number): void => void place(s, 'road', x, y);
+  for (let y = 4; y <= 56; y++) road(3, y);
+  const rows = [6, 14, 22, 30, 38, 46, 54];
+  for (const y of rows) for (let x = 0; x <= 29; x++) road(x, y);
+
+  const spot = (kind: Kind, ys: number[] = rows): { x: number; y: number } | null => {
+    const size = KINDS[kind].size;
+    for (const ry of ys)
+      for (const y of [ry - size, ry + 1])
+        for (let x = 4; x <= 30 - size; x++) if (canPlace(s, kind, x, y) === null) return { x, y };
+    return null;
+  };
+  // the choosy ones first, while their ground is still free
+  const choosy: Kind[] = ['fishery', 'lumberyard', 'mine'];
+  const kinds = (Object.keys(KINDS) as Kind[]).filter((k) => !NOT_BUILDINGS.includes(k) && !choosy.includes(k)).sort((a, b) => KINDS[b].size - KINDS[a].size);
+  // two reservoirs joined by an aqueduct, a bridge over the pond, and a wall with a gate along the south
+  place(s, 'reservoir', 24, 35);
+  place(s, 'reservoir', 10, 35);
+  for (let x = 13; x < 24; x++) place(s, 'aqueduct', x, 36);
+  for (let y = 31; y < 38; y++) place(s, s.tiles[idx(28, y)] === T.water ? 'bridge' : 'road', 28, y);
+  for (let x = 4; x <= 24; x++) place(s, 'wall', x, 57);
+  road(3, 57);
+  place(s, 'gate', 3, 57);
+  for (const kind of [...choosy, ...kinds]) {
+    if (kind === 'reservoir') continue;
+    const at = spot(kind);
+    if (at) place(s, kind, at.x, at.y);
+  }
+  for (let n = 0; n < 90; n++) {
+    const at = spot('house', rows.slice(3));
+    if (!at) break;
+    place(s, 'house', at.x, at.y);
+    const h = buildingAt(s, at.x, at.y)!;
+    h.level = 3;
+    h.pop = 15;
+    h.food = 60;
+    h.shrine = 1e6;
+  }
+  // a well on every block so the houses keep their level
+  for (const y of rows.slice(3)) for (let x = 6; x < 30; x += 6) for (const dy of [-2, 2]) if (canPlace(s, 'well', x, y + dy) === null) place(s, 'well', x, y + dy);
+  s.nextRaid = 600; // raiders call early, to be looked at
+  s.funds = 50000;
+  s.wonOnce = true; // a full town from the start would win at once and stop the clock
+  return s;
+}

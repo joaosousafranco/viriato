@@ -54,10 +54,26 @@ ROLES = {
     "librarian": dict(tunic="tunic_slate", macro=dict(gender=1.0, age=0.6, muscle=0.35, weight=0.5), h=0.97,
                       robe=True),
     "barber": dict(tunic="tunic_white", macro=dict(gender=1.0, age=0.55, muscle=0.5, weight=0.65), h=0.97),
+    "charioteer": dict(tunic="tunic_racing", macro=dict(gender=1.0, age=0.4, muscle=0.8, weight=0.4), h=0.97),
+    "engineer": dict(tunic="tunic_cream", macro=dict(gender=1.0, age=0.6, muscle=0.6, weight=0.55), h=0.98),
+    "soldier": dict(tunic="tunic_red", macro=dict(gender=1.0, age=0.45, muscle=0.9, weight=0.5), h=1.0),
+    "porter": dict(tunic="tunic_sack", macro=dict(gender=1.0, age=0.45, muscle=1.0, weight=0.6), h=0.98),
+    "caravan": dict(tunic="tunic_ochre", macro=dict(gender=1.0, age=0.6, muscle=0.5, weight=0.6), h=0.98,
+                    tris=1500),
+    "raider": dict(tunic="tunic_wool", macro=dict(gender=1.0, age=0.45, muscle=0.95, weight=0.5), h=1.0,
+                   hairline=0.011),
 }
 
 
 NEW_ROLES = ("homeless", "attendant", "doctor", "teacher", "actor", "gladiator", "librarian", "barber")
+# Circus, works, garrison, trade and the hills. Props follow the walk contract above: anything the
+# hand holds that should swing with the arm is in an untextured material (leather, bronze, iron,
+# shield_*) and stays between hip and shoulder height; everything else is in a textured one.
+FIELD_ROLES = ("charioteer", "engineer", "soldier", "porter", "caravan", "raider")
+
+
+# materials the game leaves untextured, which is what its walk shader swings as bare limbs
+FLAT = ("skin", "leather", "bronze", "iron", "shield_red", "warpaint")
 
 
 # ----------------------------------------------------------------------------- MakeHuman body
@@ -154,7 +170,7 @@ class Figure:
     # ------------------------------------------------------------------ body
     def build(self):
         spec = self.spec
-        mesh, marks = make_body(spec["macro"], BODY_TRIS, math.radians(spec.get("arm", ARM_ANGLE)))
+        mesh, marks = make_body(spec["macro"], spec.get("tris", BODY_TRIS), math.radians(spec.get("arm", ARM_ANGLE)))
         bm = self.bm
         bm.from_mesh(mesh)
         self.kind = bm.faces.layers.int.new("kind")
@@ -331,8 +347,11 @@ class Figure:
 
         self.belt, self.hem, self.sleeve, self.top = belt, hem, sleeve, top
         self.hands = {}
+        self.shoulders = {}
         for sgn in (-1, 1):
             pts = [v.co for v in arm_verts if v.co.x * sgn > 0]
+            cap = [p for p in pts if p.z > sleeve - 0.006]
+            self.shoulders[sgn] = Vector((sum(p.x for p in cap) / len(cap), sum(p.y for p in cap) / len(cap), sleeve))
             low = min(p.z for p in pts)
             tip = [p for p in pts if p.z < low + 0.012]
             self.hands[sgn] = Vector((sum(p.x for p in tip) / len(tip), sum(p.y for p in tip) / len(tip), low))
@@ -552,6 +571,8 @@ class Figure:
             m.ball(0.024, cy - 0.03, 0.09, 0.036, "linen", sz=0.7, seg=8, rings=5)
         elif role in NEW_ROLES:
             self.new_accessories(m)
+        elif role in FIELD_ROLES:
+            self.field_accessories(m)
         else:
             # basket carried on the head
             z = ht - 0.003
@@ -695,6 +716,231 @@ class Figure:
             m.plain_box(other.x - 0.003, other.y, other.z - 0.022, 0.012, 0.03, 0.014, "timber")
             m.plain_box(other.x - 0.003, other.y, other.z - 0.008, 0.013, 0.008, 0.003, "ochre")
 
+    def blob(self, c, radii, mat, seg=8, rings=5, rot=None, keep=None):
+        """An ellipsoid at c with its own radius on each axis, optionally turned by a matrix about c."""
+        mm = Model("blob")
+        mm.ball(0, 0, 0, 1.0, mat, seg=seg, rings=rings)
+        verts, faces, _ = mm.parts[0]
+        out = []
+        for v in verts:
+            p = Vector((v[0] * radii[0], v[1] * radii[1], v[2] * radii[2]))
+            if rot is not None:
+                p = rot @ p
+            out.append(tuple(Vector(c) + p))
+        if keep is not None:
+            faces = [f for f in faces if keep(sum((Vector(out[i]) for i in f), Vector()) / len(f))]
+        self.add(out, faces, mat, smooth=True)
+
+    def field_accessories(self, m):
+        role = self.role
+        hx, hy, ht = self.head_x, self.head_y, self.head_top
+        left, right = self.hands[1], self.hands[-1]   # the figure faces -y, so its left hand is at +x
+        belt, chest = self.belt, self.chest_z
+        front, back = (0, 1, 0), (0, -1, 0)
+        above = lambda z: ((0, 0, z), (0, 0, -1))
+        below = lambda z: ((0, 0, z), (0, 0, 1))
+        right_of = lambda x: ((x, 0, 0), (-1, 0, 0))
+        left_of = lambda x: ((x, 0, 0), (1, 0, 0))
+        mid_y = (self.front_y + self.back_y) / 2
+        dirs, cyc = self.skirt[2], self.skirt[3]
+        n = len(dirs)
+
+        def wide_belt(mat, half=0.006, extra=0.0034, buckle=None):
+            row = [r + extra for r in self._skirt_radius(belt)]
+            self._rings([belt - half, belt + half], [row, row], dirs, cyc, mat, smooth=False, kind=4)
+            if buckle:
+                m.plain_box(0, cyc - row[10] - 0.0005, belt - 0.005, 0.01, 0.004, 0.01, buckle)
+
+        if role == "charioteer":
+            # leather straps wound round the ribs, leather cap, whip carried in the right hand
+            for k in range(4):
+                z = belt + 0.008 + k * 0.0085
+                self.overlay("hide_dark", 0.0018, [above(z), below(z + 0.0045), left_of(0.031), right_of(-0.031)])
+            wide_belt("hide_dark", half=0.005)
+            rx, ry = self.head_rx + 0.0058, self.head_ry + 0.0058
+            cz = ht - 0.021
+            self._dome(rx, ry, 0.0225, cz, mat="leather")
+            m.lathe(hx, hy, [(cz - 0.003, rx + 0.0012), (cz + 0.0015, rx + 0.0012)], "hide_dark", n=10, sy=ry / rx)
+            for s in (-1, 1):   # cheek flaps
+                m.plain_box(hx + s * (rx - 0.001), hy - 0.002, cz - 0.016, 0.003, 0.012, 0.015, "leather")
+            self.panel(list(range(n + 1)), self.hem + 0.008, self.hem, ["tunic_white"], extra=0.0022, steps=1)
+            g = Vector((right.x, right.y - 0.004, right.z + 0.008))
+            pts = [g + Vector(d) for d in ((0, 0.012, -0.004), (0, -0.03, 0.012), (0, -0.05, 0.034), (-0.002, -0.062, 0.056),
+                                           (-0.004, -0.082, 0.064), (-0.006, -0.1, 0.052))]
+            self.tube(pts[0], pts[1], 0.0034, "leather", n=5)
+            for a, b, r in zip(pts[1:], pts[2:], (0.0022, 0.0018, 0.0015, 0.0013)):
+                self.tube(a, b, r, "leather", n=4)
+        elif role == "engineer":
+            # leather apron with a bib, surveyor's cross-staff (groma) in the left hand, mallet in the right,
+            # a scroll of plans tucked in the belt
+            self.panel([8, 9, 10, 11, 12, 13], belt + 0.004, self.hem + 0.006, ["hide_dark"], extra=0.0026, steps=3)
+            self.overlay("hide_dark", 0.0018, [((0, mid_y - 0.004, 0), front), right_of(-0.015), left_of(0.015),
+                                               above(belt + 0.003), below(chest + 0.012)])
+            for s in (-1, 1):
+                lo, hi = sorted((s * 0.0105, s * 0.0155))
+                self.overlay("hide_dark", 0.0018, [right_of(lo), left_of(hi), above(chest + 0.012)])
+            sx, sy_ = left.x + 0.013, left.y - 0.016
+            top = 0.292
+            m.plain_box(sx, sy_, 0.0, 0.007, 0.007, top, "timber")
+            for a in (math.pi / 4, 3 * math.pi / 4):
+                m.plain_box(sx, sy_, top, 0.074, 0.006, 0.005, "timber_light", rot=a)
+                for s in (-1, 1):
+                    px, py = sx + s * math.cos(a) * 0.034, sy_ + s * math.sin(a) * 0.034
+                    m.plain_box(px, py, top - 0.03, 0.0016, 0.0016, 0.03, "dark")
+                    self.spin((px, py, top - 0.04), (0, 0, 1), [(0.0, 0.0006), (0.008, 0.0042), (0.011, 0.002)], "bronze", n=5)
+            m.plain_box(sx, sy_, top + 0.005, 0.01, 0.01, 0.004, "timber")
+            # scroll through the belt on the right hip
+            ang = 9
+            r = self._skirt_radius(belt)[ang] + 0.0075
+            c = Vector((r * dirs[ang][0], cyc + r * dirs[ang][1], belt + 0.002))
+            ax = Vector((0.15, -0.1, 1.0)).normalized()
+            self.tube(c - ax * 0.02, c + ax * 0.024, 0.0052, "linen", n=6)
+            self.tube(c - ax * 0.003, c + ax * 0.003, 0.0058, "tunic_red", n=6)
+            # mallet
+            g = Vector((right.x, right.y - 0.002, right.z + 0.008))
+            self.tube(g + Vector((0, 0.012, -0.002)), g + Vector((0, -0.036, 0.008)), 0.003, "leather", n=5)
+            self.tube(g + Vector((0, -0.04, -0.004)), g + Vector((0, -0.04, 0.022)), 0.0085, "leather", n=6)
+        elif role == "soldier":
+            # mail shirt over the red tunic, plain bronze helmet with cheek pieces and a neck guard,
+            # oval shield on the left arm, spear in the right hand
+            self.overlay("tunic_mail", 0.0022, [above(belt - 0.004)])
+            self.panel(list(range(n + 1)), belt + 0.004, self.hem + 0.03, ["tunic_mail"], extra=0.0024, steps=2)
+            wide_belt("hide_dark", half=0.005, extra=0.0042, buckle="ochre")
+            rx, ry, rz = self.head_rx + 0.006, self.head_ry + 0.006, 0.0235
+            cz = ht - 0.0205
+            self._dome(rx, ry, rz, cz)
+            m.lathe(hx, hy, [(cz - 0.002, rx + 0.002), (cz + 0.001, rx + 0.002)], "bronze", n=10, sy=ry / rx)
+            self.spin((hx, hy, cz + rz - 0.002), (0, 0, 1), [(0.0, 0.004), (0.004, 0.0025), (0.006, 0.0035)], "bronze", n=6)
+            m.plain_box(hx, hy + ry + 0.001, cz - 0.004, rx * 1.7, 0.009, 0.003, "bronze")
+            for s in (-1, 1):
+                m.plain_box(hx + s * (rx - 0.0015), hy - 0.004, cz - 0.018, 0.003, 0.011, 0.017, "bronze")
+            sx, sz_ = left.x + 0.004, left.z + 0.046
+            c = (sx, left.y - 0.004, sz_)
+            self.spin(c, (1, 0, 0), [(0.0, 0.031), (0.004, 0.031), (0.0045, 0.028)], "bronze", n=10, sq=1.42)
+            self.spin((sx + 0.003, c[1], sz_), (1, 0, 0), [(0.0, 0.028), (0.0035, 0.0275), (0.0065, 0.02), (0.008, 0.008)],
+                      "shield_red", n=10, sq=1.45)
+            self.spin((sx + 0.009, c[1], sz_), (1, 0, 0), [(0.0, 0.0085), (0.003, 0.007), (0.0055, 0.003)], "bronze", n=7)
+            px, py = right.x - 0.01, right.y - 0.015
+            m.plain_box(px, py, 0.0, 0.006, 0.006, 0.296, "timber")
+            self.spin((px, py, 0.294), (0, 0, 1), [(0.0, 0.004), (0.006, 0.0075), (0.014, 0.005), (0.034, 0.0006)], "iron",
+                      n=4, smooth=False, sq=0.45)
+        elif role == "porter":
+            # rope belt; an amphora on the left shoulder, steadied by the left hand (that arm is rebuilt raised)
+            wide_belt("thatch_dark", half=0.0032, extra=0.003)
+            self.tube((0.012, cyc - self._skirt_radius(belt)[10] - 0.004, belt), (0.014, cyc - self._skirt_radius(belt - 0.03)[10] - 0.003,
+                                                                             belt - 0.03), 0.0022, "thatch_dark", n=4)
+            sh = self.shoulders[1]
+            gone = [f for f in self.bm.faces if f[self.kind] == 1 and f.calc_center_median().x > 0]
+            bmesh.ops.delete(self.bm, geom=gone, context="FACES")
+            ax_ = sh.x + 0.002
+            az = self.sleeve + 0.031
+            p0 = Vector((ax_, sh.y + 0.062, az - 0.006))
+            axis = Vector((0.0, -1.0, 0.1)).normalized()
+            self.spin(p0, axis, [(0.0, 0.003), (0.01, 0.006), (0.03, 0.017), (0.05, 0.0215), (0.074, 0.021), (0.09, 0.013),
+                                 (0.098, 0.0075), (0.114, 0.0075), (0.116, 0.0105), (0.12, 0.0105)], "terracotta", n=8)
+            for s in (-1, 1):
+                a = p0 + axis * 0.112 + Vector((s * 0.007, 0, 0))
+                b = p0 + axis * 0.086 + Vector((s * 0.019, 0, 0))
+                k = (a + b) / 2 + Vector((s * 0.008, 0, 0))
+                m.beam(tuple(a), tuple(k), 0.004, 0.004, "terracotta")
+                m.beam(tuple(k), tuple(b), 0.004, 0.004, "terracotta")
+            cap = Model("arm")
+            s0 = (sh.x + 0.003, sh.y, self.sleeve - 0.003)
+            el = (sh.x + 0.031, sh.y - 0.02, self.sleeve + 0.012)
+            hd = (sh.x + 0.021, sh.y - 0.016, az + 0.012)
+            cap.capsule(s0, el, 0.0105, 0.0078, "skin", n=7)
+            cap.capsule(el, hd, 0.0078, 0.0062, "skin", n=7)
+            self.add_model(cap, smooth=True)
+            self.blob((hd[0] - 0.003, hd[1], hd[2] + 0.004), (0.0075, 0.009, 0.0065), "skin", seg=6, rings=4)
+        elif role == "caravan":
+            # hooded travelling cloak, staff in the left hand, lead rope in the right; a laden donkey follows
+            cloak = "tunic_teal"
+            self.overlay(cloak, 0.0024, [((0, mid_y - 0.002, 0), back), above(belt - 0.004)])
+            for s in (-1, 1):
+                self.overlay(cloak, 0.0024, [((0, mid_y - 0.002, 0), front), above(belt + 0.004),
+                                             ((s * 0.0105, 0, 0), (-s, 0, 0))])
+            self.panel([0, 1, 2, 3, 4, 5, 6, 7], belt + 0.005, self.hem + 0.01, [cloak], extra=0.004, steps=3)
+            rx, ry = self.head_rx + 0.0075, self.head_ry + 0.0075
+            hc = Vector((hx, hy + 0.006, ht - 0.026))
+            self.blob(hc, (rx, ry, 0.035), cloak, seg=10, rings=7,
+                      keep=lambda p: not (p.y < hy - self.head_ry * 0.25 and p.z < ht - 0.004))
+            m.plain_box(0, self.front_y - 0.004, chest + 0.016, 0.008, 0.004, 0.008, "bronze")
+            m.plain_box(left.x + 0.012, left.y - 0.016, 0.0, 0.007, 0.007, 0.262, "timber")
+            self._donkey(m, -0.022, 0.075, right)
+        elif role == "raider":
+            # long hair, beard and a red headband; hide mantle over one shoulder, wide belt, leather bracers,
+            # small round shield (caetra) on the left arm and a falcata in the right hand
+            self._beard("hair")
+            self.blob((hx, hy + self.head_ry * 0.72, ht - 0.043), (0.0172, 0.0125, 0.03), "hair", seg=8, rings=6)
+            hz = ht - 0.0185
+            m.lathe(hx, hy, [(hz, self.head_rx + 0.0052), (hz + 0.005, self.head_rx + 0.0052)], "warpaint", n=10,
+                    sy=(self.head_ry + 0.0052) / (self.head_rx + 0.0052))
+            c = Vector((0, 0, chest - 0.002))
+            no = Vector((-1, 0, 1)).normalized()
+            self.overlay("hide", 0.0026, [(c - no * 0.004, -no), above(belt + 0.004)])
+            wide_belt("hide_dark", half=0.0065, buckle="bronze")
+            for s in (-1, 1):
+                self._recolour(1, s, self.hands[s].z + 0.026, self.hands[s].z + 0.056, "leather")
+            sx, sz_ = left.x + 0.004, left.z + 0.04
+            cy_ = left.y - 0.004
+            self.spin((sx, cy_, sz_), (1, 0, 0), [(0.0, 0.03), (0.004, 0.03), (0.0055, 0.027)], "leather", n=10)
+            self.spin((sx + 0.0045, cy_, sz_), (1, 0, 0), [(0.0, 0.0215), (0.0025, 0.021), (0.0035, 0.014)], "warpaint", n=10)
+            self.spin((sx + 0.007, cy_, sz_), (1, 0, 0), [(0.0, 0.0125), (0.004, 0.0095), (0.0075, 0.003)], "bronze", n=8)
+            g = Vector((right.x, right.y - 0.004, right.z + 0.009))
+            pts = [g + Vector(d) for d in ((0, -0.006, 0.0), (0, -0.03, 0.0005), (0, -0.054, 0.006), (0, -0.07, 0.016))]
+            for (a, b), h in zip(zip(pts, pts[1:]), (0.0095, 0.0115, 0.008)):
+                m.beam(tuple(a), tuple(b), 0.003, h, "iron")
+            m.beam(tuple(g + Vector((0, 0.01, 0.001))), tuple(pts[0]), 0.005, 0.006, "bronze")
+            m.beam(tuple(g + Vector((0, 0.012, -0.004))), tuple(g + Vector((0, 0.008, -0.004))), 0.005, 0.012, "bronze")
+
+    def _donkey(self, m, dx, y0, rope_hand):
+        """A pack donkey facing -y with its nose at about y0: panniers, a bale and a rolled rug on its back.
+
+        Everything is in textured (non-swinging) materials: the walk shader would otherwise swing
+        any untextured part below hip height about the person's own hip.
+        """
+        coat, pale, dark = "stone_dark", "linen", "dark"
+        yb = y0 + 0.125          # middle of the barrel
+        self.blob((dx, yb, 0.11), (0.033, 0.074, 0.035), coat, seg=8, rings=6)
+        self.blob((dx, yb + 0.004, 0.096), (0.027, 0.06, 0.024), pale, seg=8, rings=4)
+        for s in (-1, 1):
+            for y, lean in ((yb - 0.05, 0.004), (yb + 0.052, -0.006)):
+                x = dx + s * 0.019
+                self.spin((x, y + lean, 0.008), (0, -lean * 4, 1), [(0.0, 0.0072), (0.03, 0.0062), (0.05, 0.0082), (0.088, 0.0125)],
+                          coat, n=5)
+                self.spin((x, y + lean, 0.0), (0, 0, 1), [(0.0, 0.0085), (0.009, 0.0074)], dark, n=5)
+        # neck, head, muzzle, ears, mane, tail
+        nk0, nk1 = Vector((dx, yb - 0.058, 0.122)), Vector((dx, yb - 0.098, 0.168))
+        self.spin(nk0, nk1 - nk0, [(-0.012, 0.012), (0.0, 0.023), ((nk1 - nk0).length, 0.0155), ((nk1 - nk0).length + 0.008, 0.01)],
+                  coat, n=7, sq=0.8)
+        tilt = Matrix.Rotation(math.radians(38), 3, "X")
+        hc = Vector((dx, yb - 0.112, 0.168))
+        self.blob(hc, (0.0135, 0.027, 0.0155), coat, seg=7, rings=5, rot=tilt)
+        self.blob(hc + tilt @ Vector((0, -0.02, -0.001)), (0.0105, 0.012, 0.0105), pale, seg=6, rings=4)
+        for s in (-1, 1):
+            self.spin(hc + Vector((s * 0.008, 0.014, 0.01)), (s * 0.28, 0.25, 1), [(0.0, 0.004), (0.012, 0.0058), (0.034, 0.0012)],
+                      coat, n=4, sq=0.55)
+            m.plain_box(dx + s * 0.0125, hc.y - 0.004, hc.z + 0.002, 0.002, 0.005, 0.005, dark)
+        m.beam(tuple(nk0 + Vector((0, 0.004, 0.02))), tuple(nk1 + Vector((0, 0.01, 0.012))), 0.005, 0.006, dark)
+        t0 = Vector((dx, yb + 0.07, 0.125))
+        self.tube(t0, t0 + Vector((0, 0.014, -0.04)), 0.0035, coat, n=4)
+        self.tube(t0 + Vector((0, 0.014, -0.04)), t0 + Vector((0, 0.016, -0.066)), 0.0052, dark, n=4)
+        # pack: blanket, a basket each side, a bale and a rolled rug on top, girth ropes
+        self.blob((dx, yb + 0.002, 0.118), (0.0365, 0.042, 0.031), "tunic_red", seg=8, rings=5)
+        for s in (-1, 1):
+            m.lathe(dx + s * 0.047, yb + 0.002, [(0.082, 0.014), (0.1, 0.0185), (0.126, 0.0205), (0.129, 0.0185)], "thatch",
+                    n=8, sy=1.5)
+            self.blob((dx + s * 0.047, yb + 0.002, 0.129), (0.0165, 0.025, 0.008), "tunic_sack" if s > 0 else "terracotta",
+                      seg=7, rings=4)
+            m.beam((dx + s * 0.03, yb + 0.002, 0.127), (dx, yb + 0.002, 0.15), 0.006, 0.003, "hide_dark")
+        self.blob((dx, yb - 0.01, 0.16), (0.03, 0.03, 0.018), "linen", seg=8, rings=5)
+        self.tube((dx - 0.04, yb + 0.03, 0.158), (dx + 0.04, yb + 0.03, 0.158), 0.0115, "tunic_blue", n=7)
+        for x in (-0.024, 0.024):
+            self.tube((dx + x - 0.002, yb + 0.03, 0.158), (dx + x + 0.002, yb + 0.03, 0.158), 0.0125, "tunic_yellow", n=7)
+        # lead rope from the halter to where the leading hand hangs
+        mz = hc + tilt @ Vector((0, -0.012, -0.006))
+        m.beam(tuple(mz), (rope_hand.x + 0.002, rope_hand.y + 0.008, rope_hand.z + 0.004), 0.0028, 0.0028, "hide_dark")
+
     def _wheel(self, cx, cy, cz, r, w, mat, n=10):
         verts = []
         for dx in (-w / 2, w / 2):
@@ -710,7 +956,7 @@ class Figure:
     # ------------------------------------------------------------------ numbers for the shader
     def _measure(self):
         bm = self.bm
-        swing = {i for i, n in enumerate(self.mats) if n in ("skin", "leather", "bronze") or n.startswith("hair")}
+        swing = {i for i, n in enumerate(self.mats) if n in FLAT or n.startswith("hair")}
         arm_min, arm_top, arm_low, other_max, leg_top = 9.0, 0.0, 9.0, 0.0, 0.0
         for f in bm.faces:
             if f.material_index not in swing:

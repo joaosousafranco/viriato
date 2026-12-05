@@ -3,14 +3,14 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roadNear, roadNextTo } from '../sim/paths';
 import { LAYER, applyDetail, detailFor, setDetail } from './textures';
-import { Building, GameState, KINDS, Kind, MAP_SIZE, ROAD, hash } from '../sim/types';
+import { Building, GameState, KINDS, Kind, MAP_SIZE, ROAD, T, TILE_KINDS, WALL, hash } from '../sim/types';
 
 export interface BuildingLayer {
   sync(s: GameState): void;
   setGhost(kind: Kind | 'clear' | 'demolish' | null, tiles: { x: number; y: number; ok: boolean }[]): void;
 }
 
-const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'house7', 'house8', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'rubble'];
+const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'house7', 'house8', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'rubble', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort'];
 
 const loader = new GLTFLoader();
 const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
@@ -152,6 +152,45 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   blockMesh.frustumCulled = false;
   group.add(blockMesh);
 
+  // Things built tile by tile. Each piece is drawn pointing along +x and turned to suit its neighbours.
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  const stone = new THREE.MeshStandardMaterial({ color: '#b3a892', roughness: 0.95 });
+  const darkStone = new THREE.MeshStandardMaterial({ color: '#8f8676', roughness: 0.95 });
+  const timber = new THREE.MeshStandardMaterial({ color: '#6b4a2f', roughness: 0.9 });
+  const pieces = new Map<string, THREE.InstancedMesh>();
+  const piece = (name: string, geo: THREE.BufferGeometry, mat: THREE.Material, max: number): void => {
+    const mesh = new THREE.InstancedMesh(geo, mat, max);
+    mesh.count = 0;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    pieces.set(name, mesh);
+    group.add(mesh);
+  };
+  // aqueduct: a pier carrying half-arches and the covered channel; over a road, the channel alone on a flat arch
+  const channel = [box(1, 0.1, 0.24, 0, 0.47, 0), box(1, 0.03, 0.3, 0, 0.535, 0)];
+  piece('pipe', mergeGeometries([...channel, box(0.22, 0.42, 0.22, 0, 0.21, 0), box(0.5, 0.08, 0.2, 0, 0.39, 0), box(0.3, 0.03, 0.28, 0, 0.015, 0)]), stone, 1024);
+  piece('pipeSpan', mergeGeometries([...channel, box(1, 0.07, 0.2, 0, 0.39, 0)]), stone, 256);
+  // town wall: a square pier with merlons on every wall tile, and a curtain reaching to each neighbour
+  const merlons = [-0.15, 0.15].flatMap((a) => [-0.15, 0.15].map((b) => box(0.12, 0.09, 0.12, a, 0.665, b)));
+  piece('wallPost', mergeGeometries([box(0.46, 0.62, 0.46, 0, 0.31, 0), ...merlons]), stone, 1024);
+  piece('wallArm', mergeGeometries([box(0.5, 0.52, 0.3, 0.25, 0.26, 0), box(0.5, 0.08, 0.06, 0.25, 0.56, 0.12), box(0.5, 0.08, 0.06, 0.25, 0.56, -0.12)]), darkStone, 4096);
+  // gate: two towers either side of the road, an arch over it and doors folded back
+  piece(
+    'gate',
+    mergeGeometries([
+      box(0.3, 0.86, 0.5, -0.36, 0.43, 0),
+      box(0.3, 0.86, 0.5, 0.36, 0.43, 0),
+      box(0.5, 0.3, 0.42, 0, 0.66, 0),
+      ...[-0.44, -0.28, 0.28, 0.44].flatMap((a) => [-0.17, 0.17].map((b) => box(0.1, 0.09, 0.12, a, 0.905, b))),
+    ]),
+    stone,
+    64,
+  );
+  piece('gateDoors', mergeGeometries([box(0.03, 0.46, 0.2, -0.19, 0.24, 0.3), box(0.03, 0.46, 0.2, 0.19, 0.24, 0.3)]), timber, 64);
+  // bridge: deck sides and parapets along the way, a pier down into the water
+  piece('bridge', mergeGeometries([box(1, 0.1, 0.07, 0, 0.03, 0.47), box(1, 0.1, 0.07, 0, 0.03, -0.47), box(1, 0.06, 0.94, 0, -0.045, 0), box(0.24, 0.6, 0.7, 0, -0.36, 0)]), stone, 256);
+
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
@@ -166,7 +205,9 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     for (const b of s.buildings) levels += b.level * (b.id % 97);
     let roads = 0;
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === ROAD) roads += i;
-    sig += `${levels}:${roads}:${s.blocks.join(',')}`;
+    let walls = 0;
+    for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === WALL) walls += i + 1;
+    sig += `${levels}:${roads}:${s.blocks.join(',')}:${s.pipes.length}:${s.pipes.reduce((a, b) => a + b, 0)}:${s.gates.join(',')}:${walls}`;
     if (sig === signature) return;
     signature = sig;
 
@@ -195,6 +236,48 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     });
     blockMesh.count = Math.min(64, s.blocks.length);
     blockMesh.instanceMatrix.needsUpdate = true;
+
+    const counts = new Map<string, number>();
+    const put = (name: string, i: number, angle: number): void => {
+      const mesh = pieces.get(name)!;
+      const n = counts.get(name) ?? 0;
+      if (n >= mesh.instanceMatrix.count) return;
+      q.setFromAxisAngle(up, angle);
+      mesh.setMatrixAt(n, m4.compose(p.set((i % MAP_SIZE) + 0.5, 0.012, Math.floor(i / MAP_SIZE) + 0.5), q, one));
+      counts.set(name, n + 1);
+    };
+    // east, south, west, north: the turn that points a piece's +x that way
+    const sides: [number, number][] = [[1, 0], [MAP_SIZE, -Math.PI / 2], [-1, Math.PI], [-MAP_SIZE, Math.PI / 2]];
+    const beside = (i: number, d: number): number => (Math.abs(d) === 1 && Math.floor((i + d) / MAP_SIZE) !== Math.floor(i / MAP_SIZE) ? -1 : i + d);
+    const pipes = new Set(s.pipes);
+    const isTank = (i: number): boolean => i >= 0 && s.occ[i] > 0 && s.buildings.some((b) => b.id === s.occ[i] && b.kind === 'reservoir');
+    for (const i of s.pipes) {
+      const ew = [1, -1].some((d) => pipes.has(beside(i, d)) || isTank(beside(i, d)));
+      const ns = [MAP_SIZE, -MAP_SIZE].some((d) => pipes.has(i + d) || isTank(i + d));
+      const name = s.occ[i] === ROAD ? 'pipeSpan' : 'pipe';
+      if (ew || !ns) put(name, i, 0);
+      if (ns) put(name, i, Math.PI / 2);
+    }
+    const walled = (i: number): boolean => i >= 0 && (s.occ[i] === WALL || s.gates.includes(i) || (s.occ[i] > 0 && s.buildings.some((b) => b.id === s.occ[i] && (b.kind === 'tower' || b.kind === 'fort'))));
+    for (let i = 0; i < s.occ.length; i++) {
+      if (s.occ[i] === WALL) {
+        put('wallPost', i, 0);
+        for (const [d, a] of sides) if (walled(beside(i, d))) put('wallArm', i, a);
+      } else if (s.occ[i] === ROAD && s.tiles[i] === T.water) {
+        const along = s.occ[beside(i, 1)] === ROAD || s.occ[beside(i, -1)] === ROAD;
+        put('bridge', i, along ? 0 : Math.PI / 2);
+      }
+    }
+    for (const i of s.gates) {
+      // stand across the road: the opening faces along it
+      const along = s.occ[beside(i, 1)] === ROAD || s.occ[beside(i, -1)] === ROAD;
+      put('gate', i, along ? Math.PI / 2 : 0);
+      put('gateDoors', i, along ? Math.PI / 2 : 0);
+    }
+    for (const [name, mesh] of pieces) {
+      mesh.count = counts.get(name) ?? 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
 
     for (const name of new Set([...meshes.keys(), ...lists.keys()])) {
       const list = lists.get(name) ?? [];
@@ -250,7 +333,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     ghostTiles.count = n;
     ghostTiles.instanceMatrix.needsUpdate = true;
     if (ghostTiles.instanceColor) ghostTiles.instanceColor.needsUpdate = true;
-    const single = tiles.length === 1 && kind && kind !== 'road' && kind !== 'roadblock' && kind !== 'clear' && kind !== 'demolish';
+    const single = tiles.length === 1 && kind && kind !== 'clear' && kind !== 'demolish' && !TILE_KINDS.includes(kind);
     ghostModel.visible = !!single;
     if (single) {
       ghostModel.geometry = geos.get(kind === 'house' ? 'house1' : kind)!;

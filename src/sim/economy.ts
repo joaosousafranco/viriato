@@ -1,8 +1,9 @@
 import { removeBuilding } from './build';
 import { wellFed } from './houses';
 import { roadNextTo, roadPath } from './paths';
-import { BUYER_LOAD, CART_LOAD, GRANARY_CAP, MARKET_CAP, ROAM_STEPS, hasWalker, spawn } from './walkers';
-import { Building, GameState, KINDS, LOSE_FUNDS, PASSIVE, TICKS_PER_MONTH, WIN_POPULATION, WalkerRole, hash, idx } from './types';
+import { POST_CAP } from './trade';
+import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, WAREHOUSE_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
+import { Building, CONSUMES, GOODS, GameState, Good, HOUSE_GOODS, KINDS, Kind, LOSE_FUNDS, PASSIVE, PRODUCES, TICKS_PER_MONTH, WIN_POPULATION, WalkerRole, News, hash, idx } from './types';
 
 export const WORKER_SHARE = 0.45;
 export const FARM_GROW_TICKS = 200;
@@ -11,6 +12,13 @@ export const TAX_CAP_MONTHS = 4;
 export const FIRE_PER_TICK = 0.012;
 export const FIRE_CHANCE = 0.004;
 export const WALKER_COOLDOWN = 60;
+/** Large buildings wear out over about thirteen years unless an engineer looks in. */
+export const WEAR_PER_TICK = 0.004;
+export const CURIA_TAX_BONUS = 1.25;
+export const FORT_ARMS_CAP = 24;
+export const CARAVAN_INTERVAL = TICKS_PER_MONTH * 2;
+/** Ticks for a full crew to make one cart load. Anything not listed takes 200. */
+export const GROW_TICKS: Partial<Record<Kind, number>> = { orchard: 240, pigfarm: 240, fishery: 260 };
 
 const ROAMER_OF: Partial<Record<Building['kind'], WalkerRole>> = {
   prefecture: 'prefect',
@@ -24,6 +32,9 @@ const ROAMER_OF: Partial<Record<Building['kind'], WalkerRole>> = {
   library: 'librarian',
   barber: 'barber',
   temple: 'priest',
+  circus: 'charioteer',
+  engineer: 'engineer',
+  fort: 'soldier',
 };
 
 export function population(s: GameState): number {
@@ -33,7 +44,7 @@ export function population(s: GameState): number {
 }
 
 /** Order in which kinds get workers: the food chain first, then taxes, safety, religion and comforts. */
-const STAFF_ORDER: Building['kind'][] = ['farm', 'granary', 'market', 'forum', 'prefecture', 'shrine', 'baths', 'clinic', 'school', 'theatre', 'temple', 'barber', 'library', 'amphitheatre'];
+const STAFF_ORDER: Building['kind'][] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market', 'forum', 'prefecture', 'engineer', 'shrine', 'baths', 'clinic', 'school', 'theatre', 'temple', 'barber', 'library', 'amphitheatre', 'claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'tower', 'fort', 'curia', 'circus'];
 
 /** Share of its full crew a building has, 0..1: it works that much slower when short-handed. */
 export function crew(b: Building): number {
@@ -77,44 +88,139 @@ function nearest(s: GameState, from: number, ok: (b: Building) => boolean): { b:
   return best;
 }
 
+/** Add to what a farm or workshop has ready. A workshop uses up its material one for one. */
+function grow(b: Building, made: Good | 'food'): void {
+  const load = made === 'food' ? CART_LOAD : GOODS_LOAD;
+  if (b.food >= load) return;
+  let d = (load / (GROW_TICKS[b.kind] ?? FARM_GROW_TICKS)) * crew(b);
+  const input = CONSUMES[b.kind];
+  if (input) {
+    const have = b.goods[input] ?? 0;
+    d = Math.min(d, have);
+    b.goods[input] = have - d < 1e-6 ? 0 : have - d;
+  }
+  b.food = b.food + d > load - 1e-6 ? load : b.food + d;
+}
+
+/** Send a full load on its way: food to a granary; goods to a workshop that uses them, else to a warehouse. */
+function ship(s: GameState, b: Building, road: number, made: Good | 'food'): void {
+  const load = made === 'food' ? CART_LOAD : GOODS_LOAD;
+  if (b.food < load || hasWalker(s, b.id, 'cart')) return;
+  b.cooldown = 20;
+  let dest: { b: Building; path: number[] } | null;
+  if (made === 'food') dest = nearest(s, road, (o) => o.kind === 'granary' && o.staffed && o.food + CART_LOAD <= GRANARY_CAP);
+  else {
+    dest = nearest(s, road, (o) => o.staffed && CONSUMES[o.kind] === made && (o.goods[made] ?? 0) + load <= WORKSHOP_CAP);
+    if (!dest && made === 'arms') dest = nearest(s, road, (o) => o.kind === 'fort' && o.staffed && (o.goods.arms ?? 0) + load <= FORT_ARMS_CAP);
+    if (!dest) dest = nearest(s, road, (o) => o.kind === 'warehouse' && o.staffed && stored(o) + load <= WAREHOUSE_CAP);
+  }
+  if (!dest) return;
+  b.food = 0;
+  spawn(s, 'cart', b, road, { target: dest.b.id, path: dest.path, cargo: load, good: made === 'food' ? undefined : made });
+}
+
+/** Send a porter to the nearest warehouse holding a good this building is short of. */
+function fetch(s: GameState, b: Building, road: number, good: Good, role: 'porter' | 'buyer' = 'porter'): boolean {
+  const from = nearest(s, road, (o) => o.kind === 'warehouse' && (o.goods[good] ?? 0) > 0);
+  if (!from) return false;
+  spawn(s, role, b, road, { target: from.b.id, path: from.path, good });
+  return true;
+}
+
+/** A market's buyer goes for whatever the market is shortest of that can be had. */
+function restockMarket(s: GameState, b: Building, road: number): void {
+  const wants: { fill: number; good?: Good }[] = [];
+  if (b.food + BUYER_LOAD <= MARKET_CAP) wants.push({ fill: b.food / MARKET_CAP });
+  for (const g of HOUSE_GOODS) if ((b.goods[g] ?? 0) + GOODS_LOAD <= MARKET_GOODS_CAP) wants.push({ fill: (b.goods[g] ?? 0) / MARKET_GOODS_CAP, good: g });
+  wants.sort((x, y) => x.fill - y.fill);
+  for (const w of wants) {
+    if (w.good) {
+      if (fetch(s, b, road, w.good, 'buyer')) return;
+      continue;
+    }
+    const g = nearest(s, road, (o) => o.kind === 'granary' && o.food > 0);
+    if (!g) continue;
+    spawn(s, 'buyer', b, road, { target: g.b.id, path: g.path });
+    return;
+  }
+}
+
+/** A trading post gathers exports from the warehouses and carts imports out to them. */
+function runPost(s: GameState, b: Building, road: number): void {
+  b.cooldown = 20;
+  if (!hasWalker(s, b.id, 'porter'))
+    for (const g of GOODS) if (s.trade[g] === 'export' && (b.goods[g] ?? 0) + GOODS_LOAD <= POST_CAP && fetch(s, b, road, g)) break;
+  if (hasWalker(s, b.id, 'cart')) return;
+  for (const g of GOODS) {
+    if (s.trade[g] !== 'import' || (b.goods[g] ?? 0) < GOODS_LOAD) continue;
+    const dest = nearest(s, road, (o) => o.kind === 'warehouse' && o.staffed && stored(o) + GOODS_LOAD <= WAREHOUSE_CAP);
+    if (!dest) return;
+    b.goods[g]! -= GOODS_LOAD;
+    spawn(s, 'cart', b, road, { target: dest.b.id, path: dest.path, cargo: GOODS_LOAD, good: g });
+    return;
+  }
+}
+
+/** Every other month a caravan sets out from the edge of the map for a working trading post. */
+function stepCaravans(s: GameState): void {
+  if (s.tick % CARAVAN_INTERVAL !== 0 || s.walkers.some((w) => w.role === 'caravan')) return;
+  const entry = idx(s.entry.x, s.entry.y);
+  const post = nearest(s, entry, (o) => o.kind === 'tradepost' && o.staffed);
+  if (post) spawn(s, 'caravan', post.b, entry, { target: post.b.id, path: post.path });
+}
+
 export function stepServices(s: GameState): void {
+  stepCaravans(s);
+  const taxRate = (TAX_PER_PERSON_MONTH * (s.buildings.some((b) => b.kind === 'curia' && b.staffed) ? CURIA_TAX_BONUS : 1));
   for (const b of s.buildings.slice()) {
     if (b.kind === 'house') {
-      if (b.level >= 1) b.tax = Math.min(b.tax + (b.pop * TAX_PER_PERSON_MONTH) / TICKS_PER_MONTH, b.pop * TAX_PER_PERSON_MONTH * TAX_CAP_MONTHS);
+      if (b.level >= 1) b.tax = Math.min(b.tax + (b.pop * taxRate) / TICKS_PER_MONTH, b.pop * taxRate * TAX_CAP_MONTHS);
       continue;
     }
     if (!b.staffed) continue;
-    if (b.kind === 'farm' && b.food < CART_LOAD) b.food = Math.min(CART_LOAD, b.food + (CART_LOAD / FARM_GROW_TICKS) * crew(b));
+    const made = PRODUCES[b.kind];
+    if (made) grow(b, made);
     if (b.cooldown > 0) {
       b.cooldown--;
       continue;
     }
     const road = roadNextTo(s, b);
     if (road === null) continue;
+    // workshops, and a fort that wants arms, send for what the warehouses hold
+    const lacks = CONSUMES[b.kind] ?? (b.kind === 'fort' ? 'arms' : undefined);
+    if (lacks && (b.goods[lacks] ?? 0) < GOODS_LOAD && !hasWalker(s, b.id, 'porter')) fetch(s, b, road, lacks);
     const roamer = ROAMER_OF[b.kind];
     if (roamer) {
-      if (hasWalker(s, b.id, roamer)) continue;
+      // baths with no water in the pipes have nothing to offer
+      if (hasWalker(s, b.id, roamer) || (b.kind === 'baths' && b.water <= 0)) continue;
       spawn(s, roamer, b, road, { steps: ROAM_STEPS });
       b.cooldown = Math.round(WALKER_COOLDOWN / crew(b));
-    } else if (b.kind === 'farm') {
-      if (b.food < CART_LOAD || hasWalker(s, b.id, 'cart')) continue;
-      const g = nearest(s, road, (o) => o.kind === 'granary' && o.staffed && o.food + CART_LOAD <= GRANARY_CAP);
-      b.cooldown = 20;
-      if (!g) continue;
-      b.food = 0;
-      spawn(s, 'cart', b, road, { target: g.b.id, path: g.path, cargo: CART_LOAD });
-    } else if (b.kind === 'market') {
-      if (b.food > 0 && !hasWalker(s, b.id, 'seller')) {
+    } else if (made) ship(s, b, road, made);
+    else if (b.kind === 'tradepost') runPost(s, b, road);
+    else if (b.kind === 'market') {
+      const stocked = b.food > 0 || HOUSE_GOODS.some((g) => (b.goods[g] ?? 0) > 0);
+      if (stocked && !hasWalker(s, b.id, 'seller')) {
         spawn(s, 'seller', b, road, { steps: ROAM_STEPS });
         b.cooldown = Math.round(WALKER_COOLDOWN / crew(b));
       }
-      if (b.food + BUYER_LOAD <= MARKET_CAP && !hasWalker(s, b.id, 'buyer')) {
-        const g = nearest(s, road, (o) => o.kind === 'granary' && o.food > 0);
-        if (g) spawn(s, 'buyer', b, road, { target: g.b.id, path: g.path });
+      if (!hasWalker(s, b.id, 'buyer')) {
+        restockMarket(s, b, road);
         b.cooldown = b.cooldown || 20;
       }
     }
   }
+}
+
+/** Turn a building to rubble where it stands. */
+export function ruin(s: GameState, b: Building): void {
+  const size = KINDS[b.kind].size;
+  for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) s.rubble.push(idx(b.x + dx, b.y + dy));
+  removeBuilding(s, b);
+}
+
+/** Something the player should hear about. The screen takes these off the list as it shows them. */
+export function tell(s: GameState, what: News): void {
+  if (s.news.length < 12) s.news.push(what);
 }
 
 export function stepFire(s: GameState): void {
@@ -122,9 +228,15 @@ export function stepFire(s: GameState): void {
     if (PASSIVE.includes(b.kind) || (b.kind === 'house' && b.level < 1)) continue;
     b.fire = Math.min(100, b.fire + FIRE_PER_TICK);
     if (b.fire >= 100 && hash(s.tick, b.id, 23) < FIRE_CHANCE) {
-      const size = KINDS[b.kind].size;
-      for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) s.rubble.push(idx(b.x + dx, b.y + dy));
-      removeBuilding(s, b);
+      ruin(s, b);
+      tell(s, 'fire');
+      continue;
+    }
+    if (b.kind === 'house' || KINDS[b.kind].size < 2) continue;
+    b.wear = Math.min(100, b.wear + WEAR_PER_TICK);
+    if (b.wear >= 100 && hash(s.tick, b.id, 29) < FIRE_CHANCE) {
+      ruin(s, b);
+      tell(s, 'collapse');
     }
   }
 }

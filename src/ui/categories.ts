@@ -1,18 +1,21 @@
 import { Kind } from '../sim/types';
 
 export type ToolName = Kind | 'clear' | 'demolish';
-export type CategoryId = 'homes' | 'water' | 'food' | 'health' | 'culture' | 'faith' | 'order' | 'gardens' | 'land';
+export type CategoryId = 'homes' | 'water' | 'food' | 'industry' | 'trade' | 'health' | 'culture' | 'faith' | 'order' | 'defence' | 'gardens' | 'land';
 
 /** The build menu, grouped by what a building is for. */
 export const CATEGORIES: { id: CategoryId; tools: ToolName[] }[] = [
-  { id: 'homes', tools: ['road', 'roadblock', 'house'] },
-  { id: 'water', tools: ['well', 'fountain'] },
-  { id: 'food', tools: ['farm', 'granary', 'market'] },
+  { id: 'homes', tools: ['road', 'bridge', 'roadblock', 'house'] },
+  { id: 'water', tools: ['well', 'reservoir', 'aqueduct', 'fountain'] },
+  { id: 'food', tools: ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market'] },
+  { id: 'industry', tools: ['claypit', 'pottery', 'olivegrove', 'oilpress', 'vineyard', 'winery', 'lumberyard', 'carpenter', 'mine', 'smithy'] },
+  { id: 'trade', tools: ['warehouse', 'tradepost'] },
   { id: 'health', tools: ['baths', 'clinic', 'barber'] },
-  { id: 'culture', tools: ['school', 'library', 'theatre', 'amphitheatre'] },
+  { id: 'culture', tools: ['school', 'library', 'theatre', 'amphitheatre', 'circus'] },
   { id: 'faith', tools: ['shrine', 'temple'] },
-  { id: 'order', tools: ['prefecture', 'forum'] },
-  { id: 'gardens', tools: ['garden', 'plaza', 'statue'] },
+  { id: 'order', tools: ['prefecture', 'engineer', 'forum', 'curia'] },
+  { id: 'defence', tools: ['wall', 'gate', 'tower', 'fort'] },
+  { id: 'gardens', tools: ['garden', 'plaza', 'statue', 'arch'] },
   { id: 'land', tools: ['clear', 'demolish'] },
 ];
 

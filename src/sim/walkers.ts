@@ -1,7 +1,8 @@
 import { byId } from './build';
-import { houseCapacity, larderCap } from './houses';
+import { GOOD_LEVEL, goodsCap, houseCapacity, larderCap } from './houses';
+import { callAt } from './trade';
 import { distanceTo, neighbours, roadNear, roadNextTo, roadPath } from './paths';
-import { Building, GameState, MAP_SIZE, ROAD, Walker, WalkerRole, hash, idx } from './types';
+import { Building, GameState, HOUSE_GOODS, MAP_SIZE, ROAD, Walker, WalkerRole, hash, idx } from './types';
 
 export const WALK_SPEED = 0.125; // tiles per tick
 export const ROAM_STEPS = 26;
@@ -11,10 +12,16 @@ export const CART_LOAD = 100;
 export const BUYER_LOAD = 200;
 export const GRANARY_CAP = 2400;
 export const MARKET_CAP = 400;
+/** Goods travel in loads of this many units. */
+export const GOODS_LOAD = 8;
+export const WAREHOUSE_CAP = 320;
+export const MARKET_GOODS_CAP = 16;
+export const WORKSHOP_CAP = 24;
+export const SOLDIER_HIT = 4;
 
-const ROAMERS: WalkerRole[] = ['seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
+const ROAMERS: WalkerRole[] = ['seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber', 'charioteer', 'engineer', 'soldier'];
 /** The house need each visiting walker tops up. */
-export const VISIT: Partial<Record<WalkerRole, 'shrine' | 'baths' | 'health' | 'school' | 'fun' | 'games' | 'books' | 'groom'>> = {
+export const VISIT: Partial<Record<WalkerRole, 'shrine' | 'baths' | 'health' | 'school' | 'fun' | 'games' | 'books' | 'groom' | 'races'>> = {
   priest: 'shrine',
   attendant: 'baths',
   doctor: 'health',
@@ -23,7 +30,15 @@ export const VISIT: Partial<Record<WalkerRole, 'shrine' | 'baths' | 'health' | '
   gladiator: 'games',
   librarian: 'books',
   barber: 'groom',
+  charioteer: 'races',
 };
+
+/** Everything a warehouse holds, in units. */
+export function stored(b: Building): number {
+  let n = 0;
+  for (const v of Object.values(b.goods)) n += v ?? 0;
+  return n;
+}
 
 export function spawn(s: GameState, role: WalkerRole, home: Building, at: number, init: Partial<Walker> = {}): Walker {
   const w: Walker = {
@@ -87,9 +102,11 @@ export function evict(s: GameState, from: Building, count: number, road: number 
 
 function serve(s: GameState, w: Walker, x: number, y: number): void {
   const home = byId(s, w.home);
+  if (w.role === 'soldier') for (const r of s.raiders) if (Math.max(Math.abs(r.x - x), Math.abs(r.y - y)) <= SERVICE_RADIUS) r.hp -= SOLDIER_HIT;
   for (const b of s.buildings) {
     if (distanceTo(b, x, y) > SERVICE_RADIUS) continue;
     if (w.role === 'prefect') b.fire = 0;
+    else if (w.role === 'engineer') b.wear = 0;
     else if (b.kind !== 'house' || b.level < 1) continue;
     else if (VISIT[w.role]) b[VISIT[w.role]!] = SHRINE_TICKS;
     else if (w.role === 'taxman') {
@@ -102,13 +119,21 @@ function serve(s: GameState, w: Walker, x: number, y: number): void {
         b.food += give;
         home.food -= give;
       }
+      // goods go only to houses grand enough to want them soon
+      for (const g of HOUSE_GOODS) {
+        if (b.level < GOOD_LEVEL[g] - 1) continue;
+        const some = Math.min(goodsCap(b) - (b.goods[g] ?? 0), home.goods[g] ?? 0);
+        if (some <= 0) continue;
+        b.goods[g] = (b.goods[g] ?? 0) + some;
+        home.goods[g] = (home.goods[g] ?? 0) - some;
+      }
     }
   }
 }
 
 /** Where a walker with a destination should be heading right now. */
 function goal(s: GameState, w: Walker): number | null {
-  if (w.role === 'homeless' && w.returning) return idx(s.entry.x, s.entry.y);
+  if ((w.role === 'homeless' || w.role === 'caravan') && w.returning) return idx(s.entry.x, s.entry.y);
   const b = byId(s, w.returning ? w.home : w.target);
   if (!b) return null;
   return w.role === 'settler' || w.role === 'homeless' ? roadNear(s, b) : roadNextTo(s, b);
@@ -160,17 +185,34 @@ function arrive(s: GameState, w: Walker, cur: number): boolean {
     return false;
   }
   if (w.role === 'cart') {
-    if (target) target.food = Math.min(GRANARY_CAP, target.food + w.cargo);
+    if (target && w.good) target.goods[w.good] = (target.goods[w.good] ?? 0) + w.cargo;
+    else if (target) target.food = Math.min(GRANARY_CAP, target.food + w.cargo);
     return false;
   }
-  // buyer
+  if (w.role === 'caravan') {
+    if (w.returning) return false; // back at the edge of the map
+    if (target) callAt(s, target);
+    w.returning = true;
+    const out = roadPath(s, cur, idx(s.entry.x, s.entry.y));
+    if (!out || !out.length) return false;
+    w.path = out;
+    return true;
+  }
+  // buyers and porters: fetch a load and bring it home
   const home = byId(s, w.home);
   if (!home) return false;
+  const unload = (): void => {
+    if (w.good) home.goods[w.good] = (home.goods[w.good] ?? 0) + w.cargo;
+    else home.food += w.cargo;
+  };
   if (w.returning) {
-    home.food += w.cargo;
+    unload();
     return false;
   }
-  if (target) {
+  if (target && w.good) {
+    w.cargo = Math.min(target.goods[w.good] ?? 0, GOODS_LOAD);
+    target.goods[w.good] = (target.goods[w.good] ?? 0) - w.cargo;
+  } else if (target) {
     w.cargo = Math.min(target.food, BUYER_LOAD);
     target.food -= w.cargo;
   }
@@ -179,7 +221,7 @@ function arrive(s: GameState, w: Walker, cur: number): boolean {
   const path = g === null ? null : roadPath(s, cur, g);
   if (!path) return false;
   if (!path.length) {
-    home.food += w.cargo;
+    unload();
     return false;
   }
   w.path = path;

@@ -8,8 +8,9 @@ import { createWalkersView } from './render/walkersView';
 import { clearSave, loadGame, saveGame } from './save/save';
 import { PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
 import { createLevel1 } from './sim/level1';
+import { createSandbox } from './sim/sandbox';
 import { step } from './sim/step';
-import { GameState, KINDS, Kind, T, TICKS_PER_MONTH, idx, inMap } from './sim/types';
+import { GameState, KINDS, Kind, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
 import { createHud } from './ui/hud';
 import { S } from './ui/strings';
 
@@ -26,6 +27,8 @@ let anchor: TilePos | null = null; // where a build drag started
 let preview: TilePos[] = []; // tiles currently previewed
 let pending = false; // a touch drag waiting for confirm
 let saveBroken = false;
+/** Development town opened with ?sandbox: never loaded from or written to the save. */
+const sandbox = new URLSearchParams(location.search).has('sandbox');
 
 const hud = createHud(document.getElementById('hud')!, {
   onTool: (t) => setTool(t),
@@ -57,6 +60,7 @@ const hud = createHud(document.getElementById('hud')!, {
 });
 
 function save(): boolean {
+  if (sandbox) return true;
   const ok = saveGame(state);
   if (!ok && !saveBroken) hud.toast(S.notices.saveFailed);
   saveBroken = !ok;
@@ -124,7 +128,7 @@ function originFor(t: TilePos): TilePos {
 }
 
 function shape(a: TilePos, b: TilePos): TilePos[] {
-  if (tool === 'road') return lineTiles(a, b);
+  if (tool === 'road' || tool === 'aqueduct' || tool === 'bridge' || tool === 'wall') return lineTiles(a, b);
   if (tool === 'house' || tool === 'clear' || tool === 'demolish') return rectTiles(a, b);
   return [originFor(b)];
 }
@@ -150,7 +154,7 @@ function commit(): void {
     let n = 0;
     for (const p of tiles) if (demolish(state, p.x, p.y)) n++;
     if (!n) explain('nothing');
-  } else if (t === 'road' || t === 'house') {
+  } else if (t === 'house' || TILE_KINDS.includes(t)) {
     const firstError = tiles.map((p) => canPlace(state, t, p.x, p.y)).find((e) => e !== null);
     if (!paint(state, t, tiles) && firstError) explain(firstError);
   } else {
@@ -310,8 +314,9 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => save());
 
 let firstRun = false;
-const loaded = loadGame();
-if (loaded.ok) state = loaded.state;
+const loaded = sandbox ? ({ ok: false, reason: 'none' } as const) : loadGame();
+if (sandbox) state = createSandbox();
+else if (loaded.ok) state = loaded.state;
 else firstRun = true;
 view.setTerrain(state);
 resize();
@@ -327,7 +332,7 @@ try {
   hud.fatal(S.notices.loadFailed);
   throw err;
 }
-renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza']).then((t) => hud.setThumbs(t));
+renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort']).then((t) => hud.setThumbs(t));
 
 if (!loaded.ok && loaded.reason !== 'none') hud.toast(loaded.reason === 'unavailable' ? S.notices.saveOff : S.notices.corrupt);
 else if (firstRun) hud.showIntro();
@@ -359,9 +364,8 @@ function tick(now: number): void {
   const run = ticksFor(hud.modalOpen() ? 0 : elapsed, state.speed, carry);
   carry = run.carryMs;
   for (let i = 0; i < run.ticks; i++) {
-    const rubble = state.rubble.length;
     step(state);
-    if (state.rubble.length > rubble) hud.toast(S.notices.fire);
+    for (const n of state.news.splice(0)) hud.toast(S.notices[n]);
     if (state.tick % TICKS_PER_MONTH === 0) save();
   }
   if (state.status !== before && state.status !== 'playing') {

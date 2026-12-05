@@ -1,0 +1,209 @@
+import { byId } from './build';
+import { population, ruin, tell } from './economy';
+import { distanceTo, neighbours } from './paths';
+import { GameState, MAP_SIZE, PIPE, ROAD, Raider, T, TICKS_PER_MONTH, WALL, hash, idx } from './types';
+
+/** Raiders leave small settlements alone. */
+export const RAID_MIN_POP = 120;
+export const RAID_INTERVAL = TICKS_PER_MONTH * 18;
+export const RAIDER_HP = 12;
+export const RAIDER_SPEED = 0.1;
+/** Ticks to sack a building, and to break down a stretch of wall or a gate. */
+export const SACK_TICKS = 60;
+export const BREACH_TICKS = 150;
+export const LOOT = 25;
+export const TOWER_RANGE = 5;
+export const FORT_RANGE = 7;
+export const TOWER_HIT = 3;
+export const FORT_HIT = 3;
+export const VOLLEY_TICKS = 10;
+
+const N = MAP_SIZE * MAP_SIZE;
+const prev = new Int32Array(N);
+const queue = new Int32Array(N);
+
+/** Can a raider walk here? Open ground and roads, not water, rock, walls, gates or buildings. */
+export function passable(s: GameState, i: number): boolean {
+  const o = s.occ[i];
+  if (o === ROAD) return !s.gates.includes(i);
+  if (o !== 0 && o !== PIPE) return false;
+  return s.tiles[i] !== T.water && s.tiles[i] !== T.rock;
+}
+
+const onEdge = (i: number): boolean => {
+  const x = i % MAP_SIZE;
+  const y = (i - x) / MAP_SIZE;
+  return x === 0 || y === 0 || x === MAP_SIZE - 1 || y === MAP_SIZE - 1;
+};
+
+/** Breadth-first over open ground from `from` until `found` accepts a tile; the way there, without `from`. */
+function seek(s: GameState, from: number, found: (i: number) => boolean): number[] | null {
+  prev.fill(-1);
+  let head = 0;
+  let tail = 0;
+  queue[tail++] = from;
+  prev[from] = from;
+  while (head < tail) {
+    const cur = queue[head++];
+    if (found(cur)) {
+      const path: number[] = [];
+      for (let c = cur; c !== from; c = prev[c]) path.push(c);
+      return path.reverse();
+    }
+    for (const n of neighbours(cur)) {
+      if (prev[n] !== -1 || !passable(s, n)) continue;
+      prev[n] = cur;
+      queue[tail++] = n;
+    }
+  }
+  return null;
+}
+
+const isBuilding = (s: GameState, i: number): boolean => s.occ[i] > 0;
+const isBarrier = (s: GameState, i: number): boolean => s.occ[i] === WALL || s.gates.includes(i);
+
+/** Pick the nearest building the raider can walk up to; if walls keep him from all of them, the nearest wall or gate. */
+function hunt(s: GameState, r: Raider, cur: number): boolean {
+  let barrier = -1;
+  let barrierAt = -1;
+  let prey = -1;
+  const path = seek(s, cur, (i) => {
+    for (const n of neighbours(i)) {
+      if (isBuilding(s, n)) {
+        prey = n;
+        return true;
+      }
+      if (barrier < 0 && isBarrier(s, n)) {
+        barrier = n;
+        barrierAt = i;
+      }
+    }
+    return false;
+  });
+  if (path) {
+    r.path = path;
+    r.prey = prey;
+  } else if (barrier >= 0) {
+    r.path = seek(s, cur, (i) => i === barrierAt) ?? [];
+    r.prey = barrier;
+  } else return false;
+  r.work = 0;
+  return true;
+}
+
+function flee(s: GameState, r: Raider, cur: number): void {
+  r.fleeing = true;
+  r.prey = -1;
+  r.path = seek(s, cur, onEdge) ?? [];
+}
+
+/** Bring a band of `n` raiders onto the map at its north or south edge. */
+export function spawnRaid(s: GameState, n: number): void {
+  const south = hash(s.raids, 31) < 0.5;
+  const start = 4 + Math.floor(hash(s.raids, 37) * 22);
+  const y = south ? MAP_SIZE - 1 : 0;
+  let at = -1;
+  for (let k = 0; k < MAP_SIZE && at < 0; k++) {
+    const x = (start + k) % MAP_SIZE;
+    if (passable(s, idx(x, y))) at = idx(x, y);
+  }
+  if (at < 0) return;
+  for (let k = 0; k < n; k++)
+    s.raiders.push({ id: s.nextId++, x: at % MAP_SIZE, y: Math.floor(at / MAP_SIZE), path: [], hp: RAIDER_HP, prey: -1, work: -k * 12, fleeing: false });
+  tell(s, 'raid');
+}
+
+function volleys(s: GameState): void {
+  if (s.tick % VOLLEY_TICKS !== 0 || !s.raiders.length) return;
+  for (const b of s.buildings) {
+    if ((b.kind !== 'tower' && b.kind !== 'fort') || !b.staffed) continue;
+    const range = b.kind === 'tower' ? TOWER_RANGE : FORT_RANGE;
+    let mark: Raider | null = null;
+    let best = Infinity;
+    for (const r of s.raiders) {
+      const d = distanceTo(b, Math.round(r.x), Math.round(r.y));
+      if (r.hp > 0 && d <= range && d < best) {
+        best = d;
+        mark = r;
+      }
+    }
+    if (!mark) continue;
+    let hit = b.kind === 'tower' ? TOWER_HIT : FORT_HIT;
+    // a fort with weapons in store strikes twice as hard, and uses them up
+    if (b.kind === 'fort' && (b.goods.arms ?? 0) >= 1) {
+      b.goods.arms! -= 1;
+      hit *= 2;
+    }
+    mark.hp -= hit;
+  }
+}
+
+function sack(s: GameState, r: Raider, cur: number): void {
+  const b = byId(s, s.occ[r.prey]);
+  if (b) {
+    ruin(s, b);
+    s.funds -= Math.min(LOOT, Math.max(0, s.funds));
+    tell(s, 'sacked');
+    flee(s, r, cur);
+    return;
+  }
+  // a wall or gate: knock it down and look again
+  const g = s.gates.indexOf(r.prey);
+  if (g >= 0) s.gates.splice(g, 1);
+  else {
+    s.occ[r.prey] = 0;
+    s.rubble.push(r.prey);
+  }
+  tell(s, 'breach');
+  r.prey = -1;
+  r.work = 0;
+}
+
+export function stepDefence(s: GameState): void {
+  if (s.tick >= s.nextRaid) {
+    if (population(s) >= RAID_MIN_POP) {
+      spawnRaid(s, Math.min(10, 3 + s.raids));
+      s.raids++;
+      s.nextRaid = s.tick + RAID_INTERVAL;
+    } else s.nextRaid = s.tick + TICKS_PER_MONTH;
+  }
+  if (!s.raiders.length) return;
+  volleys(s);
+  const keep: Raider[] = [];
+  for (const r of s.raiders) {
+    if (r.hp <= 0) {
+      s.raidersSlain++;
+      continue;
+    }
+    const cur = idx(Math.round(r.x), Math.round(r.y));
+    if (r.work < 0) r.work++; // the band strings out as it sets off
+    else if (r.path.length) {
+      if (!passable(s, r.path[0])) {
+        r.x = cur % MAP_SIZE;
+        r.y = Math.floor(cur / MAP_SIZE);
+        r.path = [];
+        r.prey = -1;
+      } else {
+        const tx = r.path[0] % MAP_SIZE;
+        const ty = Math.floor(r.path[0] / MAP_SIZE);
+        const dx = tx - r.x;
+        const dy = ty - r.y;
+        if (Math.abs(dx) + Math.abs(dy) <= RAIDER_SPEED) {
+          r.x = tx;
+          r.y = ty;
+          r.path.shift();
+        } else {
+          r.x += Math.sign(dx) * Math.min(Math.abs(dx), RAIDER_SPEED);
+          r.y += Math.sign(dy) * Math.min(Math.abs(dy), RAIDER_SPEED);
+        }
+      }
+    } else if (r.fleeing) continue; // back over the hills
+    else if (r.prey >= 0 && (isBuilding(s, r.prey) || isBarrier(s, r.prey))) {
+      r.work++;
+      if (r.work >= (isBuilding(s, r.prey) ? SACK_TICKS : BREACH_TICKS)) sack(s, r, cur);
+    } else if (!hunt(s, r, cur)) flee(s, r, cur);
+    keep.push(r);
+  }
+  if (!keep.length && s.raiders.every((r) => r.hp <= 0)) tell(s, 'repelled');
+  s.raiders = keep;
+}

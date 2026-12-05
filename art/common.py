@@ -60,6 +60,14 @@ PALETTE = {
     "tunic_yellow": "#e6bd3c",
     "tunic_dark": "#4a3d3a",
     "tunic_slate": "#6f8598",
+    "tunic_racing": "#3f9a48",
+    "tunic_sack": "#a58c62",
+    "tunic_mail": "#8b8f93",
+    "tunic_teal": "#2f6a73",
+    "tunic_wool": "#3b3531",
+    "iron": "#9299a0",
+    "shield_red": "#8f2b23",
+    "warpaint": "#c2512a",
 }
 
 

@@ -311,3 +311,11 @@
   #hud .action, #hud .speed.cycle { min-width: 42px; width: 42px; padding: 0; }
 }
 .confirm.short span { color: #a5321f; }
+
+/* trade choices on the trading post card */
+#hud .info h4 { margin: 10px 0 4px; font-size: 13px; }
+.trade { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.trade .deal { display: flex; justify-content: space-between; gap: 6px; padding: 7px 9px; border-radius: 8px; border: 1px solid rgb(156 123 71 / 0.6); background: #f3ead6; color: inherit; font: inherit; font-size: 12px; cursor: pointer; touch-action: manipulation; }
+.trade .deal.export { background: #cfe0b8; border-color: #6d9447; }
+.trade .deal.import { background: #cfe0ee; border-color: #4f7fa3; }
+.fine { margin: 6px 0 2px; color: #36601f; font-weight: 600; }

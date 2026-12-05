@@ -5,6 +5,8 @@ export const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
 export const START_FUNDS = 3000;
 export const WIN_POPULATION = 150;
 export const LOSE_FUNDS = -500;
+/** No raiders trouble a town in its first two years. */
+export const FIRST_RAID = TICKS_PER_MONTH * 24;
 export const HOUSE_CAPACITY = [0, 5, 9, 15, 22, 30, 40, 50, 60];
 export const MAX_HOUSE_LEVEL = 8;
 
@@ -33,7 +35,43 @@ export type Kind =
   | 'fountain'
   | 'statue'
   | 'plaza'
-  | 'roadblock';
+  | 'roadblock'
+  | 'orchard'
+  | 'pigfarm'
+  | 'fishery'
+  | 'olivegrove'
+  | 'vineyard'
+  | 'claypit'
+  | 'lumberyard'
+  | 'mine'
+  | 'pottery'
+  | 'oilpress'
+  | 'winery'
+  | 'carpenter'
+  | 'smithy'
+  | 'warehouse'
+  | 'tradepost'
+  | 'reservoir'
+  | 'aqueduct'
+  | 'circus'
+  | 'curia'
+  | 'engineer'
+  | 'arch'
+  | 'bridge'
+  | 'wall'
+  | 'gate'
+  | 'tower'
+  | 'fort';
+
+/** Things made, stored and traded. Food is counted apart, in the granaries. */
+export type Good = 'clay' | 'pots' | 'olives' | 'oil' | 'grapes' | 'wine' | 'timber' | 'furniture' | 'ore' | 'arms';
+export const GOODS: Good[] = ['clay', 'pots', 'olives', 'oil', 'grapes', 'wine', 'timber', 'furniture', 'ore', 'arms'];
+/** Goods the better houses use up. */
+export const HOUSE_GOODS = ['pots', 'oil', 'furniture', 'wine'] as const;
+export type HouseGood = (typeof HOUSE_GOODS)[number];
+/** What a caravan pays for one unit. Imports cost half as much again. */
+export const PRICES: Record<Good, number> = { clay: 2, pots: 5, olives: 2, oil: 6, grapes: 2, wine: 7, timber: 2, furniture: 6, ore: 4, arms: 9 };
+export type Stock = Partial<Record<Good, number>>;
 
 export interface KindDef {
   size: number;
@@ -66,10 +104,72 @@ export const KINDS: Record<Kind, KindDef> = {
   plaza: { size: 1, cost: 8, workers: 0, wage: 0 },
   // Not a building: a marker on a road tile that patrolling walkers will not pass.
   roadblock: { size: 1, cost: 10, workers: 0, wage: 0 },
+  orchard: { size: 3, cost: 70, workers: 6, wage: 8 },
+  pigfarm: { size: 3, cost: 90, workers: 6, wage: 8 },
+  fishery: { size: 2, cost: 80, workers: 5, wage: 7 },
+  olivegrove: { size: 3, cost: 80, workers: 6, wage: 8 },
+  vineyard: { size: 3, cost: 80, workers: 6, wage: 8 },
+  claypit: { size: 2, cost: 60, workers: 5, wage: 7 },
+  lumberyard: { size: 2, cost: 60, workers: 5, wage: 7 },
+  mine: { size: 2, cost: 120, workers: 8, wage: 10 },
+  pottery: { size: 2, cost: 80, workers: 5, wage: 7 },
+  oilpress: { size: 2, cost: 90, workers: 5, wage: 7 },
+  winery: { size: 2, cost: 90, workers: 5, wage: 7 },
+  carpenter: { size: 2, cost: 80, workers: 5, wage: 7 },
+  smithy: { size: 2, cost: 100, workers: 5, wage: 7 },
+  warehouse: { size: 3, cost: 110, workers: 6, wage: 8 },
+  tradepost: { size: 3, cost: 180, workers: 6, wage: 8 },
+  reservoir: { size: 3, cost: 120, workers: 0, wage: 0 },
+  // Laid tile by tile like a road; it may cross one.
+  aqueduct: { size: 1, cost: 8, workers: 0, wage: 0 },
+  circus: { size: 5, cost: 600, workers: 12, wage: 14 },
+  curia: { size: 3, cost: 350, workers: 8, wage: 10 },
+  engineer: { size: 1, cost: 40, workers: 3, wage: 5 },
+  arch: { size: 2, cost: 300, workers: 0, wage: 0 },
+  // A stretch of road over water.
+  bridge: { size: 1, cost: 30, workers: 0, wage: 0 },
+  wall: { size: 1, cost: 12, workers: 0, wage: 0 },
+  // A wall across a road that lets the townsfolk through.
+  gate: { size: 1, cost: 60, workers: 0, wage: 0 },
+  tower: { size: 2, cost: 120, workers: 4, wage: 6 },
+  fort: { size: 3, cost: 300, workers: 10, wage: 12 },
+};
+
+/** Kinds that leave no building behind: tiles of road, pipe or wall, and markers set on a road. */
+export const TILE_KINDS: Kind[] = ['road', 'roadblock', 'aqueduct', 'bridge', 'wall', 'gate'];
+
+/** What each working building makes: food for the granaries, or a good. */
+export const PRODUCES: Partial<Record<Kind, Good | 'food'>> = {
+  farm: 'food',
+  orchard: 'food',
+  pigfarm: 'food',
+  fishery: 'food',
+  claypit: 'clay',
+  olivegrove: 'olives',
+  vineyard: 'grapes',
+  lumberyard: 'timber',
+  mine: 'ore',
+  pottery: 'pots',
+  oilpress: 'oil',
+  winery: 'wine',
+  carpenter: 'furniture',
+  smithy: 'arms',
+};
+/** The material a workshop turns into its product, one for one. */
+export const CONSUMES: Partial<Record<Kind, Good>> = { pottery: 'clay', oilpress: 'olives', winery: 'grapes', carpenter: 'timber', smithy: 'ore' };
+/** Ground a kind must stand on or beside. */
+export const SITE: Partial<Record<Kind, 'fertile' | 'water' | 'forest' | 'rock'>> = {
+  farm: 'fertile',
+  orchard: 'fertile',
+  olivegrove: 'fertile',
+  vineyard: 'fertile',
+  fishery: 'water',
+  lumberyard: 'forest',
+  mine: 'rock',
 };
 
 /** Things that only stand there: no crew, no fire. */
-export const PASSIVE: Kind[] = ['well', 'garden', 'fountain', 'statue', 'plaza'];
+export const PASSIVE: Kind[] = ['well', 'garden', 'fountain', 'statue', 'plaza', 'reservoir', 'arch'];
 
 /** How much each kind adds to (or takes from) the surroundings of houses within its radius. */
 export const APPEAL: Partial<Record<Kind, { value: number; radius: number }>> = {
@@ -81,10 +181,23 @@ export const APPEAL: Partial<Record<Kind, { value: number; radius: number }>> = 
   theatre: { value: 1, radius: 3 },
   library: { value: 1, radius: 3 },
   granary: { value: -2, radius: 2 },
+  arch: { value: 5, radius: 5 },
+  curia: { value: 2, radius: 4 },
+  circus: { value: 1, radius: 3 },
+  warehouse: { value: -2, radius: 2 },
+  claypit: { value: -2, radius: 2 },
+  mine: { value: -3, radius: 3 },
+  smithy: { value: -2, radius: 2 },
+  pigfarm: { value: -2, radius: 3 },
+  lumberyard: { value: -1, radius: 2 },
+  fort: { value: -2, radius: 2 },
 };
 
 /** Value stored in `occ` for a road tile. Building ids are positive. */
 export const ROAD = -1;
+/** An aqueduct tile on open ground. Where one crosses a road, `occ` stays ROAD. */
+export const PIPE = -2;
+export const WALL = -3;
 
 export interface Building {
   id: number;
@@ -93,8 +206,8 @@ export interface Building {
   y: number;
   level: number; // houses 0..8 (0 = vacant plot); others 1
   pop: number; // houses only
-  food: number; // house larder / farm growth / granary and market stock
-  water: number; // house service timers, ticks remaining
+  food: number; // house larder / granary and market stock / what a farm or workshop has ready to cart away
+  water: number; // service timers, ticks remaining. Also: a full reservoir, a fountain or baths with piped water
   shrine: number;
   baths: number;
   health: number;
@@ -103,6 +216,9 @@ export interface Building {
   games: number;
   books: number;
   groom: number;
+  races: number;
+  wear: number; // 0..100, large buildings only: an engineer sets it back
+  goods: Stock; // workshop materials, warehouse and market stock, a house's belongings, a fort's arms
   fire: number; // 0..100 risk
   cooldown: number; // ticks until next walker
   staffed: boolean; // has at least one worker
@@ -112,7 +228,7 @@ export interface Building {
   tax: number; // houses: uncollected tax
 }
 
-export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor' | 'gladiator' | 'librarian' | 'barber';
+export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor' | 'gladiator' | 'librarian' | 'barber' | 'charioteer' | 'engineer' | 'soldier' | 'porter' | 'caravan';
 
 export interface Walker {
   id: number;
@@ -123,9 +239,24 @@ export interface Walker {
   y: number;
   path: number[]; // remaining tile indices (y * MAP_SIZE + x)
   cargo: number;
+  good?: Good; // what the cargo is, when it is not food or people
   steps: number; // roaming steps left
   prev: number; // previous tile index while roaming
   returning: boolean;
+}
+
+export type News = 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach';
+
+/** A hill warrior come to rob the town. Not bound to roads. */
+export interface Raider {
+  id: number;
+  x: number;
+  y: number;
+  path: number[];
+  hp: number;
+  prey: number; // tile of the building or wall being broken into, -1 if none
+  work: number; // ticks spent breaking in
+  fleeing: boolean;
 }
 
 export interface GameState {
@@ -139,6 +270,16 @@ export interface GameState {
   walkers: Walker[];
   rubble: number[]; // tile indices
   blocks: number[]; // road tiles patrolling walkers turn back at
+  pipes: number[]; // aqueduct tiles
+  gates: number[]; // road tiles closed to raiders
+  raiders: Raider[];
+  nextRaid: number; // tick the next band sets out
+  raids: number;
+  raidersSlain: number;
+  trade: Partial<Record<Good, 'export' | 'import'>>;
+  tradeIncome: number;
+  tradeSpent: number;
+  news: News[]; // waiting to be shown
   nextId: number;
   entry: { x: number; y: number };
   status: 'playing' | 'won' | 'lost';

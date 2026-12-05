@@ -1,4 +1,4 @@
-import { GameState, KINDS, MAP_SIZE } from '../sim/types';
+import { FIRST_RAID, GameState, KINDS, MAP_SIZE } from '../sim/types';
 
 export const SAVE_KEY = 'viriato.save.v1';
 
@@ -82,6 +82,17 @@ export function loadGame(store?: Store): LoadResult {
   if (!numbers(data.blocks)) data.blocks = [];
   // Saves from before the comforts existed.
   for (const b of data.buildings) for (const k of ['baths', 'health', 'school', 'fun', 'games', 'books', 'groom'] as const) if (!isNum(b[k])) b[k] = 0;
+  // Saves from before workshops, trade, aqueducts, walls and raiders.
+  for (const b of data.buildings) {
+    for (const k of ['races', 'wear'] as const) if (!isNum(b[k])) b[k] = 0;
+    if (typeof b.goods !== 'object' || b.goods === null) b.goods = {};
+  }
+  for (const k of ['pipes', 'gates'] as const) if (!numbers(data[k])) data[k] = [];
+  if (!Array.isArray(data.raiders)) data.raiders = [];
+  if (!Array.isArray(data.news)) data.news = [];
+  if (typeof data.trade !== 'object' || data.trade === null) data.trade = {};
+  for (const k of ['raids', 'raidersSlain', 'tradeIncome', 'tradeSpent'] as const) if (!isNum(data[k])) data[k] = 0;
+  if (!isNum(data.nextRaid)) data.nextRaid = data.tick + FIRST_RAID;
   return { ok: true, state: data };
 }
 

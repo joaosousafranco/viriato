@@ -40,3 +40,25 @@ export function run(s: GameState, ticks: number, until?: () => boolean): number 
   }
   return ticks;
 }
+
+/** Houses already lived in, so the town has workers from the first tick. */
+export function settled(s: GameState, n: number, from = 7, level = 3): Building[] {
+  const hs = houses(s, n, from);
+  for (const h of hs) {
+    h.level = level;
+    h.pop = 15;
+    h.food = 400;
+    // enough of the basics that the houses hold their level for the whole test
+    h.water = 1e6;
+    h.shrine = 1e6;
+  }
+  s.wonOnce = true; // a town this size would win and stop the clock
+  return hs;
+}
+
+/** Turn a tile into water and stand a reservoir at (x, y) drawing from it. */
+export function reservoir(s: GameState, x: number, y: number): Building {
+  s.tiles[(y - 1) * 60 + x] = 2;
+  place(s, 'reservoir', x, y);
+  return buildingAt(s, x, y)!;
+}

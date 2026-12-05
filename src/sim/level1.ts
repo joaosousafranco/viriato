@@ -1,4 +1,4 @@
-import { GameState, MAP_SIZE, ROAD, START_FUNDS, T, hash, idx } from './types';
+import { FIRST_RAID, GameState, MAP_SIZE, ROAD, START_FUNDS, T, hash, idx } from './types';
 
 /** Smooth value noise built on the integer hash. */
 function noise(x: number, y: number, scale: number, seed: number): number {
@@ -75,6 +75,16 @@ export function createLevel1(): GameState {
     walkers: [],
     rubble: [],
     blocks: [],
+    pipes: [],
+    gates: [],
+    raiders: [],
+    nextRaid: FIRST_RAID,
+    raids: 0,
+    raidersSlain: 0,
+    trade: {},
+    tradeIncome: 0,
+    tradeSpent: 0,
+    news: [],
     nextId: 1,
     entry,
     status: 'playing',

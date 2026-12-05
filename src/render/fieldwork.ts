@@ -1,14 +1,27 @@
-import { Building, GameState, KINDS, Kind, hash } from '../sim/types';
+import { Building, GameState, KINDS, Kind, WalkerRole, hash } from '../sim/types';
 
 /** Someone drawn at work who is not one of the town's walkers. */
 export interface Hand {
   id: number;
+  role: HandRole; // which figure to draw
   x: number; // world position
   z: number;
   angle: number; // heading, as for walkers
   stride: number; // leg phase; 0 when standing
   lean: number; // how far bent over the work, in radians
 }
+
+export type HandRole = WalkerRole | 'peasant';
+
+/** Who is seen at work outside each kind of building. Anything not listed gets a peasant. */
+const TRADE: Partial<Record<Kind, HandRole>> = {
+  prefecture: 'prefect', engineer: 'engineer', tower: 'soldier', fort: 'soldier', market: 'seller',
+  shrine: 'priest', temple: 'priest', clinic: 'doctor', school: 'teacher', baths: 'attendant',
+  theatre: 'actor', amphitheatre: 'gladiator', library: 'librarian', barber: 'barber',
+  forum: 'taxman', curia: 'taxman', circus: 'charioteer',
+  granary: 'porter', warehouse: 'porter', tradepost: 'porter', pottery: 'porter', oilpress: 'porter',
+  winery: 'porter', carpenter: 'porter', smithy: 'porter', claypit: 'porter', lumberyard: 'porter', mine: 'porter',
+};
 
 type P = [number, number];
 
@@ -62,10 +75,14 @@ function along(line: P[], d: number): { x: number; y: number; dx: number; dy: nu
 export function fieldWorkers(s: GameState, t: number, turnsOf: (b: Building) => number): Hand[] {
   const out: Hand[] = [];
   for (const b of s.buildings) {
-    const line = ROUNDS[b.kind];
-    if (!line || !b.staffed || b.workers <= 0 || b.burn > 0) continue;
     const def = KINDS[b.kind];
-    const count = Math.max(1, Math.min(MAX_HANDS, Math.round((b.workers / def.workers) * MAX_HANDS)));
+    if (!def.workers || !b.staffed || b.workers <= 0 || b.burn > 0) continue;
+    // in the fields where there are fields; otherwise to and fro along the front of the building
+    const half = def.size / 2;
+    const reach = def.size === 1 ? 0.2 : half - 0.3;
+    const line = ROUNDS[b.kind] ?? [[-reach, 0.07 - half], [reach, 0.07 - half]];
+    const most = ROUNDS[b.kind] ? MAX_HANDS : def.size === 1 ? 1 : 2;
+    const count = Math.max(1, Math.min(most, Math.round((b.workers / def.workers) * most)));
     let length = 0;
     for (let i = 0; i + 1 < line.length; i++) length += Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]);
     const a = (turnsOf(b) * Math.PI) / 2;
@@ -89,11 +106,13 @@ export function fieldWorkers(s: GameState, t: number, turnsOf: (b: Building) => 
       const hz = -at.dy * dir;
       out.push({
         id: b.id * 8 + n,
+        role: ROUNDS[b.kind] ? 'peasant' : (TRADE[b.kind] ?? 'peasant'),
         x: b.x + def.size / 2 + lx * cos + lz * sin,
         z: b.y + def.size / 2 - lx * sin + lz * cos,
         angle: Math.atan2(hx * cos + hz * sin, -hx * sin + hz * cos),
         stride: walking ? (d / STRIDE) * Math.PI * 2 : 0,
-        lean: walking ? 0.08 : 0.45 + Math.sin((part - 0.3) * 30 + n) * 0.3,
+        // field work is back-breaking; at a door or a stall people only stoop a little
+        lean: walking ? 0.08 : (0.45 + Math.sin((part - 0.3) * 30 + n) * 0.3) * (ROUNDS[b.kind] ? 1 : 0.35),
       });
     }
   }

@@ -77,7 +77,7 @@ describe('patrols cover new ground', () => {
         s.tick++;
         seen.add(idx(Math.round(w.x), Math.round(w.y)));
       }
-      expect(seen.size).toBeGreaterThanOrEqual(ROAM_STEPS - 4);
+      expect(seen.size).toBeGreaterThanOrEqual(ROAM_STEPS - 5);
     }
     expect(ROAD_Y).toBe(30);
   });

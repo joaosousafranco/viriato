@@ -5,7 +5,7 @@ import { CROP_KINDS, cropStage } from '../sim/crops';
 import { waterworks } from '../sim/water';
 import { roadNear, roadNextTo } from '../sim/paths';
 import { LAYER, applyDetail, detailFor, setDetail } from './textures';
-import { Building, GameState, KINDS, Kind, MAP_SIZE, ROAD, T, TILE_KINDS, WALL, hash } from '../sim/types';
+import { Building, GameState, KINDS, Kind, MAP_SIZE, ROAD, T, TILE_KINDS, WALL, hash, idx } from '../sim/types';
 
 export interface BuildingLayer {
   sync(s: GameState, seconds?: number): void;
@@ -247,6 +247,53 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
         diffuseColor.rgb += vec3(0.3, 0.36, 0.36) * smoothstep(0.55, 1.0, streak) + vec3(0.12) * smoothstep(0.8, 1.0, glint);`,
       );
   };
+  // where a channel meets a reservoir: a solid stub from the edge of the plot into the tank wall.
+  // Drawn on the reservoir's own edge tile, pointing +x into the tank.
+  const JOIN = 0.64;
+  const jx = -0.5 + JOIN / 2;
+  const joinGeo = mergeGeometries(
+    [
+      box(JOIN, DECK, 0.2, jx, DECK / 2, 0),
+      box(JOIN, 0.035, 0.26, jx, 0.0175, 0),
+      box(JOIN, 0.025, 0.25, jx, DECK - 0.0125, 0),
+      box(JOIN, 0.02, 0.2, jx, DECK + 0.01, 0),
+      box(JOIN, 0.075, 0.035, jx, DECK + 0.0575, 0.0875),
+      box(JOIN, 0.075, 0.035, jx, DECK + 0.0575, -0.0875),
+      // a dressed stone surround where it enters the wall
+      box(0.05, 0.2, 0.3, -0.5 + JOIN - 0.045, DECK + 0.06, 0),
+    ].map(flat),
+  );
+  setDetail(joinGeo, LAYER.stone, 3.2);
+  piece('pipeJoin', joinGeo, masonry, 256);
+  const joinWater = (reverse: boolean): THREE.BufferGeometry => {
+    const g = new THREE.PlaneGeometry(JOIN, 0.145).rotateX(-Math.PI / 2).translate(jx, DECK + 0.07, 0);
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    // keep the streaks in step with the full tiles either side
+    for (let k = 0; k < uv.count; k++) uv.setX(k, reverse ? 1 - uv.getX(k) * JOIN : uv.getX(k) * JOIN);
+    return g;
+  };
+  piece('joinWaterIn', joinWater(false), flowMat, 256);
+  piece('joinWaterOut', joinWater(true), flowMat, 256);
+  // the water standing in a full reservoir: slow rings spreading from where the channel pours in
+  const tankMat = new THREE.MeshStandardMaterial({ color: '#2f7396', roughness: 0.12, metalness: 0.15 });
+  tankMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uFlow = flowTime;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlow = uv;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFlow;\nvarying vec2 vFlow;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec2 c = vFlow - 0.5;
+        float rings = sin(length(c) * 46.0 - uFlow * 3.2);
+        float chop = sin(c.x * 31.0 + uFlow * 1.7) * sin(c.y * 27.0 - uFlow * 1.3);
+        float edge = smoothstep(0.38, 0.5, max(abs(c.x), abs(c.y)));
+        diffuseColor.rgb += vec3(0.22, 0.28, 0.28) * smoothstep(0.7, 1.0, rings) * (1.0 - length(c)) + vec3(0.1, 0.13, 0.13) * smoothstep(0.5, 1.0, chop);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.7, edge);`,
+      );
+  };
+  piece('tankWater', new THREE.PlaneGeometry(1.54, 1.54).rotateX(-Math.PI / 2).translate(0, 0.632, 0), tankMat, 64);
+  for (const n of ['joinWaterIn', 'joinWaterOut', 'tankWater']) pieces.get(n)!.castShadow = false;
   piece('pipeWater', new THREE.PlaneGeometry(1, 0.145).rotateX(-Math.PI / 2).translate(0, DECK + 0.07, 0), flowMat, 2048);
   pieces.get('pipeWater')!.castShadow = false;
   // town wall: a square pier with merlons on every wall tile, and a curtain reaching to each neighbour
@@ -281,7 +328,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     flowTime.value = seconds % 1000;
     let sig = `${s.nextId}:${s.buildings.length}:${s.rubble.length}:`;
     let levels = 0;
-    for (const b of s.buildings) levels += (b.level + (cropStage(b) ?? 0) * 11) * (b.id % 97);
+    for (const b of s.buildings) levels += (b.level + (cropStage(b) ?? 0) * 11 + (b.staffed ? 0 : 5)) * (b.id % 97);
     let roads = 0;
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === ROAD) roads += i;
     let walls = 0;
@@ -293,18 +340,23 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     signature = sig;
 
     const lists = new Map<string, THREE.Matrix4[]>();
-    const push = (name: string, x: number, z: number, turns: number, y = 0): void => {
+    // buildings standing idle for want of workers are drawn dull and dark
+    const idle = new Set<THREE.Matrix4>();
+    const push = (name: string, x: number, z: number, turns: number, y = 0, dull = false): void => {
       q.setFromAxisAngle(up, (turns * Math.PI) / 2);
       p.set(x, y, z);
       if (!lists.has(name)) lists.set(name, []);
-      lists.get(name)!.push(new THREE.Matrix4().compose(p, q, one));
+      const mm = new THREE.Matrix4().compose(p, q, one);
+      if (dull) idle.add(mm);
+      lists.get(name)!.push(mm);
     };
     for (const b of s.buildings) {
       const size = KINDS[b.kind].size;
       const turns = facing(s, b);
-      push(b.kind === 'house' ? `house${b.level}` : b.kind, b.x + size / 2, b.y + size / 2, turns);
+      const dull = KINDS[b.kind].workers > 0 && !b.staffed;
+      push(b.kind === 'house' ? `house${b.level}` : b.kind, b.x + size / 2, b.y + size / 2, turns, 0, dull);
       const stage = cropStage(b);
-      if (stage !== null) push(`${b.kind}_crop${stage}`, b.x + size / 2, b.y + size / 2, turns);
+      if (stage !== null) push(`${b.kind}_crop${stage}`, b.x + size / 2, b.y + size / 2, turns, 0, dull);
     }
     for (const i of s.rubble) push('rubble', (i % MAP_SIZE) + 0.5, Math.floor(i / MAP_SIZE) + 0.5, Math.floor(hash(i, 9) * 4));
     for (let i = 0; i < s.occ.length; i++)
@@ -353,7 +405,16 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
         // turned a quarter, a piece points north
         if (wet) put('pipeWater', i, upstream(i, no) || (!upstream(i, so) && flow.has(so) && !flow.has(no)) ? -Math.PI / 2 : Math.PI / 2);
       }
+      // carry the channel on into any reservoir it touches
+      for (const [d, angle] of sides) {
+        const n = beside(i, d);
+        if (!isTank(n)) continue;
+        put('pipeJoin', n, angle);
+        // out of the tank if the tank is upstream of this channel, into it otherwise
+        if (wet) put(upstream(i, n) ? 'joinWaterOut' : 'joinWaterIn', n, angle);
+      }
     }
+    for (const b of s.buildings) if (b.kind === 'reservoir' && b.water > 0) put('tankWater', idx(b.x + 1, b.y + 1), 0);
     const walled = (i: number): boolean => i >= 0 && (s.occ[i] === WALL || s.gates.includes(i) || (s.occ[i] > 0 && s.buildings.some((b) => b.id === s.occ[i] && (b.kind === 'tower' || b.kind === 'fort'))));
     for (let i = 0; i < s.occ.length; i++) {
       if (s.occ[i] === WALL) {
@@ -385,7 +446,8 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
           const e = mm.elements;
           const v = 0.93 + hash(Math.round(e[12] * 2), Math.round(e[14] * 2), 71) * 0.12;
           const warm = (hash(Math.round(e[12] * 2), Math.round(e[14] * 2), 72) - 0.5) * 0.06;
-          mesh.setColorAt(i, tint.setRGB(v + warm, v, v - warm));
+          if (idle.has(mm)) mesh.setColorAt(i, tint.setRGB(v * 0.5, v * 0.5, v * 0.54));
+          else mesh.setColorAt(i, tint.setRGB(v + warm, v, v - warm));
         }
       });
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

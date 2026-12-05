@@ -46,6 +46,29 @@ describe('workers in the fields', () => {
     }
   });
 
+  it('any staffed building has someone of its trade busy at the front, and an idle one has nobody', () => {
+    const { s } = farmTown();
+    place(s, 'pottery', 30, 20);
+    place(s, 'prefecture', 34, 20);
+    const pottery = buildingAt(s, 30, 20)!;
+    const prefecture = buildingAt(s, 34, 20)!;
+    expect(fieldWorkers(s, 0, () => 0)).toEqual([]);
+    pottery.staffed = prefecture.staffed = true;
+    pottery.workers = KINDS.pottery.workers;
+    prefecture.workers = KINDS.prefecture.workers;
+    for (const turns of [0, 1, 2, 3])
+      for (let t = 0; t < 2000; t += 13) {
+        const hands = fieldWorkers(s, t, () => turns);
+        expect(hands.map((h) => h.role).sort()).toEqual(['porter', 'porter', 'prefect']);
+        for (const h of hands.filter((x) => x.role === 'porter')) {
+          expect(h.x).toBeGreaterThan(30);
+          expect(h.x).toBeLessThan(32);
+          expect(h.z).toBeGreaterThan(20);
+          expect(h.z).toBeLessThan(22);
+        }
+      }
+  });
+
   it('a burning farm sends its people out of the field', () => {
     const { s, farm } = farmTown();
     farm.staffed = true;

@@ -667,7 +667,7 @@ def tradepost():
 
 def reservoir():
     """A reservoir (castellum): a great open tank of stone banded with brick, its sides ribbed
-    with buttresses framing arched niches, a channel stub on an arch meeting each side, a valve
+    with buttresses framing arched niches (the game joins the aqueducts on itself), a valve
     house on the rim, stairs up, and a low settling basin fed through a sluice."""
     m = Model("reservoir")
     slab(m, 2.9, 2.9, Z, "paving")
@@ -683,10 +683,11 @@ def reservoir():
         P(s * (T - t / 2), 0, Z + H - 0.08, t, 2 * T - 2 * t, 0.08, "stone")
         P(0, s * (T - t / 2), Z + H, 2 * T + 0.05, t + 0.05, 0.022, "stone_light")
         P(s * (T - t / 2), 0, Z + H, t + 0.05, 2 * T - 2 * t - 0.05, 0.022, "stone_light")
-    P(0, 0, Z + H - 0.08, 2 * T - 2 * t, 2 * T - 2 * t, 0.03, "water")
-    P(0, 0, Z + H - 0.08, 0.07, 2 * T - 2 * t, 0.07, "stone_light")
+    # the floor of the tank; the game draws the water itself, and only when there is some
+    P(0, 0, Z + H - 0.2, 2 * T - 2 * t, 2 * T - 2 * t, 0.03, "stone_dark")
+    P(0, 0, Z + H - 0.2, 0.07, 2 * T - 2 * t, 0.19, "stone_light")
     for y in (-0.4, 0.4):
-        P(0, y, Z + H - 0.08, 0.075, 0.12, 0.04, "dark")
+        P(0, y, Z + H - 0.2, 0.075, 0.12, 0.1, "dark")
     for (ox, oy) in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         tx, ty = -oy, ox
         rot = 0.0 if oy else PI / 2            # direction the wall face runs along
@@ -698,22 +699,6 @@ def reservoir():
             x, y = ox * T + tx * u, oy * T + ty * u
             arc(m, x, y, Z + 0.07, 0.2, 0.36, "terracotta_dark", rot=rot, depth=0.014)
             arc(m, x, y, Z + 0.07, 0.15, 0.33, "stone_dark", rot=rot, depth=0.022)
-        # channel stub carried on an arch out to the edge of the plot
-        L = 0.55
-        cx, cy = ox * (T + L / 2), oy * (T + L / 2)
-        srot = 0.0 if ox else PI / 2
-        arch_wall(m, cx, cy, Z, 0.3, 0.32, 0.456, 0.3, "stone", rot=srot, side=(L - 0.3) / 2)
-        sx, sy = (L, 0.34) if ox else (0.34, L)
-        P(cx, cy, Z, sx, sy, 0.05, "stone_dark")
-        P(cx, cy, Z + 0.4, sx, sy, 0.02, "terracotta_dark")
-        for s in (-1, 1):
-            px, py = cx + tx * s * 0.135, cy + ty * s * 0.135
-            sx, sy = (L, 0.05) if ox else (0.05, L)
-            P(px, py, Z + 0.456, sx, sy, 0.032, "stone_light")
-        sx, sy = (L, 0.22) if ox else (0.22, L)
-        P(cx, cy, Z + 0.456, sx, sy, 0.014, "water")
-        arc(m, ox * T, oy * T, Z + 0.44, 0.3, 0.2, "stone_light", rot=rot, depth=0.03)
-        arc(m, ox * T, oy * T, Z + 0.456, 0.22, 0.15, "dark", rot=rot, depth=0.04)
     # valve house on the rim
     vx, vy = 0.7, 0.7
     P(vx, vy, Z + H, 0.36, 0.36, 0.22, "plaster_warm")

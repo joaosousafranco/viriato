@@ -91,17 +91,16 @@ export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: G
         counts.set(w.role, i + 1);
       }
       // the hands out in the fields
-      const field = meshes.get('peasant')!;
-      let n = 0;
       for (const h of fieldWorkers(s, s.tick + (s.speed ? alpha : 0), (b) => facing(s, b))) {
-        if (n >= CAPACITY) break;
+        const mesh = meshes.get(h.role);
+        const n = counts.get(h.role) ?? 0;
+        if (!mesh || n >= CAPACITY) continue;
         p.set(h.x, 0.02, h.z);
         q.setFromAxisAngle(up, h.angle).multiply(bend.setFromAxisAngle(across, h.lean));
-        field.setMatrixAt(n, m.compose(p, q, size));
-        phases.get('peasant')!.setX(n, h.stride);
-        n++;
+        mesh.setMatrixAt(n, m.compose(p, q, size));
+        phases.get(h.role)!.setX(n, h.stride);
+        counts.set(h.role, n + 1);
       }
-      counts.set('peasant', n);
       for (const [role, mesh] of meshes) {
         mesh.count = counts.get(role) ?? 0;
         mesh.instanceMatrix.needsUpdate = true;

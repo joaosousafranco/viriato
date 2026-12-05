@@ -39,6 +39,48 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
   }
   const frames = make(merged, new THREE.MeshStandardMaterial({ color: '#8a6238', roughness: 0.9 }), FRAMES, true);
 
+  // a sign floating over every building that stands idle for want of workers
+  const IDLE = 256;
+  const sign = document.createElement('canvas');
+  sign.width = sign.height = 64;
+  const g = sign.getContext('2d')!;
+  g.fillStyle = '#8f2f24';
+  g.beginPath();
+  g.arc(32, 32, 28, 0, Math.PI * 2);
+  g.fill();
+  g.lineWidth = 4;
+  g.strokeStyle = '#fff6e2';
+  g.stroke();
+  g.fillStyle = '#fff6e2';
+  g.beginPath();
+  g.arc(32, 21, 7, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.moveTo(20, 47);
+  g.quadraticCurveTo(20, 31, 32, 31);
+  g.quadraticCurveTo(44, 31, 44, 47);
+  g.closePath();
+  g.fill();
+  g.lineWidth = 6;
+  g.strokeStyle = '#fff6e2';
+  g.beginPath();
+  g.moveTo(13, 51);
+  g.lineTo(51, 13);
+  g.stroke();
+  g.lineWidth = 3;
+  g.strokeStyle = '#8f2f24';
+  g.stroke();
+  const idleGeo = new THREE.BufferGeometry();
+  const idlePos = new THREE.BufferAttribute(new Float32Array(IDLE * 3), 3);
+  idlePos.setUsage(THREE.DynamicDrawUsage);
+  idleGeo.setAttribute('position', idlePos);
+  const signTex = new THREE.CanvasTexture(sign);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  const idleSigns = new THREE.Points(idleGeo, new THREE.PointsMaterial({ map: signTex, size: 0.8, sizeAttenuation: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+  idleSigns.frustumCulled = false;
+  idleSigns.renderOrder = 4;
+  scene.add(idleSigns);
+
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const none = new THREE.Quaternion();
@@ -110,6 +152,14 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
           frames.setMatrixAt(ns++, m.compose(p, q, sc.set(1, 1, 1)));
         }
       }
+      let ni = 0;
+      for (const b of s.buildings) {
+        const def = KINDS[b.kind];
+        if (!def.workers || b.staffed || ni >= IDLE) continue;
+        idlePos.setXYZ(ni++, b.x + def.size / 2, 0.55 + def.size * 0.3 + Math.sin(seconds * 2 + b.id) * 0.03, b.y + def.size / 2);
+      }
+      idleGeo.setDrawRange(0, ni);
+      idlePos.needsUpdate = true;
       void alpha;
       flames.count = nf;
       smoke.count = np;

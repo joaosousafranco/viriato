@@ -1,5 +1,5 @@
 import { buildingAt, canPlace, place } from './build';
-import { createLevel1 } from './levels';
+import { createValley, levelById } from './levels';
 import { GameState, KINDS, Kind, MAP_SIZE, TILE_KINDS, T, idx } from './types';
 
 /** Kinds laid along a line or on top of a road rather than set down as a building. */
@@ -10,7 +10,7 @@ const NOT_BUILDINGS: Kind[] = ['house', ...TILE_KINDS];
  * Only for looking at things during development (open the game with ?sandbox): it is never saved.
  */
 export function createSandbox(): GameState {
-  const s = createLevel1();
+  const s = createValley();
   s.funds = 1e6;
   for (let y = 0; y < MAP_SIZE; y++)
     for (let x = 0; x < 30; x++) {
@@ -59,6 +59,7 @@ export function createSandbox(): GameState {
   }
   // a well on every block so the houses keep their level
   for (const y of rows.slice(3)) for (let x = 6; x < 30; x += 6) for (const dy of [-2, 2]) if (canPlace(s, 'well', x, y + dy) === null) place(s, 'well', x, y + dy);
+  s.routes = [...levelById('valley').partners]; // caravans to look at
   s.nextRaid = 600; // raiders call early, to be looked at
   s.funds = 50000;
   s.wonOnce = true; // a full town from the start would win at once and stop the clock

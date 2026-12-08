@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildingAt, canPlace, place } from '../../src/sim/build';
 import { createLevel, goalLines } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
+import { openRoute, setTrade } from '../../src/sim/trade';
 import { Building, KINDS, Kind, LevelId, ROAD, T, TICKS_PER_MONTH, idx, inMap } from '../../src/sim/types';
 
 type At = [number, number];
@@ -113,7 +114,8 @@ describe('the new levels can be won', () => {
     put('pottery', 24, 28);
     put('warehouse', 20, 36);
     put('tradepost', 15, 36);
-    s.trade.pots = 'export';
+    expect(openRoute(s, 'scallabis')).toBe(true);
+    setTrade(s, 'pots', 'export');
     for (const [x, y] of [[19, 24], [22, 24], [17, 38], [14, 22]]) put('tower', x, y);
 
     const run = p.play(150);
@@ -159,7 +161,7 @@ describe('the new levels can be won', () => {
     expect(run.lowest).toBeGreaterThan(-500);
   });
 
-  it('the Mountain Hold: wall the passes, set towers behind them and feed the town on pork', () => {
+  const mountain = (defended: boolean) => {
     const p = player('mountain');
     const { s, line, put } = p;
     p.village();
@@ -173,13 +175,24 @@ describe('the new levels can be won', () => {
     homes(p.plots, 26);
     put('granary', 21, 31);
     for (const [x, y] of [[19, 26], [20, 18], [24, 18], [20, 36], [24, 36]]) put('pigfarm', x, y);
-    for (const [from, to, row] of [[9, 12, 15], [27, 30, 12], [15, 18, 48], [33, 35, 46]])
-      for (let x = from; x <= to; x++) expect(place(s, 'wall', x, row), `wall at ${x},${row}`).toBe(true);
-    for (const [x, y] of [[9, 17], [11, 17], [27, 14], [29, 14], [15, 44], [17, 44], [33, 43]]) expect(place(s, 'tower', x, y), `tower at ${x},${y}`).toBe(true);
-
+    if (defended) {
+      for (const [from, to, row] of [[9, 12, 15], [27, 30, 12], [15, 18, 48], [33, 35, 46]])
+        for (let x = from; x <= to; x++) expect(place(s, 'wall', x, row), `wall at ${x},${row}`).toBe(true);
+      for (const [x, y] of [[9, 17], [11, 17], [27, 14], [29, 14], [15, 44], [17, 44], [33, 43]]) expect(place(s, 'tower', x, y), `tower at ${x},${y}`).toBe(true);
+    }
     const run = p.play(150);
+    return { s, p, run };
+  };
+
+  it('the Mountain Hold: wall the passes, set towers behind them and feed the town on pork', () => {
+    const { s, p, run } = mountain(true);
     expect(s.status, p.progress()).toBe('won');
     expect(run.lowest).toBeGreaterThan(-500);
-    expect(s.raidersSlain).toBeGreaterThanOrEqual(15);
+    expect(s.raidersSlain).toBeGreaterThan(0);
+  });
+
+  it('the Mountain Hold is not won with the passes left open', () => {
+    const { s, p } = mountain(false);
+    expect(s.status, p.progress()).not.toBe('won');
   });
 });

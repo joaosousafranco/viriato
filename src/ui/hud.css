@@ -116,6 +116,7 @@
   text-align: left;
 }
 #hud .tool:hover { background: var(--parchment-dark); }
+#hud .tool[hidden], #hud .group[hidden] { display: none; }
 #hud .tool.on { background: var(--red); color: var(--parchment); border-color: var(--red-dark); }
 #hud .tool.poor .cost { color: #b3402f; }
 #hud .tool.poor .pic { opacity: 0.45; filter: grayscale(0.7); }
@@ -330,15 +331,17 @@
   .stats { gap: 4px; overflow: hidden; }
   .actions { gap: 4px; }
   #hud .action, #hud .speed.cycle { min-width: 42px; width: 42px; padding: 0; }
+  #hud .action.world-btn { display: none; }
+}
+/* a narrow phone: money above people, so that the goal beside the number is not cut off */
+@media (max-width: 440px) {
+  .stats { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+  .stats .stat { height: 22px; font-size: 12px; }
+  .stats .stat .icon { width: 13px; height: 13px; }
+  .stats .stat .bar { bottom: 1px; height: 2px; }
 }
 .confirm.short span { color: #a5321f; }
 
-/* trade choices on the trading post card */
-#hud .info h4 { margin: 10px 0 4px; font-size: 13px; }
-.trade { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-.trade .deal { display: flex; justify-content: space-between; gap: 6px; padding: 7px 9px; border-radius: 8px; border: 1px solid rgb(156 123 71 / 0.6); background: #f3ead6; color: inherit; font: inherit; font-size: 12px; cursor: pointer; touch-action: manipulation; }
-.trade .deal.export { background: #cfe0b8; border-color: #6d9447; }
-.trade .deal.import { background: #cfe0ee; border-color: #4f7fa3; }
 .fine { margin: 6px 0 2px; color: #36601f; font-weight: 600; }
 
 /* ---------- stepping inside buildings */

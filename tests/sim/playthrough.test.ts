@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace, demolish, paint, place } from '../../src/sim/build';
-import { createLevel1 } from '../../src/sim/levels';
+import { createValley } from '../../src/sim/levels';
 import { roadNextTo } from '../../src/sim/paths';
 import { population } from '../../src/sim/economy';
 import { report, step } from '../../src/sim/step';
@@ -11,7 +11,7 @@ const col = (x: number, y0: number, y1: number) => Array.from({ length: y1 - y0 
 
 /** The scripted town from the plan: 40 plots, 3 wells, services, and optionally farms. */
 function buildTown(withFarms: boolean): GameState {
-  const s = createLevel1();
+  const s = createValley();
   paint(s, 'road', [...row(30, 6, 31), ...row(26, 6, 20), ...col(6, 27, 29), ...col(20, 27, 29), ...col(28, 20, 29), ...col(28, 31, 40)]);
   paint(s, 'house', [...row(29, 8, 19), ...row(31, 8, 19), ...row(27, 8, 15), ...row(25, 8, 15)]);
   for (const [x, y] of [[9, 28], [13, 28], [16, 28]]) expect(place(s, 'well', x, y)).toBe(true);

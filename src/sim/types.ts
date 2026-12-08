@@ -1,3 +1,5 @@
+import type { PartnerId } from './partners';
+
 export const MAP_SIZE = 60;
 export const TICKS_PER_DAY = 10; // 1x speed = 10 ticks per second
 export const DAYS_PER_MONTH = 16;
@@ -10,6 +12,8 @@ export const MAX_HOUSE_LEVEL = 8;
 
 /** The places a town can be founded. Their maps and rules are in `levels.ts`. */
 export type LevelId = 'valley' | 'estuary' | 'plain' | 'mountain';
+/** How hard the game is overall, whatever the level. */
+export type Difficulty = 'gentle' | 'normal' | 'hard';
 
 export type Tile = 0 | 1 | 2 | 3 | 4;
 export const T = { grass: 0, fertile: 1, water: 2, forest: 3, rock: 4 } as const;
@@ -248,6 +252,7 @@ export interface Walker {
   seen?: number[]; // road tiles already walked on this round, so a patrol tries new streets first
   work?: number; // ticks left standing at a job: dousing a fire, mending a building
   site?: number; // the building being worked on, or run to
+  partner?: PartnerId; // the town a caravan comes from
 }
 
 /** A building that was lost: what it was, where it stood and how it went. */
@@ -285,9 +290,17 @@ export interface Raider {
   fleeing: boolean;
 }
 
+/** How the town is judged besides its head count, each 0..100. */
+export interface Ratings {
+  culture: number;
+  prosperity: number;
+  peace: number;
+}
+
 export interface GameState {
   version: 1;
   level: LevelId;
+  difficulty: Difficulty;
   tick: number;
   funds: number;
   speed: 0 | 1 | 2 | 3;
@@ -306,6 +319,10 @@ export interface GameState {
   raids: number;
   raidersSlain: number;
   trade: Partial<Record<Good, 'export' | 'import'>>;
+  tradeLimit: Partial<Record<Good, number>>; // goods held back from sale, or the most to hold when buying
+  routes: PartnerId[]; // trade routes opened
+  traded: Record<string, number>; // units this year, by "partner:good"
+  idled: Good[]; // goods whose workshops are stood down
   tradeIncome: number;
   tradeSpent: number;
   news: News[]; // waiting to be shown
@@ -314,6 +331,8 @@ export interface GameState {
   status: 'playing' | 'won' | 'lost';
   taxCollected: number;
   wonOnce: boolean;
+  ratings: Ratings;
+  lastLoss: number; // tick raiders last did damage, 0 if never
 }
 
 export const idx = (x: number, y: number): number => y * MAP_SIZE + x;

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { fieldWorkers } from '../src/render/fieldwork';
 import { place, buildingAt } from '../src/sim/build';
-import { createLevel1 } from '../src/sim/levels';
+import { createValley } from '../src/sim/levels';
 import { KINDS, T, idx } from '../src/sim/types';
 
 function farmTown() {
-  const s = createLevel1();
+  const s = createValley();
   for (let y = 20; y < 23; y++) for (let x = 20; x < 23; x++) s.tiles[idx(x, y)] = T.fertile;
   place(s, 'farm', 20, 20);
   const farm = buildingAt(s, 20, 20)!;

@@ -30,7 +30,9 @@ function waterAway(s: GameState): number {
   return best;
 }
 
-const spots = (s: GameState, kind: Parameters<typeof canPlace>[1]) => {
+/** Places the ground would take the building, whether or not the level offers it yet. */
+const spots = (town: GameState, kind: Parameters<typeof canPlace>[1]) => {
+  const s: GameState = { ...town, level: 'valley', funds: 1e6 };
   let n = 0;
   for (let y = 0; y < MAP_SIZE; y++) for (let x = 0; x < MAP_SIZE; x++) if (canPlace(s, kind, x, y) === null) n++;
   return n;

@@ -1,5 +1,5 @@
 import { paint, place, canPlace, buildingAt } from '../../src/sim/build';
-import { createLevel1 } from '../../src/sim/levels';
+import { createValley } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
 import { Building, GameState, Kind, KINDS } from '../../src/sim/types';
 
@@ -7,7 +7,7 @@ export const ROAD_Y = 30;
 
 /** Level 1 with the entry road extended east along y = 30 to x = 30. */
 export function town(): GameState {
-  const s = createLevel1();
+  const s = createValley();
   const line = [];
   for (let x = 6; x <= 30; x++) line.push({ x, y: ROAD_Y });
   paint(s, 'road', line);

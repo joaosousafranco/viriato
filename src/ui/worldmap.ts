@@ -1,0 +1,282 @@
+import './worldmap.css';
+import { levelById, offers } from '../sim/levels';
+import { PartnerId } from '../sim/partners';
+import { IMPORT_MARKUP, LIMIT_MAX, LIMIT_STEP, left, openRoute, partnersOf, setTrade, townStock } from '../sim/trade';
+import { GOODS, GameState, Good, Kind, LevelId, PRICES, PRODUCES } from '../sim/types';
+import { S } from './strings';
+
+export interface WorldOptions {
+  state: GameState;
+  tab?: 'map' | 'goods';
+  /** Levels to choose between for the next town: the map then offers a start in place of trade. */
+  choose?: LevelId[];
+  onChoose?(level: LevelId): void;
+  /** Something was bought or set: the money and the town's cards may have changed. */
+  onChange?(): void;
+}
+
+/** Longitude and latitude to map units. */
+const at = (lon: number, lat: number): [number, number] => [(lon + 9.9) * 19.5, (41.6 - lat) * 25];
+const path = (points: [number, number][], close = false): string => `M${points.map((p) => at(...p).map((v) => v.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}`;
+
+const COAST: [number, number][] = [
+  [-8.8, 41.6], [-8.87, 41.3], [-8.67, 41.15], [-8.65, 40.9], [-8.75, 40.64], [-8.88, 40.15], [-9.07, 39.6], [-9.38, 39.36], [-9.42, 39.0], [-9.5, 38.78], [-9.35, 38.69], [-9.1, 38.71], [-8.95, 38.95], [-8.84, 38.82],
+  [-9.04, 38.65], [-9.25, 38.66], [-9.2, 38.42], [-8.9, 38.5], [-8.76, 38.4], [-8.88, 38.0], [-8.8, 37.6], [-8.99, 37.02], [-8.6, 37.11], [-8.2, 37.08], [-7.9, 36.97], [-7.4, 37.18], [-6.95, 37.2], [-6.45, 36.86],
+  [-6.4, 36.62], [-6.28, 36.52], [-6.05, 36.19], [-5.6, 36.01], [-5.36, 36.14], [-5.15, 36.42], [-4.7, 36.5], [-4.2, 36.72], [-4.2, 41.6],
+];
+const RIVERS: [number, number][][] = [
+  [[-8.67, 41.15], [-8.1, 41.08], [-7.4, 41.16], [-6.9, 41.03], [-6.25, 41.48], [-5.3, 41.5], [-4.2, 41.58]],
+  [[-8.88, 40.15], [-8.42, 40.21], [-7.9, 40.38], [-7.45, 40.55]],
+  [[-9.1, 38.71], [-8.95, 38.95], [-8.68, 39.23], [-8.2, 39.46], [-7.55, 39.66], [-6.9, 39.66], [-6.1, 39.8], [-5.2, 39.89], [-4.2, 39.88]],
+  [[-7.4, 37.18], [-7.47, 37.5], [-7.66, 37.64], [-7.48, 37.9], [-7.25, 38.2], [-7.06, 38.65], [-6.97, 38.88], [-6.35, 38.92], [-5.6, 39.0], [-5.0, 39.15], [-4.2, 39.08]],
+  [[-6.38, 36.8], [-6.05, 37.2], [-5.96, 37.42], [-5.5, 37.7], [-4.78, 37.88], [-4.2, 38.02]],
+];
+const HILLS: [number, number][] = [[-7.75, 40.45], [-7.45, 40.52], [-7.3, 40.28], [-7.1, 40.42], [-8.1, 39.95], [-6.2, 39.35], [-5.8, 39.45], [-6.0, 38.15], [-5.45, 38.28], [-4.9, 38.45], [-4.8, 39.45], [-4.45, 39.35], [-8.55, 37.33], [-8.15, 37.35]];
+
+const TOWNS: Record<PartnerId, [number, number]> = {
+  scallabis: [-8.68, 39.23],
+  conimbriga: [-8.49, 40.1],
+  ebora: [-7.91, 38.57],
+  myrtilis: [-7.66, 37.64],
+  corduba: [-4.78, 37.88],
+};
+const SITES: Record<LevelId, [number, number]> = {
+  valley: [-6.85, 39.4],
+  estuary: [-8.93, 38.78],
+  plain: [-7.85, 38.08],
+  mountain: [-7.55, 40.3],
+};
+
+const SVG = 'http://www.w3.org/2000/svg';
+function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}): SVGElementTagNameMap[K] {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  return e;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+
+function button(cls: string, text: string, onClick: () => void): HTMLButtonElement {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+/** A pin on the map that can be pressed: a mark, its name, and a generous target for a finger. */
+function pin(where: [number, number], name: string, cls: string, mark: SVGElement, choose: () => void): SVGGElement {
+  const [x, y] = at(...where);
+  const g = svg('g', { class: `pin ${cls}`, tabindex: 0, role: 'button', 'aria-label': name, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
+  const label = svg('text', { y: -4.2, 'text-anchor': 'middle' });
+  label.textContent = name;
+  g.append(svg('circle', { class: 'hit', r: 7 }), svg('circle', { class: 'ring', r: 4 }), mark, label);
+  g.addEventListener('click', choose);
+  g.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    choose();
+  });
+  return g;
+}
+
+const dot = (): SVGElement => svg('circle', { class: 'mark', r: 2 });
+const home = (): SVGElement => svg('path', { class: 'mark', d: 'M-2.6 2.4V-0.8L0-3.2L2.6-0.8V2.4Z' });
+
+/** The country: sea, land, rivers and hills. */
+function land(): SVGSVGElement {
+  const map = svg('svg', { viewBox: '0 0 111 140', class: 'country', role: 'group', 'aria-label': S.world.mapLabel });
+  map.append(svg('rect', { class: 'sea', width: 111, height: 140 }), svg('path', { class: 'land', d: path(COAST, true) }));
+  for (const r of RIVERS) map.append(svg('path', { class: 'river', d: path(r) }));
+  for (const h of HILLS) {
+    const [x, y] = at(...h);
+    map.append(svg('path', { class: 'hill', d: `M${x - 2.4} ${y + 1.4}L${x} ${y - 1.6}L${x + 2.4} ${y + 1.4}` }));
+  }
+  return map;
+}
+
+/** The world map: the trade routes and goods of a town, or the choice of where to found the next one. */
+export function worldMap(o: WorldOptions): HTMLElement {
+  const s = o.state;
+  const root = el('div', 'world');
+  let tab = o.tab ?? 'map';
+  let town: PartnerId | null = partnersOf(s).find((p) => s.routes.includes(p.id))?.id ?? partnersOf(s)[0]?.id ?? null;
+  let site: LevelId | null = o.choose?.[0] ?? null;
+
+  const changed = (): void => {
+    o.onChange?.();
+    draw();
+  };
+
+  function map(): SVGSVGElement {
+    const m = land();
+    const from = at(...SITES[s.level]);
+    if (o.choose) {
+      for (const id of o.choose)
+        m.append(pin(SITES[id], S.levels[id].name, `site${id === site ? ' picked' : ''}`, home(), () => {
+          site = id;
+          draw();
+        }));
+      return m;
+    }
+    for (const p of partnersOf(s)) {
+      const to = at(...TOWNS[p.id]);
+      const bend = [(from[0] + to[0]) / 2 + (to[1] - from[1]) * 0.12, (from[1] + to[1]) / 2 - (to[0] - from[0]) * 0.12];
+      m.append(svg('path', { class: s.routes.includes(p.id) ? 'route open' : 'route', d: `M${from.join(' ')}Q${bend.join(' ')} ${to.join(' ')}` }));
+    }
+    for (const p of partnersOf(s))
+      m.append(pin(TOWNS[p.id], S.world.places[p.id].name, `town${p.id === town ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, dot(), () => {
+        town = p.id;
+        draw();
+      }));
+    const mine = svg('g', { class: 'mine', transform: `translate(${from.join(' ')})` });
+    const label = svg('text', { y: 7.2, 'text-anchor': 'middle' });
+    label.textContent = S.world.yourTown;
+    mine.append(home(), label);
+    m.append(mine);
+    return m;
+  }
+
+  function goodsList(id: PartnerId, side: 'sells' | 'buys', heading: string): HTMLElement[] {
+    const p = partnersOf(s).find((x) => x.id === id)!;
+    const list = el('ul', 'offer');
+    for (const g of GOODS) {
+      const n = p[side][g];
+      if (!n) continue;
+      const price = side === 'sells' ? Math.ceil(PRICES[g] * IMPORT_MARKUP) : PRICES[g];
+      const li = el('li');
+      li.append(el('b', '', S.goods[g]), el('span', '', s.routes.includes(id) ? S.world.leftNow(left(s, id, g), n) : S.world.yearly(n)), el('span', '', S.world.each(price)));
+      list.append(li);
+    }
+    return [el('h4', '', heading), list];
+  }
+
+  function townPanel(): HTMLElement {
+    const panel = el('div', 'panel');
+    if (o.choose) {
+      if (!site) return panel;
+      const level = levelById(site);
+      const go = site;
+      panel.append(
+        el('h3', '', S.levelTitle(level.step, S.levels[site].name)),
+        el('p', '', S.levels[site].line),
+        el('p', 'aim', S.home.aim(level.goal)),
+        button('go', S.world.startHere, () => o.onChoose?.(go)),
+      );
+      return panel;
+    }
+    const p = partnersOf(s).find((x) => x.id === town);
+    if (!p) return panel;
+    const text = S.world.places[p.id];
+    panel.append(el('h3', '', text.name), el('p', '', text.line), ...goodsList(p.id, 'sells', S.world.youBuy), ...goodsList(p.id, 'buys', S.world.theyBuy));
+    if (s.routes.includes(p.id)) {
+      panel.append(el('p', 'fine', S.world.opened));
+      if (!s.buildings.some((b) => b.kind === 'tradepost')) panel.append(el('p', 'warn', S.world.needPost));
+    } else {
+      const go = button('go', S.world.open(p.fee), () => {
+        if (openRoute(s, p.id)) changed();
+      });
+      go.disabled = s.funds < p.fee;
+      panel.append(go);
+      if (go.disabled) panel.append(el('p', 'warn', S.world.tooPoor));
+    }
+    return panel;
+  }
+
+  function goodRow(g: Good): HTMLElement {
+    const row = el('li', 'good');
+    const mode = s.trade[g];
+    const name = el('div', 'name');
+    const price = mode === 'import' ? S.world.costs(Math.ceil(PRICES[g] * IMPORT_MARKUP)) : S.world.sells(PRICES[g]);
+    name.append(el('b', '', S.goods[g]), el('span', '', `${S.world.inStore(Math.floor(townStock(s, g)))}. ${price}.`));
+
+    const choice = el('div', 'choice');
+    choice.setAttribute('role', 'group');
+    choice.setAttribute('aria-label', S.goods[g]);
+    for (const [value, label] of [[undefined, S.world.keep], ['export', S.world.sell], ['import', S.world.buy]] as const) {
+      const b = button(mode === value ? 'on' : '', label, () => {
+        setTrade(s, g, value);
+        changed();
+      });
+      b.setAttribute('aria-pressed', String(mode === value));
+      choice.append(b);
+    }
+    row.append(name, choice);
+    let warning: HTMLElement | null = null;
+
+    if (mode) {
+      const limit = s.tradeLimit[g] ?? 0;
+      const step = el('div', 'stepper');
+      const set = (n: number): void => {
+        const v = Math.max(0, Math.min(LIMIT_MAX, n));
+        if (v) s.tradeLimit[g] = v;
+        else delete s.tradeLimit[g];
+        changed();
+      };
+      const less = button('', '−', () => set(limit - LIMIT_STEP));
+      less.setAttribute('aria-label', S.world.less);
+      less.disabled = limit <= 0;
+      const more = button('', '+', () => set(limit + LIMIT_STEP));
+      more.setAttribute('aria-label', S.world.more);
+      more.disabled = limit >= LIMIT_MAX;
+      const shown = limit ? String(limit) : mode === 'export' ? S.world.none : S.world.noLimit;
+      step.append(el('span', '', mode === 'export' ? S.world.keepAtLeast : S.world.buyUpTo), less, el('b', '', shown), more);
+      row.append(step);
+      const wanted = partnersOf(s).some((p) => s.routes.includes(p.id) && (mode === 'export' ? p.buys : p.sells)[g]);
+      if (!wanted) warning = el('p', 'warn', mode === 'export' ? S.world.nobodyBuys : S.world.nobodySells);
+    }
+
+    const maker = (Object.keys(PRODUCES) as Kind[]).find((k) => PRODUCES[k] === g);
+    if (maker && offers(s.level, maker)) {
+      const working = !s.idled.includes(g);
+      const sw = button('switch', '', () => {
+        s.idled = working ? [...s.idled, g] : s.idled.filter((x) => x !== g);
+        changed();
+      });
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', String(working));
+      sw.append(el('span', '', working ? S.world.working : S.world.stopped), el('i', 'track'));
+      row.append(sw);
+    }
+    // last, so that it takes a line of its own beneath the controls
+    if (warning) row.append(warning);
+    return row;
+  }
+
+  function draw(): void {
+    const scroll = root.querySelector('.goods')?.scrollTop ?? 0;
+    root.textContent = '';
+    if (!o.choose) {
+      const tabs = el('div', 'tabs');
+      tabs.setAttribute('role', 'tablist');
+      for (const id of ['map', 'goods'] as const) {
+        const b = button(tab === id ? 'on' : '', S.world.tabs[id], () => {
+          tab = id;
+          draw();
+        });
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', String(tab === id));
+        tabs.append(b);
+      }
+      root.append(tabs);
+    }
+    if (tab === 'map') {
+      const view = el('div', 'view');
+      view.append(map(), townPanel());
+      root.append(view);
+    } else {
+      const list = el('ul', 'goods');
+      for (const g of GOODS) list.append(goodRow(g));
+      root.append(list);
+      list.scrollTop = scroll;
+    }
+  }
+
+  draw();
+  return root;
+}

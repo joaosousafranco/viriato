@@ -1,10 +1,15 @@
-import { LEVELS } from '../sim/levels';
-import { FIRST_RAID, GameState, KINDS, LevelId, MAP_SIZE } from '../sim/types';
+import { LEVELS, levelById } from '../sim/levels';
+import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
+import { Difficulty, FIRST_RAID, GameState, KINDS, LevelId, MAP_SIZE, TICKS_PER_MONTH } from '../sim/types';
 
 /** The Valley's slot. It was the only one before there were levels, so old towns are found there. */
 export const SAVE_KEY = 'viriato.save.v1';
 /** The level whose town was saved last. */
 export const LAST_KEY = 'viriato.last';
+/** The levels won, which open the ones above them. */
+export const WON_KEY = 'viriato.won';
+export const DIFFICULTY_KEY = 'viriato.difficulty';
+const DIFFICULTIES: Difficulty[] = ['gentle', 'normal', 'hard'];
 /** Each level keeps its own saved town. */
 export const slotKey = (level: LevelId): string => (level === 'valley' ? SAVE_KEY : `${SAVE_KEY}.${level}`);
 
@@ -105,10 +110,70 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   if (typeof data.trade !== 'object' || data.trade === null) data.trade = {};
   for (const k of ['raids', 'raidersSlain', 'tradeIncome', 'tradeSpent'] as const) if (!isNum(data[k])) data[k] = 0;
   if (!isNum(data.nextRaid)) data.nextRaid = data.tick + FIRST_RAID;
+  // Saves from before trade routes: a town that was trading keeps every route its level has.
+  if (!Array.isArray(data.routes)) {
+    const trading = data.buildings.some((b) => b.kind === 'tradepost');
+    data.routes = trading ? [...levelById(level).partners] : [];
+  }
+  for (const k of ['traded', 'tradeLimit'] as const) if (typeof data[k] !== 'object' || data[k] === null) data[k] = {};
+  if (!Array.isArray(data.idled)) data.idled = [];
+  // Saves from before difficulty and ratings: judge the town on what it already is.
+  if (!DIFFICULTIES.includes(data.difficulty)) data.difficulty = 'normal';
+  if (!isNum(data.lastLoss)) data.lastLoss = 0;
+  if (!record(data.ratings, ['culture', 'prosperity', 'peace'])) {
+    const quiet = data.buildings.some((b) => b.pop > 0) ? Math.floor(data.tick / TICKS_PER_MONTH) * PEACE_GAIN : 0;
+    data.ratings = { culture: cultureNow(data), prosperity: prosperityNow(data), peace: Math.min(100, quiet) };
+  }
   return { ok: true, state: data };
 }
 
+/** Every level won so far, including any whose saved town had reached its goal before this was recorded. */
+export function loadWins(store?: Store): LevelId[] {
+  let recorded: unknown;
+  try {
+    recorded = JSON.parse((store ?? storage()).getItem(WON_KEY) ?? '[]');
+  } catch {
+    recorded = [];
+  }
+  const known = LEVELS.map((l) => l.id);
+  const won = new Set<LevelId>(Array.isArray(recorded) ? known.filter((id) => recorded.includes(id)) : []);
+  for (const id of known) {
+    const r = loadGame(id, store);
+    if (r.ok && r.state.wonOnce) won.add(id);
+  }
+  return known.filter((id) => won.has(id));
+}
+
+export function recordWin(level: LevelId, store?: Store): void {
+  const won = loadWins(store);
+  try {
+    (store ?? storage()).setItem(WON_KEY, JSON.stringify(won.includes(level) ? won : [...won, level]));
+  } catch {
+    // Without storage the campaign lasts only as long as the page.
+  }
+}
+
+export function loadDifficulty(store?: Store): Difficulty {
+  try {
+    const d = (store ?? storage()).getItem(DIFFICULTY_KEY) as Difficulty;
+    return DIFFICULTIES.includes(d) ? d : 'normal';
+  } catch {
+    return 'normal';
+  }
+}
+
+export function saveDifficulty(d: Difficulty, store?: Store): void {
+  try {
+    (store ?? storage()).setItem(DIFFICULTY_KEY, d);
+  } catch {
+    // The choice still holds for this visit.
+  }
+}
+
 export function clearSave(level: LevelId, store?: Store): void {
+  // a level once won stays won, though its town is given up
+  const r = loadGame(level, store);
+  if (r.ok && r.state.wonOnce) recordWin(level, store);
   try {
     (store ?? storage()).removeItem(slotKey(level));
   } catch {

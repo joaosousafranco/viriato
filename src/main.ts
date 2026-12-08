@@ -7,12 +7,12 @@ import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createActivityLayer } from './render/activity';
 import { createWalkersView } from './render/walkersView';
-import { clearSave, loadGame, saveGame, savedGames } from './save/save';
+import { clearSave, loadDifficulty, loadGame, loadWins, recordWin, saveDifficulty, saveGame, savedGames } from './save/save';
 import { PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
-import { createLevel } from './sim/levels';
+import { createLevel, levelById, offers, rankOf } from './sim/levels';
 import { createSandbox } from './sim/sandbox';
 import { step } from './sim/step';
-import { GameState, KINDS, Kind, LevelId, MAP_SIZE, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
+import { Difficulty, GameState, KINDS, Kind, LevelId, MAP_SIZE, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
 import { enterable, nearestOpen } from './ui/enter';
 import type { Building } from './sim/types';
 import { createHome } from './ui/home';
@@ -69,12 +69,34 @@ const hud = createHud(document.getElementById('hud')!, {
   onContinue: () => {
     state.status = 'playing';
   },
+  // a town already under way on the next level is carried on, never written over
+  onNext: (level) => {
+    save();
+    const r = loadGame(level);
+    if (r.ok) resume(level);
+    else if (r.reason === 'none' || r.reason === 'unavailable') found(level);
+    else openHome();
+  },
 });
 
 const home = createHome(document.getElementById('home')!, {
   onResume: (level) => resume(level),
-  onNew: (level) => found(level),
+  onNew: (level, difficulty) => {
+    saveDifficulty(difficulty);
+    found(level, difficulty);
+  },
 });
+
+/** The front page as things now stand: the saved towns, the levels won and the difficulty last chosen. */
+function showHome(saved = savedGames()): void {
+  home.show(saved, loadWins(), loadDifficulty());
+}
+
+/** The town has reached its goal or gone under. */
+function ended(status: 'won' | 'lost'): void {
+  if (status === 'won' && !sandbox) recordWin(state.level);
+  hud.showEnd(status, Math.max(rankOf(loadWins()), levelById(state.level).step));
+}
 
 // ---- the front page and back
 
@@ -88,7 +110,7 @@ function openHome(): void {
   if (rig.mode === 'street') setCamera(leaveStreet());
   setTool(null);
   hud.reset();
-  home.show(savedGames());
+  showHome();
 }
 
 /** Open a town and play it. */
@@ -101,17 +123,17 @@ function play(town: GameState): void {
   save();
 }
 
-function found(level: LevelId): void {
+function found(level: LevelId, difficulty: Difficulty = state.difficulty): void {
   clearSave(level);
-  play(createLevel(level));
+  play(createLevel(level, difficulty));
   hud.showIntro();
 }
 
 function resume(level: LevelId): void {
   const r = loadGame(level);
-  if (!r.ok) return home.show(savedGames());
+  if (!r.ok) return showHome();
   play(r.state);
-  if (state.status !== 'playing') hud.showEnd(state.status);
+  if (state.status !== 'playing') ended(state.status);
 }
 
 function save(): boolean {
@@ -134,6 +156,7 @@ function adopt(next: GameState): void {
 }
 
 function setTool(t: Tool): void {
+  if (t && t !== 'clear' && t !== 'demolish' && !offers(state.level, t)) return hud.toast(S.errors.locked);
   tool = t;
   clearPreview();
   hud.setTool(t);
@@ -417,7 +440,7 @@ view.setTerrain(state);
 resize();
 hud.update(state);
 hud.setCamera(rig.mode);
-if (!sandbox) home.show(saved);
+if (!sandbox) showHome(saved);
 
 const activity = createActivityLayer(view.scene);
 let layer: Awaited<ReturnType<typeof createBuildingLayer>> | null = null;
@@ -467,7 +490,7 @@ function tick(now: number): void {
     if (state.tick % TICKS_PER_MONTH === 0) save();
   }
   if (state.status !== before && state.status !== 'playing') {
-    hud.showEnd(state.status);
+    ended(state.status);
     save();
   }
   if (state.buildings.length !== buildingCount) {

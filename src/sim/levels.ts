@@ -1,15 +1,13 @@
 import { River, estuaryRiver, estuaryTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
-import { FIRST_RAID, GameState, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
+import type { PartnerId } from './partners';
+import { Difficulty, FIRST_RAID, GameState, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
 
-/** What a town has to achieve. Every level asks for people; some ask for more. */
+/** What a town has to achieve, all at the same time. The ratings run 0..100. */
 export interface Goal {
   people: number;
-  /** People living in houses of this level or better. */
-  homes?: { level: number; people: number };
-  /** Denarii earned from the caravans. */
-  trade?: number;
-  /** Raiders cut down. */
-  raiders?: number;
+  culture?: number;
+  prosperity?: number;
+  peace?: number;
 }
 
 /** What the country looks like, for drawing it beyond the edges of the map. */
@@ -25,20 +23,31 @@ export interface Land {
 
 export interface Level {
   id: LevelId;
+  /** Rung of the campaign, from 1. */
+  step: number;
+  /** The warlike one of two levels on the same rung. */
+  war?: boolean;
   funds: number;
   goal: Goal;
   /** Tick the first raiders set out, and how long between bands after that. */
   firstRaid: number;
   raidEvery: number;
+  /** What this land cannot produce: those raw materials have to be bought. */
+  lacks?: Kind[];
+  /** The towns a trade route can be opened to from here. */
+  partners: PartnerId[];
   land: Land;
   tiles(): number[];
 }
 
 const months = (n: number): number => TICKS_PER_MONTH * n;
 
+/** The campaign in order of difficulty. A newcomer starts in the Valley. */
 export const LEVELS: Level[] = [
   {
     id: 'valley',
+    step: 1,
+    partners: ['scallabis', 'conimbriga', 'ebora', 'myrtilis', 'corduba'],
     funds: 3000,
     goal: { people: 150 },
     firstRaid: FIRST_RAID,
@@ -48,32 +57,48 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'estuary',
+    step: 2,
+    partners: ['scallabis', 'conimbriga', 'ebora', 'myrtilis'],
     funds: 3500,
-    goal: { people: 300, trade: 1500 },
+    goal: { people: 250, culture: 40, prosperity: 45, peace: 20 },
     firstRaid: months(36),
     raidEvery: months(24),
+    lacks: ['olivegrove', 'vineyard', 'mine'],
     land: { river: estuaryRiver, hills: 0.55, dryness: 0 },
     tiles: estuaryTiles,
   },
   {
     id: 'plain',
+    step: 3,
+    partners: ['conimbriga', 'ebora', 'myrtilis', 'corduba'],
     funds: 4500,
-    goal: { people: 250, homes: { level: 6, people: 100 } },
+    goal: { people: 300, culture: 60, prosperity: 55, peace: 35 },
     firstRaid: months(30),
     raidEvery: months(18),
+    lacks: ['lumberyard', 'mine'],
     land: { river: null, hills: 0.3, dryness: 1 },
     tiles: plainTiles,
   },
   {
     id: 'mountain',
+    step: 3,
+    war: true,
+    partners: ['scallabis', 'conimbriga', 'corduba'],
     funds: 4000,
-    goal: { people: 250, raiders: 15 },
+    goal: { people: 300, culture: 40, prosperity: 45, peace: 60 },
     firstRaid: months(12),
     raidEvery: months(12),
+    lacks: ['olivegrove', 'vineyard'],
     land: { river: mountainRiver, hills: 1.9, dryness: 0.3, crags: true },
     tiles: mountainTiles,
   },
 ];
+
+export const DIFFICULTIES: Record<Difficulty, { funds: number; raiders: number }> = {
+  gentle: { funds: 1.4, raiders: 0.5 },
+  normal: { funds: 1, raiders: 1 },
+  hard: { funds: 0.75, raiders: 1.5 },
+};
 
 export function levelById(id: LevelId): Level {
   return LEVELS.find((l) => l.id === id) ?? LEVELS[0];
@@ -83,8 +108,28 @@ export function levelOf(s: GameState): Level {
   return levelById(s.level);
 }
 
+export function offers(id: LevelId, kind: Kind): boolean {
+  return !levelById(id).lacks?.includes(kind);
+}
+
+/** May this level be started, having won those? */
+export function unlocked(level: Level, won: LevelId[]): boolean {
+  return level.step === 1 || LEVELS.some((l) => l.step === level.step - 1 && won.includes(l.id));
+}
+
+/** The highest rung of the campaign won so far: 0 before the first. */
+export function rankOf(won: LevelId[]): number {
+  return Math.max(0, ...LEVELS.filter((l) => won.includes(l.id)).map((l) => l.step));
+}
+
+/** The levels one rung up. None above the top. */
+export function nextLevels(id: LevelId): Level[] {
+  const step = levelById(id).step;
+  return LEVELS.filter((l) => l.step === step + 1);
+}
+
 /** A new town on one of the levels: deterministic 60x60 map with a short road in from the west. */
-export function createLevel(id: LevelId): GameState {
+export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): GameState {
   const level = levelById(id);
   const occ = new Array<number>(MAP_SIZE * MAP_SIZE).fill(0);
   const entry = { x: 0, y: 30 };
@@ -93,8 +138,9 @@ export function createLevel(id: LevelId): GameState {
   return {
     version: 1,
     level: level.id,
+    difficulty,
     tick: 0,
-    funds: level.funds,
+    funds: Math.round(level.funds * DIFFICULTIES[difficulty].funds),
     speed: 1,
     tiles: level.tiles(),
     occ,
@@ -111,6 +157,10 @@ export function createLevel(id: LevelId): GameState {
     raids: 0,
     raidersSlain: 0,
     trade: {},
+    tradeLimit: {},
+    routes: [],
+    traded: {},
+    idled: [],
     tradeIncome: 0,
     tradeSpent: 0,
     news: [],
@@ -119,28 +169,25 @@ export function createLevel(id: LevelId): GameState {
     status: 'playing',
     taxCollected: 0,
     wonOnce: false,
+    ratings: { culture: 0, prosperity: 0, peace: 0 },
+    lastLoss: 0,
   };
 }
 
-/** Level 1, "The Valley". */
-export const createLevel1 = (): GameState => createLevel('valley');
+/** A new town in the Valley, the first level. */
+export const createValley = (): GameState => createLevel('valley');
 
 export interface GoalLine {
-  id: 'people' | 'homes' | 'trade' | 'raiders';
+  id: keyof Goal;
   have: number;
   need: number;
-  /** For `homes`: the house level asked for. */
-  level?: number;
 }
 
 /** The level's goals and how far the town has come with each. */
 export function goalLines(s: GameState): GoalLine[] {
   const goal = levelOf(s).goal;
-  const people = (atLeast: number): number => s.buildings.reduce((n, b) => (b.level >= atLeast || atLeast === 0 ? n + b.pop : n), 0);
-  const lines: GoalLine[] = [{ id: 'people', have: people(0), need: goal.people }];
-  if (goal.homes) lines.push({ id: 'homes', have: people(goal.homes.level), need: goal.homes.people, level: goal.homes.level });
-  if (goal.trade) lines.push({ id: 'trade', have: s.tradeIncome, need: goal.trade });
-  if (goal.raiders) lines.push({ id: 'raiders', have: s.raidersSlain, need: goal.raiders });
+  const lines: GoalLine[] = [{ id: 'people', have: s.buildings.reduce((n, b) => n + b.pop, 0), need: goal.people }];
+  for (const id of ['culture', 'prosperity', 'peace'] as const) if (goal[id]) lines.push({ id, have: s.ratings[id], need: goal[id] });
   return lines;
 }
 

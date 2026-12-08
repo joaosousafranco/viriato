@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { SAVE_KEY, Store, clearSave, loadGame, saveGame, savedGames, slotKey } from '../../src/save/save';
+import { SAVE_KEY, Store, clearSave, loadDifficulty, loadGame, loadWins, recordWin, saveDifficulty, saveGame, savedGames, slotKey } from '../../src/save/save';
 import { place } from '../../src/sim/build';
 import { createLevel } from '../../src/sim/levels';
-import { beside, houses, run, town } from '../sim/helpers';
+import { PEACE_GAIN } from '../../src/sim/ratings';
+import { TICKS_PER_MONTH } from '../../src/sim/types';
+import { beside, houses, run, settled, town } from '../sim/helpers';
 
 function memory(): Store & { data: Record<string, string> } {
   const data: Record<string, string> = {};
@@ -143,5 +145,93 @@ describe('a saved town for every level', () => {
     };
     expect(savedGames(blocked)).toBeNull();
     expect(saveGame(town(), blocked)).toBe(false);
+  });
+});
+
+describe('the campaign so far', () => {
+  it('remembers each level won, once', () => {
+    const store = memory();
+    expect(loadWins(store)).toEqual([]);
+    recordWin('valley', store);
+    recordWin('valley', store);
+    recordWin('estuary', store);
+    expect(loadWins(store)).toEqual(['valley', 'estuary']);
+  });
+
+  it('counts a town that had already reached its goal, even after it is started again', () => {
+    const s = town();
+    s.wonOnce = true;
+    const store = memory();
+    store.data[SAVE_KEY] = JSON.stringify(s);
+    expect(loadWins(store)).toEqual(['valley']);
+    clearSave('valley', store);
+    expect(loadWins(store)).toEqual(['valley']);
+  });
+
+  it('starts over from nothing if the record cannot be read', () => {
+    const store = memory();
+    store.data['viriato.won'] = '{nonsense';
+    expect(loadWins(store)).toEqual([]);
+    store.data['viriato.won'] = '["estuary", "atlantis", 3]';
+    expect(loadWins(store)).toEqual(['estuary']);
+  });
+
+  it('remembers the difficulty last chosen', () => {
+    const store = memory();
+    expect(loadDifficulty(store)).toBe('normal');
+    saveDifficulty('hard', store);
+    expect(loadDifficulty(store)).toBe('hard');
+    store.data['viriato.difficulty'] = 'impossible';
+    expect(loadDifficulty(store)).toBe('normal');
+  });
+});
+
+describe('towns saved before there were ratings and difficulty', () => {
+  it('are judged on what they already are, at normal difficulty', () => {
+    const s = town();
+    settled(s, 4);
+    s.tick = TICKS_PER_MONTH * 30;
+    const old: Record<string, unknown> = JSON.parse(JSON.stringify(s));
+    delete old.ratings;
+    delete old.lastLoss;
+    delete old.difficulty;
+    const store = memory();
+    store.data[SAVE_KEY] = JSON.stringify(old);
+    const r = loadGame('valley', store);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.difficulty).toBe('normal');
+    expect(r.state.lastLoss).toBe(0);
+    expect(r.state.ratings).toEqual({ culture: 40, prosperity: 38, peace: PEACE_GAIN * 30 });
+  });
+});
+
+describe('towns saved before there were trade routes', () => {
+  const old = (s: ReturnType<typeof town>): string => {
+    const data: Record<string, unknown> = JSON.parse(JSON.stringify(s));
+    for (const k of ['routes', 'traded', 'tradeLimit', 'idled']) delete data[k];
+    return JSON.stringify(data);
+  };
+
+  it('keep trading if they had a trading post', () => {
+    const s = town();
+    beside(s, 'tradepost', 20);
+    s.trade.pots = 'export';
+    const store = memory();
+    store.data[SAVE_KEY] = old(s);
+    const r = loadGame('valley', store);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.state.routes).toEqual(['scallabis', 'conimbriga', 'ebora', 'myrtilis', 'corduba']);
+    expect(r.state.traded).toEqual({});
+    expect(r.state.tradeLimit).toEqual({});
+    expect(r.state.idled).toEqual([]);
+  });
+
+  it('start with every route closed otherwise', () => {
+    const store = memory();
+    store.data[SAVE_KEY] = old(town());
+    const r = loadGame('valley', store);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.state.routes).toEqual([]);
   });
 });

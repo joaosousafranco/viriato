@@ -1,7 +1,7 @@
 import './home.css';
 import type { SavedGame } from '../save/save';
-import { LEVELS, createLevel } from '../sim/levels';
-import { GameState, LevelId } from '../sim/types';
+import { LEVELS, createLevel, levelById, rankOf, unlocked } from '../sim/levels';
+import { Difficulty, GameState, LevelId } from '../sim/types';
 import { drawPlan, townLine } from './plan';
 import { S } from './strings';
 
@@ -9,13 +9,13 @@ export interface HomeHandlers {
   /** Carry on the saved town of a level. */
   onResume(level: LevelId): void;
   /** Found a new town on a level, replacing any saved one. */
-  onNew(level: LevelId): void;
+  onNew(level: LevelId, difficulty: Difficulty): void;
 }
 
 export interface Home {
   readonly open: boolean;
-  /** Show the front page with these saved games; null when storage cannot be read. */
-  show(saved: SavedGame[] | null): void;
+  /** Show the front page with these saved games (null when storage cannot be read), the levels won and the difficulty. */
+  show(saved: SavedGame[] | null, won: LevelId[], difficulty: Difficulty): void;
   hide(): void;
 }
 
@@ -41,9 +41,10 @@ function plan(name: string, s: GameState): HTMLCanvasElement {
   return c;
 }
 
-/** The front page: carry on a saved town, or choose a place to found a new one. */
+/** The front page: carry on a saved town, or found a new one as far up the campaign as has been won. */
 export function createHome(root: HTMLElement, h: HomeHandlers): Home {
   let open = false;
+  let difficulty: Difficulty = 'normal';
   /** Takes back a "replace saved town" that was asked for but not pressed again. */
   let disarm: (() => void) | null = null;
   window.addEventListener('keydown', (e) => e.key === 'Escape' && disarm?.());
@@ -58,13 +59,14 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
     const list = el('ul', 'saves');
     saved.forEach(({ level, result }, i) => {
       const name = S.levels[level].name;
+      const title = S.levelTitle(levelById(level).step, name);
       const item = el('li', 'save');
       const about = el('div', 'about');
-      about.append(el('h3', '', name));
+      about.append(el('h3', '', title));
       if (result.ok) {
         about.append(el('p', '', townLine(result.state)));
         const go = button(i === 0 ? 'go' : 'go quiet', S.home.resume, () => h.onResume(level));
-        go.setAttribute('aria-label', `${S.home.resume}: ${name}`);
+        go.setAttribute('aria-label', `${S.home.resume}: ${title}`);
         item.append(plan(name, result.state), about, go);
       } else {
         about.append(el('p', 'bad', S.home.unreadable));
@@ -76,23 +78,54 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
     return section;
   }
 
-  function newSection(taken: Set<LevelId>): HTMLElement {
+  function difficultyChoice(): HTMLElement {
+    const box = el('div', 'difficulty');
+    const choice = el('div', 'choice');
+    choice.setAttribute('role', 'group');
+    choice.setAttribute('aria-label', S.home.difficulty);
+    const note = el('p', 'empty', S.home.difficultyNote[difficulty]);
+    const buttons = (['gentle', 'normal', 'hard'] as const).map((d) => {
+      const b = button('', S.home.difficulties[d], () => {
+        difficulty = d;
+        for (const [other, node] of buttons) node.setAttribute('aria-pressed', String(other === d));
+        note.textContent = S.home.difficultyNote[d];
+      });
+      b.setAttribute('aria-pressed', String(d === difficulty));
+      choice.append(b);
+      return [d, b] as const;
+    });
+    box.append(el('b', '', S.home.difficulty), choice, note);
+    return box;
+  }
+
+  function campaign(taken: Set<LevelId>, won: LevelId[]): HTMLElement {
     const section = el('section');
-    section.append(el('h2', '', S.home.fresh));
+    section.append(el('h2', '', S.home.campaign), el('p', 'standing', `${S.home.rank(S.ranks[rankOf(won)])} ${S.home.ladder}`), difficultyChoice());
     const list = el('ul', 'places');
+    // the level to press next stands out from those already won
+    const ahead = rankOf(won) + 1;
     for (const level of LEVELS) {
       const text = S.levels[level.id];
-      const item = el('li', 'place');
+      const title = S.levelTitle(level.step, text.name);
+      const free = unlocked(level, won);
+      const item = el('li', free ? 'place' : 'place locked');
       const about = el('div', 'about');
       const note = el('p', 'bad');
       note.setAttribute('role', 'status');
-      about.append(el('h3', '', text.name), el('p', '', text.line), el('p', 'aim', S.home.aim(level.goal)), note);
-      const go = button('go quiet', S.home.start, () => {
-        if (!taken.has(level.id) || go.classList.contains('danger')) return h.onNew(level.id);
+      about.append(el('h3', '', title), el('p', '', text.line), el('p', 'aim', S.home.aim(level.goal)), note);
+      item.append(plan(text.name, createLevel(level.id)), about);
+      if (!free) {
+        item.append(el('p', 'lock', S.home.locked(level.step - 1)));
+        list.append(item);
+        continue;
+      }
+      const cls = level.step === ahead ? 'go' : 'go quiet';
+      const go = button(cls, S.home.start, () => {
+        if (!taken.has(level.id) || go.classList.contains('danger')) return h.onNew(level.id, difficulty);
         disarm?.();
         const label = (words: string): void => {
           go.textContent = words;
-          go.setAttribute('aria-label', `${words}: ${text.name}`);
+          go.setAttribute('aria-label', `${words}: ${title}`);
         };
         go.classList.add('danger');
         label(S.home.replace);
@@ -104,8 +137,8 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
           disarm = null;
         };
       });
-      go.setAttribute('aria-label', `${S.home.start}: ${text.name}`);
-      item.append(plan(text.name, createLevel(level.id)), about, go);
+      go.setAttribute('aria-label', `${S.home.start}: ${title}`);
+      item.append(go);
       list.append(item);
     }
     section.append(list);
@@ -116,13 +149,14 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
     get open() {
       return open;
     },
-    show(saved) {
+    show(saved, won, chosen) {
       open = true;
       disarm = null;
+      difficulty = chosen;
       const page = el('main', 'home');
       const head = el('header');
       head.append(el('h1', '', S.title), el('p', '', S.home.tagline));
-      page.append(head, savedSection(saved), newSection(new Set(saved?.map((g) => g.level))));
+      page.append(head, savedSection(saved), campaign(new Set(saved?.map((g) => g.level)), won));
       root.textContent = '';
       root.append(page);
       root.scrollTop = 0;

@@ -2,7 +2,8 @@ import { removeBuilding } from './build';
 import { wellFed } from './houses';
 import { goalsMet } from './levels';
 import { roadNear, roadNextTo, roadPath } from './paths';
-import { POST_CAP } from './trade';
+import { PARTNERS } from './partners';
+import { POST_CAP, TRADE_YEAR, exportable } from './trade';
 import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, WAREHOUSE_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
 import { Building, CONSUMES, GOODS, GameState, Good, HOUSE_GOODS, KINDS, Kind, LOSE_FUNDS, PASSIVE, PRODUCES, TICKS_PER_MONTH, WalkerRole, News, Ruin, hash, idx } from './types';
 
@@ -24,6 +25,8 @@ export const BURN_TICKS = 320;
 export const CURIA_TAX_BONUS = 1.25;
 export const FORT_ARMS_CAP = 24;
 export const CARAVAN_INTERVAL = TICKS_PER_MONTH * 2;
+/** Ticks between one town's caravan setting out and the next town's, so they do not arrive in a huddle. */
+export const CARAVAN_STAGGER = 40;
 /** Ticks for a full crew to make one cart load. Anything not listed takes 200. */
 export const GROW_TICKS: Partial<Record<Kind, number>> = { orchard: 240, pigfarm: 240, fishery: 260 };
 
@@ -69,7 +72,13 @@ export const wageBill = (b: Building): number => Math.round(KINDS[b.kind].wage *
  */
 export function stepStaffing(s: GameState): void {
   let free = Math.floor(population(s) * WORKER_SHARE);
-  const queues = STAFF_ORDER.map((kind) => s.buildings.filter((b) => b.kind === kind));
+  const idle = (kind: Building['kind']): boolean => s.idled.includes(PRODUCES[kind] as Good);
+  for (const b of s.buildings)
+    if (idle(b.kind)) {
+      b.workers = 0;
+      b.staffed = false;
+    }
+  const queues = STAFF_ORDER.map((kind) => (idle(kind) ? [] : s.buildings.filter((b) => b.kind === kind)));
   for (let round = 0; queues.some((q) => round < q.length); round++) {
     for (const q of queues) {
       const b = q[round];
@@ -159,7 +168,7 @@ function restockMarket(s: GameState, b: Building, road: number): void {
 function runPost(s: GameState, b: Building, road: number): void {
   b.cooldown = 20;
   if (!hasWalker(s, b.id, 'porter'))
-    for (const g of GOODS) if (s.trade[g] === 'export' && (b.goods[g] ?? 0) + GOODS_LOAD <= POST_CAP && fetch(s, b, road, g)) break;
+    for (const g of GOODS) if (exportable(s, g) && (b.goods[g] ?? 0) + GOODS_LOAD <= POST_CAP && fetch(s, b, road, g)) break;
   if (hasWalker(s, b.id, 'cart')) return;
   for (const g of GOODS) {
     if (s.trade[g] !== 'import' || (b.goods[g] ?? 0) < GOODS_LOAD) continue;
@@ -171,12 +180,16 @@ function runPost(s: GameState, b: Building, road: number): void {
   }
 }
 
-/** Every other month a caravan sets out from the edge of the map for a working trading post. */
+/** Every other month each town with an open route sends a caravan from the edge of the map to a working trading post. */
 function stepCaravans(s: GameState): void {
-  if (s.tick % CARAVAN_INTERVAL !== 0 || s.walkers.some((w) => w.role === 'caravan')) return;
-  const entry = idx(s.entry.x, s.entry.y);
-  const post = nearest(s, entry, (o) => o.kind === 'tradepost' && o.staffed);
-  if (post) spawn(s, 'caravan', post.b, entry, { target: post.b.id, path: post.path });
+  if (s.tick % TRADE_YEAR === 0) s.traded = {};
+  for (const [i, p] of PARTNERS.entries()) {
+    if (s.tick % CARAVAN_INTERVAL !== i * CARAVAN_STAGGER || !s.routes.includes(p.id)) continue;
+    if (s.walkers.some((w) => w.role === 'caravan' && w.partner === p.id)) continue;
+    const entry = idx(s.entry.x, s.entry.y);
+    const post = nearest(s, entry, (o) => o.kind === 'tradepost' && o.staffed);
+    if (post) spawn(s, 'caravan', post.b, entry, { target: post.b.id, path: post.path, partner: p.id });
+  }
 }
 
 export function stepServices(s: GameState): void {

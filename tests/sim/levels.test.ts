@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildingAt, paint, place } from '../../src/sim/build';
+import { buildingAt, canPlace, paint, place } from '../../src/sim/build';
 import { stepDefence } from '../../src/sim/defence';
 import { stepMoney } from '../../src/sim/economy';
-import { LEVELS, createLevel, goalLines, goalsMet, levelOf } from '../../src/sim/levels';
-import { Building, GameState, LevelId, TICKS_PER_MONTH } from '../../src/sim/types';
+import { LEVELS, createLevel, goalLines, goalsMet, levelById, levelOf, nextLevels, offers, rankOf, unlocked } from '../../src/sim/levels';
+import { Building, GameState, KINDS, Kind, LevelId, TICKS_PER_MONTH } from '../../src/sim/types';
 
 /** `n` fed, lived-in houses along the entry road. */
 function people(s: GameState, n: number, pop = 15, level = 3): Building[] {
@@ -23,13 +23,99 @@ function people(s: GameState, n: number, pop = 15, level = 3): Building[] {
   return out;
 }
 
-const line = (s: GameState, id: string) => goalLines(s).find((g) => g.id === id)!;
+const kinds = Object.keys(KINDS) as Kind[];
 
-describe('levels', () => {
-  it('offers four places, the Valley first', () => {
-    expect(LEVELS.map((l) => l.id)).toEqual(['valley', 'estuary', 'plain', 'mountain']);
+describe('the campaign', () => {
+  it('is a ladder of three levels starting in the Valley, the last a choice of peace or war', () => {
+    expect(LEVELS.map((l) => [l.id, l.step, !!l.war])).toEqual([
+      ['valley', 1, false],
+      ['estuary', 2, false],
+      ['plain', 3, false],
+      ['mountain', 3, true],
+    ]);
   });
 
+  it('asks more of the town at every step', () => {
+    const [first, second, peace, war] = LEVELS.map((l) => l.goal);
+    expect(second.people).toBeGreaterThan(first.people);
+    for (const k of ['people', 'culture', 'prosperity'] as const) {
+      expect(peace[k]!, k).toBeGreaterThanOrEqual(second[k]!);
+      expect(war[k]!, k).toBeGreaterThanOrEqual(second[k]!);
+    }
+    expect(war.peace!).toBeGreaterThan(second.peace!);
+    expect(peace.culture!).toBeGreaterThan(war.culture!);
+  });
+
+  it('lets a newcomer start only in the Valley, and opens each level when the one below is won', () => {
+    const open = (won: LevelId[]) => LEVELS.filter((l) => unlocked(l, won)).map((l) => l.id);
+    expect(open([])).toEqual(['valley']);
+    expect(open(['valley'])).toEqual(['valley', 'estuary']);
+    expect(open(['valley', 'estuary'])).toEqual(['valley', 'estuary', 'plain', 'mountain']);
+  });
+
+  it('promotes the player one rank for each step won', () => {
+    expect(rankOf([])).toBe(0);
+    expect(rankOf(['valley'])).toBe(1);
+    expect(rankOf(['valley', 'estuary'])).toBe(2);
+    expect(rankOf(['valley', 'estuary', 'mountain'])).toBe(3);
+  });
+
+  it('knows what comes after each level', () => {
+    expect(nextLevels('valley').map((l) => l.id)).toEqual(['estuary']);
+    expect(nextLevels('estuary').map((l) => l.id)).toEqual(['plain', 'mountain']);
+    expect(nextLevels('plain')).toEqual([]);
+  });
+});
+
+describe('what each land can produce', () => {
+  const missing = (id: LevelId) => kinds.filter((k) => !offers(id, k)).sort();
+
+  it('has every building in the Valley', () => {
+    expect(missing('valley')).toEqual([]);
+  });
+
+  it('lacks some raw materials further on, which then have to be bought', () => {
+    expect(missing('estuary')).toEqual(['mine', 'olivegrove', 'vineyard']);
+    expect(missing('plain')).toEqual(['lumberyard', 'mine']);
+    expect(missing('mountain')).toEqual(['olivegrove', 'vineyard']);
+  });
+
+  it('will not let a building be placed where the land cannot support it', () => {
+    const s = createLevel('estuary');
+    expect(canPlace(s, 'vineyard', 8, 27)).toBe('locked');
+    expect(place(s, 'vineyard', 8, 27)).toBe(false);
+    expect(s.funds).toBe(levelById('estuary').funds);
+    expect(canPlace(s, 'well', 8, 27)).toBeNull();
+  });
+});
+
+describe('difficulty', () => {
+  it('is normal unless asked otherwise', () => {
+    expect(createLevel('estuary').difficulty).toBe('normal');
+    expect(createLevel('estuary').funds).toBe(levelById('estuary').funds);
+  });
+
+  it('gives more money on gentle and less on hard', () => {
+    const base = levelById('estuary').funds;
+    expect(createLevel('estuary', 'gentle').funds).toBeGreaterThan(base);
+    expect(createLevel('estuary', 'hard').funds).toBeLessThan(base);
+  });
+
+  it('sends smaller bands of raiders on gentle and larger ones on hard', () => {
+    const band = (difficulty: 'gentle' | 'normal' | 'hard') => {
+      const s = createLevel('valley', difficulty);
+      people(s, 10);
+      s.tick = s.nextRaid;
+      stepDefence(s);
+      return s.raiders.length;
+    };
+    expect(band('normal')).toBe(3);
+    expect(band('gentle')).toBe(2);
+    expect(band('hard')).toBe(5);
+  });
+});
+
+describe('goals', () => {
   it('starts a new town with the money and first raid of its level', () => {
     for (const level of LEVELS) {
       const s = createLevel(level.id);
@@ -39,7 +125,6 @@ describe('levels', () => {
       expect(s.nextRaid).toBe(level.firstRaid);
       expect(s.status).toBe('playing');
     }
-    expect(createLevel('valley').funds).toBe(3000);
     expect(createLevel('mountain').nextRaid).toBe(TICKS_PER_MONTH * 12);
   });
 
@@ -50,40 +135,29 @@ describe('levels', () => {
     expect(goalsMet(s)).toBe(true);
   });
 
-  it('asks the Estuary for people and for money earned by trade', () => {
+  it('asks the later levels for people and for their ratings', () => {
     const s = createLevel('estuary');
     people(s, 20);
-    expect(line(s, 'people')).toEqual({ id: 'people', have: 300, need: 300 });
+    const goal = levelById('estuary').goal;
+    expect(goalLines(s).map((g) => [g.id, g.need])).toEqual([
+      ['people', goal.people],
+      ['culture', goal.culture],
+      ['prosperity', goal.prosperity],
+      ['peace', goal.peace],
+    ]);
     expect(goalsMet(s)).toBe(false);
-    s.tradeIncome = line(s, 'trade').need;
+    s.ratings = { culture: goal.culture!, prosperity: goal.prosperity!, peace: goal.peace! };
     expect(goalsMet(s)).toBe(true);
-  });
-
-  it('asks the Dry Plain for people living in mansions or better', () => {
-    const s = createLevel('plain');
-    const hs = people(s, 17);
-    for (const h of hs.slice(0, 4)) h.level = 5; // town houses do not count
-    expect(line(s, 'homes').have).toBe(0);
-    for (const h of hs.slice(4, 8)) h.level = 6;
-    for (const h of hs.slice(8, 11)) h.level = 7;
-    expect(line(s, 'homes')).toEqual({ id: 'homes', have: 105, need: 100, level: 6 });
-    expect(goalsMet(s)).toBe(true);
-  });
-
-  it('asks the Mountain Hold for people and raiders cut down', () => {
-    const s = createLevel('mountain');
-    people(s, 17);
+    s.ratings.peace--;
     expect(goalsMet(s)).toBe(false);
-    s.raidersSlain = line(s, 'raiders').need;
-    expect(goalsMet(s)).toBe(true);
   });
 
-  it('is won only when every goal is met, with the town fed and out of debt', () => {
+  it('is won only when every goal is met at once, with the town fed and out of debt', () => {
     const s = createLevel('estuary');
     const hs = people(s, 20);
     stepMoney(s);
     expect(s.status).toBe('playing');
-    s.tradeIncome = 1e5;
+    s.ratings = { culture: 100, prosperity: 100, peace: 100 };
     s.funds = -1;
     stepMoney(s);
     expect(s.status).toBe('playing');
@@ -99,13 +173,13 @@ describe('levels', () => {
 
   it('sends raiders as often as the level says', () => {
     for (const level of LEVELS) {
-      const s = createLevel(level.id as LevelId);
+      const s = createLevel(level.id);
       people(s, 10);
       s.tick = s.nextRaid;
       stepDefence(s);
       expect(s.raids).toBe(1);
       expect(s.nextRaid).toBe(s.tick + level.raidEvery);
     }
-    expect(createLevel('valley') && LEVELS[0].raidEvery).toBe(TICKS_PER_MONTH * 18);
+    expect(levelById('valley').raidEvery).toBe(TICKS_PER_MONTH * 18);
   });
 });

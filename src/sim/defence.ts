@@ -1,7 +1,8 @@
 import { byId } from './build';
 import { population, ruin, tell } from './economy';
-import { levelOf } from './levels';
+import { DIFFICULTIES, levelOf } from './levels';
 import { distanceTo, neighbours } from './paths';
+import { PEACE_LOSS_BREACH, PEACE_LOSS_SACKED, breakPeace } from './ratings';
 import { GameState, MAP_SIZE, PASSIVE, PIPE, ROAD, Raider, T, TICKS_PER_MONTH, WALL, hash, idx } from './types';
 
 /** Raiders leave small settlements alone. */
@@ -146,6 +147,7 @@ function sack(s: GameState, r: Raider, cur: number): void {
   const b = byId(s, s.occ[r.prey]);
   if (b) {
     ruin(s, b, 'raid');
+    breakPeace(s, PEACE_LOSS_SACKED);
     s.funds -= Math.min(LOOT, Math.max(0, s.funds));
     tell(s, 'sacked');
     flee(s, r, cur);
@@ -159,6 +161,7 @@ function sack(s: GameState, r: Raider, cur: number): void {
     s.rubble.push(r.prey);
     s.ruins.push({ kind: 'wall', x: r.prey % MAP_SIZE, y: Math.floor(r.prey / MAP_SIZE), cause: 'raid', tick: s.tick });
   }
+  breakPeace(s, PEACE_LOSS_BREACH);
   tell(s, 'breach');
   r.prey = -1;
   r.work = 0;
@@ -167,7 +170,7 @@ function sack(s: GameState, r: Raider, cur: number): void {
 export function stepDefence(s: GameState): void {
   if (s.tick >= s.nextRaid) {
     if (population(s) >= RAID_MIN_POP) {
-      spawnRaid(s, Math.min(10, 3 + s.raids));
+      spawnRaid(s, Math.max(1, Math.round(Math.min(10, 3 + s.raids) * DIFFICULTIES[s.difficulty].raiders)));
       s.raids++;
       s.nextRaid = s.tick + levelOf(s).raidEvery;
     } else s.nextRaid = s.tick + TICKS_PER_MONTH;

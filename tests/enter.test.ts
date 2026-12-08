@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { place, buildingAt } from '../src/sim/build';
-import { createLevel1 } from '../src/sim/levels';
+import { createValley } from '../src/sim/levels';
 import { Building, KINDS, Kind } from '../src/sim/types';
 import { enterable, interiorOf, nearestOpen } from '../src/ui/enter';
 
 function building(kind: Kind, over: Partial<Building> = {}): Building {
-  const s = createLevel1();
+  const s = createValley();
   place(s, kind, 10, 25);
   return Object.assign(buildingAt(s, 10, 25)!, over);
 }
@@ -55,7 +55,7 @@ describe('stepping inside buildings', () => {
     for (const k of Object.keys(KINDS) as Kind[]) expect(typeof interiorOf(k)).toBe('string');
   });
   it('finds the open building the street walker is standing beside', () => {
-    const s = createLevel1();
+    const s = createValley();
     place(s, 'baths', 10, 25); // covers 10..12 x 25..27
     place(s, 'granary', 20, 25);
     const baths = buildingAt(s, 10, 25)!;
@@ -69,7 +69,7 @@ describe('stepping inside buildings', () => {
     expect(nearestOpen(s, 19.5, 26)?.id).toBe(granary.id);
   });
   it('prefers the nearer of two open buildings', () => {
-    const s = createLevel1();
+    const s = createValley();
     place(s, 'clinic', 10, 25);
     place(s, 'barber', 12, 25);
     buildingAt(s, 10, 25)!.workers = 1;

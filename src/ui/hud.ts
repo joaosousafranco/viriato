@@ -7,12 +7,13 @@ import { cropStage } from '../sim/crops';
 import { roadNextTo } from '../sim/paths';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
 import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
-import { goalLines } from '../sim/levels';
+import { goalLines, levelById, nextLevels, offers } from '../sim/levels';
 import { date, report } from '../sim/step';
-import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, MAP_SIZE, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRICES, PRODUCES, TICKS_PER_MONTH } from '../sim/types';
+import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRODUCES, TICKS_PER_MONTH } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
 import { S } from './strings';
+import { WorldOptions, worldMap } from './worldmap';
 
 export interface HudHandlers {
   onTool(tool: Tool): void;
@@ -33,6 +34,8 @@ export interface HudHandlers {
   /** Go back to the front page. */
   onHome(): void;
   onContinue(): void;
+  /** Move on to a level the win just opened. */
+  onNext(level: LevelId): void;
 }
 
 export interface Hud {
@@ -53,7 +56,8 @@ export interface Hud {
   showBlock(s: GameState, tile: number): void;
   /** The card of the rubble on a tile: what it was, and the choice to rebuild or clear it. */
   showRuin(s: GameState, tile: number): void;
-  showEnd(status: 'won' | 'lost'): void;
+  /** `rank` is the player's, after a win. */
+  showEnd(status: 'won' | 'lost', rank?: number): void;
   showIntro(): void;
   modalOpen(): boolean;
   closeModal(): void;
@@ -73,6 +77,7 @@ const ICONS: Record<string, string> = {
   play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>',
   lamp: '<svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 00-3.6 10.800c.7.6 1.100 1.300 1.100 2.200h5c0-.9.400-1.600 1.100-2.200A6 6 0 0012 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.500 19h5M10.500 21.500h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   camera: '<svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  globe: '<svg viewBox="0 0 24 24"><path d="M3 6l6-2.5 6 2.5 6-2.5V18l-6 2.500-6-2.500-6 2.500z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 3.5V18M15 6v14.500" stroke="currentColor" stroke-width="2"/></svg>',
   scroll: '<svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9 9h7M9 13h7M9 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
   road: '<svg viewBox="0 0 48 48"><path d="M6 40L20 8h8l14 32z" fill="#b9b09c" stroke="#7f786c" stroke-width="2" stroke-linejoin="round"/><path d="M24 12v6M24 23v6M24 34v5" stroke="#7f786c" stroke-width="2.5" stroke-linecap="round"/></svg>',
@@ -118,7 +123,10 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   let tool: Tool = null;
   let latest: GameState | null = null;
   let infoId = 0;
-  let sheetKind: 'advisor' | 'menu' | 'intro' | 'end' | null = null;
+  let sheetKind: 'advisor' | 'menu' | 'intro' | 'end' | 'world' | null = null;
+  let rank = 0;
+  let worldOptions: Omit<WorldOptions, 'state' | 'onChange'> = {};
+  let levelShown: LevelId | null = null;
 
   // ---- top bar
   const top = el('header', 'topbar');
@@ -150,6 +158,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   const cameraBtn = button('action camera', S.camera.classic, () => h.onCamera(), 'camera', S.cameraShort.classic);
   const advisorBtn = button('action', S.advisor, () => openSheet('advisor'), 'scroll');
   const menuBtn = button('action', S.menu, () => openSheet('menu'), 'menu');
+  // a phone's top bar has no room for it: there the world map is opened from the menu
+  const worldBtn = button('action world-btn', S.world.title, () => openWorld({}), 'globe');
   const LAMP_KEY = 'viriato.lamp';
   let lampOn = false;
   try {
@@ -171,7 +181,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     h.onLamp(on);
   }
   queueMicrotask(() => setLamp(lampOn));
-  actions.append(speeds, speedCycle, lampBtn, cameraBtn, advisorBtn, menuBtn);
+  actions.append(speeds, speedCycle, lampBtn, cameraBtn, worldBtn, advisorBtn, menuBtn);
   top.append(brand, stats, actions);
 
   // ---- build menu
@@ -239,10 +249,10 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       const fill = el('i');
       fill.style.width = `${Math.min(100, (g.have / g.need) * 100)}%`;
       bar.append(fill);
-      line.append(el('span', '', S.goals.name(g)), el('b', '', S.goals.of(g.have, g.need)), bar);
+      line.append(el('span', '', S.goals.names[g.id]), el('b', '', S.goals.of(g.have, g.need)), bar);
       goalsEl.append(line);
     }
-    goalsEl.setAttribute('aria-label', lines.map((g) => `${S.goals.name(g)}: ${S.goals.of(g.have, g.need)}`).join('. '));
+    goalsEl.setAttribute('aria-label', lines.map((g) => `${S.goals.names[g.id]}: ${S.goals.of(g.have, g.need)}`).join('. '));
   }
 
   // ---- confirm bar (touch drags)
@@ -351,9 +361,10 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     body.textContent = '';
     body.append(el('h3', '', S.goals.heading));
     for (const g of goalLines(latest)) {
-      const line = row(S.goals.name(g), S.goals.of(g.have, g.need));
+      const line = row(S.goals.names[g.id], S.goals.of(g.have, g.need));
       if (g.have >= g.need) line.classList.add('met');
       body.append(line);
+      if (g.id !== 'people' && g.have < g.need) body.append(el('p', 'note', S.goals.how[g.id]));
     }
     body.append(
       el('h3', '', S.advisorLines.town),
@@ -384,14 +395,26 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     body.append(el('h3', '', S.advisorLines.needs), tips);
   }
 
-  function openSheet(kind: 'advisor' | 'menu' | 'intro' | 'end', end?: 'won' | 'lost'): void {
+  function openWorld(o: typeof worldOptions): void {
+    worldOptions = o;
+    openSheet('world');
+  }
+
+  function openSheet(kind: 'advisor' | 'menu' | 'intro' | 'end' | 'world', end?: 'won' | 'lost'): void {
     sheetKind = kind;
     sheet.textContent = '';
+    sheet.classList.toggle('wide-sheet', kind === 'world');
     const head = el('header');
     const body = el('div', 'body');
     const foot = el('footer');
     const closeBtn = button('primary', S.close, closeSheet, undefined, S.close);
-    if (kind === 'advisor') {
+    if (kind === 'world') {
+      if (!latest) return;
+      head.append(el('h2', '', worldOptions.choose ? S.world.choose : S.world.title));
+      body.append(worldMap({ ...worldOptions, state: latest, onChange: () => latest && api.update(latest) }));
+      foot.append(closeBtn);
+      sheet.append(head, body, foot);
+    } else if (kind === 'advisor') {
       head.append(el('h2', '', S.advisor));
       sheet.append(head, body, foot);
       foot.append(closeBtn);
@@ -412,6 +435,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       });
       const note = el('p', 'note');
       body.append(
+        act(S.world.title, () => openWorld({})),
         act(S.menuItems.save, () => {
           closeSheet();
           h.onSave();
@@ -435,7 +459,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       head.append(el('h2', '', level.heading));
       const list = el('ol');
       for (const s of level.steps) list.append(el('li', '', s));
-      body.append(list, el('p', 'goal', level.goal), el('p', 'note', coarse ? S.intro.controlsTouch : S.intro.controlsMouse));
+      const goal = `${S.home.aim(levelById(latest?.level ?? 'valley').goal)} ${S.goals.always}`;
+      body.append(list, el('p', 'goal', goal), el('p', 'note', coarse ? S.intro.controlsTouch : S.intro.controlsMouse));
       foot.append(button('primary', S.intro.start, closeSheet, undefined, S.intro.start));
       sheet.append(head, body, foot);
     } else {
@@ -444,13 +469,40 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       sheet.classList.toggle('lost', !won);
       head.append(el('h2', '', won ? level.wonTitle : S.end.lost));
       body.append(el('p', '', won ? level.wonText : S.end.lostText));
-      if (won)
+      if (won) {
+        const next = latest ? nextLevels(latest.level) : [];
+        body.append(el('p', 'goal', next.length ? S.end.promoted(S.ranks[rank]) : `${S.end.promoted(S.ranks[rank])} ${S.end.complete}`));
+        if (next.length === 1) {
+          const label = S.end.next(next[0].step);
+          foot.append(
+            button('primary', label, () => {
+              closeSheet();
+              h.onNext(next[0].id);
+            }, undefined, label),
+          );
+        } else if (next.length) {
+          const label = S.end.choose(next[0].step);
+          foot.append(
+            button('primary', label, () => {
+              // the choice is made on the world map; the town stays won while the player looks
+              h.onContinue();
+              openWorld({
+                choose: next.map((l) => l.id),
+                onChoose: (id) => {
+                  closeSheet();
+                  h.onNext(id);
+                },
+              });
+            }, undefined, label),
+          );
+        }
         foot.append(
-          button('primary', S.end.keepPlaying, () => {
+          button(next.length ? 'wide' : 'primary', S.end.keepPlaying, () => {
             closeSheet();
             h.onContinue();
           }, undefined, S.end.keepPlaying),
         );
+      }
       if (!won)
         foot.append(
           button('primary', S.end.again, () => {
@@ -574,6 +626,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       info.append(el('p', 'note', S.toolHelp[b.kind]));
       const def = KINDS[b.kind];
       if (roadNextTo(s, b) === null && !PASSIVE.includes(b.kind)) info.append(el('p', 'warn', S.info.noRoad));
+      else if (def.workers && s.idled.some((g) => g === PRODUCES[b.kind])) info.append(el('p', 'warn', S.info.stoodDown));
       else if (def.workers) {
         const full = b.workers >= def.workers;
         info.append(el('p', full ? 'fine' : 'warn', full ? S.info.staffed : b.workers > 0 ? S.info.shortStaffed : S.info.unstaffed));
@@ -595,24 +648,15 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       if (b.kind === 'reservoir') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.full : S.info.dry));
       if (b.kind === 'fountain' || b.kind === 'baths') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.piped : S.info.noPipe));
       if (b.kind === 'tradepost') {
-        info.append(el('h4', '', S.info.tradeHead));
-        const list = el('div', 'trade');
-        for (const g of GOODS) {
-          const mode = s.trade[g];
-          const bt = el('button', `deal ${mode ?? 'keep'}`);
-          bt.type = 'button';
-          const price = mode === 'import' ? Math.ceil(PRICES[g] * 1.5) : PRICES[g];
-          bt.append(el('span', '', S.goods[g]), el('b', '', `${mode === 'export' ? S.info.tradeExport : mode === 'import' ? S.info.tradeImport : S.info.tradeNone} · ${price}`));
-          bt.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
-            if (!mode) s.trade[g] = 'export';
-            else if (mode === 'export') s.trade[g] = 'import';
-            else delete s.trade[g];
-            fillInfo(s, b);
-          });
-          list.append(bt);
-        }
-        info.append(list, el('p', 'note', S.info.tradeHint));
+        info.append(el('p', 'note', S.world.onCard(s.routes.length)));
+        const open = button('primary enter', S.world.fromCard, () => undefined, undefined, S.world.fromCard);
+        // the card is rebuilt several times a second: act on the press, not on a click that may never land
+        open.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          openWorld({});
+        });
+        open.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && openWorld({}));
+        info.append(open);
       }
     }
     if (b.burn > 0) info.append(el('p', 'warn', S.info.burning));
@@ -646,7 +690,19 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     orbit,
     update(s) {
       latest = s;
-      place.textContent = S.levels[s.level].name;
+      place.textContent = S.levelTitle(levelById(s.level).step, S.levels[s.level].name);
+      if (levelShown !== s.level) {
+        levelShown = s.level;
+        for (const c of CATEGORIES) {
+          let any = false;
+          for (const t of c.tools) {
+            const here = t === 'clear' || t === 'demolish' || offers(s.level, t);
+            toolButtons.get(t)!.hidden = !here;
+            any ||= here;
+          }
+          groups.get(c.id)!.hidden = !any;
+        }
+      }
       fundsValue.textContent = String(Math.floor(s.funds));
       funds.classList.toggle('debt', s.funds < 0);
       const people = goalLines(s)[0];
@@ -749,7 +805,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       sheet.append(body, foot);
       backdrop.classList.add('open');
     },
-    showEnd(status) {
+    showEnd(status, r = 0) {
+      rank = r;
       openSheet('end', status);
     },
     showIntro() {

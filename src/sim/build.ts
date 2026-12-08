@@ -1,8 +1,9 @@
+import { offers } from './levels';
 import { roadNear } from './paths';
 import { evict } from './walkers';
 import { Building, GameState, KINDS, Kind, MAP_SIZE, PIPE, PassGroup, ROAD, Ruin, SITE, T, WALL, idx, inMap } from './types';
 
-export type PlaceError = 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock';
+export type PlaceError = 'locked' | 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock';
 
 export const CLEAR_COST = 2;
 
@@ -83,6 +84,7 @@ function siteError(s: GameState, kind: Kind, x: number, y: number): PlaceError |
 }
 
 export function canPlace(s: GameState, kind: Kind, x: number, y: number): PlaceError | null {
+  if (!offers(s.level, kind)) return 'locked';
   const err = siteError(s, kind, x, y);
   if (err) return err;
   if (s.funds < KINDS[kind].cost) return 'funds';

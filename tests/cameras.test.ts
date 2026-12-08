@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clampTarget, createRig, leaveStreet, nextCamera, streetCanStand } from '../src/render/cameras';
 import { place } from '../src/sim/build';
-import { createLevel1 } from '../src/sim/levels';
+import { createValley } from '../src/sim/levels';
 import { T, idx } from '../src/sim/types';
 
 const DEG = Math.PI / 180;
@@ -12,7 +12,7 @@ describe('camera rig', () => {
     expect(clampTarget(12.5, 30)).toEqual({ x: 12.5, z: 30 });
   });
   it('lets street view stand on roads and open land but not water or buildings', () => {
-    const s = createLevel1();
+    const s = createValley();
     place(s, 'granary', 10, 25);
     place(s, 'house', 8, 29);
     expect(streetCanStand(s, 2.5, 30.5)).toBe(true);
@@ -25,7 +25,7 @@ describe('camera rig', () => {
   });
   it('snaps classic rotation to quarter turns offset by 45 degrees', () => {
     const rig = createRig();
-    rig.setMode('classic', createLevel1());
+    rig.setMode('classic', createValley());
     rig.rotate(0.6);
     rig.snap();
     rig.update(5);
@@ -52,7 +52,7 @@ describe('camera rig', () => {
     expect(rig.distance).toBeCloseTo(2.2, 3);
   });
   it('walks in street view without entering buildings', () => {
-    const s = createLevel1();
+    const s = createValley();
     place(s, 'granary', 6, 28);
     const rig = createRig();
     rig.setMode('street', s);

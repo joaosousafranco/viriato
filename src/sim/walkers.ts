@@ -243,7 +243,7 @@ function arrive(s: GameState, w: Walker, cur: number): boolean {
   }
   if (w.role === 'caravan') {
     if (w.returning) return false; // back at the edge of the map
-    if (target) callAt(s, target);
+    if (target && w.partner) callAt(s, target, w.partner);
     w.returning = true;
     const out = roadPath(s, cur, idx(s.entry.x, s.entry.y));
     if (!out || !out.length) return false;

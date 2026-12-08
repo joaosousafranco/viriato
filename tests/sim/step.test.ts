@@ -58,6 +58,7 @@ describe('simulation', () => {
 
   it('pays wages for staffed buildings at the month boundary', () => {
     const s = town();
+    s.salary = 0; // the governor's own wage is counted apart
     houses(s, 6);
     const p = beside(s, 'prefecture', 14);
     run(s, 1200, () => p.staffed && s.tick % TICKS_PER_MONTH === 1);

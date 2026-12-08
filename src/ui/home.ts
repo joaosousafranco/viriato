@@ -15,7 +15,7 @@ export interface HomeHandlers {
 export interface Home {
   readonly open: boolean;
   /** Show the front page with these saved games (null when storage cannot be read), the levels won and the difficulty. */
-  show(saved: SavedGame[] | null, won: LevelId[], difficulty: Difficulty): void;
+  show(saved: SavedGame[] | null, won: LevelId[], difficulty: Difficulty, savings: number): void;
   hide(): void;
 }
 
@@ -98,9 +98,10 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
     return box;
   }
 
-  function campaign(taken: Set<LevelId>, won: LevelId[]): HTMLElement {
+  function campaign(taken: Set<LevelId>, won: LevelId[], savings: number): HTMLElement {
     const section = el('section');
-    section.append(el('h2', '', S.home.campaign), el('p', 'standing', `${S.home.rank(S.ranks[rankOf(won)])} ${S.home.ladder}`), difficultyChoice());
+    const standing = [S.home.rank(S.ranks[rankOf(won)]), savings ? S.home.purse(savings) : '', S.home.ladder].filter(Boolean).join(' ');
+    section.append(el('h2', '', S.home.campaign), el('p', 'standing', standing), difficultyChoice());
     const list = el('ul', 'places');
     // the level to press next stands out from those already won
     const ahead = rankOf(won) + 1;
@@ -149,14 +150,14 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
     get open() {
       return open;
     },
-    show(saved, won, chosen) {
+    show(saved, won, chosen, savings) {
       open = true;
       disarm = null;
       difficulty = chosen;
       const page = el('main', 'home');
       const head = el('header');
       head.append(el('h1', '', S.title), el('p', '', S.home.tagline));
-      page.append(head, savedSection(saved), campaign(new Set(saved?.map((g) => g.level)), won));
+      page.append(head, savedSection(saved), campaign(new Set(saved?.map((g) => g.level)), won, savings));
       root.textContent = '';
       root.append(page);
       root.scrollTop = 0;

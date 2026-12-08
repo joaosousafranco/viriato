@@ -358,6 +358,10 @@ export interface GameState {
   anger: number; // tick his warriors set out, 0 if they are not coming
   warband: number; // of the band he sent, how many are still to be beaten
   warbands: number; // bands sent so far
+  salary: number; // 0 none, else the wage of that rank, counting from 1
+  savings: number; // the governor's own money
+  gifts: number; // given in the present run
+  lastGift: number; // tick of the last one
 }
 
 export const idx = (x: number, y: number): number => y * MAP_SIZE + x;

@@ -7,7 +7,7 @@ import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createActivityLayer } from './render/activity';
 import { createWalkersView } from './render/walkersView';
-import { clearSave, loadDifficulty, loadGame, loadWins, recordWin, saveDifficulty, saveGame, savedGames } from './save/save';
+import { clearSave, loadDifficulty, loadGame, loadSavings, loadWins, recordWin, saveDifficulty, saveGame, saveSavings, savedGames } from './save/save';
 import { PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
 import { createLevel, levelById, offers, rankOf } from './sim/levels';
 import { createSandbox } from './sim/sandbox';
@@ -89,12 +89,15 @@ const home = createHome(document.getElementById('home')!, {
 
 /** The front page as things now stand: the saved towns, the levels won and the difficulty last chosen. */
 function showHome(saved = savedGames()): void {
-  home.show(saved, loadWins(), loadDifficulty());
+  home.show(saved, loadWins(), loadDifficulty(), loadSavings());
 }
 
 /** The town has reached its goal or gone under. */
 function ended(status: 'won' | 'lost'): void {
-  if (status === 'won' && !sandbox) recordWin(state.level);
+  if (status === 'won' && !sandbox) {
+    recordWin(state.level);
+    saveSavings(state.savings);
+  }
   hud.showEnd(status, Math.max(rankOf(loadWins()), levelById(state.level).step));
 }
 
@@ -125,7 +128,9 @@ function play(town: GameState): void {
 
 function found(level: LevelId, difficulty: Difficulty = state.difficulty): void {
   clearSave(level);
-  play(createLevel(level, difficulty));
+  const town = createLevel(level, difficulty);
+  town.savings = loadSavings();
+  play(town);
   hud.showIntro();
 }
 

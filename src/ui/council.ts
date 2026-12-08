@@ -1,4 +1,5 @@
 import { WRATH_AT, DISPLEASED_AT, canSend, holding, sendRequest } from '../sim/favour';
+import { SALARY, donate, giftCost, giftWorth, giveGift, ownPay } from '../sim/purse';
 import { GameState, TICKS_PER_MONTH, Want } from '../sim/types';
 import { S } from './strings';
 
@@ -40,10 +41,65 @@ export function councilKey(s: GameState): string {
     r && [r.want, r.amount, r.late, monthsLeft(s, r.due), holding(s, r.want)].join(),
     s.stockpiled.join(),
     s.buildings.some((b) => b.kind === 'warehouse'),
+    s.savings,
+    s.salary,
+    giftWorth(s, 2),
   ].join('|');
 }
 
-/** Viriato's favour and what he asks. */
+/** The governor's own money: what they are paid, and what they do with it. */
+function purse(s: GameState, changed: () => void): HTMLElement[] {
+  const savings = el('div', 'row');
+  savings.append(el('span', '', S.council.savings), el('b', '', S.council.denarii(s.savings)));
+
+  const pay = el('div', 'pay');
+  const less = button('', '−', () => {
+    s.salary--;
+    changed();
+  });
+  less.setAttribute('aria-label', S.council.lessPay);
+  less.disabled = s.salary <= 0;
+  const more = button('', '+', () => {
+    s.salary++;
+    changed();
+  });
+  more.setAttribute('aria-label', S.council.morePay);
+  more.disabled = s.salary >= SALARY.length - 1;
+  const rank = el('b', '', s.salary ? S.council.pay(S.ranks[s.salary - 1], SALARY[s.salary]) : S.council.noPay);
+  pay.append(less, rank, more);
+
+  const gifts = el('div', 'gifts');
+  S.council.gifts.forEach((name, i) => {
+    const worth = giftWorth(s, i);
+    const b = button('', '', () => {
+      if (giveGift(s, i)) changed();
+    });
+    b.append(el('b', '', name), el('span', '', S.council.giftLine(giftCost(s, i), worth)));
+    b.disabled = s.savings < giftCost(s, i) || worth <= 0;
+    gifts.append(b);
+  });
+
+  const town = el('div', 'to-town');
+  for (const [label, amount] of [[S.council.giveSome(50), 50], [S.council.giveAll, s.savings]] as const) {
+    const b = button('', label, () => {
+      donate(s, amount);
+      changed();
+    });
+    b.disabled = s.savings <= 0;
+    town.append(b);
+  }
+  return [
+    el('h3', '', S.council.purse),
+    savings,
+    pay,
+    el('p', 'note', S.council.payNote(S.ranks[ownPay(s) - 1])),
+    el('h3', '', S.council.giftHead),
+    gifts,
+    town,
+  ];
+}
+
+/** Viriato's favour, what he asks, and the governor's purse. */
 export function council(s: GameState, changed: () => void): HTMLElement {
   const root = el('div', 'council');
   const bar = el('div', s.favour <= DISPLEASED_AT ? 'meter low' : 'meter');
@@ -59,7 +115,7 @@ export function council(s: GameState, changed: () => void): HTMLElement {
   root.append(el('h3', '', S.council.request));
   const r = s.request;
   if (!r) {
-    root.append(el('p', '', S.council.nothing));
+    root.append(el('p', '', S.council.nothing), ...purse(s, changed));
     return root;
   }
   const have = holding(s, r.want);
@@ -88,5 +144,6 @@ export function council(s: GameState, changed: () => void): HTMLElement {
     root.append(sw, el('p', 'note', S.council.holdNote));
     if (!s.buildings.some((b) => b.kind === 'warehouse')) root.append(el('p', 'bad', S.council.needStore));
   }
+  root.append(...purse(s, changed));
   return root;
 }

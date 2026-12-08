@@ -9,6 +9,7 @@ export const LAST_KEY = 'viriato.last';
 /** The levels won, which open the ones above them. */
 export const WON_KEY = 'viriato.won';
 export const DIFFICULTY_KEY = 'viriato.difficulty';
+export const SAVINGS_KEY = 'viriato.savings';
 const DIFFICULTIES: Difficulty[] = ['gentle', 'normal', 'hard'];
 /** Each level keeps its own saved town. */
 export const slotKey = (level: LevelId): string => (level === 'valley' ? SAVE_KEY : `${SAVE_KEY}.${level}`);
@@ -126,6 +127,8 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   if (!record(data.request, ['amount', 'due'])) data.request = null;
   if (!isNum(data.nextRequest)) data.nextRequest = data.tick + TICKS_PER_MONTH * 6;
   for (const k of ['requests', 'anger', 'warband', 'warbands'] as const) if (!isNum(data[k])) data[k] = 0;
+  // A town saved before there were salaries goes on paying none.
+  for (const k of ['salary', 'savings', 'gifts', 'lastGift'] as const) if (!isNum(data[k])) data[k] = 0;
   if (!record(data.ratings, ['culture', 'prosperity', 'peace'])) {
     const quiet = data.buildings.some((b) => b.pop > 0) ? Math.floor(data.tick / TICKS_PER_MONTH) * PEACE_GAIN : 0;
     data.ratings = { culture: cultureNow(data), prosperity: prosperityNow(data), peace: Math.min(100, quiet) };
@@ -156,6 +159,24 @@ export function recordWin(level: LevelId, store?: Store): void {
     (store ?? storage()).setItem(WON_KEY, JSON.stringify(won.includes(level) ? won : [...won, level]));
   } catch {
     // Without storage the campaign lasts only as long as the page.
+  }
+}
+
+/** The governor's savings, carried from the last town won to the next one founded. */
+export function loadSavings(store?: Store): number {
+  try {
+    const n = Number((store ?? storage()).getItem(SAVINGS_KEY));
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveSavings(n: number, store?: Store): void {
+  try {
+    (store ?? storage()).setItem(SAVINGS_KEY, String(Math.floor(n)));
+  } catch {
+    // Without storage the savings last only as long as the page.
   }
 }
 

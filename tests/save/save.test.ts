@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAVE_KEY, Store, clearSave, loadDifficulty, loadGame, loadWins, recordWin, saveDifficulty, saveGame, savedGames, slotKey } from '../../src/save/save';
+import { SAVE_KEY, Store, clearSave, loadDifficulty, loadGame, loadSavings, loadWins, recordWin, saveDifficulty, saveGame, saveSavings, savedGames, slotKey } from '../../src/save/save';
 import { place } from '../../src/sim/build';
 import { createLevel } from '../../src/sim/levels';
 import { PEACE_GAIN } from '../../src/sim/ratings';
@@ -248,5 +248,26 @@ describe('saves from before favour', () => {
     if (!r.ok) throw new Error('not loaded');
     expect(r.state).toMatchObject({ favour: 50, request: null, requests: 0, anger: 0, warband: 0, warbands: 0 });
     expect(r.state.nextRequest).toBe(s.tick + TICKS_PER_MONTH * 6);
+  });
+});
+
+describe('the governor’s purse', () => {
+  it('is empty and unpaid in a town saved before there was one', () => {
+    const store = memory();
+    const old = JSON.parse(JSON.stringify(createLevel('valley'))) as Record<string, unknown>;
+    for (const k of ['salary', 'savings', 'gifts', 'lastGift']) delete old[k];
+    store.setItem(slotKey('valley'), JSON.stringify(old));
+    const r = loadGame('valley', store);
+    if (!r.ok) throw new Error('not loaded');
+    expect(r.state).toMatchObject({ salary: 0, savings: 0, gifts: 0, lastGift: 0 });
+  });
+
+  it('keeps the savings carried from one town to the next', () => {
+    const store = memory();
+    expect(loadSavings(store)).toBe(0);
+    saveSavings(240, store);
+    expect(loadSavings(store)).toBe(240);
+    store.setItem('viriato.savings', 'nonsense');
+    expect(loadSavings(store)).toBe(0);
   });
 });

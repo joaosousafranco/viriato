@@ -186,6 +186,10 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     anger: 0,
     warband: 0,
     warbands: 0,
+    salary: level.step,
+    savings: 0,
+    gifts: 0,
+    lastGift: 0,
   };
 }
 

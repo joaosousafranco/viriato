@@ -46,7 +46,7 @@ export function setTrade(s: GameState, g: Good, mode: 'export' | 'import' | unde
 
 /** Is it worth bringing this good to the post: marked for sale, above the reserve, and wanted this year? */
 export function exportable(s: GameState, g: Good): boolean {
-  return s.trade[g] === 'export' && townStock(s, g) > (s.tradeLimit[g] ?? 0) && s.routes.some((id) => partnerById(id).buys[g] && left(s, id, g) > 0);
+  return s.trade[g] === 'export' && !s.stockpiled.includes(g) && townStock(s, g) > (s.tradeLimit[g] ?? 0) && s.routes.some((id) => partnerById(id).buys[g] && left(s, id, g) > 0);
 }
 
 /** A caravan calls at a trading post: it buys what its town takes and sells what its town has. */
@@ -54,7 +54,7 @@ export function callAt(s: GameState, post: Building, from: PartnerId): void {
   const partner = partnerById(from);
   for (const g of GOODS) {
     const mode = s.trade[g];
-    if (!(mode === 'export' ? partner.buys[g] : mode === 'import' && partner.sells[g])) continue;
+    if (!(mode === 'export' ? partner.buys[g] && !s.stockpiled.includes(g) : mode === 'import' && partner.sells[g])) continue;
     const have = post.goods[g] ?? 0;
     const limit = s.tradeLimit[g];
     let n: number;

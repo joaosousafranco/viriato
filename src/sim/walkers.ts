@@ -168,7 +168,7 @@ function finish(s: GameState, w: Walker): void {
 
 /** Where a walker with a destination should be heading right now. */
 function goal(s: GameState, w: Walker): number | null {
-  if ((w.role === 'homeless' || w.role === 'caravan') && w.returning) return idx(s.entry.x, s.entry.y);
+  if ((w.role === 'homeless' || w.role === 'caravan' || w.role === 'envoy') && w.returning) return idx(s.entry.x, s.entry.y);
   const b = byId(s, w.returning ? w.home : w.target);
   if (!b) return null;
   return w.role === 'settler' || w.role === 'homeless' ? roadNear(s, b) : roadNextTo(s, b);
@@ -215,6 +215,7 @@ function arrive(s: GameState, w: Walker, cur: number): boolean {
     w.path = path;
     return true;
   }
+  if (w.role === 'envoy') return false; // over the edge of the map with what was asked
   const target = byId(s, w.target);
   if (w.role === 'homeless') {
     if (w.returning) return false; // reached the edge of the map: gone for good

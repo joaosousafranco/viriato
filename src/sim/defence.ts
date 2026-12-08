@@ -1,4 +1,5 @@
 import { byId } from './build';
+import { WARBAND_BEATEN, shiftFavour } from './favour';
 import { population, ruin, tell } from './economy';
 import { DIFFICULTIES, levelOf } from './levels';
 import { distanceTo, neighbours } from './paths';
@@ -102,8 +103,8 @@ function flee(s: GameState, r: Raider, cur: number): void {
   r.path = seek(s, cur, onEdge) ?? [];
 }
 
-/** Bring a band of `n` raiders onto the map at its north or south edge. */
-export function spawnRaid(s: GameState, n: number): void {
+/** Bring a band of `n` raiders onto the map at its north or south edge. Returns how many came. */
+export function spawnRaid(s: GameState, n: number, sent = false): number {
   const south = hash(s.raids, 31) < 0.5;
   const start = 4 + Math.floor(hash(s.raids, 37) * 22);
   const y = south ? MAP_SIZE - 1 : 0;
@@ -112,10 +113,11 @@ export function spawnRaid(s: GameState, n: number): void {
     const x = (start + k) % MAP_SIZE;
     if (passable(s, idx(x, y))) at = idx(x, y);
   }
-  if (at < 0) return;
+  if (at < 0) return 0;
   for (let k = 0; k < n; k++)
-    s.raiders.push({ id: s.nextId++, x: at % MAP_SIZE, y: Math.floor(at / MAP_SIZE), path: [], hp: RAIDER_HP, prey: -1, work: -k * 12, fleeing: false });
-  tell(s, 'raid');
+    s.raiders.push({ id: s.nextId++, x: at % MAP_SIZE, y: Math.floor(at / MAP_SIZE), path: [], hp: RAIDER_HP, prey: -1, work: -k * 12, fleeing: false, ...(sent ? { sent } : {}) });
+  tell(s, sent ? 'warband' : 'raid');
+  return n;
 }
 
 function volleys(s: GameState): void {
@@ -181,6 +183,8 @@ export function stepDefence(s: GameState): void {
   for (const r of s.raiders) {
     if (r.hp <= 0) {
       s.raidersSlain++;
+      // the whole of the band he sent beaten, none having got away: he thinks the better of you
+      if (r.sent && s.warband > 0 && --s.warband === 0) shiftFavour(s, WARBAND_BEATEN);
       continue;
     }
     const cur = idx(Math.round(r.x), Math.round(r.y));

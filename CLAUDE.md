@@ -37,9 +37,10 @@ These came out of building the game with its owner. Hold to them unless told oth
 6. **The demo level stays an empty valley that offers every building.**
 7. **A new game starts only in the Valley.** Winning a level opens the next. The campaign and
    trade play the way the genre's classics do, with this game's own places, goods and numbers.
-8. **It must stay very playable on a phone.** Design each screen for a narrow phone first, upright
-   and on its side: controls big enough for a finger, nothing off the edge or hidden under another
-   panel, no new button in the phone's top bar. Check it at phone size before calling it done.
+8. **Phone and desktop are both a priority.** Every screen and mechanic must play well with a
+   finger on a narrow phone, upright and on its side, and with mouse and keyboard on a computer.
+   On a phone: finger-sized controls, nothing off the edge or under another panel, no new button in
+   the top bar. On a computer: use the room, and keys keep working. Check both before calling it done.
 
 ## Layout
 

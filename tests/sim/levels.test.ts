@@ -144,9 +144,11 @@ describe('goals', () => {
       ['culture', goal.culture],
       ['prosperity', goal.prosperity],
       ['peace', goal.peace],
+      ['favour', goal.favour],
     ]);
     expect(goalsMet(s)).toBe(false);
     s.ratings = { culture: goal.culture!, prosperity: goal.prosperity!, peace: goal.peace! };
+    s.favour = goal.favour!;
     expect(goalsMet(s)).toBe(true);
     s.ratings.peace--;
     expect(goalsMet(s)).toBe(false);

@@ -1,6 +1,6 @@
 import { River, estuaryRiver, estuaryTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
 import type { PartnerId } from './partners';
-import { Difficulty, FIRST_RAID, GameState, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
+import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
 
 /** What a town has to achieve, all at the same time. The ratings run 0..100. */
 export interface Goal {
@@ -8,6 +8,7 @@ export interface Goal {
   culture?: number;
   prosperity?: number;
   peace?: number;
+  favour?: number;
 }
 
 /** What the country looks like, for drawing it beyond the edges of the map. */
@@ -32,6 +33,8 @@ export interface Level {
   /** Tick the first raiders set out, and how long between bands after that. */
   firstRaid: number;
   raidEvery: number;
+  /** Months before Viriato first asks for something, and between one request and the next. */
+  requests: { first: number; every: number };
   /** What this land cannot produce: those raw materials have to be bought. */
   lacks?: Kind[];
   /** The towns a trade route can be opened to from here. */
@@ -52,6 +55,7 @@ export const LEVELS: Level[] = [
     goal: { people: 150 },
     firstRaid: FIRST_RAID,
     raidEvery: months(18),
+    requests: { first: 30, every: 24 },
     land: { river: valleyRiver, hills: 1, dryness: 0 },
     tiles: valleyTiles,
   },
@@ -60,9 +64,10 @@ export const LEVELS: Level[] = [
     step: 2,
     partners: ['scallabis', 'conimbriga', 'ebora', 'myrtilis'],
     funds: 3500,
-    goal: { people: 250, culture: 40, prosperity: 45, peace: 20 },
+    goal: { people: 250, culture: 40, prosperity: 45, peace: 20, favour: 40 },
     firstRaid: months(36),
     raidEvery: months(24),
+    requests: { first: 18, every: 18 },
     lacks: ['olivegrove', 'vineyard', 'mine'],
     land: { river: estuaryRiver, hills: 0.55, dryness: 0 },
     tiles: estuaryTiles,
@@ -72,9 +77,10 @@ export const LEVELS: Level[] = [
     step: 3,
     partners: ['conimbriga', 'ebora', 'myrtilis', 'corduba'],
     funds: 4500,
-    goal: { people: 300, culture: 60, prosperity: 55, peace: 35 },
+    goal: { people: 300, culture: 60, prosperity: 55, peace: 35, favour: 55 },
     firstRaid: months(30),
     raidEvery: months(18),
+    requests: { first: 12, every: 18 },
     lacks: ['lumberyard', 'mine'],
     land: { river: null, hills: 0.3, dryness: 1 },
     tiles: plainTiles,
@@ -85,19 +91,20 @@ export const LEVELS: Level[] = [
     war: true,
     partners: ['scallabis', 'conimbriga', 'corduba'],
     funds: 4000,
-    goal: { people: 300, culture: 40, prosperity: 45, peace: 60 },
+    goal: { people: 300, culture: 40, prosperity: 45, peace: 60, favour: 45 },
     firstRaid: months(12),
     raidEvery: months(12),
+    requests: { first: 20, every: 20 },
     lacks: ['olivegrove', 'vineyard'],
     land: { river: mountainRiver, hills: 1.9, dryness: 0.3, crags: true },
     tiles: mountainTiles,
   },
 ];
 
-export const DIFFICULTIES: Record<Difficulty, { funds: number; raiders: number }> = {
-  gentle: { funds: 1.4, raiders: 0.5 },
-  normal: { funds: 1, raiders: 1 },
-  hard: { funds: 0.75, raiders: 1.5 },
+export const DIFFICULTIES: Record<Difficulty, { funds: number; raiders: number; ask: number }> = {
+  gentle: { funds: 1.4, raiders: 0.5, ask: 0.75 },
+  normal: { funds: 1, raiders: 1, ask: 1 },
+  hard: { funds: 0.75, raiders: 1.5, ask: 1.25 },
 };
 
 export function levelById(id: LevelId): Level {
@@ -161,6 +168,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     routes: [],
     traded: {},
     idled: [],
+    stockpiled: [],
     tradeIncome: 0,
     tradeSpent: 0,
     news: [],
@@ -171,6 +179,13 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     wonOnce: false,
     ratings: { culture: 0, prosperity: 0, peace: 0 },
     lastLoss: 0,
+    favour: FAVOUR_START,
+    request: null,
+    nextRequest: months(level.requests.first),
+    requests: 0,
+    anger: 0,
+    warband: 0,
+    warbands: 0,
   };
 }
 
@@ -188,6 +203,7 @@ export function goalLines(s: GameState): GoalLine[] {
   const goal = levelOf(s).goal;
   const lines: GoalLine[] = [{ id: 'people', have: s.buildings.reduce((n, b) => n + b.pop, 0), need: goal.people }];
   for (const id of ['culture', 'prosperity', 'peace'] as const) if (goal[id]) lines.push({ id, have: s.ratings[id], need: goal[id] });
+  if (goal.favour) lines.push({ id: 'favour', have: s.favour, need: goal.favour });
   return lines;
 }
 

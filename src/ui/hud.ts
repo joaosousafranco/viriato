@@ -12,6 +12,7 @@ import { date, report } from '../sim/step';
 import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRODUCES, TICKS_PER_MONTH } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
+import { council, councilKey, noteFor } from './council';
 import { S } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
 
@@ -156,7 +157,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   });
   const speedCycle = button('speed cycle', S.speed, () => h.onSpeed((((latest?.speed ?? 1) + 1) % 4) as 0 | 1 | 2 | 3));
   const cameraBtn = button('action camera', S.camera.classic, () => h.onCamera(), 'camera', S.cameraShort.classic);
-  const advisorBtn = button('action', S.advisor, () => openSheet('advisor'), 'scroll');
+  const advisorBtn = button('action', S.advisor, () => openAdvisor('town'), 'scroll');
   const menuBtn = button('action', S.menu, () => openSheet('menu'), 'menu');
   // a phone's top bar has no room for it: there the world map is opened from the menu
   const worldBtn = button('action world-btn', S.world.title, () => openWorld({}), 'globe');
@@ -234,8 +235,22 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   const hint = el('div', 'hint');
 
   // ---- goals beyond the head count, for the levels that have them
-  const goalsEl = button('goals', S.goals.heading, () => openSheet('advisor'));
+  const goalsEl = button('goals', S.goals.heading, () => openAdvisor('town'));
   let goalsShown = '';
+  // a note of what Viriato is waiting for, under the goals
+  const noteEl = button('ask-note', S.council.request, () => openAdvisor('viriato'));
+  const board = el('div', 'board');
+  board.append(goalsEl, noteEl);
+  let noteShown = '';
+  function showNote(s: GameState): void {
+    const note = noteFor(s);
+    const key = note ? `${note.mood}:${note.text}` : '';
+    if (key === noteShown) return;
+    noteShown = key;
+    noteEl.className = note ? `ask-note open ${note.mood}` : 'ask-note';
+    noteEl.textContent = note?.text ?? '';
+    noteEl.setAttribute('aria-label', note?.text ?? '');
+  }
   function showGoals(s: GameState): void {
     const lines = goalLines(s).slice(1);
     const key = lines.map((g) => `${g.id}:${Math.floor(g.have)}/${g.need}`).join();
@@ -345,7 +360,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   stickEl.addEventListener('pointerup', endStick);
   stickEl.addEventListener('pointercancel', endStick);
 
-  root.append(top, build, hint, confirm, goalsEl, info, orbitEl, street, toastEl, backdrop);
+  root.append(top, build, hint, confirm, board, info, orbitEl, street, toastEl, backdrop);
 
   // ---- sheets
   function row(label: string, value: string): HTMLElement {
@@ -354,10 +369,27 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     return r;
   }
 
+  let advisorTab: 'town' | 'viriato' = 'town';
+  let councilShown = '';
+  function openAdvisor(tab: 'town' | 'viriato'): void {
+    advisorTab = tab;
+    openSheet('advisor');
+  }
+
   function fillAdvisor(): void {
     if (!latest) return;
-    const r = report(latest);
     const body = sheet.querySelector('.body')!;
+    for (const b of sheet.querySelectorAll<HTMLElement>('header .tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === advisorTab));
+    if (advisorTab === 'viriato') {
+      const key = councilKey(latest);
+      if (key === councilShown) return;
+      councilShown = key;
+      body.textContent = '';
+      body.append(council(latest, () => latest && api.update(latest)));
+      return;
+    }
+    councilShown = '';
+    const r = report(latest);
     body.textContent = '';
     body.append(el('h3', '', S.goals.heading));
     for (const g of goalLines(latest)) {
@@ -415,7 +447,19 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       foot.append(closeBtn);
       sheet.append(head, body, foot);
     } else if (kind === 'advisor') {
-      head.append(el('h2', '', S.advisor));
+      const tabs = el('div', 'tabs');
+      tabs.setAttribute('role', 'tablist');
+      for (const id of ['town', 'viriato'] as const) {
+        const b = button('', S.council.tabs[id], () => {
+          advisorTab = id;
+          fillAdvisor();
+        }, undefined, S.council.tabs[id]);
+        b.dataset.tab = id;
+        b.setAttribute('role', 'tab');
+        tabs.append(b);
+      }
+      head.append(el('h2', '', S.advisor), tabs);
+      councilShown = '';
       sheet.append(head, body, foot);
       foot.append(closeBtn);
       fillAdvisor();
@@ -710,6 +754,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       popFill.style.width = `${Math.min(100, (people.have / people.need) * 100)}%`;
       pop.title = `${S.population}. ${S.goal}: ${people.need}`;
       showGoals(s);
+      showNote(s);
       const d = date(s);
       when.textContent = `${S.months[d.month]} · ${S.year} ${d.year + 1}`;
       speedButtons.forEach((b, i) => b.classList.toggle('on', s.speed === i));

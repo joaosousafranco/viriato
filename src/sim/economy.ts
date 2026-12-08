@@ -126,8 +126,10 @@ function ship(s: GameState, b: Building, road: number, made: Good | 'food'): voi
   let dest: { b: Building; path: number[] } | null;
   if (made === 'food') dest = nearest(s, road, (o) => o.kind === 'granary' && o.staffed && o.food + CART_LOAD <= GRANARY_CAP);
   else {
-    dest = nearest(s, road, (o) => o.staffed && CONSUMES[o.kind] === made && (o.goods[made] ?? 0) + load <= WORKSHOP_CAP);
-    if (!dest && made === 'arms') dest = nearest(s, road, (o) => o.kind === 'fort' && o.staffed && (o.goods.arms ?? 0) + load <= FORT_ARMS_CAP);
+    // a good being held in store goes straight to a warehouse
+    const held = s.stockpiled.includes(made);
+    dest = held ? null : nearest(s, road, (o) => o.staffed && CONSUMES[o.kind] === made && (o.goods[made] ?? 0) + load <= WORKSHOP_CAP);
+    if (!dest && !held && made === 'arms') dest = nearest(s, road, (o) => o.kind === 'fort' && o.staffed && (o.goods.arms ?? 0) + load <= FORT_ARMS_CAP);
     if (!dest) dest = nearest(s, road, (o) => o.kind === 'warehouse' && o.staffed && stored(o) + load <= WAREHOUSE_CAP);
   }
   if (!dest) return;
@@ -137,6 +139,7 @@ function ship(s: GameState, b: Building, road: number, made: Good | 'food'): voi
 
 /** Send a porter to the nearest warehouse holding a good this building is short of. */
 function fetch(s: GameState, b: Building, road: number, good: Good, role: 'porter' | 'buyer' = 'porter'): boolean {
+  if (s.stockpiled.includes(good)) return false;
   const from = nearest(s, road, (o) => o.kind === 'warehouse' && (o.goods[good] ?? 0) > 0);
   if (!from) return false;
   spawn(s, role, b, road, { target: from.b.id, path: from.path, good });

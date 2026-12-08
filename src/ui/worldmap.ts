@@ -231,18 +231,30 @@ export function worldMap(o: WorldOptions): HTMLElement {
       if (!wanted) warning = el('p', 'warn', mode === 'export' ? S.world.nobodyBuys : S.world.nobodySells);
     }
 
-    const maker = (Object.keys(PRODUCES) as Kind[]).find((k) => PRODUCES[k] === g);
-    if (maker && offers(s.level, maker)) {
-      const working = !s.idled.includes(g);
+    const switches = el('div', 'good-switches');
+    const toggle = (on: boolean, label: string, flip: () => void): void => {
       const sw = button('switch', '', () => {
-        s.idled = working ? [...s.idled, g] : s.idled.filter((x) => x !== g);
+        flip();
         changed();
       });
       sw.setAttribute('role', 'switch');
-      sw.setAttribute('aria-checked', String(working));
-      sw.append(el('span', '', working ? S.world.working : S.world.stopped), el('i', 'track'));
-      row.append(sw);
+      sw.setAttribute('aria-checked', String(on));
+      sw.append(el('span', '', label), el('i', 'track'));
+      switches.append(sw);
+    };
+    const maker = (Object.keys(PRODUCES) as Kind[]).find((k) => PRODUCES[k] === g);
+    if (maker && offers(s.level, maker)) {
+      const working = !s.idled.includes(g);
+      toggle(working, working ? S.world.working : S.world.stopped, () => {
+        s.idled = working ? [...s.idled, g] : s.idled.filter((x) => x !== g);
+      });
     }
+    const held = s.stockpiled.includes(g);
+    toggle(held, S.world.hold, () => {
+      s.stockpiled = held ? s.stockpiled.filter((x) => x !== g) : [...s.stockpiled, g];
+    });
+    row.append(switches);
+    if (held && mode === 'export') warning = el('p', 'warn', S.world.heldBack);
     // last, so that it takes a line of its own beneath the controls
     if (warning) row.append(warning);
     return row;

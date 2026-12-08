@@ -61,11 +61,8 @@
 .world .stepper b { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
 #hud .world .stepper button { min-width: 38px; border-radius: 6px; font-size: 18px; }
 #hud .world .stepper button:disabled { opacity: 0.4; cursor: default; }
-#hud .world .switch { grid-column: 4; display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 38px; padding: 0; background: none; border: 0; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
-.world .switch .track { flex: none; width: 40px; height: 22px; border-radius: 11px; background: #b7a67f; position: relative; }
-.world .switch .track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff8e6; transition: transform 0.15s; }
-.world .switch[aria-checked='true'] .track { background: var(--green); }
-.world .switch[aria-checked='true'] .track::after { transform: translateX(18px); }
+.world .good-switches { grid-column: 4; display: flex; flex-direction: column; align-items: flex-end; }
+#hud .world .switch { justify-content: flex-end; }
 .world .good > .warn { grid-column: 1 / -1; margin: 0; font-size: 12.5px; }
 
 @media (max-width: 700px) {
@@ -78,5 +75,6 @@
   #hud .world .choice button { flex: 1; }
   .world .stepper { justify-content: space-between; }
   .world .stepper span { margin-right: auto; }
-  #hud .world .switch { grid-column: 1; justify-content: space-between; }
+  .world .good-switches { grid-column: 1; align-items: stretch; }
+  #hud .world .switch { justify-content: space-between; }
 }

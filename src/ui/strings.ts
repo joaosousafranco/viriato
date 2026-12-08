@@ -3,6 +3,8 @@ import type { Goal } from '../sim/levels';
 import type { PartnerId } from '../sim/partners';
 
 /** All player-facing text. */
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export const S = {
   title: 'Viriato',
   months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -282,6 +284,15 @@ export const S = {
     sacked: 'Raiders sacked a building and made off with its money.',
     breach: 'Raiders have broken through the defences!',
     repelled: 'The raiders have been cut down to the last man.',
+    request: 'Viriato asks something of you.',
+    requestSoon: 'Four months left to send what Viriato asked.',
+    requestLate: 'The date has passed. Send it late, or lose more of his favour.',
+    requestLost: 'Viriato has given up waiting. His favour falls.',
+    requestSent: 'Your convoy sets out for Viriato.',
+    displeased: 'Viriato is displeased with you.',
+    wrath: "Viriato's patience is gone: his warriors will come within a year.",
+    calmed: 'Viriato calls his warriors off.',
+    warband: "Viriato's warriors have come to take what you owe!",
     loadFailed: 'The game could not load its models. Check your connection and try again.',
     crashed: 'Something went wrong. Your city was saved.',
     reload: 'Reload',
@@ -302,7 +313,7 @@ export const S = {
     bankrupt: 'Gone bankrupt.',
     plan: (name: string) => `Map of ${name}`,
     aim: (g: Goal): string =>
-      `Goal: ${[`${g.people} people`, g.culture && `culture ${g.culture}`, g.prosperity && `prosperity ${g.prosperity}`, g.peace && `peace ${g.peace}`].filter(Boolean).join(', ')}.`,
+      `Goal: ${[`${g.people} people`, g.culture && `culture ${g.culture}`, g.prosperity && `prosperity ${g.prosperity}`, g.peace && `peace ${g.peace}`, g.favour && `favour ${g.favour}`].filter(Boolean).join(', ')}.`,
     campaign: 'Campaign',
     ladder: 'A new game starts in the Valley. Winning a level opens the next.',
     rank: (name: string) => `Your rank: ${name}.`,
@@ -377,14 +388,37 @@ export const S = {
   } as Record<LevelId, { name: string; line: string; heading: string; steps: string[]; wonTitle: string; wonText: string }>,
   goals: {
     heading: 'Goals',
-    names: { people: 'People', culture: 'Culture', prosperity: 'Prosperity', peace: 'Peace' },
+    names: { people: 'People', culture: 'Culture', prosperity: 'Prosperity', peace: 'Peace', favour: 'Favour' },
     how: {
       culture: 'Culture rises as shrines, schools, theatres and libraries reach more people.',
       prosperity: 'Prosperity rises as houses grow finer.',
       peace: 'Peace rises every month in which raiders do no damage.',
+      favour: 'Favour rises when you send what Viriato asks: see the Viriato tab.',
     },
     always: 'All at the same time, with half the town fed and no debts.',
     of: (have: number, need: number) => `${Math.floor(have)} of ${need}`,
+  },
+  council: {
+    tabs: { town: 'Town', viriato: 'Viriato' },
+    favour: "Viriato's favour",
+    of100: (n: number) => `${n} of 100`,
+    how: 'It rises when you send what he asks, and slips a little each year until your town has won.',
+    low: (at: number) => `He is displeased. At ${at} or less his warriors set out against you.`,
+    coming: (months: number, at: number) => `His warriors arrive in ${plural(months, 'month')} unless his favour is back above ${at}.`,
+    request: 'His request',
+    nothing: 'He asks nothing of you at present.',
+    amount: (n: number, what: string) => (what === 'money' ? `${n} denarii` : `${n} ${what}`),
+    asks: (what: string) => `He asks for ${what}.`,
+    within: (months: number) => `Send it within ${plural(months, 'month')}.`,
+    late: (months: number) => `It is late. ${plural(months, 'month')} left before he gives up.`,
+    inStore: 'In store',
+    inTreasury: 'In the treasury',
+    send: 'Send now',
+    hold: (what: string) => `Hold ${what} in store`,
+    holdNote: 'While this is on, nothing takes it out of the warehouses: it is not sold or used.',
+    needStore: 'Goods are sent from warehouses and trading posts. Build a warehouse to gather them.',
+    note: (what: string, months: number, late: boolean) => `Viriato asks ${what} · ${plural(months, 'month')}${late ? ', late' : ''}`,
+    noteWrath: (months: number) => `Viriato's warriors come in ${plural(months, 'month')}`,
   },
   world: {
     title: 'World map',
@@ -420,6 +454,8 @@ export const S = {
     less: 'Less',
     more: 'More',
     working: 'Workshops working',
+    hold: 'Hold in store',
+    heldBack: 'Not sold while it is held in store.',
     stopped: 'Workshops stood down',
     nobodyBuys: 'No open route buys this.',
     nobodySells: 'No open route sells this.',

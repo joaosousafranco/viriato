@@ -1,6 +1,6 @@
 import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
-import { Difficulty, FIRST_RAID, GameState, KINDS, LevelId, MAP_SIZE, TICKS_PER_MONTH } from '../sim/types';
+import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, KINDS, LevelId, MAP_SIZE, TICKS_PER_MONTH } from '../sim/types';
 
 /** The Valley's slot. It was the only one before there were levels, so old towns are found there. */
 export const SAVE_KEY = 'viriato.save.v1';
@@ -117,9 +117,15 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   }
   for (const k of ['traded', 'tradeLimit'] as const) if (typeof data[k] !== 'object' || data[k] === null) data[k] = {};
   if (!Array.isArray(data.idled)) data.idled = [];
+  if (!Array.isArray(data.stockpiled)) data.stockpiled = [];
   // Saves from before difficulty and ratings: judge the town on what it already is.
   if (!DIFFICULTIES.includes(data.difficulty)) data.difficulty = 'normal';
   if (!isNum(data.lastLoss)) data.lastLoss = 0;
+  // Saves from before favour: middling, with half a year's grace before anything is asked.
+  if (!isNum(data.favour)) data.favour = FAVOUR_START;
+  if (!record(data.request, ['amount', 'due'])) data.request = null;
+  if (!isNum(data.nextRequest)) data.nextRequest = data.tick + TICKS_PER_MONTH * 6;
+  for (const k of ['requests', 'anger', 'warband', 'warbands'] as const) if (!isNum(data[k])) data[k] = 0;
   if (!record(data.ratings, ['culture', 'prosperity', 'peace'])) {
     const quiet = data.buildings.some((b) => b.pop > 0) ? Math.floor(data.tick / TICKS_PER_MONTH) * PEACE_GAIN : 0;
     data.ratings = { culture: cultureNow(data), prosperity: prosperityNow(data), peace: Math.min(100, quiet) };

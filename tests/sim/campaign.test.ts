@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildingAt, canPlace, place } from '../../src/sim/build';
+import { sendRequest } from '../../src/sim/favour';
 import { createLevel, goalLines } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
 import { openRoute, setTrade } from '../../src/sim/trade';
@@ -70,6 +71,8 @@ function player(level: LevelId) {
     let lowest = s.funds;
     while (s.status === 'playing' && s.tick < months * TICKS_PER_MONTH) {
       step(s);
+      // send what Viriato asks as soon as there is enough of it
+      if (s.tick % TICKS_PER_MONTH === 0) sendRequest(s);
       lowest = Math.min(lowest, s.funds);
     }
     return { months: Math.ceil(s.tick / TICKS_PER_MONTH), lowest };

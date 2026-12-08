@@ -5,6 +5,8 @@ export const TICKS_PER_DAY = 10; // 1x speed = 10 ticks per second
 export const DAYS_PER_MONTH = 16;
 export const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
 export const LOSE_FUNDS = -500;
+/** Viriato's favour in a new town, 0..100. */
+export const FAVOUR_START = 50;
 /** No raiders trouble a town in its first two years. */
 export const FIRST_RAID = TICKS_PER_MONTH * 24;
 export const HOUSE_CAPACITY = [0, 5, 9, 15, 22, 30, 40, 50, 60];
@@ -234,7 +236,7 @@ export interface Building {
   tax: number; // houses: uncollected tax
 }
 
-export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor' | 'gladiator' | 'librarian' | 'barber' | 'charioteer' | 'engineer' | 'soldier' | 'porter' | 'caravan';
+export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor' | 'gladiator' | 'librarian' | 'barber' | 'charioteer' | 'engineer' | 'soldier' | 'porter' | 'caravan' | 'envoy';
 
 export interface Walker {
   id: number;
@@ -276,7 +278,21 @@ export const PASS_GROUPS = {
 } as const satisfies Record<string, readonly WalkerRole[]>;
 export type PassGroup = keyof typeof PASS_GROUPS;
 
-export type News = 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach';
+export type News =
+  | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
+  | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband';
+
+/** What can be asked of a town: a good, food from the granaries, or money. */
+export type Want = Good | 'food' | 'money';
+
+export interface Request {
+  want: Want;
+  amount: number;
+  /** Tick it should be sent by. */
+  due: number;
+  /** The first date has passed. */
+  late: boolean;
+}
 
 /** A hill warrior come to rob the town. Not bound to roads. */
 export interface Raider {
@@ -288,6 +304,7 @@ export interface Raider {
   prey: number; // tile of the building or wall being broken into, -1 if none
   work: number; // ticks spent breaking in
   fleeing: boolean;
+  sent?: boolean; // one of Viriato's warriors, come because favour ran out
 }
 
 /** How the town is judged besides its head count, each 0..100. */
@@ -323,6 +340,7 @@ export interface GameState {
   routes: PartnerId[]; // trade routes opened
   traded: Record<string, number>; // units this year, by "partner:good"
   idled: Good[]; // goods whose workshops are stood down
+  stockpiled: Good[]; // goods held in store: not sold, nor taken by workshops, markets or forts
   tradeIncome: number;
   tradeSpent: number;
   news: News[]; // waiting to be shown
@@ -333,6 +351,13 @@ export interface GameState {
   wonOnce: boolean;
   ratings: Ratings;
   lastLoss: number; // tick raiders last did damage, 0 if never
+  favour: number; // Viriato's, 0..100
+  request: Request | null;
+  nextRequest: number; // tick he asks again
+  requests: number; // how many he has made
+  anger: number; // tick his warriors set out, 0 if they are not coming
+  warband: number; // of the band he sent, how many are still to be beaten
+  warbands: number; // bands sent so far
 }
 
 export const idx = (x: number, y: number): number => y * MAP_SIZE + x;

@@ -48,7 +48,8 @@ export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: G
       const counts = new Map<Figure, number>();
       const alive = new Set<number>();
       const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number }[] = [];
-      for (const w of s.walkers) people.push({ id: w.id, role: w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: WALK_SPEED, free: false, work: w.work, site: w.site });
+      // a convoy to Viriato is drawn as a cart
+      for (const w of s.walkers) people.push({ id: w.id, role: w.role === 'envoy' ? 'cart' : w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: WALK_SPEED, free: false, work: w.work, site: w.site });
       for (const r of s.raiders) people.push({ id: r.id, role: 'raider', x: r.x, y: r.y, path: r.work < 0 ? [] : r.path, speed: RAIDER_SPEED, free: true });
       for (const w of people) {
         const mesh = meshes.get(w.role);

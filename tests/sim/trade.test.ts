@@ -198,3 +198,46 @@ describe('workshops stood down', () => {
     expect(pit.staffed).toBe(true);
   });
 });
+
+describe('a good held in store', () => {
+  it('goes to the warehouse, and no workshop takes it out', () => {
+    const s = town();
+    settled(s, 6);
+    const store = beside(s, 'warehouse', 14);
+    beside(s, 'claypit');
+    const pottery = beside(s, 'pottery', 10);
+    s.stockpiled = ['clay'];
+    run(s, 1500);
+    expect(store.goods.clay ?? 0).toBeGreaterThan(0);
+    expect(pottery.goods.clay ?? 0).toBe(0);
+    s.stockpiled = [];
+    run(s, 600);
+    expect(pottery.goods.clay ?? 0).toBeGreaterThan(0);
+  });
+
+  it('is not carried to the markets or gathered for sale', () => {
+    const s = town();
+    settled(s, 6);
+    const store = beside(s, 'warehouse', 14);
+    store.goods.pots = 40;
+    const market = beside(s, 'market');
+    const post = beside(s, 'tradepost', 18);
+    expect(openRoute(s, 'scallabis')).toBe(true);
+    setTrade(s, 'pots', 'export');
+    s.stockpiled = ['pots'];
+    run(s, 900);
+    expect(store.goods.pots).toBe(40);
+    expect(market.goods.pots ?? 0).toBe(0);
+    expect(post.goods.pots ?? 0).toBe(0);
+  });
+
+  it('is not sold even from what already lies at the trading post', () => {
+    const s = town();
+    const post = beside(s, 'tradepost', 18);
+    post.goods.pots = 16;
+    setTrade(s, 'pots', 'export');
+    s.stockpiled = ['pots'];
+    callAt(s, post, 'scallabis');
+    expect(post.goods.pots).toBe(16);
+  });
+});

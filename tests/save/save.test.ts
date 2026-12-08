@@ -235,3 +235,18 @@ describe('towns saved before there were trade routes', () => {
     expect(r.state.routes).toEqual([]);
   });
 });
+
+describe('saves from before favour', () => {
+  it('start in middling favour, with the first request half a year off', () => {
+    const store = memory();
+    const s = createLevel('valley');
+    s.tick = TICKS_PER_MONTH * 40;
+    const old = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
+    for (const k of ['favour', 'request', 'nextRequest', 'requests', 'anger', 'warband', 'warbands']) delete old[k];
+    store.setItem(slotKey('valley'), JSON.stringify(old));
+    const r = loadGame('valley', store);
+    if (!r.ok) throw new Error('not loaded');
+    expect(r.state).toMatchObject({ favour: 50, request: null, requests: 0, anger: 0, warband: 0, warbands: 0 });
+    expect(r.state.nextRequest).toBe(s.tick + TICKS_PER_MONTH * 6);
+  });
+});

@@ -16,6 +16,12 @@ It is a throwaway town (`src/sim/sandbox.ts`) with one of every building, two re
 joined by an aqueduct, a bridge, a wall with a gate and about 90 houses. It is never loaded
 from or written to storage. Open it in a separate, new tab and close the tab when done.
 
+## The front page and new games
+
+The sandbox skips the front page and the campaign. To check those, use
+`http://127.0.0.1:5183/`: the same server, but the browser keeps its storage apart from the
+owner's `localhost` one, so saving, starting and winning there touch nothing of theirs.
+
 ## Driving it
 
 `window.viriato` exposes `state`, `rig` (camera), `interiors`, `enter(b)` and `setTool`.

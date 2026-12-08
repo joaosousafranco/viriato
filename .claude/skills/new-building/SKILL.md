@@ -20,8 +20,10 @@ Work through this list in order; write the test for each rule before the rule.
 3. A new walker role also goes in `types.ts` `PASS_GROUPS`, so road blockers can be told
    about it.
 4. A new field on a building, walker or the state needs a default in `build.ts` (`place`),
-   `level1.ts` and `save/save.ts`, so old saves load.
-5. `sandbox.ts`: make sure the test town places one. `tests/sim/sandbox.test.ts` checks that
+   `levels.ts` (`createLevel`) and `save/save.ts`, so old saves load.
+5. `levels.ts`: if a level's land cannot support it, add it to that level's `lacks`. A new
+   good also needs buyers or sellers in `partners.ts`.
+6. `sandbox.ts`: make sure the test town places one. `tests/sim/sandbox.test.ts` checks that
    every kind is there.
 
 Something built tile by tile (not a 1x1 building) is different: add it to `TILE_KINDS`, give

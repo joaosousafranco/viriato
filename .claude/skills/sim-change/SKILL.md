@@ -20,7 +20,7 @@ are exact.
    (`BURN_TICKS`, `CALL_RANGE`); tests use the names, not the values.
 4. Run the whole suite: `pnpm test`. Other tests that shift usually point at a real side
    effect; fix the code unless the old expectation is truly out of date.
-5. If the state gained a field, add its default in `build.ts`, `level1.ts` and
+5. If the state gained a field, add its default in `levels.ts` (`createLevel`) and
    `save/save.ts`.
 6. Update the help text in `src/ui/strings.ts` if the rule the player relies on changed,
    and make the new behaviour visible on the map (see `CLAUDE.md`, principle 2).
@@ -28,12 +28,13 @@ are exact.
 ## One tick
 
 `step.ts` runs, in order: staffing (every 10 ticks), immigration, services, walkers,
-defence, houses (water every 8 ticks), fire and wear, money. `TICKS_PER_MONTH` is in
-`types.ts`.
+defence, houses (water every 8 ticks), fire and wear, ratings (monthly), money.
+`TICKS_PER_MONTH` is in `types.ts`.
 
 ## Things that bit us
 
-- A town of 150 "wins" and the clock stops. Tests and the sandbox set `wonOnce = true`.
+- A town that meets its level's goals "wins" and the clock stops (the Valley: 150 people).
+  Tests and the sandbox set `wonOnce = true`.
 - Test houses with no water or shrine drop a level mid-test; `settled()` gives them both.
 - `roadNear(b)` searches round the building's corner tile only. For anything larger than a
   house use `roadNextTo(b) ?? roadNear(b)`.

@@ -35,6 +35,8 @@ These came out of building the game with its owner. Hold to them unless told oth
    lists. Everything works by touch as well as mouse. Text is plain English sentences in
    `src/ui/strings.ts`, never inline in code.
 6. **The demo level stays an empty valley that offers every building.**
+7. **A new game starts only in the Valley.** Winning a level opens the next. The campaign and
+   trade play the way the genre's classics do, with this game's own places, goods and numbers.
 
 ## Layout
 
@@ -42,10 +44,12 @@ These came out of building the game with its owner. Hold to them unless told oth
 |---|---|
 | `src/sim/` | The whole game as pure, deterministic TypeScript. No DOM, no Three.js, no `Math.random` (use `hash`). |
 | `src/sim/types.ts` | `KINDS` (size, cost, workers, wage), goods, `GameState`, constants. Start here. |
-| `src/sim/step.ts` | One tick: staffing, immigration, services, walkers, defence, houses, fire and wear, money. |
+| `src/sim/step.ts` | One tick: staffing, immigration, services, walkers, defence, houses, fire and wear, ratings, money. |
+| `src/sim/levels.ts` | The campaign: each level's land, goals, funds, raids, missing buildings and trade partners; difficulty. |
+| `src/sim/ratings.ts`, `trade.ts`, `partners.ts` | Culture, prosperity and peace; routes, yearly limits and caravans; the towns to trade with. |
 | `src/sim/sandbox.ts` | The throwaway test town at `?sandbox` with one of everything. |
 | `src/render/` | Three.js. Reads the state, never changes it. `models.ts` buildings and tile pieces, `walkersView.ts` people, `activity.ts` fires/water/scaffolding/idle signs, `fieldwork.ts` who is seen working. |
-| `src/ui/` | HUD, cards, menus (`hud.ts`, `hud.css`), all text (`strings.ts`), the build menu (`categories.ts`). |
+| `src/ui/` | HUD, cards, menus (`hud.ts`, `hud.css`), front page (`home.ts`), world map (`worldmap.ts`), all text (`strings.ts`), the build menu (`categories.ts`). |
 | `src/save/save.ts` | Local-storage save, with defaults for every field added since. |
 | `art/` | Blender Python that writes `public/models/*.glb`. |
 | `tests/` | Vitest. `tests/sim/helpers.ts` has `town()`, `beside()`, `settled()`, `run()`. |
@@ -55,7 +59,7 @@ These came out of building the game with its owner. Hold to them unless told oth
 - **Test first for anything in `src/sim/` or other pure logic.** Write the failing test, watch it
   fail, then implement. Run the whole suite before committing. See the `sim-change` skill.
 - **Old saves must keep loading.** Any new field on `GameState`, a building or a walker gets a
-  default in `src/save/save.ts` and in `level1.ts`.
+  default in `src/save/save.ts` and in `createLevel` (`src/sim/levels.ts`).
 - **Never test in the owner's game.** Their town autosaves at `http://localhost:5183`. Check your
   work at `http://localhost:5183/?sandbox`, in a separate tab. See the `check-in-sandbox` skill.
 - **Balance against a long run, not a hunch.** For anything about risk, supply or coverage, run

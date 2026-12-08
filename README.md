@@ -1,8 +1,25 @@
 # Viriato
 
-An original 3D city-builder for the browser. Found a settlement in a river valley of
-Roman-era Iberia, keep its people supplied with water, food and a shrine, and grow it
-to 150 people.
+An original 3D city-builder for the browser, set in Roman-era Iberia. Found a settlement,
+keep its people supplied with water, food and a shrine, trade with other towns, and rise
+from Shepherd to Leader of the Lusitani.
+
+## Playing
+
+The front page lists your saved towns (one per level) and the campaign. A new game starts in
+the Valley; winning a level opens the next.
+
+| Level | Place | Goal |
+|---|---|---|
+| 1 | The Valley | 150 people |
+| 2 | The Estuary | 250 people, culture 40, prosperity 45, peace 20 |
+| 3 | The Dry Plain (peaceful) | 300 people, culture 60, prosperity 55, peace 35 |
+| 3 | The Mountain Hold (war) | 300 people, culture 40, prosperity 45, peace 60 |
+
+Each place has its own ground: some cannot grow or dig certain goods, which must then be
+bought. On the world map you pay once to open a trade route, set each good to keep, sell or
+buy, and stop the workshops of a good. Each town takes and offers a limited amount a year.
+A caravan from each open route calls at your trading post every other month.
 
 ## Run
 
@@ -42,5 +59,5 @@ Surface textures are procedural and drawn in code (`src/render/textures.ts`).
 - `src/sim/` — the simulation: pure TypeScript, no rendering, unit-tested
 - `src/render/` — Three.js scene, models, cameras, textures
 - `src/input/`, `src/ui/` — gestures, keyboard and the on-screen interface
-- `src/save/` — local-storage saves
+- `src/save/` — local-storage saves, levels won and the difficulty chosen
 - `docs/superpowers/` — design and implementation plan

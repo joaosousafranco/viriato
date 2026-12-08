@@ -1,7 +1,8 @@
 import './worldmap.css';
 import { levelById, offers } from '../sim/levels';
+import { priceOf, quotaOf } from '../sim/market';
 import { PartnerId } from '../sim/partners';
-import { IMPORT_MARKUP, LIMIT_MAX, LIMIT_STEP, left, openRoute, partnersOf, setTrade, townStock } from '../sim/trade';
+import { IMPORT_MARKUP, LIMIT_MAX, LIMIT_STEP, costOf, left, openRoute, partnersOf, setTrade, townStock } from '../sim/trade';
 import { GOODS, GameState, Good, Kind, LevelId, PRICES, PRODUCES } from '../sim/types';
 import { S } from './strings';
 
@@ -146,11 +147,13 @@ export function worldMap(o: WorldOptions): HTMLElement {
     const p = partnersOf(s).find((x) => x.id === id)!;
     const list = el('ul', 'offer');
     for (const g of GOODS) {
-      const n = p[side][g];
-      if (!n) continue;
-      const price = side === 'sells' ? Math.ceil(PRICES[g] * IMPORT_MARKUP) : PRICES[g];
+      const usual = p[side][g];
+      if (!usual) continue;
+      const n = quotaOf(s, id, g);
+      const [price, was] = side === 'sells' ? [costOf(s, g), Math.ceil(PRICES[g] * IMPORT_MARKUP)] : [priceOf(s, g), PRICES[g]];
+      const amount = (s.routes.includes(id) ? S.world.leftNow(left(s, id, g), n) : S.world.yearly(n)) + (n === usual ? '' : S.market.was(usual));
       const li = el('li');
-      li.append(el('b', '', S.goods[g]), el('span', '', s.routes.includes(id) ? S.world.leftNow(left(s, id, g), n) : S.world.yearly(n)), el('span', '', S.world.each(price)));
+      li.append(el('b', '', S.goods[g]), el('span', '', amount), el('span', '', S.world.each(price) + (price === was ? '' : S.market.was(was))));
       list.append(li);
     }
     return [el('h4', '', heading), list];
@@ -192,7 +195,8 @@ export function worldMap(o: WorldOptions): HTMLElement {
     const row = el('li', 'good');
     const mode = s.trade[g];
     const name = el('div', 'name');
-    const price = mode === 'import' ? S.world.costs(Math.ceil(PRICES[g] * IMPORT_MARKUP)) : S.world.sells(PRICES[g]);
+    const [now, was] = mode === 'import' ? [costOf(s, g), Math.ceil(PRICES[g] * IMPORT_MARKUP)] : [priceOf(s, g), PRICES[g]];
+    const price = (mode === 'import' ? S.world.costs(now) : S.world.sells(now)) + (now === was ? '' : S.market.was(was));
     name.append(el('b', '', S.goods[g]), el('span', '', `${S.world.inStore(Math.floor(townStock(s, g)))}. ${price}.`));
 
     const choice = el('div', 'choice');
@@ -227,7 +231,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
       const shown = limit ? String(limit) : mode === 'export' ? S.world.none : S.world.noLimit;
       step.append(el('span', '', mode === 'export' ? S.world.keepAtLeast : S.world.buyUpTo), less, el('b', '', shown), more);
       row.append(step);
-      const wanted = partnersOf(s).some((p) => s.routes.includes(p.id) && (mode === 'export' ? p.buys : p.sells)[g]);
+      const wanted = partnersOf(s).some((p) => s.routes.includes(p.id) && (mode === 'export' ? p.buys : p.sells)[g] && quotaOf(s, p.id, g) > 0);
       if (!wanted) warning = el('p', 'warn', mode === 'export' ? S.world.nobodyBuys : S.world.nobodySells);
     }
 

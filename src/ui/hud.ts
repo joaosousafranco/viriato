@@ -823,7 +823,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       toastEl.textContent = msg;
       toastEl.classList.add('open');
       window.clearTimeout(toastTimer);
-      toastTimer = window.setTimeout(() => toastEl.classList.remove('open'), 2600);
+      // long enough to read: longer sentences stay longer
+      toastTimer = window.setTimeout(() => toastEl.classList.remove('open'), Math.max(2600, msg.length * 80));
     },
     showRuin(s, tile) {
       infoId = 0;

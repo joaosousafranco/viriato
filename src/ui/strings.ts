@@ -434,6 +434,12 @@ export const S = {
     giveSome: (n: number) => `Give ${n} to the town`,
     giveAll: 'Give it all to the town',
   },
+  market: {
+    price: (good: string, up: boolean, price: number) => `The price of ${good} ${up ? 'rises' : 'falls'} to ${price} denarii.`,
+    buys: (town: string, n: number, good: string) => `${town} will now buy ${n} ${good} a year.`,
+    sells: (town: string, n: number, good: string) => `${town} will now sell you ${n} ${good} a year.`,
+    was: (n: number) => `, was ${n}`,
+  },
   world: {
     title: 'World map',
     tabs: { map: 'Trade routes', goods: 'Goods' },

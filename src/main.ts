@@ -17,6 +17,7 @@ import { enterable, nearestOpen } from './ui/enter';
 import type { Building } from './sim/types';
 import { createHome } from './ui/home';
 import { createHud } from './ui/hud';
+import { noticeText } from './ui/notice';
 import { S } from './ui/strings';
 
 type TilePos = { x: number; y: number };
@@ -491,7 +492,7 @@ function tick(now: number): void {
   carry = run.carryMs;
   for (let i = 0; i < run.ticks; i++) {
     step(state);
-    for (const n of state.news.splice(0)) hud.toast(S.notices[n]);
+    for (const n of state.news.splice(0)) hud.toast(noticeText(state, n));
     if (state.tick % TICKS_PER_MONTH === 0) save();
   }
   if (state.status !== before && state.status !== 'playing') {

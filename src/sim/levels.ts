@@ -1,6 +1,9 @@
 import { River, estuaryRiver, estuaryTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
 import type { PartnerId } from './partners';
-import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
+import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
+
+/** On a date, a good's price moves by so much, or a town deals in a different amount of it each year. */
+export type MarketEvent = { month: number; good: Good; price: number } | { month: number; good: Good; partner: PartnerId; quota: number };
 
 /** What a town has to achieve, all at the same time. The ratings run 0..100. */
 export interface Goal {
@@ -39,6 +42,8 @@ export interface Level {
   lacks?: Kind[];
   /** The towns a trade route can be opened to from here. */
   partners: PartnerId[];
+  /** How the markets change as the years pass, in date order. */
+  market: MarketEvent[];
   land: Land;
   tiles(): number[];
 }
@@ -56,6 +61,12 @@ export const LEVELS: Level[] = [
     firstRaid: FIRST_RAID,
     raidEvery: months(18),
     requests: { first: 30, every: 24 },
+    market: [
+      { month: 20, good: 'pots', price: 1 },
+      { month: 34, partner: 'scallabis', good: 'timber', quota: 80 },
+      { month: 52, good: 'wine', price: -2 },
+      { month: 68, partner: 'myrtilis', good: 'pots', quota: 16 },
+    ],
     land: { river: valleyRiver, hills: 1, dryness: 0 },
     tiles: valleyTiles,
   },
@@ -68,6 +79,12 @@ export const LEVELS: Level[] = [
     firstRaid: months(36),
     raidEvery: months(24),
     requests: { first: 18, every: 18 },
+    market: [
+      { month: 20, partner: 'conimbriga', good: 'pots', quota: 80 },
+      { month: 32, good: 'furniture', price: 2 },
+      { month: 50, partner: 'scallabis', good: 'pots', quota: 24 },
+      { month: 66, good: 'olives', price: 1 },
+    ],
     lacks: ['olivegrove', 'vineyard', 'mine'],
     land: { river: estuaryRiver, hills: 0.55, dryness: 0 },
     tiles: estuaryTiles,
@@ -81,6 +98,13 @@ export const LEVELS: Level[] = [
     firstRaid: months(30),
     raidEvery: months(18),
     requests: { first: 12, every: 18 },
+    market: [
+      { month: 16, good: 'wine', price: 2 },
+      { month: 28, partner: 'myrtilis', good: 'wine', quota: 80 },
+      { month: 40, good: 'timber', price: 1 },
+      { month: 54, partner: 'conimbriga', good: 'oil', quota: 16 },
+      { month: 70, good: 'pots', price: -1 },
+    ],
     lacks: ['lumberyard', 'mine'],
     land: { river: null, hills: 0.3, dryness: 1 },
     tiles: plainTiles,
@@ -95,6 +119,13 @@ export const LEVELS: Level[] = [
     firstRaid: months(12),
     raidEvery: months(12),
     requests: { first: 20, every: 20 },
+    market: [
+      { month: 14, good: 'arms', price: 3 },
+      { month: 26, partner: 'corduba', good: 'ore', quota: 112 },
+      { month: 40, good: 'oil', price: 2 },
+      { month: 56, partner: 'conimbriga', good: 'pots', quota: 16 },
+      { month: 72, good: 'arms', price: -2 },
+    ],
     lacks: ['olivegrove', 'vineyard'],
     land: { river: mountainRiver, hills: 1.9, dryness: 0.3, crags: true },
     tiles: mountainTiles,

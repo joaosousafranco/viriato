@@ -221,7 +221,7 @@
 .toast {
   position: absolute; left: 50%; top: calc(var(--top-h) + var(--sat) + 14px);
   transform: translate(-50%, -8px);
-  padding: 9px 16px; max-width: min(88vw, 420px); text-align: center;
+  padding: 9px 16px; width: max-content; max-width: min(88vw, 420px); text-align: center;
   background: rgb(43 29 20 / 0.94); color: var(--parchment);
   border: 1px solid var(--gold); border-radius: 6px;
   opacity: 0; transition: opacity 0.2s, transform 0.2s;

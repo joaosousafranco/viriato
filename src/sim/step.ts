@@ -4,6 +4,7 @@ import { LEVEL_NEEDS, Service, wellFed, houseCapacity, needs, stepHouses, stepIm
 const GOODS_NEEDED: Service[] = ['pots', 'oil', 'furniture', 'wine'];
 import { stepDefence } from './defence';
 import { stepFavour } from './favour';
+import { stepMarket } from './market';
 import { stepPurse } from './purse';
 import { stepRatings } from './ratings';
 import { stepWalkers } from './walkers';
@@ -26,6 +27,7 @@ export function step(s: GameState): void {
   stepRatings(s);
   stepFavour(s);
   stepPurse(s);
+  stepMarket(s);
   stepMoney(s);
 }
 

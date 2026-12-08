@@ -1,6 +1,7 @@
 import { levelOf } from './levels';
+import { priceOf, quotaOf } from './market';
 import { PARTNERS, Partner, PartnerId, partnerById } from './partners';
-import { Building, GOODS, GameState, Good, PRICES, TICKS_PER_MONTH } from './types';
+import { Building, GOODS, GameState, Good, TICKS_PER_MONTH } from './types';
 
 /** How much of one good a trading post keeps in its yard. */
 export const POST_CAP = 40;
@@ -25,9 +26,11 @@ export function openRoute(s: GameState, id: PartnerId): boolean {
 
 /** What is left of this year's allowance of a good with a town, whichever way it goes. */
 export function left(s: GameState, id: PartnerId, g: Good): number {
-  const p = partnerById(id);
-  return Math.max(0, (p.buys[g] ?? p.sells[g] ?? 0) - (s.traded[`${id}:${g}`] ?? 0));
+  return Math.max(0, quotaOf(s, id, g) - (s.traded[`${id}:${g}`] ?? 0));
 }
+
+/** What the town pays to buy so many of a good. */
+export const costOf = (s: GameState, g: Good, n = 1): number => Math.ceil(n * priceOf(s, g) * IMPORT_MARKUP);
 
 /** The good lying in the warehouses and trading posts. */
 export function townStock(s: GameState, g: Good): number {
@@ -62,11 +65,11 @@ export function callAt(s: GameState, post: Building, from: PartnerId): void {
       n = Math.floor(Math.min(have, CARAVAN_LOAD, left(s, from, g), townStock(s, g) - (limit ?? 0)));
       if (n <= 0) continue;
       post.goods[g] = have - n;
-      s.funds += n * PRICES[g];
-      s.tradeIncome += n * PRICES[g];
+      s.funds += n * priceOf(s, g);
+      s.tradeIncome += n * priceOf(s, g);
     } else {
       n = Math.floor(Math.min(CARAVAN_LOAD, POST_CAP - have, left(s, from, g), limit ? limit - townStock(s, g) : Infinity));
-      const cost = Math.ceil(n * PRICES[g] * IMPORT_MARKUP);
+      const cost = costOf(s, g, n);
       if (n <= 0 || s.funds < cost) continue;
       post.goods[g] = have + n;
       s.funds -= cost;

@@ -12,6 +12,8 @@ export interface Goal {
   prosperity?: number;
   peace?: number;
   favour?: number;
+  /** Years the town has to hold out. */
+  years?: number;
 }
 
 /** What the country looks like, for drawing it beyond the edges of the map. */
@@ -33,6 +35,8 @@ export interface Level {
   war?: boolean;
   funds: number;
   goal: Goal;
+  /** Years in which the goals must be met, or the town is given up. */
+  limit?: number;
   /** Tick the first raiders set out, and how long between bands after that. */
   firstRaid: number;
   raidEvery: number;
@@ -95,6 +99,7 @@ export const LEVELS: Level[] = [
     partners: ['conimbriga', 'ebora', 'myrtilis', 'corduba'],
     funds: 4500,
     goal: { people: 300, culture: 60, prosperity: 55, peace: 35, favour: 55 },
+    limit: 15,
     firstRaid: months(30),
     raidEvery: months(18),
     requests: { first: 12, every: 18 },
@@ -115,7 +120,7 @@ export const LEVELS: Level[] = [
     war: true,
     partners: ['scallabis', 'conimbriga', 'corduba'],
     funds: 4000,
-    goal: { people: 300, culture: 40, prosperity: 45, peace: 60, favour: 45 },
+    goal: { people: 300, culture: 40, prosperity: 45, peace: 60, favour: 45, years: 8 },
     firstRaid: months(12),
     raidEvery: months(12),
     requests: { first: 20, every: 20 },
@@ -221,6 +226,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     savings: 0,
     gifts: 0,
     lastGift: 0,
+    deadline: months((level.limit ?? 0) * 12),
   };
 }
 
@@ -239,6 +245,7 @@ export function goalLines(s: GameState): GoalLine[] {
   const lines: GoalLine[] = [{ id: 'people', have: s.buildings.reduce((n, b) => n + b.pop, 0), need: goal.people }];
   for (const id of ['culture', 'prosperity', 'peace'] as const) if (goal[id]) lines.push({ id, have: s.ratings[id], need: goal[id] });
   if (goal.favour) lines.push({ id: 'favour', have: s.favour, need: goal.favour });
+  if (goal.years) lines.push({ id: 'years', have: Math.min(goal.years, Math.floor(s.tick / months(12))), need: goal.years });
   return lines;
 }
 

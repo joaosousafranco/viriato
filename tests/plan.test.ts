@@ -48,8 +48,12 @@ describe('what the front page says about a saved town', () => {
     s.wonOnce = true;
     expect(townLine(s)).toContain('Goal reached.');
     s.status = 'lost';
+    s.funds = -600;
     expect(townLine(s)).toContain('Gone bankrupt.');
     expect(townLine(s)).not.toContain('Goal reached.');
+    // a town lost with money in hand was lost to the clock
+    s.funds = 100;
+    expect(townLine(s)).toContain('Ran out of time.');
   });
 });
 

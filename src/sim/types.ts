@@ -281,6 +281,7 @@ export type PassGroup = keyof typeof PASS_GROUPS;
 export type News =
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
+  | 'threeYears' | 'oneYear' | 'heldOut'
   | `market:${number}`; // a price or a demand changed: its place in the level's list
 
 /** What can be asked of a town: a good, food from the granaries, or money. */
@@ -363,6 +364,7 @@ export interface GameState {
   savings: number; // the governor's own money
   gifts: number; // given in the present run
   lastGift: number; // tick of the last one
+  deadline: number; // tick by which the goals must be met, 0 for no limit
 }
 
 export const idx = (x: number, y: number): number => y * MAP_SIZE + x;

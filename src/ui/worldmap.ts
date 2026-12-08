@@ -168,7 +168,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
       panel.append(
         el('h3', '', S.levelTitle(level.step, S.levels[site].name)),
         el('p', '', S.levels[site].line),
-        el('p', 'aim', S.home.aim(level.goal)),
+        el('p', 'aim', S.home.aim(level.goal, level.limit)),
         button('go', S.world.startHere, () => o.onChoose?.(go)),
       );
       return panel;

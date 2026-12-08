@@ -271,3 +271,16 @@ describe('the governor’s purse', () => {
     expect(loadSavings(store)).toBe(0);
   });
 });
+
+describe('a town saved before there were time limits', () => {
+  it('has none, however old it is', () => {
+    const store = memory();
+    const old = JSON.parse(JSON.stringify(createLevel('plain'))) as Record<string, unknown>;
+    delete old.deadline;
+    old.tick = 20 * 12 * 160;
+    store.setItem(slotKey('plain'), JSON.stringify(old));
+    const r = loadGame('plain', store);
+    if (!r.ok) throw new Error('not loaded');
+    expect(r.state.deadline).toBe(0);
+  });
+});

@@ -129,6 +129,8 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   for (const k of ['requests', 'anger', 'warband', 'warbands'] as const) if (!isNum(data[k])) data[k] = 0;
   // A town saved before there were salaries goes on paying none.
   for (const k of ['salary', 'savings', 'gifts', 'lastGift'] as const) if (!isNum(data[k])) data[k] = 0;
+  // A town saved before there were time limits is never given one.
+  if (!isNum(data.deadline)) data.deadline = 0;
   if (!record(data.ratings, ['culture', 'prosperity', 'peace'])) {
     const quiet = data.buildings.some((b) => b.pop > 0) ? Math.floor(data.tick / TICKS_PER_MONTH) * PEACE_GAIN : 0;
     data.ratings = { culture: cultureNow(data), prosperity: prosperityNow(data), peace: Math.min(100, quiet) };

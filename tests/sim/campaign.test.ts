@@ -192,6 +192,7 @@ describe('the new levels can be won', () => {
     expect(s.status, p.progress()).toBe('won');
     expect(run.lowest).toBeGreaterThan(-500);
     expect(s.raidersSlain).toBeGreaterThan(0);
+    expect(run.months).toBeGreaterThanOrEqual(8 * 12);
   });
 
   it('the Mountain Hold is not won with the passes left open', () => {

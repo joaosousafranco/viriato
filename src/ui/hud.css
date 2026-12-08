@@ -171,6 +171,8 @@
 .goals .bar i { display: block; height: 100%; background: var(--gold); }
 .goals .goal.done b { color: #b9dd8a; }
 .goals .goal.done .bar i { background: #8fbf5c; }
+.goals .goal.late b { color: #ff8d7a; }
+.goals .goal.late .bar i { background: #ff8d7a; }
 .street-mode > .board, .inside-mode > .board { display: none; }
 .row.met b { color: var(--green); }
 .row.met b::before { content: '✓ '; }

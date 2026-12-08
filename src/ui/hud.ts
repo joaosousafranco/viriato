@@ -9,7 +9,7 @@ import { CATEGORIES, CategoryId, categoryOf } from './categories';
 import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
 import { goalLines, levelById, nextLevels, offers } from '../sim/levels';
 import { date, report } from '../sim/step';
-import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRODUCES, TICKS_PER_MONTH } from '../sim/types';
+import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, LOSE_FUNDS, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRODUCES, TICKS_PER_MONTH } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
 import { council, councilKey, noteFor } from './council';
@@ -253,21 +253,29 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   }
   function showGoals(s: GameState): void {
     const lines = goalLines(s).slice(1);
-    const key = lines.map((g) => `${g.id}:${Math.floor(g.have)}/${g.need}`).join();
+    const left = monthsToDeadline(s);
+    const key = `${left}|${lines.map((g) => `${g.id}:${Math.floor(g.have)}/${g.need}`).join()}`;
     if (key === goalsShown) return;
     goalsShown = key;
     goalsEl.textContent = '';
-    goalsEl.classList.toggle('open', lines.length > 0);
-    for (const g of lines) {
-      const line = el('span', g.have >= g.need ? 'goal done' : 'goal');
+    goalsEl.classList.toggle('open', lines.length > 0 || left > 0);
+    const add = (cls: string, name: string, value: string, part: number): void => {
+      const line = el('span', cls);
       const bar = el('i', 'bar');
       const fill = el('i');
-      fill.style.width = `${Math.min(100, (g.have / g.need) * 100)}%`;
+      fill.style.width = `${Math.min(100, part * 100)}%`;
       bar.append(fill);
-      line.append(el('span', '', S.goals.names[g.id]), el('b', '', S.goals.of(g.have, g.need)), bar);
+      line.append(el('span', '', name), el('b', '', value), bar);
       goalsEl.append(line);
-    }
-    goalsEl.setAttribute('aria-label', lines.map((g) => `${S.goals.names[g.id]}: ${S.goals.of(g.have, g.need)}`).join('. '));
+    };
+    for (const g of lines) add(g.have >= g.need ? 'goal done' : 'goal', S.goals.names[g.id], S.goals.of(g.have, g.need), g.have / g.need);
+    if (left) add(left <= 36 ? 'goal late' : 'goal', S.goals.timeName, S.goals.time(left), (left * TICKS_PER_MONTH) / s.deadline);
+    goalsEl.setAttribute('aria-label', [...goalsEl.children].map((c) => [...c.children].slice(0, 2).map((x) => x.textContent).join(': ')).join('. '));
+  }
+
+  /** Months left to meet the goals, or 0 where there is no clock to beat. */
+  function monthsToDeadline(s: GameState): number {
+    return s.deadline && !s.wonOnce ? Math.max(0, Math.ceil((s.deadline - s.tick) / TICKS_PER_MONTH)) : 0;
   }
 
   // ---- confirm bar (touch drags)
@@ -398,6 +406,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       body.append(line);
       if (g.id !== 'people' && g.have < g.need) body.append(el('p', 'note', S.goals.how[g.id]));
     }
+    const left = monthsToDeadline(latest);
+    if (left) body.append(row(S.goals.timeName, S.goals.time(left)), el('p', 'note', S.goals.timeNote));
     body.append(
       el('h3', '', S.advisorLines.town),
       row(S.advisorLines.housing, String(r.housingFree)),
@@ -503,7 +513,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       head.append(el('h2', '', level.heading));
       const list = el('ol');
       for (const s of level.steps) list.append(el('li', '', s));
-      const goal = `${S.home.aim(levelById(latest?.level ?? 'valley').goal)} ${S.goals.always}`;
+      const aims = levelById(latest?.level ?? 'valley');
+      const goal = `${S.home.aim(aims.goal, aims.limit)} ${S.goals.always}`;
       body.append(list, el('p', 'goal', goal), el('p', 'note', coarse ? S.intro.controlsTouch : S.intro.controlsMouse));
       foot.append(button('primary', S.intro.start, closeSheet, undefined, S.intro.start));
       sheet.append(head, body, foot);
@@ -511,8 +522,10 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       const won = end === 'won';
       const level = S.levels[latest?.level ?? 'valley'];
       sheet.classList.toggle('lost', !won);
-      head.append(el('h2', '', won ? level.wonTitle : S.end.lost));
-      body.append(el('p', '', won ? level.wonText : S.end.lostText));
+      // a town is lost to debt, or to the clock
+      const late = !won && !!latest && latest.funds >= LOSE_FUNDS;
+      head.append(el('h2', '', won ? level.wonTitle : late ? S.end.late : S.end.lost));
+      body.append(el('p', '', won ? level.wonText : late ? S.end.lateText : S.end.lostText));
       if (won) {
         const next = latest ? nextLevels(latest.level) : [];
         body.append(el('p', 'goal', next.length ? S.end.promoted(S.ranks[rank]) : `${S.end.promoted(S.ranks[rank])} ${S.end.complete}`));

@@ -113,7 +113,7 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
       const about = el('div', 'about');
       const note = el('p', 'bad');
       note.setAttribute('role', 'status');
-      about.append(el('h3', '', title), el('p', '', text.line), el('p', 'aim', S.home.aim(level.goal)), note);
+      about.append(el('h3', '', title), el('p', '', text.line), el('p', 'aim', S.home.aim(level.goal, level.limit)), note);
       item.append(plan(text.name, createLevel(level.id)), about);
       if (!free) {
         item.append(el('p', 'lock', S.home.locked(level.step - 1)));

@@ -1,6 +1,6 @@
 import { removeBuilding } from './build';
 import { wellFed } from './houses';
-import { goalsMet } from './levels';
+import { levelOf, goalsMet } from './levels';
 import { roadNear, roadNextTo, roadPath } from './paths';
 import { PARTNERS } from './partners';
 import { POST_CAP, TRADE_YEAR, exportable } from './trade';
@@ -311,9 +311,18 @@ export function stepMoney(s: GameState): void {
   if (s.tick % TICKS_PER_MONTH === 0) {
     for (const b of s.buildings) if (b.staffed) s.funds -= wageBill(b);
   }
-  if (s.funds < LOSE_FUNDS) s.status = 'lost';
-  else if (!s.wonOnce && s.funds >= 0 && goalsMet(s) && wellFed(s)) {
+  if (s.funds < LOSE_FUNDS) {
+    s.status = 'lost';
+    return;
+  }
+  if (s.wonOnce) return;
+  const year = TICKS_PER_MONTH * 12;
+  if (s.deadline && s.tick === s.deadline - 3 * year) s.news.push('threeYears');
+  if (s.deadline && s.tick === s.deadline - year) s.news.push('oneYear');
+  const hold = levelOf(s).goal.years;
+  if (hold && s.tick === hold * year) s.news.push('heldOut');
+  if (s.funds >= 0 && goalsMet(s) && wellFed(s)) {
     s.status = 'won';
     s.wonOnce = true;
-  }
+  } else if (s.deadline && s.tick >= s.deadline) s.status = 'lost';
 }

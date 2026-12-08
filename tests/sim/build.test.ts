@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace, clearLand, demolish, paint, place, buildingAt, quote } from '../../src/sim/build';
-import { createLevel1 } from '../../src/sim/level1';
+import { createLevel1 } from '../../src/sim/levels';
 import { GameState, ROAD, T, idx } from '../../src/sim/types';
 
 function find(s: GameState, tile: number, size = 1): { x: number; y: number } {

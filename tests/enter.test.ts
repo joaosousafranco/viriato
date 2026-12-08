@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { place, buildingAt } from '../src/sim/build';
-import { createLevel1 } from '../src/sim/level1';
+import { createLevel1 } from '../src/sim/levels';
 import { Building, KINDS, Kind } from '../src/sim/types';
 import { enterable, interiorOf, nearestOpen } from '../src/ui/enter';
 

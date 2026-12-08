@@ -28,6 +28,8 @@ export interface Rig {
   rotate(rad: number): void;
   tilt(rad: number): void;
   snap(): void;
+  /** Back to the opening view over the road in, for a town just opened. */
+  reset(): void;
   look(dxPx: number, dyPx: number): void;
   move(forward: number, strafe: number, dt: number, s: GameState): void;
   update(dt: number): void;
@@ -209,6 +211,15 @@ export function createRig(): Rig {
       if (mode !== 'classic') return;
       const q = Math.PI / 2;
       yawGoal = Math.round((yaw - q / 2) / q) * q + q / 2;
+    },
+    reset() {
+      target.set(14, 0, 30);
+      yaw = 45 * DEG;
+      yawGoal = null;
+      pitch = freePitch = 36 * DEG;
+      if (mode === 'classic') pitch = CLASSIC_PITCH;
+      distance = distanceGoal = 17;
+      apply();
     },
     look(dxPx, dyPx) {
       if (mode !== 'street') return;

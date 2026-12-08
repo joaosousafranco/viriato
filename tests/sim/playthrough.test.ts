@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace, demolish, paint, place } from '../../src/sim/build';
-import { createLevel1 } from '../../src/sim/level1';
+import { createLevel1 } from '../../src/sim/levels';
 import { roadNextTo } from '../../src/sim/paths';
 import { population } from '../../src/sim/economy';
 import { report, step } from '../../src/sim/step';

@@ -1,0 +1,112 @@
+/* The front page: laid over the town, which turns slowly behind it. Colours and faces come from hud.css. */
+#home {
+  position: fixed;
+  inset: 0;
+  display: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(rgb(32 20 11 / 0.55), rgb(32 20 11 / 0.82) 45%);
+  font-family: var(--ui);
+  font-size: 14px;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.at-home #home { display: block; }
+.at-home #hud { display: none; }
+
+.home {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: calc(28px + var(--sat)) calc(14px + var(--sar)) calc(32px + var(--sab)) calc(14px + var(--sal));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.home > header { text-align: center; color: var(--parchment); padding-bottom: 4px; }
+.home h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(46px, 10vw, 84px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.2em;
+  /* the spacing after the last letter would otherwise push the name off centre */
+  text-indent: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 0 3px 18px rgb(0 0 0 / 0.6);
+}
+.home > header p { margin: 10px 0 0; font-family: var(--display); font-size: 18px; }
+
+.home section {
+  padding: 14px 16px 16px;
+  background: var(--parchment);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.5);
+}
+.home h2 { margin: 0 0 12px; font-family: var(--display); font-size: 22px; color: var(--red-dark); }
+.home h3 { margin: 0 0 3px; font-family: var(--display); font-size: 18px; color: var(--ink); }
+.home p { margin: 0; line-height: 1.4; }
+.home ul { margin: 0; padding: 0; list-style: none; }
+.home .empty { color: var(--ink-soft); }
+.home .bad { color: #a5321f; font-weight: 600; }
+
+/* each map is the level's own ground, or the town as it was left */
+.home .plan {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px solid var(--line);
+  border-radius: 3px;
+  box-shadow: 0 2px 6px rgb(47 33 24 / 0.25);
+}
+
+.saves { display: flex; flex-direction: column; }
+.save { display: grid; grid-template-columns: 76px 1fr auto; align-items: center; gap: 14px; padding: 8px 0; }
+.save + .save { border-top: 1px dotted rgb(156 123 71 / 0.7); }
+.save .about p { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+
+.places { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 16px; }
+.place { display: flex; flex-direction: column; gap: 9px; }
+.place .about { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+.place .aim { font-weight: 650; }
+.place .bad:empty { display: none; }
+
+#home button {
+  min-height: 46px;
+  padding: 0 20px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#home .go { background: var(--red); color: var(--parchment); border: 1px solid var(--red-dark); }
+#home .go:hover { background: var(--red-dark); }
+#home .go.quiet { background: var(--parchment-dark); color: var(--ink); border-color: var(--line); }
+#home .go.quiet:hover { background: #d9c592; }
+#home .go.danger { background: var(--red); color: var(--parchment); border-color: var(--red-dark); }
+#home button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+@media (max-width: 860px) {
+  .places { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* phones: the map beside the words, the button across the foot */
+@media (max-width: 560px) {
+  .places { grid-template-columns: 1fr; gap: 0; }
+  .place { display: grid; grid-template-columns: 96px 1fr; gap: 10px 12px; align-items: start; padding: 14px 0; }
+  .place:first-child { padding-top: 0; }
+  .place:last-child { padding-bottom: 0; }
+  .place + .place { border-top: 1px dotted rgb(156 123 71 / 0.7); }
+  .place .go { grid-column: 1 / -1; }
+  .save { grid-template-columns: 60px 1fr; }
+  .save .go { grid-column: 1 / -1; }
+}
+/* a phone on its side has little height to spare for the name */
+@media (max-height: 480px) {
+  .home { padding-top: calc(12px + var(--sat)); gap: 12px; }
+  .home h1 { font-size: 40px; }
+  .home > header p { margin-top: 4px; font-size: 15px; }
+}

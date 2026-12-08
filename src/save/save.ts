@@ -1,6 +1,12 @@
-import { FIRST_RAID, GameState, KINDS, MAP_SIZE } from '../sim/types';
+import { LEVELS } from '../sim/levels';
+import { FIRST_RAID, GameState, KINDS, LevelId, MAP_SIZE } from '../sim/types';
 
+/** The Valley's slot. It was the only one before there were levels, so old towns are found there. */
 export const SAVE_KEY = 'viriato.save.v1';
+/** The level whose town was saved last. */
+export const LAST_KEY = 'viriato.last';
+/** Each level keeps its own saved town. */
+export const slotKey = (level: LevelId): string => (level === 'valley' ? SAVE_KEY : `${SAVE_KEY}.${level}`);
 
 export interface Store {
   getItem(k: string): string | null;
@@ -48,20 +54,22 @@ function storage(): Store {
   return globalThis.localStorage;
 }
 
-/** Write the game to storage. Returns false if storage is unavailable or full. */
+/** Write the town to its level's slot. Returns false if storage is unavailable or full. */
 export function saveGame(s: GameState, store?: Store): boolean {
   try {
-    (store ?? storage()).setItem(SAVE_KEY, JSON.stringify(s));
+    const to = store ?? storage();
+    to.setItem(slotKey(s.level), JSON.stringify(s));
+    to.setItem(LAST_KEY, s.level);
     return true;
   } catch {
     return false;
   }
 }
 
-export function loadGame(store?: Store): LoadResult {
+export function loadGame(level: LevelId, store?: Store): LoadResult {
   let raw: string | null;
   try {
-    raw = (store ?? storage()).getItem(SAVE_KEY);
+    raw = (store ?? storage()).getItem(slotKey(level));
   } catch {
     return { ok: false, reason: 'unavailable' };
   }
@@ -77,6 +85,8 @@ export function loadGame(store?: Store): LoadResult {
     if (version !== undefined && version !== 1) return { ok: false, reason: 'version' };
   }
   if (!valid(data) || data.version !== 1) return { ok: false, reason: 'corrupt' };
+  // The slot says which level this is; saves from before there were levels say nothing.
+  data.level = level;
   // Saves from before buildings tracked their crew: count a staffed building as fully crewed.
   for (const b of data.buildings) if (!isNum(b.workers)) b.workers = b.staffed ? KINDS[b.kind]?.workers ?? 0 : 0;
   if (!numbers(data.blocks)) data.blocks = [];
@@ -98,10 +108,27 @@ export function loadGame(store?: Store): LoadResult {
   return { ok: true, state: data };
 }
 
-export function clearSave(store?: Store): void {
+export function clearSave(level: LevelId, store?: Store): void {
   try {
-    (store ?? storage()).removeItem(SAVE_KEY);
+    (store ?? storage()).removeItem(slotKey(level));
   } catch {
     // Nothing to clear if storage is unavailable.
   }
+}
+
+export interface SavedGame {
+  level: LevelId;
+  result: LoadResult;
+}
+
+/** Every level with something in its slot, the one played last first. Null if storage cannot be read. */
+export function savedGames(store?: Store): SavedGame[] | null {
+  let last: string | null;
+  try {
+    last = (store ?? storage()).getItem(LAST_KEY);
+  } catch {
+    return null;
+  }
+  const found = LEVELS.map((l) => ({ level: l.id, result: loadGame(l.id, store) })).filter((g) => g.result.ok || g.result.reason !== 'none');
+  return found.sort((a, b) => Number(b.level === last) - Number(a.level === last));
 }

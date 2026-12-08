@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fieldWorkers } from '../src/render/fieldwork';
 import { place, buildingAt } from '../src/sim/build';
-import { createLevel1 } from '../src/sim/level1';
+import { createLevel1 } from '../src/sim/levels';
 import { KINDS, T, idx } from '../src/sim/types';
 
 function farmTown() {

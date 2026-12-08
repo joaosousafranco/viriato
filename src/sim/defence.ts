@@ -1,11 +1,11 @@
 import { byId } from './build';
 import { population, ruin, tell } from './economy';
+import { levelOf } from './levels';
 import { distanceTo, neighbours } from './paths';
 import { GameState, MAP_SIZE, PASSIVE, PIPE, ROAD, Raider, T, TICKS_PER_MONTH, WALL, hash, idx } from './types';
 
 /** Raiders leave small settlements alone. */
 export const RAID_MIN_POP = 120;
-export const RAID_INTERVAL = TICKS_PER_MONTH * 18;
 export const RAIDER_HP = 12;
 export const RAIDER_SPEED = 0.1;
 /** Ticks to sack a building, and to break down a stretch of wall or a gate. */
@@ -169,7 +169,7 @@ export function stepDefence(s: GameState): void {
     if (population(s) >= RAID_MIN_POP) {
       spawnRaid(s, Math.min(10, 3 + s.raids));
       s.raids++;
-      s.nextRaid = s.tick + RAID_INTERVAL;
+      s.nextRaid = s.tick + levelOf(s).raidEvery;
     } else s.nextRaid = s.tick + TICKS_PER_MONTH;
   }
   if (!s.raiders.length) return;

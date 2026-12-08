@@ -1,5 +1,5 @@
 import { paint, place, canPlace, buildingAt } from '../../src/sim/build';
-import { createLevel1 } from '../../src/sim/level1';
+import { createLevel1 } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
 import { Building, GameState, Kind, KINDS } from '../../src/sim/types';
 

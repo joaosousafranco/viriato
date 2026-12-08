@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createLevel1 } from '../../src/sim/level1';
+import { createLevel1 } from '../../src/sim/levels';
 import { T } from '../../src/sim/types';
 
 describe('level 1', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clampTarget, createRig, leaveStreet, nextCamera, streetCanStand } from '../src/render/cameras';
 import { place } from '../src/sim/build';
-import { createLevel1 } from '../src/sim/level1';
+import { createLevel1 } from '../src/sim/levels';
 import { T, idx } from '../src/sim/types';
 
 const DEG = Math.PI / 180;

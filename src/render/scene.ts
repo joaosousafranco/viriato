@@ -3,7 +3,7 @@ import { daylight, hourOf } from './daylight';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { fbm, foliageMaterial, treeModel, tuftGeometry, tuftMaterial, waterMaterial } from './nature';
 import { LAYER, applyDetail, detailClock, setDetail } from './textures';
-import { riverX } from '../sim/level1';
+import { Land, levelOf } from '../sim/levels';
 import { GameState, MAP_SIZE, T, hash, idx, inMap, KINDS } from '../sim/types';
 
 export interface View {
@@ -35,6 +35,7 @@ const FOREST = hex('#556a37');
 const ROCK = hex('#8f8672');
 const SAND = hex('#b7a67e');
 const MUD = hex('#5b5943');
+const PARCHED = hex('#b8a45e');
 export const WATER_LEVEL = -0.07;
 /** Tiles of landscape drawn beyond each map edge at full detail. */
 const MARGIN = 10;
@@ -45,12 +46,13 @@ function smooth(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Meadow colour at a world position: lush, dry and clover-dark patches. */
-function meadow(x: number, z: number, out: THREE.Color): THREE.Color {
+/** Meadow colour at a world position: lush, dry and clover-dark patches, browned in dry country. */
+function meadow(x: number, z: number, dryness: number, out: THREE.Color): THREE.Color {
   const n1 = fbm(x * 0.07, z * 0.07, 5);
   const n2 = fbm(x * 0.23, z * 0.23, 9, 3);
   out.copy(LUSH).lerp(DRY, smooth(0.4, 0.68, n1) * 0.85);
-  return out.lerp(DARK, smooth(0.5, 0.8, n2) * 0.5);
+  out.lerp(DARK, smooth(0.5, 0.8, n2) * 0.5);
+  return out.lerp(PARCHED, dryness * (0.45 + 0.4 * smooth(0.35, 0.65, n1)));
 }
 
 function blur(a: Float32Array, n: number, r: number): void {
@@ -72,12 +74,14 @@ function blur(a: Float32Array, n: number, r: number): void {
 }
 
 /** Height of the distant landscape: flat valley floor near the map and the river, hills beyond. */
-function farHeight(x: number, z: number): number {
+function farHeight(x: number, z: number, land: Land): number {
   const dx = Math.max(-MARGIN - x, 0, x - (MAP_SIZE + MARGIN));
   const dz = Math.max(-MARGIN - z, 0, z - (MAP_SIZE + MARGIN));
   const d = Math.hypot(dx, dz);
-  const valley = smooth(6, 42, Math.abs(x - riverX(z)));
-  const rise = smooth(8, 120, d) * valley;
+  const river = land.river?.(z);
+  // the floor stays flat out to the water's edge, however wide the river grows
+  const valley = river ? smooth(6, 42, Math.max(0, Math.abs(x - river.x) - (river.half - RIVER_HALF))) : 1;
+  const rise = smooth(8, 120, d) * valley * land.hills;
   return rise * (3 + 26 * fbm(x * 0.013 + 7, z * 0.013 + 3, 21, 5) + 4 * fbm(x * 0.06, z * 0.06, 23, 3)) - (d > 0 ? 0.004 : 0);
 }
 
@@ -151,10 +155,32 @@ export function createView(canvas: HTMLCanvasElement): View {
     rockGeo.computeVertexNormals();
   }
   setDetail(rockGeo, LAYER.marble, 1.5);
-  const shared = new Set<THREE.BufferGeometry>([rockGeo, tuftGeo, ...treeModels.flatMap((t) => [t.wood, t.leaves])]);
-
-  // ---- distant landscape: built once
+  // few, large faces: a crag has edges where a field stone is round
+  const cragGeo = new THREE.IcosahedronGeometry(0.5, 1);
   {
+    const p = cragGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      const z = p.getZ(i);
+      const k = 0.5 + fbm(x * 4 + 11, y * 4 + z * 3.1, 67, 2) * 1.1;
+      p.setXYZ(i, x * k, y * k, z * k);
+    }
+    cragGeo.computeVertexNormals();
+  }
+  setDetail(cragGeo, LAYER.marble, 1.5);
+  const shared = new Set<THREE.BufferGeometry>([rockGeo, cragGeo, tuftGeo, ...treeModels.flatMap((t) => [t.wood, t.leaves])]);
+
+  // ---- distant landscape: drawn again only when the level changes
+  const distant = new THREE.Group();
+  scene.add(distant);
+  let drawnLevel = '';
+  function drawDistant(land: Land): void {
+    for (const c of distant.children.slice()) {
+      distant.remove(c);
+      const mesh = c as THREE.Mesh;
+      if (!shared.has(mesh.geometry)) mesh.geometry.dispose();
+    }
     const CELL = 2.5;
     const N = 160;
     const x0 = -170;
@@ -167,12 +193,12 @@ export function createView(canvas: HTMLCanvasElement): View {
         const x = x0 + i * CELL;
         const z = x0 + j * CELL;
         const o = (j * (N + 1) + i) * 3;
-        const h = farHeight(x, z);
+        const h = farHeight(x, z, land);
         pos[o] = x;
         pos[o + 1] = h;
         pos[o + 2] = z;
-        meadow(x, z, c);
-        c.lerp(woods, smooth(0.5, 0.62, fbm(x * 0.03, z * 0.03, 41, 3)) * smooth(0.5, 4, h) * 0.8);
+        meadow(x, z, land.dryness, c);
+        c.lerp(woods, smooth(0.5, 0.62, fbm(x * 0.03, z * 0.03, 41, 3)) * smooth(0.5, 4, h) * 0.8 * (1 - 0.6 * land.dryness));
         c.lerp(ROCK, smooth(15, 26, h) * 0.6);
         col[o] = c.r;
         col[o + 1] = c.g;
@@ -195,20 +221,20 @@ export function createView(canvas: HTMLCanvasElement): View {
     setDetail(geo, LAYER.grass, 0.35);
     const far = new THREE.Mesh(geo, landMat);
     far.receiveShadow = true;
-    scene.add(far);
+    distant.add(far);
 
     // woods on the slopes
     const lists: THREE.Matrix4[][] = treeModels.map(() => []);
     const tints: THREE.Color[][] = treeModels.map(() => []);
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
-    const total = coarse ? 500 : 1500;
+    const total = Math.round((coarse ? 500 : 1500) * (1 - 0.7 * land.dryness));
     for (let k = 0, placed = 0; k < 30000 && placed < total; k++) {
       const a = hash(k, 1, 301) * Math.PI * 2;
       const rad = 46 + hash(k, 2, 301) * 110;
       const x = MAP_SIZE / 2 + Math.cos(a) * rad;
       const z = MAP_SIZE / 2 + Math.sin(a) * rad;
-      const h = farHeight(x, z);
+      const h = farHeight(x, z, land);
       if (h < 0.3 || h > 20 || fbm(x * 0.03, z * 0.03, 41, 3) < 0.5) continue;
       const m = Math.floor(hash(k, 3, 301) * treeModels.length);
       const sc = 1.6 + hash(k, 4, 301) * 1.6;
@@ -227,9 +253,11 @@ export function createView(canvas: HTMLCanvasElement): View {
         lm.setColorAt(i, tints[m][i]);
       });
       lm.frustumCulled = wm.frustumCulled = false;
-      scene.add(lm, wm);
+      distant.add(lm, wm);
     });
 
+    const water = land.river;
+    if (!water) return;
     // the river running on down the valley, beyond the detailed ground
     const rp: number[] = [];
     const rd: number[] = [];
@@ -239,8 +267,8 @@ export function createView(canvas: HTMLCanvasElement): View {
       const steps = Math.ceil((zb - za) / 1.5);
       for (let k = 0; k <= steps; k++) {
         const z = za + ((zb - za) * k) / steps;
-        const cx = riverX(z);
-        rp.push(cx - RIVER_HALF, 0.012, z, cx, 0.012, z, cx + RIVER_HALF, 0.012, z);
+        const { x: cx, half } = water(z);
+        rp.push(cx - half, 0.012, z, cx, 0.012, z, cx + half, 0.012, z);
         rd.push(0, 1, 0);
         if (k < steps) {
           const a = base + k * 3;
@@ -254,7 +282,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     rg.setIndex(ri);
     const ribbon = new THREE.Mesh(rg, waterMat);
     ribbon.frustumCulled = false;
-    scene.add(ribbon);
+    distant.add(ribbon);
   }
 
   function setTerrain(s: GameState): void {
@@ -263,13 +291,20 @@ export function createView(canvas: HTMLCanvasElement): View {
       const mesh = c as THREE.Mesh;
       if (!shared.has(mesh.geometry)) mesh.geometry.dispose();
     }
+    const level = levelOf(s);
+    const { land: country } = level;
+    if (level.id !== drawnLevel) {
+      drawnLevel = level.id;
+      drawDistant(country);
+    }
     const F = coarse ? 2 : 4;
     const W = MAP_SIZE + MARGIN * 2;
     const C = W * F; // fine cells per side
     const V = C + 1;
     const tileOr = (x: number, y: number): number => {
       if (inMap(x, y)) return s.tiles[idx(x, y)];
-      return Math.abs(x + 0.5 - riverX(y + 0.5)) < RIVER_HALF ? T.water : T.grass;
+      const river = country.river?.(y + 0.5);
+      return river && Math.abs(x + 0.5 - river.x) < river.half ? T.water : T.grass;
     };
     const masks = [T.water, T.fertile, T.forest, T.rock].map((kind) => {
       const a = new Float32Array(C * C);
@@ -297,7 +332,7 @@ export function createView(canvas: HTMLCanvasElement): View {
         const w = at(masks[0], vx, vy);
         const i = vy * V + vx;
         wet[i] = w;
-        meadow(x, z, c);
+        meadow(x, z, country.dryness, c);
         c.lerp(FERTILE, at(masks[1], vx, vy) * 0.85);
         c.lerp(FOREST, at(masks[2], vx, vy) * 0.8);
         const rock = at(masks[3], vx, vy);
@@ -351,6 +386,8 @@ export function createView(canvas: HTMLCanvasElement): View {
     const treeLists: THREE.Matrix4[][] = treeModels.map(() => []);
     const treeTints: THREE.Color[][] = treeModels.map(() => []);
     const rocks: THREE.Matrix4[] = [];
+    const crags: THREE.Matrix4[] = [];
+    const cragTints: THREE.Color[] = [];
     const tufts: THREE.Matrix4[] = [];
     const tuftTints: THREE.Color[] = [];
     const q = new THREE.Quaternion();
@@ -372,6 +409,16 @@ export function createView(canvas: HTMLCanvasElement): View {
             treeTints[m].push(new THREE.Color().setHSL(0.22 + hash(x, y, 71 + k) * 0.08, cyp ? 0.4 : 0.38, (cyp ? 0.42 : 0.62) + hash(x, y, 81 + k) * 0.16));
           }
         } else if (t === T.rock) {
+          // inside a mass of rock the crags stand high; its fringe keeps to ordinary stones
+          if (country.crags && [tileOr(x - 1, y), tileOr(x + 1, y), tileOr(x, y - 1), tileOr(x, y + 1)].filter((n) => n === T.rock).length >= 3) {
+            // mostly modest, now and then a tall one, and never quite on the grid
+            const big = hash(x, y, 220) ** 2;
+            const sc = 0.9 + big * 0.7;
+            q.setFromEuler(new THREE.Euler((hash(x, y, 221) - 0.5) * 0.7, hash(x, y, 222) * 6.28, (hash(x, y, 223) - 0.5) * 0.7));
+            const at = new THREE.Vector3(x + 0.35 + hash(x, y, 225) * 0.3, sc * 0.1, y + 0.35 + hash(x, y, 226) * 0.3);
+            crags.push(new THREE.Matrix4().compose(at, q, new THREE.Vector3(sc, sc * (0.6 + big + hash(x, y, 224) * 0.5), sc)));
+            cragTints.push(new THREE.Color().setHSL(0.09, 0.08, 0.5 + hash(x, y, 227) * 0.28));
+          }
           const count = Math.floor(hash(x, y, 42) * 2.6);
           for (let k = 0; k < count; k++) {
             const sc = 0.18 + hash(x, y, 43 + k) * 0.4;
@@ -391,7 +438,7 @@ export function createView(canvas: HTMLCanvasElement): View {
           const sc = 0.5 + hash(x, y, 170 + k) * 0.8;
           q.setFromAxisAngle(up, hash(x, y, 180 + k) * 6.28);
           tufts.push(new THREE.Matrix4().compose(new THREE.Vector3(px, 0, pz), q, new THREE.Vector3(sc, sc * (0.5 + hash(x, y, 190 + k) * 0.6), sc)));
-          const tc = meadow(px, pz, new THREE.Color());
+          const tc = meadow(px, pz, country.dryness, new THREE.Color());
           if (t === T.fertile) tc.lerp(FERTILE, 0.8);
           if (t === T.forest) tc.lerp(FOREST, 0.7);
           tuftTints.push(tc.multiplyScalar(1.2 + hash(x, y, 200 + k) * 0.2));
@@ -414,6 +461,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       add(tm.leaves, leafMat, treeLists[m], treeTints[m]);
     });
     add(rockGeo, rockMat, rocks);
+    add(cragGeo, rockMat, crags, cragTints);
     add(tuftGeo, tuftMat, tufts, tuftTints, false);
   }
 

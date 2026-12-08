@@ -141,6 +141,26 @@
 }
 .hint.open { opacity: 1; transform: none; }
 
+/* ---------- goals beyond the head count */
+.goals {
+  position: absolute;
+  top: calc(var(--top-h) + var(--sat) + 10px);
+  left: calc(216px + var(--sal));
+  display: none; flex-direction: column; gap: 7px;
+  min-width: 190px; text-align: left;
+}
+.goals.open { display: flex; }
+#hud .goals { padding: 7px 12px 9px; background: rgb(43 29 20 / 0.88); color: var(--parchment); border: 1px solid rgb(201 154 59 / 0.5); border-radius: 6px; }
+.goals .goal { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 3px; font-size: 12.5px; }
+.goals .goal b { font-variant-numeric: tabular-nums; }
+.goals .bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: rgb(255 255 255 / 0.15); overflow: hidden; }
+.goals .bar i { display: block; height: 100%; background: var(--gold); }
+.goals .goal.done b { color: #b9dd8a; }
+.goals .goal.done .bar i { background: #8fbf5c; }
+.street-mode > .goals, .inside-mode > .goals { display: none; }
+.row.met b { color: var(--green); }
+.row.met b::before { content: '✓ '; }
+
 /* ---------- confirm bar */
 .confirm {
   position: absolute; left: 50%; bottom: calc(64px + var(--sab));
@@ -290,6 +310,7 @@
   .tool .cost { font-size: 11px; }
   .hint { left: 10px; right: 10px; bottom: calc(92px + var(--sab)); max-width: none; font-size: 13px; }
   .confirm { bottom: calc(140px + var(--sab)); }
+  .goals { left: calc(8px + var(--sal)); top: calc(var(--top-h) + var(--sat) + 8px); min-width: 160px; max-width: calc(100% - 116px); }
   .info { left: 10px; right: 10px; top: auto; bottom: calc(92px + var(--sab)); width: auto; }
 }
 @media (max-width: 560px) {

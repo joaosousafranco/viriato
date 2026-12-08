@@ -7,8 +7,9 @@ import { cropStage } from '../sim/crops';
 import { roadNextTo } from '../sim/paths';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
 import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
+import { goalLines } from '../sim/levels';
 import { date, report } from '../sim/step';
-import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, MAP_SIZE, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRICES, PRODUCES, TICKS_PER_MONTH, WIN_POPULATION } from '../sim/types';
+import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, MAP_SIZE, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRICES, PRODUCES, TICKS_PER_MONTH } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
 import { S } from './strings';
@@ -27,7 +28,10 @@ export interface HudHandlers {
   onCancel(): void;
   onSave(): void;
   onLoad(): void;
-  onNewGame(): void;
+  /** Found the town again on the same level. */
+  onRestart(): void;
+  /** Go back to the front page. */
+  onHome(): void;
   onContinue(): void;
 }
 
@@ -53,6 +57,8 @@ export interface Hud {
   showIntro(): void;
   modalOpen(): boolean;
   closeModal(): void;
+  /** Put away every sheet and card, for a town just opened or left. */
+  reset(): void;
   /** Virtual stick position in street view, each axis -1..1. */
   stick: { x: number; y: number };
   /** Held on-screen view buttons: x turns the view, y tilts it. Each -1, 0 or 1. */
@@ -117,7 +123,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   // ---- top bar
   const top = el('header', 'topbar');
   const brand = el('div', 'brand');
-  brand.append(el('strong', '', S.title), el('span', '', S.level));
+  const place = el('span');
+  brand.append(el('strong', '', S.title), place);
   const stats = el('div', 'stats');
   const funds = el('div', 'stat funds');
   const fundsValue = el('b');
@@ -129,7 +136,6 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   const popFill = el('i');
   popBar.append(popFill);
   pop.append(icon('people'), popValue, popBar);
-  pop.title = `${S.population} — ${S.goal} ${WIN_POPULATION}`;
   const when = el('div', 'stat date');
   stats.append(funds, pop, when);
 
@@ -216,6 +222,28 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   }
   openGroup('homes');
   const hint = el('div', 'hint');
+
+  // ---- goals beyond the head count, for the levels that have them
+  const goalsEl = button('goals', S.goals.heading, () => openSheet('advisor'));
+  let goalsShown = '';
+  function showGoals(s: GameState): void {
+    const lines = goalLines(s).slice(1);
+    const key = lines.map((g) => `${g.id}:${Math.floor(g.have)}/${g.need}`).join();
+    if (key === goalsShown) return;
+    goalsShown = key;
+    goalsEl.textContent = '';
+    goalsEl.classList.toggle('open', lines.length > 0);
+    for (const g of lines) {
+      const line = el('span', g.have >= g.need ? 'goal done' : 'goal');
+      const bar = el('i', 'bar');
+      const fill = el('i');
+      fill.style.width = `${Math.min(100, (g.have / g.need) * 100)}%`;
+      bar.append(fill);
+      line.append(el('span', '', S.goals.name(g)), el('b', '', S.goals.of(g.have, g.need)), bar);
+      goalsEl.append(line);
+    }
+    goalsEl.setAttribute('aria-label', lines.map((g) => `${S.goals.name(g)}: ${S.goals.of(g.have, g.need)}`).join('. '));
+  }
 
   // ---- confirm bar (touch drags)
   const confirm = el('div', 'confirm');
@@ -307,7 +335,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   stickEl.addEventListener('pointerup', endStick);
   stickEl.addEventListener('pointercancel', endStick);
 
-  root.append(top, build, hint, confirm, info, orbitEl, street, toastEl, backdrop);
+  root.append(top, build, hint, confirm, goalsEl, info, orbitEl, street, toastEl, backdrop);
 
   // ---- sheets
   function row(label: string, value: string): HTMLElement {
@@ -321,8 +349,14 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     const r = report(latest);
     const body = sheet.querySelector('.body')!;
     body.textContent = '';
+    body.append(el('h3', '', S.goals.heading));
+    for (const g of goalLines(latest)) {
+      const line = row(S.goals.name(g), S.goals.of(g.have, g.need));
+      if (g.have >= g.need) line.classList.add('met');
+      body.append(line);
+    }
     body.append(
-      row(S.advisorLines.population, `${r.pop} / ${WIN_POPULATION}`),
+      el('h3', '', S.advisorLines.town),
       row(S.advisorLines.housing, String(r.housingFree)),
       row(S.advisorLines.workers, `${r.workers} / ${r.jobs}`),
       row(S.advisorLines.food, String(r.foodStored)),
@@ -365,15 +399,15 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     } else if (kind === 'menu') {
       head.append(el('h2', '', S.menu));
       const act = (label: string, fn: () => void): HTMLButtonElement => button('wide', label, fn, undefined, label);
-      const fresh = act(S.menuItems.newGame, () => {
+      const fresh = act(S.menuItems.restart, () => {
         if (fresh.dataset.armed) {
           closeSheet();
-          h.onNewGame();
+          h.onRestart();
         } else {
           fresh.dataset.armed = '1';
           fresh.querySelector('.label')!.textContent = S.menuItems.yes;
           fresh.classList.add('danger');
-          note.textContent = S.menuItems.confirmNew;
+          note.textContent = S.menuItems.confirmRestart;
         }
       });
       const note = el('p', 'note');
@@ -389,21 +423,27 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         act(S.menuItems.help, () => openSheet('intro')),
         fresh,
         note,
+        act(S.menuItems.home, () => {
+          closeSheet();
+          h.onHome();
+        }),
       );
       foot.append(closeBtn);
       sheet.append(head, body, foot);
     } else if (kind === 'intro') {
-      head.append(el('h2', '', S.intro.heading));
+      const level = S.levels[latest?.level ?? 'valley'];
+      head.append(el('h2', '', level.heading));
       const list = el('ol');
-      for (const s of S.intro.steps) list.append(el('li', '', s));
-      body.append(list, el('p', 'goal', S.intro.goal), el('p', 'note', coarse ? S.intro.controlsTouch : S.intro.controlsMouse));
+      for (const s of level.steps) list.append(el('li', '', s));
+      body.append(list, el('p', 'goal', level.goal), el('p', 'note', coarse ? S.intro.controlsTouch : S.intro.controlsMouse));
       foot.append(button('primary', S.intro.start, closeSheet, undefined, S.intro.start));
       sheet.append(head, body, foot);
     } else {
       const won = end === 'won';
+      const level = S.levels[latest?.level ?? 'valley'];
       sheet.classList.toggle('lost', !won);
-      head.append(el('h2', '', won ? S.end.won : S.end.lost));
-      body.append(el('p', '', won ? S.end.wonText : S.end.lostText));
+      head.append(el('h2', '', won ? level.wonTitle : S.end.lost));
+      body.append(el('p', '', won ? level.wonText : S.end.lostText));
       if (won)
         foot.append(
           button('primary', S.end.keepPlaying, () => {
@@ -411,11 +451,18 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
             h.onContinue();
           }, undefined, S.end.keepPlaying),
         );
+      if (!won)
+        foot.append(
+          button('primary', S.end.again, () => {
+            closeSheet();
+            h.onRestart();
+          }, undefined, S.end.again),
+        );
       foot.append(
-        button(won ? 'wide' : 'primary', S.end.newGame, () => {
+        button('wide', S.end.home, () => {
           closeSheet();
-          h.onNewGame();
-        }, undefined, S.end.newGame),
+          h.onHome();
+        }, undefined, S.end.home),
       );
       sheet.append(head, body, foot);
     }
@@ -599,11 +646,14 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     orbit,
     update(s) {
       latest = s;
+      place.textContent = S.levels[s.level].name;
       fundsValue.textContent = String(Math.floor(s.funds));
       funds.classList.toggle('debt', s.funds < 0);
-      const r = s.buildings.reduce((n, b) => n + b.pop, 0);
-      popValue.textContent = `${r} / ${WIN_POPULATION}`;
-      popFill.style.width = `${Math.min(100, (r / WIN_POPULATION) * 100)}%`;
+      const people = goalLines(s)[0];
+      popValue.textContent = `${people.have} / ${people.need}`;
+      popFill.style.width = `${Math.min(100, (people.have / people.need) * 100)}%`;
+      pop.title = `${S.population}. ${S.goal}: ${people.need}`;
+      showGoals(s);
       const d = date(s);
       when.textContent = `${S.months[d.month]} · ${S.year} ${d.year + 1}`;
       speedButtons.forEach((b, i) => b.classList.toggle('on', s.speed === i));
@@ -708,6 +758,12 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     modalOpen: () => sheetKind !== null,
     closeModal() {
       if (sheetKind && sheetKind !== 'end') closeSheet();
+    },
+    reset() {
+      closeSheet();
+      infoId = 0;
+      info.classList.remove('open');
+      toastEl.classList.remove('open');
     },
   };
   return api;

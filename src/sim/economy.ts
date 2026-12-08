@@ -1,9 +1,10 @@
 import { removeBuilding } from './build';
 import { wellFed } from './houses';
+import { goalsMet } from './levels';
 import { roadNear, roadNextTo, roadPath } from './paths';
 import { POST_CAP } from './trade';
 import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, WAREHOUSE_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
-import { Building, CONSUMES, GOODS, GameState, Good, HOUSE_GOODS, KINDS, Kind, LOSE_FUNDS, PASSIVE, PRODUCES, TICKS_PER_MONTH, WIN_POPULATION, WalkerRole, News, Ruin, hash, idx } from './types';
+import { Building, CONSUMES, GOODS, GameState, Good, HOUSE_GOODS, KINDS, Kind, LOSE_FUNDS, PASSIVE, PRODUCES, TICKS_PER_MONTH, WalkerRole, News, Ruin, hash, idx } from './types';
 
 export const WORKER_SHARE = 0.45;
 export const FARM_GROW_TICKS = 200;
@@ -295,7 +296,7 @@ export function stepMoney(s: GameState): void {
     for (const b of s.buildings) if (b.staffed) s.funds -= wageBill(b);
   }
   if (s.funds < LOSE_FUNDS) s.status = 'lost';
-  else if (!s.wonOnce && s.funds >= 0 && population(s) >= WIN_POPULATION && wellFed(s)) {
+  else if (!s.wonOnce && s.funds >= 0 && goalsMet(s) && wellFed(s)) {
     s.status = 'won';
     s.wonOnce = true;
   }

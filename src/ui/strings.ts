@@ -1,9 +1,9 @@
-import { Good, Kind } from '../sim/types';
+import { Good, Kind, LevelId } from '../sim/types';
+import type { Goal, GoalLine } from '../sim/levels';
 
 /** All player-facing text. */
 export const S = {
   title: 'Viriato',
-  level: 'The Valley',
   months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   year: 'Year',
   funds: 'Denarii',
@@ -237,7 +237,7 @@ export const S = {
     top: 'This is the finest kind of house.',
   },
   advisorLines: {
-    population: 'Population',
+    town: 'The town',
     housing: 'Free housing',
     workers: 'Workers / jobs',
     food: 'Food in stores',
@@ -262,17 +262,18 @@ export const S = {
   menuItems: {
     save: 'Save game',
     load: 'Load last save',
-    newGame: 'New game',
+    restart: 'Start this level again',
     help: 'How to play',
-    confirmNew: 'Start over? Your saved city will be replaced.',
-    yes: 'Start over',
+    home: 'Main menu',
+    confirmRestart: 'Start again? Your saved town on this level will be replaced.',
+    yes: 'Start again',
   },
   notices: {
     saved: 'Game saved',
     loaded: 'Game loaded',
     saveFailed: 'Could not save. Storage is unavailable or full.',
     saveOff: 'Saving is off: this browser blocks local storage.',
-    corrupt: 'The saved game could not be read. Starting a new city.',
+    corrupt: 'The saved game could not be read.',
     noSave: 'There is no saved game yet.',
     paused: 'Paused',
     ablaze: 'Fire! A building is alight.',
@@ -288,26 +289,106 @@ export const S = {
     reload: 'Reload',
     noStreet: 'There is nowhere to stand yet.',
   },
+  home: {
+    tagline: 'Found a town in Roman-era Lusitania.',
+    saved: 'Saved games',
+    none: 'No saved games yet. Choose a place below to found your first town.',
+    fresh: 'New game',
+    resume: 'Continue',
+    start: 'Start',
+    replace: 'Replace saved town',
+    replaceNote: 'Starting here replaces your saved town. Press again to go ahead.',
+    unreadable: 'This saved game could not be read.',
+    noStorage: 'Saving is off: this browser blocks local storage.',
+    town: (people: number, funds: number, when: string) => `${people} ${people === 1 ? 'person' : 'people'} and ${funds} denarii in ${when}.`,
+    goalReached: 'Goal reached.',
+    bankrupt: 'Gone bankrupt.',
+    plan: (name: string) => `Map of ${name}`,
+    aim: (g: Goal): string =>
+      `Goal: ${[
+        `${g.people} people`,
+        g.homes && `${g.homes.people} of them in ${S.houseLevels[g.homes.level].toLowerCase()}s`,
+        g.trade && `${g.trade} denarii from trade`,
+        g.raiders && `${g.raiders} raiders cut down`,
+      ]
+        .filter(Boolean)
+        .join(', ')}.`,
+  },
+  levels: {
+    valley: {
+      name: 'The Valley',
+      line: 'A river, good soil and gentle woods. The place to learn how a town works.',
+      heading: 'Found a settlement in the valley',
+      steps: [
+        'Extend the road from the edge of the map.',
+        'Place housing plots beside it. Settlers will arrive.',
+        'Add wells so tents become huts.',
+        'Farms, a granary and a market bring food, and stone houses.',
+        'A shrine turns them into villas. A forum collects taxes.',
+      ],
+      goal: 'Reach 150 people, at least half of them fed, without going broke.',
+      wonTitle: 'The valley prospers',
+      wonText: 'Your settlement has reached 150 people and keeps them fed. Viriato would be proud.',
+    },
+    estuary: {
+      name: 'The Estuary',
+      line: 'A river widening to the sea. Little to plough, plenty to fish and to sell.',
+      heading: 'Found a harbour town on the estuary',
+      steps: [
+        'Farmland is scarce. Put fishing wharves on the bank, with a granary and a market.',
+        'Dig clay, shape it in a pottery and store the pots in a warehouse.',
+        'Build a trading post, tap it and choose to sell. A caravan calls every other month.',
+        'Raiders may come once three years have passed. Watchtowers will meet them.',
+      ],
+      goal: 'Reach 300 people and earn 1500 denarii from the caravans, with half the town fed and no debts.',
+      wonTitle: 'The harbour thrives',
+      wonText: 'Your town is full and the caravans carry its goods far and wide.',
+    },
+    plain: {
+      name: 'The Dry Plain',
+      line: 'Broad fields under a hot sun. Water lies far off and must be carried to town.',
+      heading: 'Raise a city on the plain',
+      steps: [
+        'Wells will water the first huts. Farm the broad fields for food.',
+        'Stand a reservoir beside a spring and run an aqueduct to a second one by the town.',
+        'Baths, a doctor and pots make town houses.',
+        'A school, a theatre, olive oil and gardens turn town houses into mansions.',
+      ],
+      goal: 'Reach 250 people, 100 of them living in mansions or better, with half the town fed and no debts.',
+      wonTitle: 'The plain has a city',
+      wonText: 'Water runs into your town and fine houses stand where there was dust.',
+    },
+    mountain: {
+      name: 'The Mountain Hold',
+      line: 'High ground that legend gives to Viriato. Narrow passes, thin soil and early raiders.',
+      heading: 'Hold the mountain',
+      steps: [
+        'Two ridges shut the town in. Raiders can only come through the passes.',
+        'Wall the passes and stand watchtowers behind the walls.',
+        'Soil is thin here: pig farms will feed you where crops cannot.',
+        'The first raiders may come when a year is out, once 120 people live here.',
+      ],
+      goal: 'Reach 250 people and cut down 15 raiders, with half the town fed and no debts.',
+      wonTitle: 'The mountain holds',
+      wonText: 'The raiders have learned to leave this town alone. Viriato would be proud.',
+    },
+  } as Record<LevelId, { name: string; line: string; heading: string; steps: string[]; goal: string; wonTitle: string; wonText: string }>,
+  goals: {
+    heading: 'Goals',
+    name: (line: GoalLine): string =>
+      line.id === 'people' ? 'People' : line.id === 'homes' ? `Living in ${S.houseLevels[line.level!].toLowerCase()}s or better` : line.id === 'trade' ? 'Earned from trade' : 'Raiders cut down',
+    of: (have: number, need: number) => `${Math.floor(have)} of ${need}`,
+  },
   intro: {
-    heading: 'Found a settlement in the valley',
-    steps: [
-      'Extend the road from the edge of the map.',
-      'Place housing plots beside it. Settlers will arrive.',
-      'Add wells so tents become huts.',
-      'Farms, a granary and a market bring food, and stone houses.',
-      'A shrine turns them into villas. A forum collects taxes.',
-    ],
-    goal: 'Reach 150 people, at least half of them fed, without going broke.',
     start: 'Begin',
     controlsTouch: 'Drag to move, pinch to zoom, twist to turn, two fingers up or down to tilt. With a tool selected, tap to build or drag to draw, then confirm.',
     controlsMouse: 'Drag to move, wheel to zoom, right-drag to turn and tilt the view (or Q/E and R/F). Keys 1–9 pick tools, Space pauses, C changes camera.',
   },
   end: {
-    won: 'The valley prospers',
-    wonText: 'Your settlement has reached 150 people and keeps them fed. Viriato would be proud.',
     lost: 'The treasury is empty',
     lostText: 'Your debts passed 500 denarii and the settlers have left.',
     keepPlaying: 'Keep building',
-    newGame: 'New game',
+    again: 'Try again',
+    home: 'Main menu',
   },
 };

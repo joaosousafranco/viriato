@@ -1,5 +1,5 @@
 import { buildingAt, canPlace, place } from './build';
-import { createLevel1 } from './level1';
+import { createLevel1 } from './levels';
 import { GameState, KINDS, Kind, MAP_SIZE, TILE_KINDS, T, idx } from './types';
 
 /** Kinds laid along a line or on top of a road rather than set down as a building. */

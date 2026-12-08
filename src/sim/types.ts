@@ -2,13 +2,14 @@ export const MAP_SIZE = 60;
 export const TICKS_PER_DAY = 10; // 1x speed = 10 ticks per second
 export const DAYS_PER_MONTH = 16;
 export const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
-export const START_FUNDS = 3000;
-export const WIN_POPULATION = 150;
 export const LOSE_FUNDS = -500;
 /** No raiders trouble a town in its first two years. */
 export const FIRST_RAID = TICKS_PER_MONTH * 24;
 export const HOUSE_CAPACITY = [0, 5, 9, 15, 22, 30, 40, 50, 60];
 export const MAX_HOUSE_LEVEL = 8;
+
+/** The places a town can be founded. Their maps and rules are in `levels.ts`. */
+export type LevelId = 'valley' | 'estuary' | 'plain' | 'mountain';
 
 export type Tile = 0 | 1 | 2 | 3 | 4;
 export const T = { grass: 0, fertile: 1, water: 2, forest: 3, rock: 4 } as const;
@@ -286,6 +287,7 @@ export interface Raider {
 
 export interface GameState {
   version: 1;
+  level: LevelId;
   tick: number;
   funds: number;
   speed: 0 | 1 | 2 | 3;

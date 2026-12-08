@@ -7,14 +7,15 @@ import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createActivityLayer } from './render/activity';
 import { createWalkersView } from './render/walkersView';
-import { clearSave, loadGame, saveGame } from './save/save';
+import { clearSave, loadGame, saveGame, savedGames } from './save/save';
 import { PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
-import { createLevel1 } from './sim/level1';
+import { createLevel } from './sim/levels';
 import { createSandbox } from './sim/sandbox';
 import { step } from './sim/step';
-import { GameState, KINDS, Kind, MAP_SIZE, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
+import { GameState, KINDS, Kind, LevelId, MAP_SIZE, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
 import { enterable, nearestOpen } from './ui/enter';
 import type { Building } from './sim/types';
+import { createHome } from './ui/home';
 import { createHud } from './ui/hud';
 import { S } from './ui/strings';
 
@@ -29,7 +30,9 @@ const interiors = createInteriors();
 let door: Building | null = null;
 let insideHintShown = false;
 
-let state: GameState = createLevel1();
+let state: GameState = createLevel('valley');
+/** A town the player has chosen is on screen. Nothing is saved before that. */
+let playing = false;
 let tool: Tool = null;
 let anchor: TilePos | null = null; // where a build drag started
 let preview: TilePos[] = []; // tiles currently previewed
@@ -55,24 +58,64 @@ const hud = createHud(document.getElementById('hud')!, {
   onCancel: () => clearPreview(),
   onSave: () => hud.toast(save() ? S.notices.saved : S.notices.saveFailed),
   onLoad: () => {
-    const r = loadGame();
+    const r = loadGame(state.level);
     if (r.ok) {
       adopt(r.state);
       hud.toast(S.notices.loaded);
     } else hud.toast(r.reason === 'none' ? S.notices.noSave : r.reason === 'unavailable' ? S.notices.saveOff : S.notices.corrupt);
   },
-  onNewGame: () => {
-    clearSave();
-    adopt(createLevel1());
-    hud.showIntro();
-  },
+  onRestart: () => found(state.level),
+  onHome: () => openHome(),
   onContinue: () => {
     state.status = 'playing';
   },
 });
 
+const home = createHome(document.getElementById('home')!, {
+  onResume: (level) => resume(level),
+  onNew: (level) => found(level),
+});
+
+// ---- the front page and back
+
+/** The front page lies over the town last on screen. */
+function openHome(): void {
+  // the sandbox is never saved, so it leaves for the real game rather than show it from inside
+  if (sandbox) return void (location.search = '');
+  save();
+  playing = false;
+  if (interiors.active) stepOutside();
+  if (rig.mode === 'street') setCamera(leaveStreet());
+  setTool(null);
+  hud.reset();
+  home.show(savedGames());
+}
+
+/** Open a town and play it. */
+function play(town: GameState): void {
+  home.hide();
+  hud.reset();
+  adopt(town);
+  rig.reset();
+  playing = true;
+  save();
+}
+
+function found(level: LevelId): void {
+  clearSave(level);
+  play(createLevel(level));
+  hud.showIntro();
+}
+
+function resume(level: LevelId): void {
+  const r = loadGame(level);
+  if (!r.ok) return home.show(savedGames());
+  play(r.state);
+  if (state.status !== 'playing') hud.showEnd(state.status);
+}
+
 function save(): boolean {
-  if (sandbox) return true;
+  if (sandbox || !playing) return true;
   const ok = saveGame(state);
   if (!ok && !saveBroken) hud.toast(S.notices.saveFailed);
   saveBroken = !ok;
@@ -342,7 +385,7 @@ const keys = createKeys((k) => {
     rig.rotate(k === 'q' ? 0.8 : -0.8);
     rig.snap();
   }
-});
+}, () => home.open);
 
 function heldAxis(neg: string[], pos: string[]): number {
   return (pos.some((k) => keys.held(k)) ? 1 : 0) - (neg.some((k) => keys.held(k)) ? 1 : 0);
@@ -361,15 +404,20 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', () => save());
 
-let firstRun = false;
-const loaded = sandbox ? ({ ok: false, reason: 'none' } as const) : loadGame();
-if (sandbox) state = createSandbox();
-else if (loaded.ok) state = loaded.state;
-else firstRun = true;
+const saved = sandbox ? null : savedGames();
+if (sandbox) {
+  state = createSandbox();
+  playing = true;
+} else {
+  // behind the front page stands the town played last, if there is one
+  const last = saved?.find((g) => g.result.ok);
+  if (last?.result.ok) state = last.result.state;
+}
 view.setTerrain(state);
 resize();
 hud.update(state);
 hud.setCamera(rig.mode);
+if (!sandbox) home.show(saved);
 
 const activity = createActivityLayer(view.scene);
 let layer: Awaited<ReturnType<typeof createBuildingLayer>> | null = null;
@@ -378,14 +426,13 @@ try {
   [layer, walkers] = await Promise.all([createBuildingLayer(view.scene, view.occupancy), createWalkersView(view.scene)]);
 } catch (err) {
   console.error(err);
+  home.hide();
   hud.fatal(S.notices.loadFailed);
   throw err;
 }
 renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort']).then((t) => hud.setThumbs(t));
 
-if (!loaded.ok && loaded.reason !== 'none') hud.toast(loaded.reason === 'unavailable' ? S.notices.saveOff : S.notices.corrupt);
-else if (firstRun) hud.showIntro();
-if (state.status !== 'playing') hud.showEnd(state.status);
+const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let last = performance.now();
 let carry = 0;
@@ -398,6 +445,7 @@ function frame(now: number): void {
   } catch (err) {
     console.error(err);
     save();
+    home.hide();
     hud.fatal(S.notices.crashed);
     return;
   }
@@ -410,7 +458,8 @@ function tick(now: number): void {
   const dt = Math.min(elapsed, 100) / 1000;
 
   const before = state.status;
-  const run = ticksFor(hud.modalOpen() ? 0 : elapsed, state.speed, carry);
+  const frozen = home.open || hud.modalOpen();
+  const run = ticksFor(frozen ? 0 : elapsed, state.speed, carry);
   carry = run.carryMs;
   for (let i = 0; i < run.ticks; i++) {
     step(state);
@@ -426,7 +475,9 @@ function tick(now: number): void {
     if (pending) hud.setPending(costOf(preview));
   }
 
-  if (!hud.modalOpen()) {
+  if (home.open) {
+    if (!still) rig.rotate(dt * 0.03);
+  } else if (!hud.modalOpen()) {
     const ax = heldAxis(['a', 'ArrowLeft'], ['d', 'ArrowRight']);
     const ay = heldAxis(['s', 'ArrowDown'], ['w', 'ArrowUp']);
     if (interiors.active) {

@@ -37,6 +37,9 @@ These came out of building the game with its owner. Hold to them unless told oth
 6. **The demo level stays an empty valley that offers every building.**
 7. **A new game starts only in the Valley.** Winning a level opens the next. The campaign and
    trade play the way the genre's classics do, with this game's own places, goods and numbers.
+8. **It must stay very playable on a phone.** Design each screen for a narrow phone first, upright
+   and on its side: controls big enough for a finger, nothing off the edge or hidden under another
+   panel, no new button in the phone's top bar. Check it at phone size before calling it done.
 
 ## Layout
 
@@ -71,7 +74,9 @@ These came out of building the game with its owner. Hold to them unless told oth
   `.glb` files. See the `game-art` skill.
 - **Say what was and was not checked** when reporting: seen in the sandbox, covered by tests
   only, or not tried.
-- Commits are small and local on `main`, with a sentence saying what the player gets.
+- Commits are small, on `main`, with a sentence saying what the player gets. Push after committing
+  (the owner has said always to): that publishes the game, so only commit what passes the tests and
+  the build and is playable.
 
 ## Skills
 

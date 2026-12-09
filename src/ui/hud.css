@@ -198,13 +198,16 @@
   position: absolute;
   /* sits beside the camera buttons, never under them */
   right: calc(106px + var(--sar)); top: calc(var(--top-h) + var(--sat) + 10px);
-  width: 250px; padding: 10px 12px 12px;
+  box-sizing: border-box; width: 278px; padding: 0 12px 12px;
+  /* never taller than the screen: it scrolls, with its title and close button kept in view */
+  max-height: calc(100% - var(--top-h) - var(--sat) - var(--sab) - 20px);
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
   background: var(--parchment); border: 2px solid var(--line); border-radius: 8px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
   display: none;
 }
 .info.open { display: block; }
-.info header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.info header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 10px 0 4px; background: var(--parchment); }
 .info h3 { margin: 0; font-family: var(--display); font-size: 18px; color: var(--red-dark); }
 #hud .info .x { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 16px; color: var(--ink-soft); margin: -4px -6px 0 0; }
 #hud .info .x:hover { background: var(--parchment-dark); }
@@ -254,6 +257,8 @@
 .sheet .goal { font-weight: 700; margin: 8px 0 0; }
 .sheet p { margin: 0; }
 .sheet footer { padding: 10px 20px 18px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+/* more than one button: they share the width, so that a wrapped row still lines up */
+.sheet > footer > button:not(:only-child) { flex: 1 1 auto; }
 #hud .primary, #hud .wide {
   min-height: 46px; padding: 0 22px; border-radius: 6px; font-weight: 650; font-size: 15px;
   display: flex; align-items: center; justify-content: center;
@@ -331,7 +336,7 @@
   .goals.open { display: grid; grid-template-columns: repeat(2, auto); column-gap: 10px; }
   .goals .goal { column-gap: 6px; font-size: 12px; }
   #hud .goals { padding-inline: 8px; }
-  .info { left: 10px; right: 10px; top: auto; bottom: calc(92px + var(--sab)); width: auto; }
+  .info { left: 10px; right: 10px; top: auto; bottom: calc(92px + var(--sab)); width: auto; max-height: calc(100% - var(--top-h) - var(--sat) - var(--sab) - 100px); }
 }
 @media (max-width: 560px) {
   .speeds { display: none; }
@@ -380,11 +385,17 @@
 #hud .street .door.open { display: flex; }
 #hud .street .door:hover { background: var(--red-dark); }
 .inside-mode .street .door { display: none !important; }
+@media (max-width: 560px) {
+  /* above the walking stick, which has the bottom left corner */
+  #hud .street .door { bottom: calc(162px + var(--sab)); }
+}
 
-/* on/off switches on the road blocker card */
+/* on/off switches: one look everywhere. A label (.what), an optional word for the state, and the toggle */
 .switches { display: flex; flex-direction: column; margin: 8px 0 4px; border-top: 1px solid rgb(156 123 71 / 0.35); }
 #hud .switch { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'what track' 'state track'; align-items: center; column-gap: 12px; width: 100%; min-height: 46px; padding: 6px 2px; border: 0; border-bottom: 1px solid rgb(156 123 71 / 0.35); border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
 #hud .switch .what { grid-area: what; font-size: 13px; font-weight: 600; line-height: 1.25; }
+/* with no line under it, the label stands level with the toggle */
+#hud .switch .what:nth-last-child(2) { grid-row: 1 / -1; }
 #hud .switch .state { grid-area: state; font-size: 11.5px; color: #a5321f; }
 #hud .switch[aria-checked='true'] .state { color: #36601f; }
 #hud .switch .track { grid-area: track; position: relative; width: 42px; height: 24px; border-radius: 12px; background: #b9ac93; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25); transition: background 0.15s; }
@@ -392,8 +403,13 @@
 #hud .switch[aria-checked='true'] .track { background: #5f8b36; }
 #hud .switch[aria-checked='true'] .track::after { transform: translateX(18px); }
 #hud .switch:focus-visible { outline: 2px solid #7a4a1c; outline-offset: 1px; }
+/* a pair of buttons at the foot of a card: the same size and lettering, whatever their colour */
 .switch-all { display: flex; gap: 8px; margin-top: 10px; }
-#hud .switch-all .plain { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid rgb(156 123 71 / 0.6); background: #f3ead6; color: inherit; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+#hud .switch-all button { flex: 1; min-height: 44px; padding: 6px 10px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; cursor: pointer; touch-action: manipulation; }
+#hud .switch-all button:disabled { opacity: 0.45; cursor: default; }
+#hud .switch-all .plain { border: 1px solid rgb(156 123 71 / 0.6); background: #f3ead6; color: inherit; }
+/* a list too long to share a line with its name goes underneath it */
+.row.stacked { flex-direction: column; gap: 2px; }
 .row.danger b { color: #a5321f; }
 
 /* ---------- the town report and Viriato */
@@ -409,7 +425,6 @@
 .council .bad { color: #a5321f; font-weight: 600; }
 #hud .council .give { min-height: 46px; font: inherit; font-weight: 650; border-radius: 6px; background: var(--red); color: var(--parchment); border: 1px solid var(--red-dark); cursor: pointer; }
 #hud .council .give:disabled { opacity: 0.45; cursor: default; }
-#hud .switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 0; background: none; border: 0; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
 .council .pay { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .council .pay b { text-align: center; }
 #hud .council .pay button { flex: none; width: 44px; height: 44px; font: inherit; font-size: 20px; border-radius: 6px; background: var(--parchment-dark); color: var(--ink); border: 1px solid var(--line); cursor: pointer; }
@@ -420,13 +435,11 @@
 .council .gifts span { font-size: 12px; color: var(--ink-soft); }
 #hud .council .to-town button { flex: 1; }
 #hud .council button:disabled { opacity: 0.45; cursor: default; }
-.switch .track { flex: none; width: 40px; height: 22px; border-radius: 11px; background: #b7a67f; position: relative; }
-.switch .track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff8e6; transition: transform 0.15s; }
-.switch[aria-checked='true'] .track { background: var(--green); }
-.switch[aria-checked='true'] .track::after { transform: translateX(18px); }
 
 /* a phone on its side: little height, so the heading shares a line with its tabs and Close stays put */
 @media (max-height: 480px) {
+  /* a card stands beside the camera buttons and may cover the build strip */
+  .info { left: auto; right: calc(106px + var(--sar)); width: min(360px, calc(100% - 130px)); top: calc(var(--top-h) + var(--sat) + 6px); bottom: auto; max-height: calc(100% - var(--top-h) - var(--sat) - var(--sab) - 12px); }
   .sheet > header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
   .sheet h2 { font-size: 19px; }
   #hud .sheet header .tabs { flex: 1; margin-top: 0; }

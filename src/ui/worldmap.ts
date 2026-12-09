@@ -243,7 +243,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
       });
       sw.setAttribute('role', 'switch');
       sw.setAttribute('aria-checked', String(on));
-      sw.append(el('span', '', label), el('i', 'track'));
+      sw.append(el('span', 'what', label), el('i', 'track'));
       switches.append(sw);
     };
     const maker = (Object.keys(PRODUCES) as Kind[]).find((k) => PRODUCES[k] === g);

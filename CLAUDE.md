@@ -32,7 +32,9 @@ These came out of building the game with its owner. Hold to them unless told oth
    gates) connect to their neighbours and to the buildings they serve. No decorative stubs that
    suggest a connection the simulation does not have.
 5. **Controls are plain and tidy.** On/off choices are switches; cards are styled, never raw
-   lists. Everything works by touch as well as mouse. Text is plain English sentences in
+   lists. There is one switch style (`.switch` in `hud.css`, holding a `.what` label, an optional
+   `.state` and a `.track`): use it, never restyle it for one screen. Buttons side by side share a
+   size and lettering. A card never grows past the screen: it scrolls. Everything works by touch as well as mouse. Text is plain English sentences in
    `src/ui/strings.ts`, never inline in code.
 6. **The demo level stays an empty valley that offers every building.**
 7. **A new game starts only in the Valley.** Winning a level opens the next. The campaign and

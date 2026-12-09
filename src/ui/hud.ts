@@ -287,6 +287,11 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
 
   // ---- info card, toast, sheet
   const info = el('aside', 'info');
+  // a building's card is redrawn several times a second: hold it still while it is being pressed
+  let pressing = false;
+  info.addEventListener('pointerdown', () => (pressing = true));
+  window.addEventListener('pointerup', () => (pressing = false));
+  window.addEventListener('pointercancel', () => (pressing = false));
   const toastEl = el('div', 'toast');
   toastEl.setAttribute('role', 'status');
   const backdrop = el('div', 'backdrop');
@@ -593,14 +598,11 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     head.append(el('h3', '', ruin ? S.info.ruinsOf(name) : S.info.ruins), button('x', S.close, () => api.showInfo(s, null), 'exit'));
     info.append(head);
     const act = (label: string, cost: number, cls: string, run: () => void): HTMLButtonElement => {
-      const bt = button(cls, label, () => undefined, undefined, `${label} · ${cost}`);
-      bt.disabled = s.funds < cost;
-      bt.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        if (bt.disabled) return;
+      const bt = button(cls, label, () => {
         run();
         api.showInfo(s, null);
-      });
+      }, undefined, `${label} · ${cost}`);
+      bt.disabled = s.funds < cost;
       return bt;
     };
     const tiles: number[] = [];
@@ -627,12 +629,14 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     info.append(head, el('p', 'note', S.info.blockHelp));
     const allowed = s.passes[tile] ?? [];
     const groups = Object.keys(PASS_GROUPS) as PassGroup[];
+    // on a click, not on the press, so that a finger scrolling the card does not flip a switch
     const press = (bt: HTMLButtonElement, act: () => void): void => {
       bt.type = 'button';
-      bt.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
+      bt.addEventListener('click', () => {
+        const at = info.scrollTop;
         act();
         fillBlock(s, tile);
+        info.scrollTop = at;
       });
     };
     const list = el('div', 'switches');
@@ -698,22 +702,18 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       if (b.kind === 'granary' || b.kind === 'market') info.append(row(S.info.stock, String(Math.round(b.food))));
       if (b.kind === 'warehouse' || b.kind === 'market' || b.kind === 'tradepost') {
         const held = GOODS.filter((g) => (b.goods[g] ?? 0) >= 1);
-        if (held.length) info.append(row(S.info.stored, held.map((g) => `${S.goods[g]} ${Math.floor(b.goods[g]!)}`).join(', ')));
-        else if (b.kind !== 'market') info.append(row(S.info.stored, S.info.empty));
+        if (held.length) {
+          const line = row(S.info.stored, held.map((g) => `${S.goods[g]} ${Math.floor(b.goods[g]!)}`).join(', '));
+          if (held.length > 2) line.classList.add('stacked');
+          info.append(line);
+        } else if (b.kind !== 'market') info.append(row(S.info.stored, S.info.empty));
       }
       if (b.kind === 'fort') info.append(row(S.info.arms, String(Math.floor(b.goods.arms ?? 0))));
       if (b.kind === 'reservoir') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.full : S.info.dry));
       if (b.kind === 'fountain' || b.kind === 'baths') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.piped : S.info.noPipe));
       if (b.kind === 'tradepost') {
         info.append(el('p', 'note', S.world.onCard(s.routes.length)));
-        const open = button('primary enter', S.world.fromCard, () => undefined, undefined, S.world.fromCard);
-        // the card is rebuilt several times a second: act on the press, not on a click that may never land
-        open.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
-          openWorld({});
-        });
-        open.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && openWorld({}));
-        info.append(open);
+        info.append(button('primary enter', S.world.fromCard, () => openWorld({}), undefined, S.world.fromCard));
       }
     }
     if (b.burn > 0) info.append(el('p', 'warn', S.info.burning));
@@ -730,14 +730,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     }
     const way = enterable(b);
     if (way === 'open') {
-      const go = button('primary enter', S.inside.enter, () => undefined, undefined, S.inside.enter);
-      // the card is rebuilt several times a second: act on the press, not on a click that may never land
-      go.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        h.onEnter(b);
-      });
-      go.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && h.onEnter(b));
-      info.append(go);
+      info.append(button('primary enter', S.inside.enter, () => h.onEnter(b), undefined, S.inside.enter));
     } else if (way === 'closed' && !(b.kind === 'house' && b.level === 0)) info.append(el('p', 'note closed', b.kind === 'house' ? S.inside.empty : S.inside.closed));
   }
 
@@ -778,7 +771,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         b.classList.toggle('poor', s.funds < cost);
       }
       if (sheetKind === 'advisor') fillAdvisor();
-      if (infoId) {
+      if (infoId && !pressing) {
         const b = s.buildings.find((x) => x.id === infoId);
         if (b) fillInfo(s, b);
         else api.showInfo(s, null);

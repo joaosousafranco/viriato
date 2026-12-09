@@ -140,7 +140,7 @@ export function council(s: GameState, changed: () => void): HTMLElement {
     });
     sw.setAttribute('role', 'switch');
     sw.setAttribute('aria-checked', String(held));
-    sw.append(el('span', '', S.council.hold(S.goods[good].toLowerCase())), el('i', 'track'));
+    sw.append(el('span', 'what', S.council.hold(S.goods[good].toLowerCase())), el('i', 'track'));
     root.append(sw, el('p', 'note', S.council.holdNote));
     if (!s.buildings.some((b) => b.kind === 'warehouse')) root.append(el('p', 'bad', S.council.needStore));
   }

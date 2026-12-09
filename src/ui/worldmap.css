@@ -61,8 +61,9 @@
 .world .stepper b { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
 #hud .world .stepper button { min-width: 38px; border-radius: 6px; font-size: 18px; }
 #hud .world .stepper button:disabled { opacity: 0.4; cursor: default; }
-.world .good-switches { grid-column: 4; display: flex; flex-direction: column; align-items: flex-end; }
-#hud .world .switch { justify-content: flex-end; }
+.world .good-switches { grid-column: 4; display: flex; flex-direction: column; }
+/* the row already has its rule underneath, so the switches inside it have none */
+#hud .world .switch { border-bottom: 0; min-height: 40px; padding: 2px 0; }
 .world .good > .warn { grid-column: 1 / -1; margin: 0; font-size: 12.5px; }
 
 @media (max-width: 700px) {
@@ -75,6 +76,5 @@
   #hud .world .choice button { flex: 1; }
   .world .stepper { justify-content: space-between; }
   .world .stepper span { margin-right: auto; }
-  .world .good-switches { grid-column: 1; align-items: stretch; }
-  #hud .world .switch { justify-content: space-between; }
+  .world .good-switches { grid-column: 1; }
 }

@@ -47,7 +47,7 @@ const TOWNS: Record<PartnerId, [number, number]> = {
 
 /** Round the southern capes and up the west coast to the mouth of the Tagus. */
 const FROM_GADES: [number, number][] = [[-6.28, 36.52], [-6.9, 36.75], [-7.9, 36.6], [-9.2, 36.75], [-9.3, 37.8], [-9.7, 38.55], [-9.35, 38.68], [-9.1, 38.71]];
-const UP_THE_TAGUS: [number, number][] = [[-8.95, 38.95], [-8.68, 39.23], [-8.2, 39.46], [-7.55, 39.66], [-6.9, 39.66]];
+const UP_THE_TAGUS: [number, number][] = [[-8.95, 38.95], [-8.68, 39.23], [-8.2, 39.46], [-7.55, 39.64], [-7.15, 39.56]];
 /** The way each town's ships take, ending at the player's town. */
 const SEAWAYS: Partial<Record<LevelId, Partial<Record<PartnerId, [number, number][]>>>> = {
   valley: { olisipo: [[-9.14, 38.72], ...UP_THE_TAGUS], gades: [...FROM_GADES, ...UP_THE_TAGUS] },

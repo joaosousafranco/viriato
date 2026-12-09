@@ -360,7 +360,8 @@
 /* a narrow phone: money above people, so that the goal beside the number is not cut off */
 @media (max-width: 440px) {
   .stats { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
-  .stats .stat { height: 22px; font-size: 12px; }
+  /* the borders count towards the height, or the two do not fit in the bar and are shaved top and bottom */
+  .stats .stat { box-sizing: border-box; height: 23px; font-size: 12px; }
   .stats .stat .icon { width: 13px; height: 13px; }
   .stats .stat .bar { bottom: 1px; height: 2px; }
 }
@@ -438,6 +439,9 @@
 
 /* a phone on its side: little height, so the heading shares a line with its tabs and Close stays put */
 @media (max-height: 480px) {
+  /* a phone on its side has notches to clear: one speed button, so nothing in the top bar is covered */
+  .speeds { display: none; }
+  #hud .speed.cycle { display: grid; font-size: 14px; }
   /* a card stands beside the camera buttons and may cover the build strip */
   .info { left: auto; right: calc(106px + var(--sar)); width: min(360px, calc(100% - 130px)); top: calc(var(--top-h) + var(--sat) + 6px); bottom: auto; max-height: calc(100% - var(--top-h) - var(--sat) - var(--sab) - 12px); }
   .sheet > header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }

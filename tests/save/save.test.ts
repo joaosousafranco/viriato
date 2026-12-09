@@ -284,3 +284,16 @@ describe('a town saved before there were time limits', () => {
     expect(r.state.deadline).toBe(0);
   });
 });
+
+describe('a town saved before there were docks', () => {
+  it('loads with no ships, and time goes on', () => {
+    const store = memory();
+    const old = JSON.parse(JSON.stringify(town())) as Record<string, unknown>;
+    delete old.ships;
+    store.setItem(SAVE_KEY, JSON.stringify(old));
+    const r = loadGame('valley', store);
+    if (!r.ok) throw new Error('not loaded');
+    expect(r.state.ships).toEqual([]);
+    expect(() => run(r.state, TICKS_PER_MONTH * 3)).not.toThrow();
+  });
+});

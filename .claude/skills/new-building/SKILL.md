@@ -13,7 +13,8 @@ Work through this list in order; write the test for each rule before the rule.
 
 1. `types.ts`: add the kind to `KINDS` (size, cost, workers, wage). Then, as they apply:
    `PRODUCES` / `CONSUMES` (goods chain), `PASSIVE` (no crew, no fire, no wear), `APPEAL`
-   (effect on nearby houses), `SITE` (needs fertile soil, water, forest or rock beside it).
+   (effect on nearby houses), `SITE` (needs fertile soil, water, forest or rock beside it, or a
+   side on water that ships can reach).
 2. `economy.ts`: add it to `STAFF_ORDER` (who gets workers first). If it sends a patrolling
    walker, add it to `ROAMER_OF`; if the walker serves houses, add the need in `walkers.ts`
    `VISIT` and in `houses.ts` (`Needs`, `LEVEL_NEEDS`).

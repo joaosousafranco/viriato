@@ -27,8 +27,9 @@ are exact.
 
 ## One tick
 
-`step.ts` runs, in order: staffing (every 10 ticks), immigration, services, walkers,
-defence, houses (water every 8 ticks), fire and wear, ratings (monthly), money.
+`step.ts` runs, in order: staffing (every 10 ticks), immigration, services, walkers, ships,
+defence, houses (water every 8 ticks), fire and wear, ratings (monthly), favour, purse, market,
+money.
 `TICKS_PER_MONTH` is in `types.ts`.
 
 ## Things that bit us

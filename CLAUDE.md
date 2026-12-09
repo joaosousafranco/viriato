@@ -50,11 +50,13 @@ These came out of building the game with its owner. Hold to them unless told oth
 |---|---|
 | `src/sim/` | The whole game as pure, deterministic TypeScript. No DOM, no Three.js, no `Math.random` (use `hash`). |
 | `src/sim/types.ts` | `KINDS` (size, cost, workers, wage), goods, `GameState`, constants. Start here. |
-| `src/sim/step.ts` | One tick: staffing, immigration, services, walkers, defence, houses, fire and wear, ratings, money. |
+| `src/sim/step.ts` | One tick: staffing, immigration, services, walkers, ships, defence, houses, fire and wear, ratings, favour, purse, market, money. |
 | `src/sim/levels.ts` | The campaign: each level's land, goals, funds, raids, missing buildings and trade partners; difficulty. |
-| `src/sim/ratings.ts`, `trade.ts`, `partners.ts` | Culture, prosperity and peace; routes, yearly limits and caravans; the towns to trade with. |
+| `src/sim/ratings.ts`, `trade.ts`, `partners.ts` | Culture, prosperity and peace; routes, yearly limits and what caravans and ships buy and sell; the towns to trade with. |
+| `src/sim/sea.ts`, `ships.ts` | Where water leads off the map and where a dock can stand; the ships that sail to it. |
+| `src/sim/favour.ts`, `purse.ts`, `market.ts` | Viriato's requests and anger; salary, savings and gifts; changes in prices and demand. |
 | `src/sim/sandbox.ts` | The throwaway test town at `?sandbox` with one of everything. |
-| `src/render/` | Three.js. Reads the state, never changes it. `models.ts` buildings and tile pieces, `walkersView.ts` people, `activity.ts` fires/water/scaffolding/idle signs, `fieldwork.ts` who is seen working. |
+| `src/render/` | Three.js. Reads the state, never changes it. `models.ts` buildings and tile pieces, `walkersView.ts` people, `shipsView.ts` ships, `activity.ts` fires/water/scaffolding/idle signs, `fieldwork.ts` who is seen working. |
 | `src/ui/` | HUD, cards, menus (`hud.ts`, `hud.css`), front page (`home.ts`), world map (`worldmap.ts`), all text (`strings.ts`), the build menu (`categories.ts`). |
 | `src/save/save.ts` | Local-storage save, with defaults for every field added since. |
 | `art/` | Blender Python that writes `public/models/*.glb`. |

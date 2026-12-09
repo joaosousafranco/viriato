@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "art": "blender -b -P art/build_all.py && blender -b -P art/people.py"
+    "art": "blender -b -P art/build_all.py && blender -b -P art/people.py && blender -b -P art/harbour.py"
   },
   "dependencies": {
     "three": "^0.187.0"

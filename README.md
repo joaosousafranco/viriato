@@ -12,14 +12,23 @@ the Valley; winning a level opens the next.
 | Level | Place | Goal |
 |---|---|---|
 | 1 | The Valley | 150 people |
-| 2 | The Estuary | 250 people, culture 40, prosperity 45, peace 20 |
-| 3 | The Dry Plain (peaceful) | 300 people, culture 60, prosperity 55, peace 35 |
-| 3 | The Mountain Hold (war) | 300 people, culture 40, prosperity 45, peace 60 |
+| 2 | The Estuary | 250 people, culture 40, prosperity 45, peace 20, favour 40 |
+| 3 | The Dry Plain (peaceful) | 300 people, culture 60, prosperity 55, peace 35, favour 55, within 15 years |
+| 3 | The Mountain Hold (war) | 300 people, culture 40, prosperity 45, peace 60, favour 45, held for 8 years |
 
 Each place has its own ground: some cannot grow or dig certain goods, which must then be
 bought. On the world map you pay once to open a trade route, set each good to keep, sell or
-buy, and stop the workshops of a good. Each town takes and offers a limited amount a year.
-A caravan from each open route calls at your trading post every other month.
+buy, hold a good in store, and stop the workshops of a good. Each town takes and offers a limited
+amount a year, and prices and demand change as the years pass. A caravan from each open land route
+calls at your trading post every other month.
+
+The Valley and the Estuary can also trade by water. A dock needs one whole side on a river or the
+sea, with open water leading off the map; each sea town sends a ship every other month, and a ship
+carries more than a caravan. Bridges stop ships.
+
+Viriato asks your town for goods, food or money. Answering keeps his favour; ignoring him brings
+his warriors. You can draw a salary into your own savings, spend them on gifts for him, and take
+what is left to your next town.
 
 ## Run
 
@@ -57,7 +66,7 @@ Surface textures are procedural and drawn in code (`src/render/textures.ts`).
 ## Layout
 
 - `src/sim/` — the simulation: pure TypeScript, no rendering, unit-tested
-- `src/render/` — Three.js scene, models, cameras, textures
+- `src/render/` — Three.js scene, models, people, ships, cameras, textures
 - `src/input/`, `src/ui/` — gestures, keyboard and the on-screen interface
 - `src/save/` — local-storage saves, levels won and the difficulty chosen
 - `docs/superpowers/` — design and implementation plan

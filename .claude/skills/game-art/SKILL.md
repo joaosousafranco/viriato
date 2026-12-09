@@ -12,6 +12,7 @@ Every model is written by Python run in headless Blender and exported to
 blender -b -P art/batch3_farms.py -- orchard vineyard   # only the named builders
 blender -b -P art/crops.py                               # all crop stages
 blender -b -P art/people.py -- peasant                   # one figure
+blender -b -P art/harbour.py -- ship                     # the dock and the merchant ship
 ```
 
 `art/build_all.py` has no name filter and rebuilds all of its models. To export one of
@@ -35,6 +36,8 @@ blender -b --python-expr "import sys; sys.path.insert(0,'art'); import build_all
   `src/render/textures.ts`): `stone*` is masonry, `terracotta*` roof tile, and so on. A name
   it does not know is drawn as flat colour.
 - A person stands about 0.165 tile tall. Keep doors and furniture to that scale.
+- The dock's water side is +Y, with its jetty reaching past the footprint to where ships lie.
+  The ship's waterline is z = 0 and its bow is -Y.
 
 ## What the game draws itself
 

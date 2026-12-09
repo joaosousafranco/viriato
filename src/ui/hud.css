@@ -442,6 +442,7 @@
   /* a phone on its side has notches to clear: one speed button, so nothing in the top bar is covered */
   .speeds { display: none; }
   #hud .speed.cycle { display: grid; font-size: 14px; }
+  #hud .action.world-btn { display: none; }
   /* a card stands beside the camera buttons and may cover the build strip */
   .info { left: auto; right: calc(106px + var(--sar)); width: min(360px, calc(100% - 130px)); top: calc(var(--top-h) + var(--sat) + 6px); bottom: auto; max-height: calc(100% - var(--top-h) - var(--sat) - var(--sab) - 12px); }
   .sheet > header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }

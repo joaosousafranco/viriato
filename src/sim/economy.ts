@@ -54,7 +54,7 @@ export function population(s: GameState): number {
 }
 
 /** Order in which kinds get workers: the food chain first, then taxes, safety, religion and comforts. */
-const STAFF_ORDER: Building['kind'][] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market', 'forum', 'prefecture', 'engineer', 'shrine', 'baths', 'clinic', 'school', 'theatre', 'temple', 'barber', 'library', 'amphitheatre', 'claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'tower', 'fort', 'curia', 'circus'];
+const STAFF_ORDER: Building['kind'][] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market', 'forum', 'prefecture', 'engineer', 'shrine', 'baths', 'clinic', 'school', 'theatre', 'temple', 'barber', 'library', 'amphitheatre', 'claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'tower', 'fort', 'curia', 'circus'];
 
 /** Share of its full crew a building has, 0..1: it works that much slower when short-handed. */
 export function crew(b: Building): number {
@@ -167,11 +167,11 @@ function restockMarket(s: GameState, b: Building, road: number): void {
   for (const g of wants) if (fetch(s, b, road, g, 'buyer')) return;
 }
 
-/** A trading post gathers exports from the warehouses and carts imports out to them. */
+/** A trading post or a dock gathers exports from the warehouses and carts imports out to them. */
 function runPost(s: GameState, b: Building, road: number): void {
   b.cooldown = 20;
   if (!hasWalker(s, b.id, 'porter'))
-    for (const g of GOODS) if (exportable(s, g) && (b.goods[g] ?? 0) + GOODS_LOAD <= POST_CAP && fetch(s, b, road, g)) break;
+    for (const g of GOODS) if (exportable(s, g, b.kind === 'dock') && (b.goods[g] ?? 0) + GOODS_LOAD <= POST_CAP && fetch(s, b, road, g)) break;
   if (hasWalker(s, b.id, 'cart')) return;
   for (const g of GOODS) {
     if (s.trade[g] !== 'import' || (b.goods[g] ?? 0) < GOODS_LOAD) continue;
@@ -187,7 +187,7 @@ function runPost(s: GameState, b: Building, road: number): void {
 function stepCaravans(s: GameState): void {
   if (s.tick % TRADE_YEAR === 0) s.traded = {};
   for (const [i, p] of PARTNERS.entries()) {
-    if (s.tick % CARAVAN_INTERVAL !== i * CARAVAN_STAGGER || !s.routes.includes(p.id)) continue;
+    if (p.sea || s.tick % CARAVAN_INTERVAL !== i * CARAVAN_STAGGER || !s.routes.includes(p.id)) continue;
     if (s.walkers.some((w) => w.role === 'caravan' && w.partner === p.id)) continue;
     const entry = idx(s.entry.x, s.entry.y);
     const post = nearest(s, entry, (o) => o.kind === 'tradepost' && o.staffed);
@@ -224,7 +224,7 @@ export function stepServices(s: GameState): void {
       else spawn(s, roamer, b, road, { steps: ROAM_STEPS });
       b.cooldown = Math.round(WALKER_COOLDOWN / crew(b));
     } else if (made) ship(s, b, road, made);
-    else if (b.kind === 'tradepost') runPost(s, b, road);
+    else if (b.kind === 'tradepost' || b.kind === 'dock') runPost(s, b, road);
     else if (b.kind === 'market') {
       const stocked = b.food > 0 || HOUSE_GOODS.some((g) => (b.goods[g] ?? 0) > 0);
       if (stocked && !hasWalker(s, b.id, 'seller')) {

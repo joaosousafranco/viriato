@@ -39,6 +39,7 @@ const STYLES: Record<string, InteriorStyle> = {
   curia: 'office',
   prefecture: 'office',
   tradepost: 'office',
+  dock: 'office',
   engineer: 'office',
   pottery: 'workshop',
   oilpress: 'workshop',

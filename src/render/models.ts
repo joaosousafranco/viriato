@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CROP_KINDS, cropStage } from '../sim/crops';
+import { berthOf, quaysides } from '../sim/sea';
 import { waterworks } from '../sim/water';
 import { roadNear, roadNextTo } from '../sim/paths';
 import { LAYER, applyDetail, detailFor, setDetail } from './textures';
@@ -9,10 +10,10 @@ import { Building, GameState, KINDS, Kind, MAP_SIZE, ROAD, T, TILE_KINDS, WALL, 
 
 export interface BuildingLayer {
   sync(s: GameState, seconds?: number): void;
-  setGhost(kind: Kind | 'clear' | 'demolish' | null, tiles: { x: number; y: number; ok: boolean }[]): void;
+  setGhost(kind: Kind | 'clear' | 'demolish' | null, tiles: { x: number; y: number; ok: boolean }[], turns?: number): void;
 }
 
-const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'house7', 'house8', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'rubble', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort'];
+const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'house7', 'house8', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'rubble', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort'];
 
 /** The crop on a farm is its own model, one for each stage, drawn over the farm. */
 const CROP_MODELS = CROP_KINDS.flatMap((k) => [0, 1, 2, 3].map((n) => `${k}_crop${n}`));
@@ -109,9 +110,17 @@ export function modelMaterial(): THREE.Material {
   return material;
 }
 
+const quays = new WeakMap<Building, number>();
+
 /** Quarter turns so the model's front (+z) faces the nearest road. */
 export function facing(s: GameState, b: Building): number {
   const size = KINDS[b.kind].size;
+  if (b.kind === 'dock') {
+    // the quay is at the back: turn it to where the ships lie, and keep it there if a bridge cuts them off
+    let turns = quays.get(b);
+    if (turns === undefined) quays.set(b, (turns = berthOf(s, b)?.turns ?? quaysides(s, b.x, b.y, size)[0]?.turns ?? 0));
+    return turns;
+  }
   if (b.kind === 'fishery') {
     // the jetty is at the back: turn the back to the water
     const sides: [number, number, number][] = [[0, -1, 0], [-1, 0, 1], [0, 1, 2], [1, 0, 3]];
@@ -475,7 +484,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   const okColor = new THREE.Color('#7fdc6a');
   const badColor = new THREE.Color('#e2553f');
 
-  function setGhost(kind: Kind | 'clear' | 'demolish' | null, tiles: { x: number; y: number; ok: boolean }[]): void {
+  function setGhost(kind: Kind | 'clear' | 'demolish' | null, tiles: { x: number; y: number; ok: boolean }[], turns = 0): void {
     const size = kind && kind !== 'clear' && kind !== 'demolish' ? KINDS[kind].size : 1;
     let n = 0;
     for (const t of tiles) {
@@ -496,6 +505,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     if (single) {
       ghostModel.geometry = whole.get(kind) ?? geos.get(kind === 'house' ? 'house1' : kind)!;
       ghostModel.position.set(tiles[0].x + size / 2, 0.02, tiles[0].y + size / 2);
+      ghostModel.rotation.y = turns * (Math.PI / 2);
     }
   }
 

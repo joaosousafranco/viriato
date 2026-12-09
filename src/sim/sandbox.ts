@@ -42,8 +42,20 @@ export function createSandbox(): GameState {
   for (let x = 4; x <= 24; x++) place(s, 'wall', x, 57);
   road(3, 57);
   place(s, 'gate', 3, 57);
+  // a road out to the river for the dock, which no pond will do for
+  const dock = (): void => {
+    for (const ry of [14, 46, ...rows])
+      for (let x = 30; x < MAP_SIZE - 3; x++)
+        for (const y of [ry - KINDS.dock.size, ry + 1]) {
+          if (canPlace(s, 'dock', x, y) !== null) continue;
+          for (let rx = 30; rx <= x + 2; rx++) road(rx, ry);
+          place(s, 'dock', x, y);
+          return;
+        }
+  };
+  dock();
   for (const kind of [...choosy, ...kinds]) {
-    if (kind === 'reservoir') continue;
+    if (kind === 'reservoir' || kind === 'dock') continue;
     const at = spot(kind);
     if (at) place(s, kind, at.x, at.y);
   }

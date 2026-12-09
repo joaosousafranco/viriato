@@ -1,9 +1,10 @@
 import { offers } from './levels';
 import { roadNear } from './paths';
+import { berthOf } from './sea';
 import { evict } from './walkers';
 import { Building, GameState, KINDS, Kind, MAP_SIZE, PIPE, PassGroup, ROAD, Ruin, SITE, T, WALL, idx, inMap } from './types';
 
-export type PlaceError = 'locked' | 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock';
+export type PlaceError = 'locked' | 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock' | 'needsSea';
 
 export const CLEAR_COST = 2;
 
@@ -55,6 +56,7 @@ function terrainError(s: GameState, kind: Kind, x: number, y: number): PlaceErro
   if (site === 'water' && !terrainNear(s, x, y, size, T.water, 1)) return 'needsWater';
   if (site === 'forest' && !terrainNear(s, x, y, size, T.forest, 2)) return 'needsForest';
   if (site === 'rock' && !terrainNear(s, x, y, size, T.rock, 2)) return 'needsRock';
+  if (site === 'sea' && !berthOf(s, { x, y }, size)) return 'needsSea';
   return null;
 }
 
@@ -106,7 +108,10 @@ export function place(s: GameState, kind: Kind, x: number, y: number): boolean {
     return true;
   }
   if (kind === 'bridge' || kind === 'wall') {
+    const open = kind === 'bridge' ? s.buildings.filter((b) => b.kind === 'dock' && berthOf(s, b)) : [];
     s.occ[here] = kind === 'wall' ? WALL : ROAD;
+    // a dock the ships can no longer reach is told of at once, while the bridge is fresh in mind
+    if (open.some((b) => !berthOf(s, b))) s.news.length < 12 && s.news.push('shipsBlocked');
     const r = s.rubble.indexOf(here);
     if (r >= 0) s.rubble.splice(r, 1);
     forgetRuins(s);

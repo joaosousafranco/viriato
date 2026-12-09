@@ -5,6 +5,8 @@ import { CamMode } from '../render/cameras';
 import { CLEAR_COST, clearLand, rebuild, rebuildCost, ruinAt, setPass } from '../sim/build';
 import { cropStage } from '../sim/crops';
 import { roadNextTo } from '../sim/paths';
+import { partnerById } from '../sim/partners';
+import { berthOf } from '../sim/sea';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
 import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
 import { goalLines, levelById, nextLevels, offers } from '../sim/levels';
@@ -92,6 +94,15 @@ const ICONS: Record<string, string> = {
   exit: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.500l4.5 4.500L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
+
+/** Where a dock stands with its ships, in a sentence. */
+function dockLine(s: GameState, b: Building): HTMLElement {
+  if (!berthOf(s, b)) return el('p', 'warn', S.world.dock.blocked);
+  if (!s.routes.some((id) => partnerById(id).sea)) return el('p', 'note', S.world.dock.noRoute);
+  const ship = s.ships.find((o) => o.dock === b.id && !o.returning);
+  if (!ship) return el('p', 'note', S.world.dock.waiting);
+  return el('p', 'fine', (ship.wait ? S.world.dock.atQuay : S.world.dock.coming)(S.world.places[ship.partner].name));
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -700,7 +711,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       const input = CONSUMES[b.kind];
       if (input) info.append(row(`${S.info.material}: ${S.goods[input]}`, String(Math.floor(b.goods[input] ?? 0))));
       if (b.kind === 'granary' || b.kind === 'market') info.append(row(S.info.stock, String(Math.round(b.food))));
-      if (b.kind === 'warehouse' || b.kind === 'market' || b.kind === 'tradepost') {
+      if (b.kind === 'warehouse' || b.kind === 'market' || b.kind === 'tradepost' || b.kind === 'dock') {
         const held = GOODS.filter((g) => (b.goods[g] ?? 0) >= 1);
         if (held.length) {
           const line = row(S.info.stored, held.map((g) => `${S.goods[g]} ${Math.floor(b.goods[g]!)}`).join(', '));
@@ -711,10 +722,9 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       if (b.kind === 'fort') info.append(row(S.info.arms, String(Math.floor(b.goods.arms ?? 0))));
       if (b.kind === 'reservoir') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.full : S.info.dry));
       if (b.kind === 'fountain' || b.kind === 'baths') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.piped : S.info.noPipe));
-      if (b.kind === 'tradepost') {
-        info.append(el('p', 'note', S.world.onCard(s.routes.length)));
-        info.append(button('primary enter', S.world.fromCard, () => openWorld({}), undefined, S.world.fromCard));
-      }
+      if (b.kind === 'tradepost') info.append(el('p', 'note', S.world.onCard(s.routes.filter((id) => !partnerById(id).sea).length)));
+      if (b.kind === 'dock') info.append(dockLine(s, b));
+      if (b.kind === 'tradepost' || b.kind === 'dock') info.append(button('primary enter', S.world.fromCard, () => openWorld({}), undefined, S.world.fromCard));
     }
     if (b.burn > 0) info.append(el('p', 'warn', S.info.burning));
     if (!PASSIVE.includes(b.kind) && !(b.kind === 'house' && b.level === 0)) {

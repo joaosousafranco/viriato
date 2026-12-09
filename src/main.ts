@@ -6,9 +6,11 @@ import { createInteriors } from './render/interiors';
 import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createActivityLayer } from './render/activity';
+import { createShipsView } from './render/shipsView';
 import { createWalkersView } from './render/walkersView';
 import { clearSave, loadDifficulty, loadGame, loadSavings, loadWins, recordWin, saveDifficulty, saveGame, saveSavings, savedGames } from './save/save';
 import { PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
+import { berthOf } from './sim/sea';
 import { createLevel, levelById, offers, rankOf } from './sim/levels';
 import { createSandbox } from './sim/sandbox';
 import { step } from './sim/step';
@@ -219,7 +221,9 @@ function costOf(tiles: TilePos[]): { count: number; cost: number; affordable: bo
 
 function showPreview(tiles: TilePos[]): void {
   preview = tiles;
-  layer?.setGhost(tool, tiles.map((t) => ({ ...t, ok: tileOk(t) })));
+  // a dock shows beforehand which way its quay will face
+  const turns = tool === 'dock' && tiles.length === 1 ? (berthOf(state, tiles[0])?.turns ?? 0) : 0;
+  layer?.setGhost(tool, tiles.map((t) => ({ ...t, ok: tileOk(t) })), turns);
 }
 
 function clearPreview(): void {
@@ -451,15 +455,16 @@ if (!sandbox) showHome(saved);
 const activity = createActivityLayer(view.scene);
 let layer: Awaited<ReturnType<typeof createBuildingLayer>> | null = null;
 let walkers: Awaited<ReturnType<typeof createWalkersView>>;
+let ships: Awaited<ReturnType<typeof createShipsView>>;
 try {
-  [layer, walkers] = await Promise.all([createBuildingLayer(view.scene, view.occupancy), createWalkersView(view.scene)]);
+  [layer, walkers, ships] = await Promise.all([createBuildingLayer(view.scene, view.occupancy), createWalkersView(view.scene), createShipsView(view.scene)]);
 } catch (err) {
   console.error(err);
   home.hide();
   hud.fatal(S.notices.loadFailed);
   throw err;
 }
-renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort']).then((t) => hud.setThumbs(t));
+renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort']).then((t) => hud.setThumbs(t));
 
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -549,6 +554,7 @@ function tick(now: number): void {
     view.update(now / 1000, state, state.tick + carry / 100);
     layer?.sync(state, now / 1000);
     walkers.sync(state, carry / 100);
+    ships.sync(state, carry / 100);
     activity.sync(state, carry / 100, now / 1000);
     view.renderer.render(view.scene, rig.camera);
   }

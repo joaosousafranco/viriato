@@ -1,3 +1,4 @@
+import { partnerById } from '../sim/partners';
 import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
 import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, KINDS, LevelId, MAP_SIZE, TICKS_PER_MONTH } from '../sim/types';
@@ -107,6 +108,7 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   }
   for (const k of ['pipes', 'gates'] as const) if (!numbers(data[k])) data[k] = [];
   if (!Array.isArray(data.raiders)) data.raiders = [];
+  if (!Array.isArray(data.ships)) data.ships = [];
   if (!Array.isArray(data.news)) data.news = [];
   if (typeof data.trade !== 'object' || data.trade === null) data.trade = {};
   for (const k of ['raids', 'raidersSlain', 'tradeIncome', 'tradeSpent'] as const) if (!isNum(data[k])) data[k] = 0;
@@ -114,7 +116,7 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   // Saves from before trade routes: a town that was trading keeps every route its level has.
   if (!Array.isArray(data.routes)) {
     const trading = data.buildings.some((b) => b.kind === 'tradepost');
-    data.routes = trading ? [...levelById(level).partners] : [];
+    data.routes = trading ? levelById(level).partners.filter((id) => !partnerById(id).sea) : [];
   }
   for (const k of ['traded', 'tradeLimit'] as const) if (typeof data[k] !== 'object' || data[k] === null) data[k] = {};
   if (!Array.isArray(data.idled)) data.idled = [];

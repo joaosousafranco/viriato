@@ -165,7 +165,7 @@ export function office(k: Kit, v: Visit): void {
   lampStand(k, 2.2, dz + 1.2, 1.7, 1.3, 12);
 
   const blocked: Zone[] = [rect(-2.9, -hd, 2.9, dz + 1.5), circ(-3.1, dz + 0.9, 0.3), block(3.2, dz + 0.9, 0.4, 0.4)];
-  const clerk = kind === 'forum' ? 'taxman' : kind === 'prefecture' ? 'prefect' : kind === 'tradepost' ? 'porter' : kind === 'engineer' ? 'engineer' : 'librarian';
+  const clerk = kind === 'forum' ? 'taxman' : kind === 'prefecture' ? 'prefect' : kind === 'tradepost' || kind === 'dock' ? 'porter' : kind === 'engineer' ? 'engineer' : 'librarian';
   k.fig({ role: clerk, x: 0, y: 0.28, z: dz - 0.15, yaw: 0, gesture: 0.4 });
 
   if (kind === 'curia') {
@@ -219,7 +219,7 @@ export function office(k: Kit, v: Visit): void {
     ladder(k, hw - 0.35, 4.4, 3.6, 1, 0);
     k.inst('dolium', -hw + 0.8, 0, 5, { tint: '#c8845c' });
     blocked.push(circ(-hw + 0.8, 5, 0.7));
-  } else if (kind === 'tradepost') {
+  } else if (kind === 'tradepost' || kind === 'dock') {
     // goods in and goods out: bales, jars, and a painted map of the roads and the sea
     k.box(2.6, 1.5, 0.04, 0, 3.4, -hd + 0.03, M.plasterOchre);
     k.box(1.1, 0.9, 0.05, -0.5, 3.6, -hd + 0.035, M.plasterBlue);

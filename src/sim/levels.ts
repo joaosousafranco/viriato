@@ -1,5 +1,5 @@
 import { River, estuaryRiver, estuaryTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
-import type { PartnerId } from './partners';
+import { PartnerId, partnerById } from './partners';
 import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
 
 /** On a date, a good's price moves by so much, or a town deals in a different amount of it each year. */
@@ -59,7 +59,7 @@ export const LEVELS: Level[] = [
   {
     id: 'valley',
     step: 1,
-    partners: ['scallabis', 'conimbriga', 'ebora', 'myrtilis', 'corduba'],
+    partners: ['scallabis', 'conimbriga', 'ebora', 'myrtilis', 'corduba', 'olisipo', 'gades'],
     funds: 3000,
     goal: { people: 150 },
     firstRaid: FIRST_RAID,
@@ -77,7 +77,7 @@ export const LEVELS: Level[] = [
   {
     id: 'estuary',
     step: 2,
-    partners: ['scallabis', 'conimbriga', 'ebora', 'myrtilis'],
+    partners: ['scallabis', 'conimbriga', 'ebora', 'myrtilis', 'gades', 'portuscale'],
     funds: 3500,
     goal: { people: 250, culture: 40, prosperity: 45, peace: 20, favour: 40 },
     firstRaid: months(36),
@@ -152,7 +152,10 @@ export function levelOf(s: GameState): Level {
 }
 
 export function offers(id: LevelId, kind: Kind): boolean {
-  return !levelById(id).lacks?.includes(kind);
+  const level = levelById(id);
+  // a dock is no use where no town can be reached by water
+  if (kind === 'dock') return level.partners.some((p) => partnerById(p).sea);
+  return !level.lacks?.includes(kind);
 }
 
 /** May this level be started, having won those? */
@@ -189,6 +192,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     occ,
     buildings: [],
     walkers: [],
+    ships: [],
     rubble: [],
     ruins: [],
     blocks: [],

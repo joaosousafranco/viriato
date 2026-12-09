@@ -1,10 +1,53 @@
 import * as THREE from 'three';
+import { berthOf } from '../sim/sea';
 import { GameState, KINDS, hash } from '../sim/types';
 
 const FLAMES = 256;
 const PUFFS = 256;
 const DROPS = 128;
 const FRAMES = 32;
+
+/** A set of floating signs: a red disc with a picture, struck through. */
+function signs(scene: THREE.Scene, capacity: number, picture: (g: CanvasRenderingContext2D) => void) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#8f2f24';
+  g.beginPath();
+  g.arc(32, 32, 28, 0, Math.PI * 2);
+  g.fill();
+  g.lineWidth = 4;
+  g.strokeStyle = '#fff6e2';
+  g.stroke();
+  g.fillStyle = '#fff6e2';
+  picture(g);
+  g.lineWidth = 6;
+  g.strokeStyle = '#fff6e2';
+  g.beginPath();
+  g.moveTo(13, 51);
+  g.lineTo(51, 13);
+  g.stroke();
+  g.lineWidth = 3;
+  g.strokeStyle = '#8f2f24';
+  g.stroke();
+  const geo = new THREE.BufferGeometry();
+  const pos = new THREE.BufferAttribute(new Float32Array(capacity * 3), 3);
+  pos.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', pos);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({ map, size: 0.8, sizeAttenuation: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+  points.frustumCulled = false;
+  points.renderOrder = 4;
+  scene.add(points);
+  return {
+    pos,
+    show(n: number): void {
+      geo.setDrawRange(0, n);
+      pos.needsUpdate = true;
+    },
+  };
+}
 
 /** Fires, their smoke, the water thrown on them, and the scaffolding of buildings under repair. */
 export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, alpha: number, seconds: number): void } {
@@ -39,47 +82,35 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
   }
   const frames = make(merged, new THREE.MeshStandardMaterial({ color: '#8a6238', roughness: 0.9 }), FRAMES, true);
 
-  // a sign floating over every building that stands idle for want of workers
+  // a sign floating over every building that stands idle: for want of workers, or a dock no ship can reach
   const IDLE = 256;
-  const sign = document.createElement('canvas');
-  sign.width = sign.height = 64;
-  const g = sign.getContext('2d')!;
-  g.fillStyle = '#8f2f24';
-  g.beginPath();
-  g.arc(32, 32, 28, 0, Math.PI * 2);
-  g.fill();
-  g.lineWidth = 4;
-  g.strokeStyle = '#fff6e2';
-  g.stroke();
-  g.fillStyle = '#fff6e2';
-  g.beginPath();
-  g.arc(32, 21, 7, 0, Math.PI * 2);
-  g.fill();
-  g.beginPath();
-  g.moveTo(20, 47);
-  g.quadraticCurveTo(20, 31, 32, 31);
-  g.quadraticCurveTo(44, 31, 44, 47);
-  g.closePath();
-  g.fill();
-  g.lineWidth = 6;
-  g.strokeStyle = '#fff6e2';
-  g.beginPath();
-  g.moveTo(13, 51);
-  g.lineTo(51, 13);
-  g.stroke();
-  g.lineWidth = 3;
-  g.strokeStyle = '#8f2f24';
-  g.stroke();
-  const idleGeo = new THREE.BufferGeometry();
-  const idlePos = new THREE.BufferAttribute(new Float32Array(IDLE * 3), 3);
-  idlePos.setUsage(THREE.DynamicDrawUsage);
-  idleGeo.setAttribute('position', idlePos);
-  const signTex = new THREE.CanvasTexture(sign);
-  signTex.colorSpace = THREE.SRGBColorSpace;
-  const idleSigns = new THREE.Points(idleGeo, new THREE.PointsMaterial({ map: signTex, size: 0.8, sizeAttenuation: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
-  idleSigns.frustumCulled = false;
-  idleSigns.renderOrder = 4;
-  scene.add(idleSigns);
+  const noWorkers = signs(scene, IDLE, (g) => {
+    g.beginPath();
+    g.arc(32, 21, 7, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.moveTo(20, 47);
+    g.quadraticCurveTo(20, 31, 32, 31);
+    g.quadraticCurveTo(44, 31, 44, 47);
+    g.closePath();
+    g.fill();
+  });
+  const noShips = signs(scene, 8, (g) => {
+    // an anchor
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(32, 17, 5, 0, Math.PI * 2);
+    g.moveTo(32, 22);
+    g.lineTo(32, 49);
+    g.moveTo(22, 29);
+    g.lineTo(42, 29);
+    g.moveTo(17, 38);
+    g.quadraticCurveTo(20, 50, 32, 50);
+    g.quadraticCurveTo(44, 50, 47, 38);
+    g.stroke();
+  });
+  const cut = new Set<number>();
+  let looked = -1;
 
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -152,14 +183,22 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
           frames.setMatrixAt(ns++, m.compose(p, q, sc.set(1, 1, 1)));
         }
       }
+      // finding the way to the sea takes a moment, so only look once a second
+      if (Math.floor(seconds) !== looked) {
+        looked = Math.floor(seconds);
+        cut.clear();
+        for (const d of s.buildings) if (d.kind === 'dock' && !berthOf(s, d)) cut.add(d.id);
+      }
       let ni = 0;
+      let na = 0;
       for (const b of s.buildings) {
         const def = KINDS[b.kind];
-        if (!def.workers || b.staffed || ni >= IDLE) continue;
-        idlePos.setXYZ(ni++, b.x + def.size / 2, 0.55 + def.size * 0.3 + Math.sin(seconds * 2 + b.id) * 0.03, b.y + def.size / 2);
+        const y = 0.55 + def.size * 0.3 + Math.sin(seconds * 2 + b.id) * 0.03;
+        if (cut.has(b.id) && na < 8) noShips.pos.setXYZ(na++, b.x + def.size / 2, y, b.y + def.size / 2);
+        else if (def.workers && !b.staffed && ni < IDLE) noWorkers.pos.setXYZ(ni++, b.x + def.size / 2, y, b.y + def.size / 2);
       }
-      idleGeo.setDrawRange(0, ni);
-      idlePos.needsUpdate = true;
+      noWorkers.show(ni);
+      noShips.show(na);
       void alpha;
       flames.count = nf;
       smoke.count = np;

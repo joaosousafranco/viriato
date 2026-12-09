@@ -9,7 +9,7 @@ export const CATEGORIES: { id: CategoryId; tools: ToolName[] }[] = [
   { id: 'water', tools: ['well', 'reservoir', 'aqueduct', 'fountain'] },
   { id: 'food', tools: ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market'] },
   { id: 'industry', tools: ['claypit', 'pottery', 'olivegrove', 'oilpress', 'vineyard', 'winery', 'lumberyard', 'carpenter', 'mine', 'smithy'] },
-  { id: 'trade', tools: ['warehouse', 'tradepost'] },
+  { id: 'trade', tools: ['warehouse', 'tradepost', 'dock'] },
   { id: 'health', tools: ['baths', 'clinic', 'barber'] },
   { id: 'culture', tools: ['school', 'library', 'theatre', 'amphitheatre', 'circus'] },
   { id: 'faith', tools: ['shrine', 'temple'] },

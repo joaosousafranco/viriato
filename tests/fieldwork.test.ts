@@ -77,3 +77,24 @@ describe('workers in the fields', () => {
     expect(fieldWorkers(s, 0, () => 0)).toEqual([]);
   });
 });
+
+describe('porters at a dock', () => {
+  it('carry between the storehouse and the quay, without stepping off it into the water', () => {
+    const s = createValley();
+    for (let x = 0; x < 60; x++) s.tiles[idx(x, 19)] = T.water;
+    for (let y = 20; y < 23; y++) for (let x = 20; x < 23; x++) s.tiles[idx(x, y)] = T.grass;
+    place(s, 'dock', 20, 20);
+    const dock = buildingAt(s, 20, 20)!;
+    dock.staffed = true;
+    dock.workers = KINDS.dock.workers;
+    let nearest = Infinity;
+    for (let t = 0; t < 4000; t += 7)
+      for (const w of fieldWorkers(s, t, () => 0)) {
+        expect(w.role).toBe('porter');
+        expect(w.z).toBeGreaterThan(20);
+        nearest = Math.min(nearest, w.z);
+      }
+    // the water is to the north, so some of them get close to that edge
+    expect(nearest).toBeLessThan(20.5);
+  });
+});

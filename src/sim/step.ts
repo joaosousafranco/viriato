@@ -7,6 +7,7 @@ import { stepFavour } from './favour';
 import { stepMarket } from './market';
 import { stepPurse } from './purse';
 import { stepRatings } from './ratings';
+import { stepShips } from './ships';
 import { stepWalkers } from './walkers';
 import { DAYS_PER_MONTH, GameState, KINDS, TICKS_PER_DAY, TICKS_PER_MONTH } from './types';
 import { WORKER_SHARE, wageBill } from './economy';
@@ -21,6 +22,7 @@ export function step(s: GameState): void {
   stepImmigration(s);
   stepServices(s);
   stepWalkers(s);
+  stepShips(s);
   stepDefence(s);
   stepHouses(s);
   stepFire(s);

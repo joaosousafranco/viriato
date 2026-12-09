@@ -40,6 +40,18 @@ const TOWNS: Record<PartnerId, [number, number]> = {
   ebora: [-7.91, 38.57],
   myrtilis: [-7.66, 37.64],
   corduba: [-4.78, 37.88],
+  olisipo: [-9.14, 38.72],
+  gades: [-6.28, 36.52],
+  portuscale: [-8.62, 41.15],
+};
+
+/** Round the southern capes and up the west coast to the mouth of the Tagus. */
+const FROM_GADES: [number, number][] = [[-6.28, 36.52], [-6.9, 36.75], [-7.9, 36.6], [-9.2, 36.75], [-9.3, 37.8], [-9.7, 38.55], [-9.35, 38.68], [-9.1, 38.71]];
+const UP_THE_TAGUS: [number, number][] = [[-8.95, 38.95], [-8.68, 39.23], [-8.2, 39.46], [-7.55, 39.66], [-6.9, 39.66]];
+/** The way each town's ships take, ending at the player's town. */
+const SEAWAYS: Partial<Record<LevelId, Partial<Record<PartnerId, [number, number][]>>>> = {
+  valley: { olisipo: [[-9.14, 38.72], ...UP_THE_TAGUS], gades: [...FROM_GADES, ...UP_THE_TAGUS] },
+  estuary: { gades: FROM_GADES, portuscale: [[-8.62, 41.15], [-9.1, 40.9], [-9.35, 40.1], [-9.7, 39.2], [-9.65, 38.75], [-9.35, 38.68], [-9.1, 38.71]] },
 };
 const SITES: Record<LevelId, [number, number]> = {
   valley: [-6.85, 39.4],
@@ -128,10 +140,12 @@ export function worldMap(o: WorldOptions): HTMLElement {
     for (const p of partnersOf(s)) {
       const to = at(...TOWNS[p.id]);
       const bend = [(from[0] + to[0]) / 2 + (to[1] - from[1]) * 0.12, (from[1] + to[1]) / 2 - (to[0] - from[0]) * 0.12];
-      m.append(svg('path', { class: s.routes.includes(p.id) ? 'route open' : 'route', d: `M${from.join(' ')}Q${bend.join(' ')} ${to.join(' ')}` }));
+      const way = SEAWAYS[s.level]?.[p.id];
+      const d = way ? path([...way, SITES[s.level]]) : `M${from.join(' ')}Q${bend.join(' ')} ${to.join(' ')}`;
+      m.append(svg('path', { class: `route${way ? ' sea' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, d }));
     }
     for (const p of partnersOf(s))
-      m.append(pin(TOWNS[p.id], S.world.places[p.id].name, `town${p.id === town ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, dot(), () => {
+      m.append(pin(TOWNS[p.id], S.world.places[p.id].name, `town${p.sea ? ' port' : ''}${p.id === town ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, dot(), () => {
         town = p.id;
         draw();
       }));
@@ -176,10 +190,10 @@ export function worldMap(o: WorldOptions): HTMLElement {
     const p = partnersOf(s).find((x) => x.id === town);
     if (!p) return panel;
     const text = S.world.places[p.id];
-    panel.append(el('h3', '', text.name), el('p', '', text.line), ...goodsList(p.id, 'sells', S.world.youBuy), ...goodsList(p.id, 'buys', S.world.theyBuy));
+    panel.append(el('h3', '', text.name), el('p', '', text.line), ...(p.sea ? [el('p', 'sea-note', S.world.bySea)] : []), ...goodsList(p.id, 'sells', S.world.youBuy), ...goodsList(p.id, 'buys', S.world.theyBuy));
     if (s.routes.includes(p.id)) {
-      panel.append(el('p', 'fine', S.world.opened));
-      if (!s.buildings.some((b) => b.kind === 'tradepost')) panel.append(el('p', 'warn', S.world.needPost));
+      panel.append(el('p', 'fine', p.sea ? S.world.openedSea : S.world.opened));
+      if (!s.buildings.some((b) => b.kind === (p.sea ? 'dock' : 'tradepost'))) panel.append(el('p', 'warn', p.sea ? S.world.needDock : S.world.needPost));
     } else {
       const go = button('go', S.world.open(p.fee), () => {
         if (openRoute(s, p.id)) changed();

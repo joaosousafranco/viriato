@@ -76,8 +76,9 @@ describe('what each land can produce', () => {
 
   it('lacks some raw materials further on, which then have to be bought', () => {
     expect(missing('estuary')).toEqual(['mine', 'olivegrove', 'vineyard']);
-    expect(missing('plain')).toEqual(['lumberyard', 'mine']);
-    expect(missing('mountain')).toEqual(['olivegrove', 'vineyard']);
+    // and a dock only where water leads to another town
+    expect(missing('plain')).toEqual(['dock', 'lumberyard', 'mine']);
+    expect(missing('mountain')).toEqual(['dock', 'olivegrove', 'vineyard']);
   });
 
   it('will not let a building be placed where the land cannot support it', () => {

@@ -19,7 +19,7 @@ const TRADE: Partial<Record<Kind, HandRole>> = {
   shrine: 'priest', temple: 'priest', clinic: 'doctor', school: 'teacher', baths: 'attendant',
   theatre: 'actor', amphitheatre: 'gladiator', library: 'librarian', barber: 'barber',
   forum: 'taxman', curia: 'taxman', circus: 'charioteer',
-  granary: 'porter', warehouse: 'porter', tradepost: 'porter', pottery: 'porter', oilpress: 'porter',
+  granary: 'porter', warehouse: 'porter', tradepost: 'porter', dock: 'porter', pottery: 'porter', oilpress: 'porter',
   winery: 'porter', carpenter: 'porter', smithy: 'porter', claypit: 'porter', lumberyard: 'porter', mine: 'porter',
 };
 
@@ -44,6 +44,8 @@ const ROUNDS: Partial<Record<Kind, P[]>> = {
   vineyard: rows(-1.28, -0.22, -1.18, 0.2, 12),
   orchard: [[-0.71, -0.64], [-0.71, -0.02], [0.54, -0.02], [0.54, 0.61], [-0.71, 0.61]],
   olivegrove: [[-1.15, -0.76], [1.15, -0.76], [1.15, -0.16], [-1.15, -0.16]],
+  // from the storehouse door down to the edge of the quay
+  dock: [[0.14, -0.12], [0.02, 0.4], [0.02, 1.24]],
 };
 
 const MAX_HANDS = 3;
@@ -106,13 +108,13 @@ export function fieldWorkers(s: GameState, t: number, turnsOf: (b: Building) => 
       const hz = -at.dy * dir;
       out.push({
         id: b.id * 8 + n,
-        role: ROUNDS[b.kind] ? 'peasant' : (TRADE[b.kind] ?? 'peasant'),
+        role: TRADE[b.kind] ?? 'peasant',
         x: b.x + def.size / 2 + lx * cos + lz * sin,
         z: b.y + def.size / 2 - lx * sin + lz * cos,
         angle: Math.atan2(hx * cos + hz * sin, -hx * sin + hz * cos),
         stride: walking ? (d / STRIDE) * Math.PI * 2 : 0,
         // field work is back-breaking; at a door or a stall people only stoop a little
-        lean: walking ? 0.08 : (0.45 + Math.sin((part - 0.3) * 30 + n) * 0.3) * (ROUNDS[b.kind] ? 1 : 0.35),
+        lean: walking ? 0.08 : (0.45 + Math.sin((part - 0.3) * 30 + n) * 0.3) * (TRADE[b.kind] ? 0.35 : 1),
       });
     }
   }

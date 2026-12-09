@@ -65,7 +65,7 @@ export function sendRequest(s: GameState): boolean {
     let left = r.amount;
     for (const b of s.buildings) {
       if (left <= 0) break;
-      if (want === 'food' ? b.kind !== 'granary' : b.kind !== 'warehouse' && b.kind !== 'tradepost') continue;
+      if (want === 'food' ? b.kind !== 'granary' : b.kind !== 'warehouse' && b.kind !== 'tradepost' && b.kind !== 'dock') continue;
       const had = want === 'food' ? b.food : (b.goods[want] ?? 0);
       const take = Math.min(had, left);
       if (take <= 0) continue;

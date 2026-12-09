@@ -58,6 +58,7 @@ export type Kind =
   | 'smithy'
   | 'warehouse'
   | 'tradepost'
+  | 'dock'
   | 'reservoir'
   | 'aqueduct'
   | 'circus'
@@ -126,6 +127,7 @@ export const KINDS: Record<Kind, KindDef> = {
   smithy: { size: 2, cost: 100, workers: 5, wage: 7 },
   warehouse: { size: 3, cost: 110, workers: 6, wage: 8 },
   tradepost: { size: 3, cost: 180, workers: 6, wage: 8 },
+  dock: { size: 3, cost: 280, workers: 8, wage: 8 },
   reservoir: { size: 3, cost: 120, workers: 0, wage: 0 },
   // Laid tile by tile like a road; it may cross one.
   aqueduct: { size: 1, cost: 8, workers: 0, wage: 0 },
@@ -165,12 +167,13 @@ export const PRODUCES: Partial<Record<Kind, Good | 'food'>> = {
 /** The material a workshop turns into its product, one for one. */
 export const CONSUMES: Partial<Record<Kind, Good>> = { pottery: 'clay', oilpress: 'olives', winery: 'grapes', carpenter: 'timber', smithy: 'ore' };
 /** Ground a kind must stand on or beside. */
-export const SITE: Partial<Record<Kind, 'fertile' | 'water' | 'forest' | 'rock'>> = {
+export const SITE: Partial<Record<Kind, 'fertile' | 'water' | 'forest' | 'rock' | 'sea'>> = {
   farm: 'fertile',
   orchard: 'fertile',
   olivegrove: 'fertile',
   vineyard: 'fertile',
   fishery: 'water',
+  dock: 'sea',
   lumberyard: 'forest',
   mine: 'rock',
 };
@@ -279,6 +282,7 @@ export const PASS_GROUPS = {
 export type PassGroup = keyof typeof PASS_GROUPS;
 
 export type News =
+  | 'shipsBlocked'
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
   | 'threeYears' | 'oneYear' | 'heldOut'
@@ -316,6 +320,21 @@ export interface Ratings {
   peace: number;
 }
 
+/** A merchant ship on the water: on its way to a dock, lying at its quay, or leaving. */
+export interface Ship {
+  id: number;
+  /** The town it sails from. */
+  partner: PartnerId;
+  dock: number;
+  x: number;
+  y: number;
+  /** The water tiles still to sail over. */
+  path: number[];
+  /** Ticks left at the quay. */
+  wait: number;
+  returning: boolean;
+}
+
 export interface GameState {
   version: 1;
   level: LevelId;
@@ -327,6 +346,7 @@ export interface GameState {
   occ: number[]; // 0 empty, ROAD, or building id
   buildings: Building[];
   walkers: Walker[];
+  ships: Ship[];
   rubble: number[]; // tile indices
   ruins: Ruin[]; // what the rubble used to be, for as long as any of it lies there
   blocks: number[]; // road tiles patrolling walkers turn back at

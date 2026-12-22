@@ -1,0 +1,74 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { loadGame, Store } from '../../src/save/save';
+import { paint, place } from '../../src/sim/build';
+import { spawnRaid } from '../../src/sim/defence';
+import { createLevel, nextLevels } from '../../src/sim/levels';
+import { step } from '../../src/sim/step';
+import { LevelId } from '../../src/sim/types';
+import oldSave from '../fixtures/save-before-groundwork.json';
+
+const digest = (s: unknown): string => createHash('sha256').update(JSON.stringify(s)).digest('hex').slice(0, 16);
+
+/** A fixed town on a level, run for 3000 ticks. */
+function played(id: LevelId): string {
+  const s = createLevel(id);
+  s.funds = 1e6;
+  paint(s, 'road', Array.from({ length: 25 }, (_, i) => ({ x: 6 + i, y: 30 })));
+  for (let i = 0; i < 8; i++) place(s, 'house', 7 + i * 2, 28);
+  for (let i = 0; i < 6; i++) place(s, 'house', 7 + i * 2, 31);
+  place(s, 'statue', 20, 28);
+  place(s, 'well', 22, 28);
+  place(s, 'garden', 24, 28);
+  place(s, 'granary', 26, 28);
+  place(s, 'prefecture', 28, 28);
+  place(s, 'market', 14, 26);
+  for (let t = 0; t < 3000; t++) step(s);
+  return digest(s);
+}
+
+describe('play is unchanged by the groundwork commits', () => {
+  // Golden values captured by running this same script at dedad16, before the groundwork.
+  const golden: Record<LevelId, string> = {
+    valley: 'ff461cc6938d9026',
+    estuary: 'a420a74ca66a8860',
+    plain: '1a37aead09d741b2',
+    mountain: '6aeb2cb9d7f26a66',
+  };
+  for (const id of Object.keys(golden) as LevelId[])
+    it(`${id}: the same town after 3000 ticks`, () => expect(played(id)).toBe(golden[id]));
+
+  it('a save written before the groundwork loads and plays on to the same state', () => {
+    const store: Store = { getItem: () => JSON.stringify(oldSave), setItem: () => {}, removeItem: () => {} };
+    const r = loadGame('estuary', store);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    for (let t = 0; t < 1500; t++) step(r.state);
+    // captured at dedad16: the state after the same 1500 further ticks
+    expect(digest(r.state)).toBe('7bc53fb7e9f36151');
+  });
+});
+
+describe('raids and the ladder are unchanged for the real levels', () => {
+  it('every raid of the old levels lands on the tile it did before', () => {
+    // Captured at dedad16: where the first raider stands, for raids 0 to 39 on each level.
+    const before = '15,59 24,0 22,0 13,0 22,0 22,0 19,59 4,59 5,0 21,59 5,59 22,59 22,59 8,59 20,59 14,59 20,0 25,59 5,0 23,0 10,59 6,0 10,59 23,0 13,0 7,59 9,0 15,59 4,59 24,59 9,59 12,59 20,59 15,59 20,0 19,59 19,0 12,0 24,59 6,59 15,59 24,0 22,0 14,0 22,0 22,0 19,59 4,59 5,0 21,59 5,59 22,59 22,59 8,59 20,59 14,59 20,0 51,59 5,0 23,0 10,59 6,0 10,59 23,0 14,0 7,59 9,0 15,59 4,59 51,59 9,59 12,59 20,59 15,59 20,0 19,59 18,0 14,0 51,59 6,59 15,59 24,0 22,0 13,0 22,0 22,0 19,59 4,59 5,0 21,59 5,59 22,59 22,59 8,59 20,59 14,59 20,0 25,59 5,0 23,0 10,59 13,0 10,59 23,0 13,0 7,59 13,0 15,59 4,59 24,59 9,59 12,59 20,59 15,59 20,0 19,59 18,0 13,0 24,59 6,59 15,59 24,0 22,0 16,0 22,0 22,0 19,59 4,59 6,0 21,59 5,59 22,59 22,59 8,59 20,59 14,59 20,0 25,59 6,0 23,0 10,59 6,0 10,59 23,0 16,0 7,59 9,0 15,59 4,59 24,59 9,59 12,59 20,59 15,59 20,0 19,59 18,0 16,0 24,59 6,59';
+    const now: string[] = [];
+    for (const id of ['valley', 'estuary', 'plain', 'mountain'] as LevelId[])
+      for (let r = 0; r < 40; r++) {
+        const s = createLevel(id);
+        s.raids = r;
+        spawnRaid(s, 1);
+        now.push(`${s.raiders[0].x},${s.raiders[0].y}`);
+      }
+    expect(now.join(' ')).toBe(before);
+  });
+
+  it('the Roman ladder is valley, then estuary, then plain or mountain, then nothing', () => {
+    const next = (id: LevelId) => nextLevels(id).map((l) => l.id);
+    expect(next('valley')).toEqual(['estuary']);
+    expect(next('estuary')).toEqual(['plain', 'mountain']);
+    expect(next('plain')).toEqual([]);
+    expect(next('mountain')).toEqual([]);
+  });
+});

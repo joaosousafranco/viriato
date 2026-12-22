@@ -2,6 +2,7 @@ import { distanceTo, roadNear, roadPath } from './paths';
 import { EAGER_INTERVAL, settlerBandOf } from './mood';
 import { evict, spawn } from './walkers';
 import { APPEAL, Building, GameState, HOUSE_CAPACITY, HOUSE_GOODS, HouseGood, MAX_HOUSE_LEVEL, TICKS_PER_MONTH, hash, idx } from './types';
+import { sickNow } from './sickness';
 import { FOUNTAIN_RADIUS, WATER_TICKS, WELL_RADIUS, stepWater } from './water';
 
 export { FOUNTAIN_RADIUS, WATER_TICKS, WELL_RADIUS };
@@ -155,7 +156,7 @@ function stepHouseList(s: GameState): void {
           evict(s, h, over, roadNear(s, h));
         }
       }
-    } else if (h.level < MAX_HOUSE_LEVEL && meets(n, h.level + 1)) {
+    } else if (h.level < MAX_HOUSE_LEVEL && meets(n, h.level + 1) && !sickNow(s, h)) {
       h.progress = Math.max(h.progress, 0) + 1;
       if (h.progress >= EVOLVE_TICKS) {
         h.level++;

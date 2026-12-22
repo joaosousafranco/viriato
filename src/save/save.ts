@@ -153,6 +153,8 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   if (!isLedger(data.ledger)) data.ledger = newBooks(data.tick);
   // A town saved before the mood rules gets twelve months before anyone is driven out.
   if (!isNum(data.grace)) data.grace = data.tick + TICKS_PER_MONTH * 12;
+  // A town saved before sickness gets twelve months before any house builds risk.
+  if (!isNum(data.sickFrom)) data.sickFrom = data.tick + TICKS_PER_MONTH * 12;
   // A town saved before there were gods: every god at ease, each shrine and temple to the god its id names,
   // and a year of grace before any god is angry or any blessing falls.
   const hadGods = typeof data.gods === 'object' && data.gods !== null && !Array.isArray(data.gods);

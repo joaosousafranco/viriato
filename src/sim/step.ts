@@ -10,6 +10,7 @@ import { stepGods } from './gods';
 import { stepLeaving } from './mood';
 import { stepPurse } from './purse';
 import { stepRatings } from './ratings';
+import { stepSickness } from './sickness';
 import { stepShips } from './ships';
 import { stepWalkers } from './walkers';
 import { DAYS_PER_MONTH, GameState, KINDS, TICKS_PER_DAY, TICKS_PER_MONTH } from './types';
@@ -30,6 +31,7 @@ export function step(s: GameState): void {
   stepDefence(s);
   stepHouses(s);
   stepFire(s);
+  stepSickness(s);
   stepRatings(s);
   stepFavour(s);
   stepPurse(s);

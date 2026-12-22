@@ -78,6 +78,8 @@ export interface Level {
   requests: { first: number; every: number };
   /** What this land cannot produce: those raw materials have to be bought. */
   lacks?: Kind[];
+  /** How much faster sickness builds here than in a dry, healthy land (1 when absent): marsh fevers, a wet climate. */
+  fever?: number;
   /** The towns a trade route can be opened to from here. */
   partners: PartnerId[];
   /** How the markets change as the years pass, in date order. */
@@ -219,6 +221,7 @@ export const LEVELS: Level[] = [
       { month: 84, good: 'pots', price: -1 },
     ],
     lacks: ['lumberyard', 'mine'],
+    fever: 1.5, // marsh fevers off the lagoon
     land: { river: null, hills: 0.5, dryness: 0.6, coast: 'south' },
     tiles: balsaTiles,
   },
@@ -291,6 +294,7 @@ export const LEVELS: Level[] = [
       { month: 76, good: 'arms', price: 2 },
     ],
     lacks: ['olivegrove'],
+    fever: 1.4, // a wet northern climate
     land: { river: null, hills: 1.3, dryness: 0.05, crags: false },
     tiles: bracaraTiles,
   },
@@ -423,6 +427,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     wages: DEFAULT_WAGES,
     ledger: newBooks(0),
     grace: 0,
+    sickFrom: 0,
     gods: freshGods(),
     lastGod: 'ataegina',
   };

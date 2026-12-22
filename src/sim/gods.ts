@@ -205,6 +205,7 @@ const WRATH: Record<God, (s: GameState) => boolean> = {
     const h = pick(lived(s).filter((o) => o.health > 0), s, 11);
     if (!h) return false;
     h.health = 0;
+    h.sick = { risk: 100, until: h.sick?.until ?? 0 };
     return true;
   },
 };

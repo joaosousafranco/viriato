@@ -2,6 +2,7 @@ import { book } from './ledger';
 import { byId } from './build';
 import { GOOD_LEVEL, goodsCap, houseCapacity, larderCap } from './houses';
 import { visit } from './gods';
+import { onVisit } from './sickness';
 import { callAt } from './trade';
 import { distanceTo, neighbours, roadNear, roadNextTo, roadPath } from './paths';
 import { Building, GameState, HOUSE_GOODS, MAP_SIZE, PASS_GROUPS, ROAD, Walker, WalkerRole, hash, idx } from './types';
@@ -123,6 +124,7 @@ function serve(s: GameState, w: Walker, x: number, y: number): void {
     } else if (b.kind !== 'house' || b.level < 1) continue;
     else if (VISIT[w.role]) {
       b[VISIT[w.role]!] = SHRINE_TICKS;
+      onVisit(b, w.role);
       // any god's priest meets the house's need; which god called is remembered for that god's mood
       if (w.role === 'priest' && home) visit(b, home);
     }

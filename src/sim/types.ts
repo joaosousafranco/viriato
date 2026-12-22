@@ -258,6 +258,8 @@ export interface Building {
   faith?: number;
   /** Farms and fisheries: the tick until which an angry god has stopped the work. */
   blight?: number;
+  /** Houses: sickness risk, 0..100, and the tick until which a house that fell sick cannot evolve. Absent while there is nothing to record. */
+  sick?: { risk: number; until: number };
 }
 
 export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor' | 'gladiator' | 'librarian' | 'barber' | 'charioteer' | 'engineer' | 'soldier' | 'porter' | 'caravan' | 'envoy';
@@ -307,7 +309,7 @@ export type News =
   | 'shipsBlocked'
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
-  | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving'
+  | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick'
   | `angry:${God}` | `smitten:${God}` | `blessed:${God}` | `festival:${God}`
   | `market:${number}`; // a price or a demand changed: its place in the level's list
 
@@ -414,6 +416,7 @@ export interface GameState {
   tax: number; // step of TAX_STEPS
   wages: number; // step of WAGE_STEPS
   ledger: Books; // what came in and went out this year and last
+  sickFrom: number; // tick before which no house builds sickness risk or falls sick
   grace: number; // tick before which no one is driven out (later: no wrath or sickness)
   gods: Record<God, GodState>;
   /** The god a shrine or temple is dedicated to unless the player picks another. */
@@ -426,11 +429,11 @@ export interface GodState {
   mood: number;
   /** Tick of the last festival held to this god, 0 if none. */
   lastFestival: number;
+  /** Neglect is counted from this tick when there was no festival: 0 is the founding, an old save sets the day it was loaded. */
+  since: number;
   /** Months in a row the mood has been 15 or less. */
   low: number;
   /** Tick of the last blessing, 0 if none. */
-  /** Neglect is counted from this tick when there was no festival: 0 is the founding, an old save sets the day it was loaded. */
-  since: number;
   lastBlessing: number;
   /** Until this tick the god's wrath is on the town (Bandua: gates break faster). */
   until: number;

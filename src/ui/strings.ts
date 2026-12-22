@@ -1243,8 +1243,8 @@ const NORSE_TEXT: CivText = {
         'The road comes in from the west. The river runs down from the north and the sea lies to the south.',
         'There is little rock here: iron must be bought from Kaupang, and a smithy still turns it into arms.',
         'The marsh breeds fevers. Past 150 people, houses that no healer visits fall ill: keep healers and bathhouses among them.',
-        'Longships call from Hedeby, Dyflin and Birka. Dock on the river, and buy and sell thralls with Dyflin and Birka if you wish.',
-        'Raiders come rarely, from the north and the east.',
+        'Longships call from Hedeby, Dyflin and Birka, and Kaupang’s caravans bring iron by the road. Dock on the river, and buy and sell thralls with Dyflin and Birka if you wish.',
+        'Raiders come rarely, from the north and the west.',
       ],
       wonTitle: 'Ribe is a market',
       wonText: 'Boats crowd the river mouth, and the stalls of Ribe are loud with silver and cloth.',
@@ -1265,10 +1265,10 @@ const NORSE_TEXT: CivText = {
     },
     hedeby: {
       name: 'Hedeby',
-      line: 'War: flat land at the head of an inlet, with an earth rampart to the south. Raiders come through its gaps from the south and the east.',
+      line: 'War: flat land at the head of an inlet, with an earth rampart to the south. Raiders come from the south and the east, and the gaps are the ways through.',
       heading: 'Hold Hedeby behind the rampart',
       steps: [
-        'A rampart runs across the south, with three gaps in it, and raiders come through them.',
+        'A rampart runs across the south, with three gaps in it. Raiders come from the south and the east, and the gaps are the ways through the rampart.',
         'Close the gaps with palisades and gatehouses, and stand watchtowers behind them.',
         'There is little rock: buy iron from Kaupang and smith it into arms, and the ring fort’s warriors will meet the bands.',
         'The first raiders come within a year, and every twelve months after. Answer the Jarl when he asks, or his warriors come as well.',

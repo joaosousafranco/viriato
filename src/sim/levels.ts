@@ -3,7 +3,7 @@ import { BALSA_ENTRY, fjordTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, br
 import { PartnerId, partnerById } from './partners';
 import { freshGods } from './gods';
 import { newBooks } from './ledger';
-import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, WorkKind, idx } from './types';
+import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, WorkKind, freshEnslaved, idx } from './types';
 
 /** On a date, a good's price moves by so much, or a town deals in a different amount of it each year. */
 export type MarketEvent = { month: number; good: Good; price: number } | { month: number; good: Good; partner: PartnerId; quota: number };
@@ -84,6 +84,8 @@ export interface Level {
   lacks?: Kind[];
   /** How much faster sickness builds here than in a dry, healthy land (1 when absent): marsh fevers, a wet climate. */
   fever?: number;
+  /** Enslaved people the town begins with, and the work they are set to: the miners of a mining town. */
+  enslaved?: { people: number; kinds: Kind[] };
   /** The towns a trade route can be opened to from here. */
   partners: PartnerId[];
   /** How the markets change as the years pass, in date order. */
@@ -252,6 +254,8 @@ export const LEVELS: Level[] = [
       { month: 70, good: 'arms', price: 3 },
     ],
     lacks: ['olivegrove', 'vineyard'],
+    // the mines of Vipasca were worked by enslaved miners, as history had them
+    enslaved: { people: 16, kinds: ['mine'] },
     land: { river: null, hills: 1.5, dryness: 0.8, crags: true },
     tiles: vipascaTiles,
   },
@@ -459,6 +463,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     sickFrom: 0,
     gods: freshGods(),
     lastGod: 'ataegina',
+    enslaved: { ...freshEnslaved(), ...(level.enslaved ? { people: level.enslaved.people, kinds: [...level.enslaved.kinds] } : {}) },
   };
 }
 

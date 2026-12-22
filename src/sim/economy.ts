@@ -6,6 +6,7 @@ import { wellFed } from './houses';
 import { levelOf, goalsMet } from './levels';
 import { roadNear, roadNextTo, roadPath } from './paths';
 import { PARTNERS } from './partners';
+import { worksHere } from './slavery';
 import { stageNeeds, stillToFetch } from './works';
 import { POST_CAP, TRADE_YEAR, exportable } from './trade';
 import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, WAREHOUSE_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
@@ -83,8 +84,12 @@ export function crew(b: Building): number {
   return need ? Math.min(1, (b.workers ?? 0) / need) : 1;
 }
 
-/** What a building's crew costs each month. */
-export const wageBill = (s: GameState, b: Building): number => Math.round(KINDS[b.kind].wage * crew(b) * WAGE_STEPS[s.wages]);
+/** What a building's crew costs each month. Enslaved people draw no wage: only the free workers are paid. */
+export const wageBill = (s: GameState, b: Building): number => {
+  const need = KINDS[b.kind].workers;
+  const paid = need ? Math.min(1, ((b.workers ?? 0) - (b.enslaved ?? 0)) / need) : 1;
+  return Math.round(KINDS[b.kind].wage * paid * WAGE_STEPS[s.wages]);
+};
 
 /** Set the tax or the wage step, kept inside its table. */
 export function setTax(s: GameState, step: number): void {
@@ -104,12 +109,16 @@ export const workerShare = (s: GameState): number => WORKER_SHARES[s.wages];
  */
 export function stepStaffing(s: GameState): void {
   let free = Math.floor(population(s) * workerShare(s));
+  // the enslaved pool crews the workplaces the player has set it to, before any free worker is called
+  let pool = s.enslaved.people;
   const idle = (kind: Slot): boolean => s.idled.includes(makesIn(s.civ, kind as Building['kind']) as Good);
-  for (const b of s.buildings)
+  for (const b of s.buildings) {
+    if (b.enslaved !== undefined) delete b.enslaved;
     if (idle(b.kind)) {
       b.workers = 0;
       b.staffed = false;
     }
+  }
   // a great work between stages has no builders to pay
   for (const b of s.buildings)
     if (b.build && !b.build.started) {
@@ -125,9 +134,13 @@ export function stepStaffing(s: GameState): void {
       const b = q[round];
       if (!b) continue;
       const need = KINDS[b.kind].workers;
-      b.workers = Math.min(need, free);
+      const bonded = pool > 0 && worksHere(s, b.kind) ? Math.min(need, pool) : 0;
+      const freeHands = Math.min(need - bonded, free);
+      b.workers = bonded + freeHands;
+      if (bonded) b.enslaved = bonded;
       b.staffed = b.workers > 0;
-      free -= b.workers;
+      pool -= bonded;
+      free -= freeHands;
     }
   }
 }

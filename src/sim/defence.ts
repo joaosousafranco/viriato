@@ -8,6 +8,7 @@ import { DEFAULT_RAID_FROM, DIFFICULTIES, Level, levelOf } from './levels';
 import { passable, seek } from './ground';
 import { distanceTo, neighbours } from './paths';
 import { PEACE_LOSS_BREACH, PEACE_LOSS_SACKED, breakPeace } from './ratings';
+import { hasSlavery } from './slavery';
 import { GameState, MAP_SIZE, PASSIVE, Raider, TICKS_PER_MONTH, WALL, hash, idx } from './types';
 
 /** Raiders leave small settlements alone. */
@@ -186,6 +187,7 @@ export function stepDefence(s: GameState): void {
   for (const r of s.raiders) {
     if (r.hp <= 0) {
       s.raidersSlain++;
+      if (hasSlavery(s)) s.enslaved.fell++;
       // the whole of the band he sent beaten, none having got away: he thinks the better of you
       if (r.sent && s.warband > 0 && --s.warband === 0) shiftFavour(s, WARBAND_BEATEN);
       continue;
@@ -212,7 +214,11 @@ export function stepDefence(s: GameState): void {
           r.y += Math.sign(dy) * Math.min(Math.abs(dy), RAIDER_SPEED);
         }
       }
-    } else if (r.fleeing) continue; // back over the hills
+    } else if (r.fleeing) {
+      // back over the hills
+      if (hasSlavery(s)) s.enslaved.fled++;
+      continue;
+    }
     else if (r.prey >= 0 && (isBuilding(s, r.prey) || isBarrier(s, r.prey))) {
       r.work++;
       if (r.work >= (isBuilding(s, r.prey) ? SACK_TICKS : breachTicks(s))) sack(s, r, cur);

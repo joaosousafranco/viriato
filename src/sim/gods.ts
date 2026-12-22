@@ -107,7 +107,7 @@ export const FESTIVALS: Record<FestivalSize, { cost: number; wine: number; mood:
 };
 /** How long the streets stay hung with garlands after a festival, and how long its procession walks. */
 export const GARLAND_TICKS = TICKS_PER_MONTH;
-export const PROCESSION_TICKS = TICKS_PER_MONTH / 4;
+export const PROCESSION_TICKS = TICKS_PER_MONTH / 2;
 
 export type FestivalWhy = 'temple' | 'year' | 'money' | 'wine';
 

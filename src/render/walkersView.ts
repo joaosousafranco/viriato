@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GameState, KINDS, MAP_SIZE, WalkerRole } from '../sim/types';
+import { GODS, GameState, KINDS, MAP_SIZE, WalkerRole } from '../sim/types';
+import { procession } from './godsShow';
 import { fieldWorkers } from './fieldwork';
 import { RAIDER_SPEED } from '../sim/defence';
 import { WALK_SPEED } from '../sim/walkers';
@@ -50,6 +51,8 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models'): Pro
       const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number }[] = [];
       // a convoy to Viriato is drawn as a cart
       for (const w of s.walkers) people.push({ id: w.id, role: w.role === 'envoy' ? 'cart' : w.role === 'homeless' && w.leaving ? 'leaver' : w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: WALK_SPEED, free: false, work: w.work, site: w.site });
+      // the priests of a festival, walking in file; ids below zero cannot clash with any walker's
+      GODS.forEach((g, gi) => procession(s, g, s.speed ? alpha : 0).forEach((pr, k) => people.push({ id: -1 - gi * 8 - k, role: 'priest', x: pr.x - 0.5, y: pr.z - 0.5, path: [pr.ahead], speed: 0, free: false })));
       for (const r of s.raiders) people.push({ id: r.id, role: 'raider', x: r.x, y: r.y, path: r.work < 0 ? [] : r.path, speed: RAIDER_SPEED, free: true });
       for (const w of people) {
         const mesh = meshes.get(w.role);

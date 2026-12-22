@@ -7,6 +7,7 @@ import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createActivityLayer } from './render/activity';
 import { createShipsView } from './render/shipsView';
+import { createGodsView } from './render/godsView';
 import { createWalkersView } from './render/walkersView';
 import { clearSave, loadDifficulty, loadGame, loadSavings, loadWins, recordWin, saveDifficulty, saveGame, saveSavings, savedGames } from './save/save';
 import { PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
@@ -457,10 +458,11 @@ const activity = createActivityLayer(view.scene);
 let layer: Awaited<ReturnType<typeof createBuildingLayer>> | null = null;
 let walkers: Awaited<ReturnType<typeof createWalkersView>>;
 let ships: Awaited<ReturnType<typeof createShipsView>>;
+let godsOnMap: Awaited<ReturnType<typeof createGodsView>>;
 // Models load once, for the town's civilization; a different civilization needs a reload.
 const art = civById(state.civ).art;
 try {
-  [layer, walkers, ships] = await Promise.all([createBuildingLayer(view.scene, view.occupancy, art), createWalkersView(view.scene, art), createShipsView(view.scene, art)]);
+  [layer, walkers, ships, godsOnMap] = await Promise.all([createBuildingLayer(view.scene, view.occupancy, art), createWalkersView(view.scene, art), createShipsView(view.scene, art), createGodsView(view.scene, art)]);
 } catch (err) {
   console.error(err);
   home.hide();
@@ -559,6 +561,7 @@ function tick(now: number): void {
     walkers.sync(state, carry / 100);
     ships.sync(state, carry / 100);
     activity.sync(state, carry / 100, now / 1000);
+    godsOnMap.sync(state, now / 1000);
     view.renderer.render(view.scene, rig.camera);
   }
 

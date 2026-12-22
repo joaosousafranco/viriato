@@ -18,10 +18,11 @@ export function coverage(s: GameState): HTMLElement {
   const root = el('div', 'coverage');
   root.append(el('p', 'note', T.intro));
   const all = coverageOf(s);
-  if (!all.water.houses) root.append(el('p', 'note', T.empty));
+  if (!COVERED.some((k) => all[k].houses)) root.append(el('p', 'note', T.empty));
   else
     for (const k of COVERED) {
       const { reached, houses } = all[k];
+      if (!houses) continue;
       const low = reached * 2 < houses;
       const row = el('div', low ? 'row danger' : 'row');
       row.append(el('span', '', T.names[k]), el('b', '', T.share(reached, houses)));

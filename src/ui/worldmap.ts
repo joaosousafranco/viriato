@@ -1,10 +1,10 @@
 import './worldmap.css';
-import { civById, CivId } from '../sim/civs';
+import { civById, CivId, makesIn } from '../sim/civs';
 import { levelById, offers } from '../sim/levels';
 import { priceOf, quotaOf } from '../sim/market';
 import { PartnerId } from '../sim/partners';
 import { IMPORT_MARKUP, LIMIT_MAX, LIMIT_STEP, costOf, left, openRoute, partnersOf, setTrade, townStock } from '../sim/trade';
-import { GOODS, GameState, Good, Kind, LevelId, PRICES, PRODUCES } from '../sim/types';
+import { GOODS, GameState, Good, Kind, LevelId, PRICES } from '../sim/types';
 import { S, placeText, textOf } from './strings';
 
 export interface WorldOptions {
@@ -17,8 +17,13 @@ export interface WorldOptions {
   onChange?(): void;
 }
 
-/** Longitude and latitude to map units. */
-export const at = (lon: number, lat: number): [number, number] => [(lon + 9.9) * 19.5, (41.6 - lat) * 25];
+export type Region = 'lusitania' | 'north';
+/** Which map a level's world map draws. */
+export const regionOf = (id: LevelId): Region => levelById(id).region ?? (levelById(id).civ === 'norse' ? 'north' : 'lusitania');
+/** The north of Europe spans lon -10 to 20 and lat 52 to 62; Lusitania never rises above lat 42, so the latitude says which map a point is on. */
+const NORTH_FROM = 50;
+/** Longitude and latitude to map units, on whichever of the two maps the latitude belongs to. */
+export const at = (lon: number, lat: number): [number, number] => (lat > NORTH_FROM ? [(lon + 10) * 3.7, (62 - lat) * 14] : [(lon + 9.9) * 19.5, (41.6 - lat) * 25]);
 const path = (points: [number, number][], close = false): string => `M${points.map((p) => at(...p).map((v) => v.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}`;
 
 const COAST: [number, number][] = [
@@ -26,8 +31,14 @@ const COAST: [number, number][] = [
   [-9.04, 38.65], [-9.25, 38.66], [-9.2, 38.42], [-8.9, 38.5], [-8.76, 38.4], [-8.88, 38.0], [-8.8, 37.6], [-8.99, 37.02], [-8.6, 37.11], [-8.2, 37.08], [-7.9, 36.97], [-7.4, 37.18], [-6.95, 37.2], [-6.45, 36.86],
   [-6.4, 36.62], [-6.28, 36.52], [-6.05, 36.19], [-5.6, 36.01], [-5.36, 36.14], [-5.15, 36.42], [-4.7, 36.5], [-4.2, 36.72], [-4.2, 41.6],
 ];
-/** The shore of the plain map shown for a land whose own map is not drawn yet, in map units. */
-const NORTH_SHORE = 'M30 0L36 22L28 44L40 66L32 92L42 118L36 140L111 140L111 0Z';
+/** The land of the North, as outlines in longitude and latitude: Norway and Sweden, Jutland and the Danish isles, the continent, Britain and Ireland. */
+const NORTH_LAND: [number, number][][] = [
+  [[4.5, 62], [5, 61], [5.3, 60], [5.2, 59], [6, 58.3], [7, 58], [8.6, 58.2], [10.2, 58.9], [10.6, 59.3], [10.4, 59.9], [11.2, 58.9], [11.8, 58], [12.7, 56.5], [12.9, 55.6], [14.3, 55.5], [14.8, 56.2], [16.2, 56.2], [16.6, 57.6], [17.2, 58.6], [18.3, 59.5], [19.2, 60.4], [20, 60.5], [20, 62]],
+  [[4, 52], [4.7, 52.9], [6, 53.5], [8, 53.6], [8.7, 53.9], [8.6, 54.4], [8.1, 54.9], [8.1, 56], [8.2, 57.1], [9.4, 57.7], [10.6, 57.7], [10.5, 56.5], [10.3, 55.6], [10.9, 54.9], [11.2, 54.3], [12.5, 54.4], [14, 54], [16, 54.2], [18, 54.8], [20, 54.6], [20, 52]],
+  [[11.1, 55.8], [12.5, 55.9], [12.6, 55.1], [11.8, 55], [11.1, 55.4]],
+  [[-5.5, 52], [-4.5, 53.3], [-3.1, 53.6], [-3, 54.7], [-5, 54.8], [-5.3, 55.8], [-6, 56.5], [-5.8, 57.8], [-4.2, 58.6], [-3, 58.6], [-2, 57.6], [-1.9, 56.6], [-2.8, 56], [-2.2, 55.9], [-1.6, 55.5], [-1.2, 54.6], [-0.2, 54.3], [0.1, 53.6], [0.3, 53.1], [1.7, 52.7], [1.7, 52]],
+  [[-10, 52], [-6.3, 52], [-6, 53.4], [-5.5, 54.5], [-6, 55.2], [-7.4, 55.3], [-8.6, 54.8], [-10, 54.2]],
+];
 const RIVERS: [number, number][][] = [
   [[-8.67, 41.15], [-8.1, 41.08], [-7.4, 41.16], [-6.9, 41.03], [-6.25, 41.48], [-5.3, 41.5], [-4.2, 41.58]],
   [[-8.88, 40.15], [-8.42, 40.21], [-7.9, 40.38], [-7.45, 40.55]],
@@ -41,6 +52,13 @@ const HILLS: [number, number][] = [[-7.75, 40.45], [-7.45, 40.52], [-7.3, 40.28]
 export const OFF_MAP: Partial<Record<PartnerId, true>> = { ostia: true };
 
 export const TOWNS: Record<PartnerId, [number, number]> = {
+  // the North
+  kaupang_p: [10.3, 59.1],
+  ribe_p: [8.6, 55.3],
+  hedeby_p: [9.5, 54.5],
+  birka_p: [17.5, 59.3],
+  dyflin_p: [-6.2, 53.35],
+  // al-Andalus, on the map of Lusitania
   scallabis: [-8.68, 39.23],
   conimbriga: [-8.49, 40.1],
   ebora: [-7.91, 38.57],
@@ -51,6 +69,10 @@ export const TOWNS: Record<PartnerId, [number, number]> = {
   portuscale: [-8.62, 41.15],
   hispalis: [-5.99, 37.39],
   ostia: [-4.5, 36.3],
+  ishbiliya: [-5.99, 37.39],
+  ushbuna: [-9.14, 38.72],
+  qadis: [-6.28, 36.52],
+  qurtuba: [-4.78, 37.88],
 };
 
 /** Up the Anas from the sea off its mouth, past the capes to the south coast. */
@@ -61,6 +83,8 @@ const FROM_OSTIA: [number, number][] = [[-4.5, 36.3], [-5.4, 35.95], [-6.0, 36.0
 /** Round the southern capes and up the west coast to the mouth of the Tagus. */
 const FROM_GADES: [number, number][] = [[-6.28, 36.52], [-6.9, 36.75], [-7.9, 36.6], [-9.2, 36.75], [-9.3, 37.8], [-9.7, 38.55], [-9.35, 38.68], [-9.1, 38.71]];
 const UP_THE_TAGUS: [number, number][] = [[-8.95, 38.95], [-8.68, 39.23], [-8.2, 39.46], [-7.55, 39.64], [-7.15, 39.56]];
+/** The Fjord, on the west coast of Norway. */
+const SITES_FJORD: [number, number] = [5.9, 60.5];
 /** The way each town's ships take, ending at the player's town. */
 const SEAWAYS: Partial<Record<LevelId, Partial<Record<PartnerId, [number, number][]>>>> = {
   valley: { olisipo: [[-9.14, 38.72], ...UP_THE_TAGUS], gades: [...FROM_GADES, ...UP_THE_TAGUS] },
@@ -69,6 +93,10 @@ const SEAWAYS: Partial<Record<LevelId, Partial<Record<PartnerId, [number, number
   aeminium: { olisipo: [[-9.14, 38.72], [-9.5, 39.3], [-9.25, 40.0], [-8.88, 40.15]], portuscale: [[-8.62, 41.15], [-9.0, 40.6], [-8.88, 40.15]] },
   bracara: { portuscale: [[-8.62, 41.15], [-8.85, 41.3], [-8.79, 41.53]] },
   emerita: { gades: [[-6.28, 36.52], ...UP_THE_ANAS], ostia: [...FROM_OSTIA, ...UP_THE_ANAS], olisipo: [[-9.14, 38.72], [-9.4, 38.0], [-9.2, 37.1], [-8.6, 36.8], ...UP_THE_ANAS] },
+  fjord: {
+    ribe_p: [[8.6, 55.3], [7.4, 56.5], [5.3, 58.8], [4.6, 60.2], SITES_FJORD],
+    hedeby_p: [[9.5, 54.5], [10.4, 54.9], [10.7, 55.8], [11.0, 57.0], [10.5, 58.2], [8.0, 58.7], [5.8, 58.9], [4.7, 60.0], SITES_FJORD],
+  },
   estuary: { gades: FROM_GADES, portuscale: [[-8.62, 41.15], [-9.1, 40.9], [-9.35, 40.1], [-9.7, 39.2], [-9.65, 38.75], [-9.35, 38.68], [-9.1, 38.71]] },
 };
 export const SITES: Record<LevelId, [number, number]> = {
@@ -82,8 +110,7 @@ export const SITES: Record<LevelId, [number, number]> = {
   aeminium: [-8.2, 40.42],
   bracara: [-8.2, 41.38],
   emerita: [-6.34, 38.92],
-  // The northern map comes with the Norse partners (slice 4): until then the Fjord stands on a plain sea map.
-  fjord: [-6.31, 39.2],
+  fjord: SITES_FJORD,
 };
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -228,12 +255,11 @@ const arrow = (): SVGElement => svg('path', { class: 'mark', d: 'M-3.4 -1.1H0.6V
 const home = (): SVGElement => svg('path', { class: 'mark', d: 'M-2.6 2.4V-0.8L0-3.2L2.6-0.8V2.4Z' });
 
 /** The country: sea, land, rivers and hills. */
-function land(civ: CivId): SVGSVGElement {
+function land(civ: CivId, region: Region): SVGSVGElement {
   const map = svg('svg', { viewBox: '0 0 111 140', class: 'country', role: 'group', 'aria-label': textOf(civ).mapLabel });
   map.append(svg('rect', { class: 'sea', width: 111, height: 140 }));
-  // a land that is not Lusitania has no coast drawn yet: a plain shore of its own
-  if (civ !== 'rome') {
-    map.append(svg('path', { class: 'land', d: NORTH_SHORE }));
+  if (region === 'north') {
+    for (const shore of NORTH_LAND) map.append(svg('path', { class: 'land', d: path(shore, true) }));
     return map;
   }
   map.append(svg('path', { class: 'land', d: path(COAST, true) }));
@@ -259,7 +285,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
   };
 
   function map(): SVGSVGElement {
-    const m = land(s.civ);
+    const m = land(s.civ, regionOf(o.choose?.[0] ?? s.level));
     const from = at(...SITES[s.level]);
     const specs = pinsOf(s, o.choose);
     const labels = placeLabels(specs);
@@ -366,7 +392,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
       return panel;
     }
     const text = placeText(p.id);
-    panel.append(civLine(s.civ), el('h3', '', text.name), el('p', 'civ-note', S.world.ofCiv(S.civs[p.civ].adjective)), el('p', '', text.line), ...(p.sea ? [el('p', 'sea-note', S.world.bySea)] : []), ...goodsList(p.id, 'sells', S.world.youBuy), ...goodsList(p.id, 'buys', S.world.theyBuy));
+    panel.append(civLine(s.civ), el('h3', '', text.name), el('p', 'civ-note', p.civ === 'andalus' ? S.world.ofAndalus : S.world.ofCiv(S.civs[p.civ].adjective)), el('p', '', text.line), ...(p.sea ? [el('p', 'sea-note', S.world.bySea)] : []), ...goodsList(p.id, 'sells', S.world.youBuy), ...goodsList(p.id, 'buys', S.world.theyBuy));
     if (s.routes.includes(p.id)) {
       panel.append(el('p', 'fine', p.sea ? S.world.openedSea : S.world.opened));
       if (!s.buildings.some((b) => b.kind === (p.sea ? 'dock' : 'tradepost'))) panel.append(el('p', 'warn', p.sea ? S.world.needDock : S.world.needPost));
@@ -436,7 +462,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
       sw.append(el('span', 'what', label), el('i', 'track'));
       switches.append(sw);
     };
-    const maker = (Object.keys(PRODUCES) as Kind[]).find((k) => PRODUCES[k] === g);
+    const maker = (Object.keys(civById(s.civ).makes) as Kind[]).find((k) => makesIn(s.civ, k) === g);
     if (maker && offers(s.level, maker)) {
       const working = !s.idled.includes(g);
       toggle(working, working ? S.world.working : S.world.stopped, () => {

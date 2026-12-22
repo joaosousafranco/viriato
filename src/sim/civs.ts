@@ -1,4 +1,4 @@
-import { CONSUMES, Good, HOUSE_SLOTS, HouseSlot, KINDS, Kind, LevelId, PRODUCES, ROMAN_GOODS } from './types';
+import { CONSUMES, Good, NORSE_GOODS, HOUSE_SLOTS, HouseSlot, KINDS, Kind, LevelId, PRODUCES, ROMAN_GOODS } from './types';
 import type { GameState } from './types';
 
 /** The civilizations of the game. Rome and the Norse can be played; al-Andalus only trades and raids. */
@@ -42,22 +42,33 @@ export interface Civ extends Span {
  * school rune master, library saga teller, theatre skald's hall, amphitheatre games field, circus horse-fight ground,
  * garden herb garden, statue rune stone, arch picture stone, plaza paved yard, dock jetty, tradepost trading post,
  * wall palisade, gate gatehouse, tower watchtower, fort ring fort.
- * Roles whose product is a Norse good that does not exist yet (clay pit, pottery, oil press, olive grove, vineyard, winery,
- * carpenter) join in slice 4, with the goods.
+ * claypit soapstone quarry, pottery stone carver, olivegrove sheepfold, oilpress loom house, vineyard bee yard, winery mead brewery,
+ * carpenter silversmith: their goods and recipes are in `makes` and `uses` below.
  */
 const NORSE_KINDS: Kind[] = [
   'road', 'roadblock', 'bridge', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden',
   'amphitheatre', 'library', 'barber', 'temple', 'statue', 'plaza', 'pigfarm', 'fishery', 'lumberyard', 'mine', 'smithy', 'warehouse', 'tradepost', 'dock',
   'circus', 'curia', 'engineer', 'arch', 'wall', 'gate', 'tower', 'fort',
+  'olivegrove', 'vineyard', 'claypit', 'pottery', 'oilpress', 'winery', 'carpenter',
 ];
+
+/** Wool from the sheepfold, cloth from the loom; honey from the bee yard, mead from honey alone; soapstone to ware; bog iron straight to iron. */
+const NORSE_MAKES: Civ['makes'] = {
+  farm: 'food', pigfarm: 'food', fishery: 'food',
+  olivegrove: 'wool', oilpress: 'cloth', vineyard: 'honey', winery: 'mead', claypit: 'soapstone', pottery: 'ware', carpenter: 'brooches',
+  lumberyard: 'timber', mine: 'ore', smithy: 'arms',
+};
+const NORSE_USES: Civ['uses'] = { oilpress: 'wool', winery: 'honey', pottery: 'soapstone', carpenter: 'silver', smithy: 'ore' };
+/** What al-Andalus deals in with the Norse. It never makes anything in a town of the player's. */
+const ANDALUS_GOODS: Good[] = ['cloth', 'silver', 'beads', 'ivory', 'furs', 'amber', 'ore', 'timber', 'arms'];
 
 export const CIVS: Civ[] = [
   // From the Romans landing in Hispania to the Suebi, Vandals and Alans crossing the Pyrenees.
   { id: 'rome', from: -218, to: 409, kinds: Object.keys(KINDS) as Kind[], goods: ROMAN_GOODS, makes: PRODUCES, uses: CONSUMES, houseGoods: ['pots', 'oil', 'furniture', 'wine'], art: 'models', playable: true, first: 'valley', pipedBaths: true, tint: 0xffffff },
   // From Lindisfarne to Stamford Bridge. Until their own goods arrive they hold only what Rome's land also gives.
-  { id: 'norse', from: 793, to: 1066, kinds: NORSE_KINDS, goods: ['timber', 'ore', 'arms'], makes: { farm: 'food', pigfarm: 'food', fishery: 'food', lumberyard: 'timber', mine: 'ore', smithy: 'arms' }, uses: { smithy: 'ore' }, houseGoods: [], art: 'models/norse', playable: true, first: 'fjord', pipedBaths: false, tint: 0xc4cfdc },
+  { id: 'norse', from: 793, to: 1066, kinds: NORSE_KINDS, goods: [...NORSE_GOODS, 'timber', 'ore', 'arms'], makes: NORSE_MAKES, uses: NORSE_USES, houseGoods: ['ware', 'cloth', 'mead', 'brooches'], art: 'models/norse', playable: true, first: 'fjord', pipedBaths: false, tint: 0xc4cfdc },
   // Al-Andalus, from the crossing at Gibraltar to the fall of the caliphate: a neighbour to trade with and be raided by, never played.
-  { id: 'andalus', from: 711, to: 1031, kinds: [], goods: [], makes: {}, uses: {}, houseGoods: [], art: 'models/andalus', playable: false, first: null, pipedBaths: true, tint: 0xffffff },
+  { id: 'andalus', from: 711, to: 1031, kinds: [], goods: ANDALUS_GOODS, makes: {}, uses: {}, houseGoods: [], art: 'models/andalus', playable: false, first: null, pipedBaths: true, tint: 0xffffff },
 ];
 
 /** The civilizations a new game can start as. */

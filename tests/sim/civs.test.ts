@@ -105,7 +105,7 @@ describe('every civilization is complete', () => {
     for (const g of GOODS) expect(blank(rome.goods[g]), g).toBe(false);
     // Rome's table speaks for Rome's levels; a level of another civilization is read through that civilization's own
     for (const l of LEVELS.filter((x) => x.civ === 'rome')) expect(blank(rome.levels[l.id]), l.id).toBe(false);
-    for (const p of PARTNERS) expect(blank(rome.places[p.id]), p.id).toBe(false);
+    for (const p of PARTNERS.filter((x) => x.civ === 'rome')) expect(blank(rome.places[p.id]), p.id).toBe(false);
   });
 
   it('falls back to Rome for an unknown civilization', () => {
@@ -175,9 +175,10 @@ describe('the Norse and their neighbours (slice 2)', () => {
     expect(norse().pipedBaths).toBe(false);
     expect(rome.pipedBaths).toBe(true);
   });
-  it('until their goods arrive the Norse hold only timber, iron and arms, and build nothing that makes another good', () => {
-    expect([...norse().goods]).toEqual(['timber', 'ore', 'arms']);
-    for (const k of ['claypit', 'pottery', 'oilpress', 'olivegrove', 'vineyard', 'winery', 'carpenter'] as const) expect(norse().kinds, k).not.toContain(k);
+  it('the Norse hold their own goods and Rome\'s timber, iron and arms, and build the workshops that make them', () => {
+    expect(norse().goods).toEqual(expect.arrayContaining(['timber', 'ore', 'arms', 'cloth', 'mead', 'ware', 'brooches']));
+    expect(norse().goods).not.toContain('pots');
+    for (const k of ['claypit', 'pottery', 'oilpress', 'olivegrove', 'vineyard', 'winery', 'carpenter'] as const) expect(norse().kinds, k).toContain(k);
   });
   it('Rome is tinted not at all, and the Norse are', () => {
     expect(rome.tint).toBe(0xffffff);

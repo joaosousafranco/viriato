@@ -1,15 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import { PARTNERS } from '../src/sim/partners';
-import { S } from '../src/ui/strings';
+import { S, placeText } from '../src/ui/strings';
 import { LEVELS, createLevel } from '../src/sim/levels';
-import { Box, FINGER_PX, MAP_H, MAP_W, OFF_MAP, PinSpec, TOWNS, at, pinAt, pinsOf, placeLabels } from '../src/ui/worldmap';
+import { Box, FINGER_PX, MAP_H, MAP_W, OFF_MAP, PinSpec, SITES, TOWNS, at, pinAt, pinsOf, placeLabels, regionOf } from '../src/ui/worldmap';
 
 describe('the world map', () => {
   it('places and names every town it can trade with', () => {
     for (const p of PARTNERS) {
       expect(TOWNS[p.id], p.id).toBeDefined();
-      expect(S.world.places[p.id].name, p.id).toBeTruthy();
+      expect(placeText(p.id).name, p.id).toBeTruthy();
     }
+  });
+  it('draws the North for the Fjord and Lusitania for the Valley', () => {
+    expect(regionOf('fjord')).toBe('north');
+    expect(regionOf('valley')).toBe('lusitania');
+    for (const l of LEVELS) expect(regionOf(l.id), l.id).toBe(l.civ === 'norse' ? 'north' : 'lusitania');
+  });
+  it('puts every partner of every level on its level\'s map, or at its edge', () => {
+    const onMap = (p: [number, number]) => p[0] > 0 && p[0] < 111 && p[1] > 0 && p[1] < 140;
+    for (const l of LEVELS) {
+      const north = regionOf(l.id) === 'north';
+      expect(onMap(at(...SITES[l.id])), `${l.id} site`).toBe(true);
+      for (const id of l.partners) {
+        const [lon, lat] = TOWNS[id];
+        if (OFF_MAP[id]) continue;
+        // the North's towns lie above lat 50, Lusitania's below it
+        expect(lat > 50, `${l.id}: ${id} is on the ${north ? 'northern' : 'Lusitanian'} map`).toBe(north);
+        expect(onMap(at(lon, lat)), `${l.id}: ${id}`).toBe(true);
+      }
+    }
+  });
+  it('names a Norse town and an al-Andalus town in their own words', () => {
+    expect(S.world.ofCiv(S.civs.norse.adjective)).toBe('A Norse town.');
+    expect(S.world.ofAndalus).toBe('A town of al-Andalus.');
   });
   it('shows Ostia as an arrow at the east edge, and Hispalis in the south of Hispania', () => {
     expect(OFF_MAP.ostia).toBe(true);

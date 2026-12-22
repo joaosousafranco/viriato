@@ -8,7 +8,7 @@ import { roadNextTo } from '../sim/paths';
 import { partnerById } from '../sim/partners';
 import { berthOf } from '../sim/sea';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
-import { LEVEL_APPEAL, Service, levelNeeds, houseCapacity, needs } from '../sim/houses';
+import { LEVEL_APPEAL, levelNeeds, houseCapacity, needs } from '../sim/houses';
 import { goalLines, levelById, nextLevels, offers } from '../sim/levels';
 import { SICK_FROM_LEVEL, SICK_WARN, sickNow } from '../sim/sickness';
 import { date } from '../sim/step';
@@ -22,9 +22,8 @@ import { dedication, godCard } from './gods';
 import { workCard } from './works';
 import { godOf } from '../sim/gods';
 import { noteFor } from './council';
-import { CIVS, civById, houseGoodOf, makesIn, usesIn, type CivId } from '../sim/civs';
-import type { HouseSlot } from '../sim/types';
-import { S, placeText, textOf, type CivText } from './strings';
+import { CIVS, civById, makesIn, usesIn, type CivId } from '../sim/civs';
+import { S, needLabel, placeText, textOf, type CivText } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
 
 export interface HudHandlers {
@@ -117,12 +116,6 @@ function dockLine(s: GameState, b: Building): HTMLElement {
   const ship = s.ships.find((o) => o.dock === b.id && !o.returning);
   if (!ship) return el('p', 'note', S.world.dock.waiting);
   return el('p', 'fine', (ship.wait ? S.world.dock.atQuay : S.world.dock.coming)(placeText(ship.partner).name));
-}
-
-/** The chip and sentence word for a need: a house good is named in the town's own tongue. */
-function needLabel(s: GameState, k: Service): string {
-  if (k.startsWith('goods')) return textOf(s.civ).goods[houseGoodOf(s.civ, k as HouseSlot)!];
-  return S.info[k as keyof typeof S.info] as string;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
@@ -655,10 +648,10 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       };
       // Show what the house has to keep now, plus what the next level asks for.
       const upTo = Math.min(MAX_HOUSE_LEVEL, Math.max(b.level, 1) + 1);
-      for (let l = 1; l <= upTo; l++) for (const k of levelNeeds(s.civ, l)) chip(needLabel(s, k), n[k]);
+      for (let l = 1; l <= upTo; l++) for (const k of levelNeeds(s.civ, l)) chip(needLabel(s.civ, k), n[k]);
       if (LEVEL_APPEAL[upTo] > 0) chip(`${S.info.appeal} ${n.appeal} / ${LEVEL_APPEAL[upTo]}`, n.appeal >= LEVEL_APPEAL[upTo]);
       info.append(chips);
-      const wants = b.level < MAX_HOUSE_LEVEL ? levelNeeds(s.civ, upTo).map((k) => needLabel(s, k).toLowerCase()) : [];
+      const wants = b.level < MAX_HOUSE_LEVEL ? levelNeeds(s.civ, upTo).map((k) => needLabel(s.civ, k).toLowerCase()) : [];
       if (b.level < MAX_HOUSE_LEVEL && LEVEL_APPEAL[upTo] > LEVEL_APPEAL[b.level]) wants.push(S.info.finer);
       const next = wants.join(', ');
       info.append(el('p', 'note', b.level >= MAX_HOUSE_LEVEL ? S.info.top : b.level === 0 ? textOf(s.civ).help.house : `${S.info.wantsNext}: ${next}.`));

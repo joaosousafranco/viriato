@@ -59,6 +59,8 @@ export interface Level {
   id: LevelId;
   /** The civilization whose land this is. */
   civ: CivId;
+  /** Which map the world map draws for it. Defaults from the civilization: Lusitania for Rome, the North for the Norse. */
+  region?: 'lusitania' | 'north';
   /** Civilizations that may raid here besides its own. */
   raiders?: CivId[];
   /** Rung of the campaign, from 1. */
@@ -323,20 +325,22 @@ export const LEVELS: Level[] = [
     tiles: emeritaTiles,
   },
   {
-    // The first Norse level. Until the Norse have goods and partners of their own (slice 4) it trades with no one.
+    // The first Norse level: it trades with Kaupang by road and with Ribe and Hedeby by sea.
     id: 'fjord',
     civ: 'norse',
     step: 1,
-    partners: [],
+    partners: ['kaupang_p', 'ribe_p', 'hedeby_p'],
     funds: 3000,
     goal: { people: 150 },
     firstRaid: FIRST_RAID,
     raidEvery: months(18),
     requests: { first: 30, every: 24 },
-    // prices move as years pass; the Norse have no partners to change a quota with until slice 4
+    // prices move as years pass, and a town's quota changes with them
     market: [
       { month: 20, good: 'timber', price: 1 },
+      { month: 30, good: 'silver', price: -1 },
       { month: 44, good: 'arms', price: 2 },
+      { month: 52, partner: 'ribe_p', good: 'mead', quota: 48 },
       { month: 64, good: 'ore', price: -1 },
     ],
     land: { river: null, hills: 1.5, dryness: 0, crags: true, coast: 'east' },
@@ -363,6 +367,10 @@ export function offers(id: LevelId, kind: Kind): boolean {
   if (!civById(level.civ).kinds.includes(kind)) return false;
   // a dock is no use where no town can be reached by water
   if (kind === 'dock') return level.partners.some((p) => partnerById(p).sea);
+  // a workshop whose material nobody in its civilization makes is no use unless a partner sells it
+  const civ = civById(level.civ);
+  const material = civ.uses[kind];
+  if (material && !Object.values(civ.makes).includes(material) && !level.partners.some((p) => partnerById(p).sells[material])) return false;
   return !level.lacks?.includes(kind);
 }
 

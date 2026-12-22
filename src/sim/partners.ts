@@ -2,7 +2,10 @@ import { CivId } from './civs';
 import { Stock } from './types';
 
 /** The towns of the world a trade route can be opened to. */
-export type PartnerId = 'scallabis' | 'conimbriga' | 'ebora' | 'myrtilis' | 'corduba' | 'olisipo' | 'gades' | 'portuscale' | 'hispalis' | 'ostia';
+export type PartnerId = 'scallabis' | 'conimbriga' | 'ebora' | 'myrtilis' | 'corduba' | 'olisipo' | 'gades' | 'portuscale' | 'hispalis' | 'ostia' | NorsePartnerId | AndalusPartnerId;
+/** The `_p` keeps a partner's id apart from the id of the level of the same town. It is never shown. */
+export type NorsePartnerId = 'kaupang_p' | 'ribe_p' | 'hedeby_p' | 'birka_p' | 'dyflin_p';
+export type AndalusPartnerId = 'ishbiliya' | 'ushbuna' | 'qadis' | 'qurtuba';
 
 export interface Partner {
   id: PartnerId;
@@ -10,7 +13,7 @@ export interface Partner {
   civ: CivId;
   /** Reached by water: its ships call at docks, where a land town's caravans call at trading posts. */
   sea?: true;
-  /** Denarii, once, to open the route. */
+  /** Denarii or silver, once, to open the route. */
   fee: number;
   /** Units of each good a year the town can buy from them, and that they will take from it. */
   sells: Stock;
@@ -29,6 +32,17 @@ export const PARTNERS: Partner[] = [
   { id: 'hispalis', civ: 'rome', fee: 250, sells: { oil: 48, furniture: 48 }, buys: { pots: 64, timber: 48 } },
   // Rome's own harbour, across the sea: it takes the longest voyage and the dearest fee.
   { id: 'ostia', civ: 'rome', sea: true, fee: 600, sells: { furniture: 48, wine: 72 }, buys: { oil: 72, wine: 48, arms: 48 } },
+  // The Norse trading towns. Silver, glass beads and furs come only from them; numbers are first guesses, set by the ten-year Fjord run.
+  { id: 'kaupang_p', civ: 'norse', fee: 250, sells: { ore: 48, furs: 48 }, buys: { cloth: 32, ware: 32, wool: 32 } },
+  { id: 'ribe_p', civ: 'norse', sea: true, fee: 300, sells: { silver: 32, beads: 32 }, buys: { mead: 32, wool: 48, ware: 32 } },
+  { id: 'hedeby_p', civ: 'norse', sea: true, fee: 400, sells: { silver: 48, beads: 32 }, buys: { cloth: 48, brooches: 32, mead: 32 } },
+  { id: 'birka_p', civ: 'norse', sea: true, fee: 450, sells: { furs: 80, silver: 32 }, buys: { arms: 48, cloth: 48 } },
+  { id: 'dyflin_p', civ: 'norse', sea: true, fee: 500, sells: { silver: 48, cloth: 32 }, buys: { arms: 32, brooches: 32 } },
+  // The towns of al-Andalus, which the Norse reach on the coast levels.
+  { id: 'ishbiliya', civ: 'andalus', sea: true, fee: 400, sells: { cloth: 48, beads: 32 }, buys: { furs: 48, amber: 32, ore: 48 } },
+  { id: 'ushbuna', civ: 'andalus', sea: true, fee: 350, sells: { ivory: 24, silver: 32 }, buys: { timber: 64, furs: 32 } },
+  { id: 'qadis', civ: 'andalus', sea: true, fee: 450, sells: { silver: 48, beads: 32 }, buys: { arms: 32, amber: 24 } },
+  { id: 'qurtuba', civ: 'andalus', fee: 550, sells: { ivory: 32, cloth: 48, silver: 48 }, buys: { arms: 48, furs: 48, amber: 32 } },
 ];
 
 export const partnerById = (id: PartnerId): Partner => PARTNERS.find((p) => p.id === id)!;

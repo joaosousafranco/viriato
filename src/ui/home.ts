@@ -57,6 +57,8 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
   let civ: CivId = playableCivs()[0].id;
   /** The line under the title, which follows the civilization chosen. */
   let tagline: HTMLElement | null = null;
+  /** The line that says there are no saved games, when there are none: it names the chosen civilization's first town. */
+  let noSaves: HTMLElement | null = null;
   /** Takes back a "replace saved town" that was asked for but not pressed again. */
   let disarm: (() => void) | null = null;
   window.addEventListener('keydown', (e) => e.key === 'Escape' && disarm?.());
@@ -64,8 +66,11 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
   function savedSection(saved: SavedGame[] | null): HTMLElement {
     const section = el('section');
     section.append(el('h2', '', S.home.saved));
+    noSaves = null;
     if (!saved?.length) {
-      section.append(el('p', 'empty', saved ? S.home.none : S.home.noStorage));
+      const line = el('p', 'empty', saved ? S.home.none(textOf(civ)) : S.home.noStorage);
+      if (saved) noSaves = line;
+      section.append(line);
       return section;
     }
     const list = el('ul', 'saves');
@@ -193,6 +198,7 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
       list = next;
       standing.textContent = standingLine(won, civ, savings);
       if (tagline) tagline.textContent = S.civs[civ].tagline;
+      if (noSaves) noSaves.textContent = S.home.none(textOf(civ));
     });
     section.append(el('h2', '', S.home.campaign), standing, choose, difficultyChoice(), list);
     return section;

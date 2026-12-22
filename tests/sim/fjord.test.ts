@@ -19,10 +19,10 @@ const memory = (): Store => {
 
 describe('the Fjord level', () => {
   const fjord = LEVELS.find((l) => l.id === 'fjord')!;
-  it('is the Norse first level, on rung 1, with no partners yet', () => {
+  it('is the Norse first level, on rung 1, with Norse partners', () => {
     expect(fjord.civ).toBe('norse');
     expect(fjord.step).toBe(1);
-    expect(fjord.partners).toEqual([]);
+    expect(fjord.partners).toEqual(['kaupang_p', 'ribe_p', 'hedeby_p']);
     expect(createLevel('fjord').civ).toBe('norse');
   });
   it('is startable with no wins, beside the Valley and nothing else', () => {
@@ -34,12 +34,12 @@ describe('the Fjord level', () => {
   });
   it('offers the Norse roles and none of the Roman-only kinds', () => {
     for (const k of ['house', 'farm', 'baths', 'prefecture', 'engineer', 'clinic', 'curia', 'smithy', 'wall', 'fishery', 'mine', 'lumberyard'] as const) expect(offers('fjord', k), k).toBe(true);
-    for (const k of ['aqueduct', 'reservoir', 'fountain', 'orchard', 'olivegrove', 'vineyard', 'cryptoporticus'] as const) expect(offers('fjord', k), k).toBe(false);
-    // a dock needs a partner by sea, and the Fjord has none until slice 4
-    expect(offers('fjord', 'dock')).toBe(false);
+    for (const k of ['aqueduct', 'reservoir', 'fountain', 'orchard', 'cryptoporticus'] as const) expect(offers('fjord', k), k).toBe(false);
+    // a dock needs a partner by sea, and Ribe and Hedeby are by sea
+    expect(offers('fjord', 'dock')).toBe(true);
   });
-  it('has no Roman partner, and no partner at all', () => {
-    expect(partnersOf(createLevel('fjord'))).toEqual([]);
+  it('has Norse partners and no Roman one', () => {
+    expect(partnersOf(createLevel('fjord')).every((p) => p.civ === 'norse')).toBe(true);
     expect(PARTNERS.filter((p) => p.civ === 'rome').every((p) => !fjord.partners.includes(p.id))).toBe(true);
   });
   it('no Roman raider comes to it', () => {

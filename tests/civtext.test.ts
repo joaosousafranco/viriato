@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { civById } from '../src/sim/civs';
-import { S, errorText, patronTab, textOf } from '../src/ui/strings';
+import { S, errorText, needLabel, patronTab, textOf } from '../src/ui/strings';
 
 describe('the words a civilization owns', () => {
   it("Rome's are exactly the game's own tables, with its money word and patron", () => {
@@ -127,5 +127,24 @@ describe('a Norse town hears nothing Roman', () => {
     expect(S.works.paid(norse, 5)).toBe('5 silver, paid when it starts');
     expect(S.end.lostText(norse)).toBe('Your debts passed 500 silver and the settlers have left.');
     expect(patronTab(norse)).toBe('Jarl');
+  });
+});
+
+describe('what slice 2 left in Rome’s words', () => {
+  it('the front page names the first town of the civilization chosen', () => {
+    expect(S.home.none(textOf('rome'))).toBe('No saved games yet. Start your first town in the Valley below.');
+    expect(S.home.none(textOf('norse'))).toBe('No saved games yet. Start your first town in the Fjord below.');
+  });
+  it('a Norse patron is sent a Norse gift, and Rome the old three', () => {
+    expect(textOf('rome').gifts).toEqual(['A woven cloak', 'A fine horse', 'A gold torque']);
+    const norse = textOf('norse').gifts;
+    expect(norse).toHaveLength(3);
+    for (const g of norse) expect(g).not.toMatch(/torque|woven cloak|horse\b|Roman|Rome/i);
+    expect(norse.join()).not.toBe(textOf('rome').gifts.join());
+  });
+  it("a house card names its goods in the town's own tongue: ware, cloth, mead and brooches for the Norse; pots, oil, furniture and wine for Rome", () => {
+    expect(['goods5', 'goods6', 'goods7', 'goods8'].map((k) => needLabel('norse', k as 'goods5'))).toEqual(['Soapstone ware', 'Cloth', 'Mead', 'Brooches']);
+    expect(['goods5', 'goods6', 'goods7', 'goods8'].map((k) => needLabel('rome', k as 'goods5'))).toEqual(['Pots', 'Oil', 'Furniture', 'Wine']);
+    expect(needLabel('norse', 'baths')).toBe('Baths');
   });
 });

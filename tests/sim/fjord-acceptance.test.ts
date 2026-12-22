@@ -28,7 +28,7 @@ describe('slice 2 (a): the Fjord build menu', () => {
 
   it('offers something, and nothing that is Roman only', () => {
     expect(offered.length).toBeGreaterThan(25);
-    for (const k of ['aqueduct', 'reservoir', 'fountain', 'orchard', 'olivegrove', 'vineyard', 'winery', 'pottery', 'claypit', 'carpenter', 'oilpress', 'cryptoporticus'] as Kind[]) if (k in KINDS) expect(offered, k).not.toContain(k);
+    for (const k of ['aqueduct', 'reservoir', 'fountain', 'orchard', 'cryptoporticus'] as Kind[]) if (k in KINDS) expect(offered, k).not.toContain(k);
     for (const k of offered) expect(civById('norse').kinds, k).toContain(k);
   });
   it('every offered kind has a Norse name, and the Roman-flavoured ones are renamed', () => {
@@ -70,8 +70,10 @@ describe('slice 2 (b): nobody Roman reaches a Norse town', () => {
     expect(raidersOf({ ...fjord, raiders: ['rome'] })).not.toContain('rome');
     expect(raidersOf({ ...fjord, raiders: ['rome', 'norse'] })).not.toContain('rome');
   });
-  it('a new Fjord town trades with no one', () => {
-    expect(partnersOf(createLevel('fjord'))).toEqual([]);
+  it('a new Fjord town trades with Norse towns only', () => {
+    const p = partnersOf(createLevel('fjord'));
+    expect(p.length).toBeGreaterThan(0);
+    expect(p.every((x) => x.civ === 'norse')).toBe(true);
   });
 });
 

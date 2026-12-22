@@ -70,7 +70,7 @@ function purse(s: GameState, changed: () => void): HTMLElement[] {
   pay.append(less, rank, more);
 
   const gifts = el('div', 'gifts');
-  S.council.gifts.forEach((name, i) => {
+  textOf(s.civ).gifts.forEach((name, i) => {
     const worth = giftWorth(s, i);
     const b = button('', '', () => {
       if (giveGift(s, i)) changed();

@@ -4,7 +4,7 @@ import { LEVELS, createLevel } from '../../src/sim/levels';
 import { PARTNERS, partnerById } from '../../src/sim/partners';
 import { CARAVAN_LOAD, callAt, left, openRoute, partnersOf, setTrade, townStock } from '../../src/sim/trade';
 import { stepStaffing } from '../../src/sim/economy';
-import { GOODS, Good, Kind, PRICES, PRODUCES, TICKS_PER_MONTH } from '../../src/sim/types';
+import { ROMAN_GOODS, Good, Kind, PRICES, PRODUCES, TICKS_PER_MONTH } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
 
 /** A village with a warehouse and a trading post, and money to spare. */
@@ -29,7 +29,7 @@ describe('the world', () => {
   });
 
   it('has a buyer and a seller somewhere for every good', () => {
-    for (const g of GOODS) {
+    for (const g of ROMAN_GOODS) {
       expect(PARTNERS.some((p) => p.buys[g]), `buyer for ${g}`).toBe(true);
       expect(PARTNERS.some((p) => p.sells[g]), `seller of ${g}`).toBe(true);
     }

@@ -1,7 +1,8 @@
-import { God, Good, Kind, LevelId, WorkKind } from '../sim/types';
+import { God, Good, HouseSlot, Kind, LevelId, WorkKind } from '../sim/types';
+import type { Service } from '../sim/houses';
 import type { Goal } from '../sim/levels';
 import { partnerById, type PartnerId } from '../sim/partners';
-import type { CivId } from '../sim/civs';
+import { houseGoodOf, type CivId } from '../sim/civs';
 
 /** All player-facing text. */
 const S_year = (y: number): string => (y < 0 ? `${-y} BC` : `AD ${y}`);
@@ -175,7 +176,7 @@ export const S = {
     gardens: 'Gardens & statues',
     land: 'Land',
   },
-  goods: { clay: 'Clay', pots: 'Pots', olives: 'Olives', oil: 'Oil', grapes: 'Grapes', wine: 'Wine', timber: 'Timber', furniture: 'Furniture', ore: 'Iron ore', arms: 'Arms' } as Record<Good, string>,
+  goods: { clay: 'Clay', pots: 'Pots', olives: 'Olives', oil: 'Oil', grapes: 'Grapes', wine: 'Wine', timber: 'Timber', furniture: 'Furniture', ore: 'Iron ore', arms: 'Arms', soapstone: 'Soapstone', ware: 'Soapstone ware', wool: 'Wool', cloth: 'Cloth', honey: 'Honey', mead: 'Mead', silver: 'Silver', brooches: 'Brooches', stockfish: 'Stockfish', furs: 'Furs', amber: 'Amber', ivory: 'Walrus ivory', beads: 'Glass beads' } as Record<Good, string>,
   houseLevels: ['Vacant plot', 'Tent', 'Hut', 'Stone house', 'Villa', 'Town house', 'Mansion', 'Great house', 'Palace'],
   errors: {
     locked: 'The land here cannot support that. Buy the goods from another town instead.',
@@ -391,7 +392,7 @@ export const S = {
   },
   home: {
     saved: 'Saved games',
-    none: 'No saved games yet. Start your first town in the Valley below.',
+    none: (t: CivText) => `No saved games yet. Start your first town in ${t.start} below.`,
     resume: 'Continue',
     start: 'Start',
     replace: 'Replace saved town',
@@ -787,7 +788,6 @@ export const S = {
     morePay: 'Take more',
     payNote: (rank: string) => `Paid from the treasury into your savings. What you hold when you win goes with you to your next town. Your rank here is ${rank}: taking more costs his favour each year, taking less earns a little.`,
     giftHead: 'Send him a gift',
-    gifts: ['A woven cloak', 'A fine horse', 'A gold torque'],
     giftLine: (t: CivText, cost: number, worth: number) => (worth > 0 ? `${cost} ${coin(t)}, favour +${worth}` : 'Enough for this year'),
     giveSome: (n: number) => `Give ${n} to the town`,
     giveAll: 'Give it all to the town',
@@ -804,6 +804,7 @@ export const S = {
     yourTown: 'Your town',
     noPartners: 'No town trades with this land yet.',
     ofCiv: (adjective: string) => `A ${adjective} town.`,
+    ofAndalus: 'A town of al-Andalus.',
     places: {
       scallabis: { name: 'Scallabis', line: 'A town above the Tagus, rich in olive trees and vines.' },
       conimbriga: { name: 'Conimbriga', line: 'A northern hill town among deep woods.' },
@@ -894,7 +895,7 @@ export interface CivText {
   tools: Record<Kind | 'clear' | 'demolish', string>;
   goods: Record<Good, string>;
   levels: Record<LevelId, LevelText>;
-  places: Record<PartnerId, { name: string; line: string }>;
+  places: Partial<Record<PartnerId, { name: string; line: string }>>;
   ranks: string[];
   /** The money word, as the top bar's label names it. */
   currency: string;
@@ -908,6 +909,8 @@ export interface CivText {
   start: string;
   /** The label of the world map. */
   mapLabel: string;
+  /** The three gifts to send the patron, from the least. */
+  gifts: string[];
   /** The posts that answer fire and collapse, as a phrase in the risk line. */
   posts: { engineer: string; prefecture: string };
   /** The risk lines that name their remedy. */
@@ -925,6 +928,7 @@ const ROME_TEXT: CivText = {
   patron: 'Viriato',
   help: S.toolHelp,
   houseLevels: S.houseLevels,
+  gifts: ['A woven cloak', 'A fine horse', 'A gold torque'],
   start: 'the Valley',
   mapLabel: 'Map of Lusitania and its neighbours',
   posts: { engineer: "an engineer's post", prefecture: 'a prefecture' },
@@ -972,10 +976,22 @@ const NORSE_TOOLS: Partial<Record<Kind, string>> = {
   fort: 'Ring fort',
 };
 
+/** What the Norse workshops do, and what the houses want of them. */
+const NORSE_WORKSHOPS: Partial<Record<Kind, string>> = {
+  olivegrove: 'Keeps sheep for a loom house. The fleece grows out on open pasture.',
+  vineyard: 'Keeps bees for a mead brewery. Hives stand on fertile land.',
+  claypit: 'Quarries soapstone for a stone carver.',
+  pottery: 'Carves soapstone into ware. Longhouses want ware.',
+  oilpress: 'Weaves wool into cloth. Great longhouses want cloth.',
+  winery: 'Brews mead from honey. Hall farmsteads want mead.',
+  carpenter: 'Beats silver into brooches. Great halls want brooches. Silver comes only by trade.',
+};
+
 const NORSE_HOUSES = ['Vacant plot', 'Lean-to', 'Turf hut', 'Pit house', 'Longhouse', 'Long farmstead', 'Great longhouse', 'Hall farmstead', 'Great hall'];
 
 /** What the Norse tools do. Everything not listed reads as Rome's does. */
 const NORSE_HELP: Partial<Record<Kind, string>> = {
+  ...NORSE_WORKSHOPS,
   farm: 'Grows barley. Only on dark, fertile land on the shelf by the fjord.',
   granary: 'Stores food from fields, byres and fishing huts.',
   market: 'Fetches food from a storehouse and goods from a store barn, and sells them along nearby roads.',
@@ -1010,9 +1026,26 @@ const NORSE_HELP: Partial<Record<Kind, string>> = {
   fort: 'Warriors patrol nearby roads and strike at raiders within seven tiles.',
 };
 
+/** The Norse towns a Norse town trades with. */
+const NORSE_PLACES: CivText['places'] = {
+  kaupang_p: { name: 'Kaupang', line: 'A market town on the sound, a short ride along the coast road. It sells iron and furs, and takes cloth and carved ware.' },
+  ribe_p: { name: 'Ribe', line: 'A market on the marshes of the west coast of Jutland. Frisian ships bring silver and glass beads, and it buys mead and wool.' },
+  hedeby_p: { name: 'Hedeby', line: 'The great market at the root of Jutland, where the roads of the North meet the sea. Silver and glass beads come in; cloth, brooches and mead go out.' },
+  birka_p: { name: 'Birka', line: 'A trading island in the Malar lake, the way to the furs of the north. It pays well for arms and cloth.' },
+  dyflin_p: { name: 'Dyflin', line: 'A longphort on the Liffey, across the Irish Sea. It sells silver and cloth, and buys arms and brooches.' },
+};
+
+/** The towns of al-Andalus, in the words the Norse would use of them. */
+const ANDALUS_PLACES: CivText['places'] = {
+  ishbiliya: { name: 'Ishbiliya', line: 'A river city of the south, the seat of rich merchants. It sells cloth and glass beads, and pays for furs, amber and iron.' },
+  ushbuna: { name: 'Ushbuna', line: 'A harbour at the mouth of the Tagus, where ships load ivory and silver. It pays for timber and furs.' },
+  qadis: { name: 'Qadis', line: 'An old harbour beyond the southern capes. It sells silver and glass beads, and pays for arms and amber.' },
+  qurtuba: { name: 'Qurtuba', line: 'The caliph’s city, far up the river. Its caravans bring ivory, cloth and silver, and take arms, furs and amber.' },
+};
+
 const NORSE_TEXT: CivText = {
   tools: { ...S.tools, ...NORSE_TOOLS },
-  goods: { ...S.goods, ore: 'Iron' },
+  goods: { ...S.goods, ore: 'Iron', silver: 'Silver bars' },
   levels: {
     ...(S.levels as Record<LevelId, LevelText>),
     fjord: {
@@ -1030,12 +1063,13 @@ const NORSE_TEXT: CivText = {
       wonText: 'Your steading has reached 150 people and keeps them fed. The Jarl is pleased.',
     },
   },
-  places: {} as CivText['places'],
+  places: NORSE_PLACES,
   ranks: ['Landless man', 'Cotter', 'Freeholder', 'Hersir', 'Gothi', 'Lawspeaker', 'Captain of the housecarls', 'Jarl of the North'],
   currency: 'Silver',
   patron: 'the Jarl',
   help: { ...S.toolHelp, ...NORSE_HELP },
   houseLevels: NORSE_HOUSES,
+  gifts: ['A fur-lined cloak', 'A fine stallion', 'A silver arm-ring'],
   start: 'the Fjord',
   mapLabel: 'Map of the North and its neighbours',
   posts: { engineer: "a wright's post", prefecture: "a watchman's post" },
@@ -1046,7 +1080,7 @@ const NORSE_TEXT: CivText = {
 /** Al-Andalus is never played, so it has words only for the rungs and the purse a civilization must have. */
 const ANDALUS_TEXT: CivText = {
   ...ROME_TEXT,
-  places: {} as CivText['places'],
+  places: ANDALUS_PLACES,
   ranks: ['Peasant', 'Tenant', 'Farmer', 'Landowner', 'Notable', 'Qadi', 'Wazir', 'Emir'],
   currency: 'Dirhams',
   patron: 'the Emir',
@@ -1072,4 +1106,10 @@ export const placeText = (
   id: PartnerId,
   civOf: (id: PartnerId) => CivId = (i) => partnerById(i).civ,
   tables: (civ: CivId) => CivText = textOf,
-) => tables(civOf(id)).places[id];
+) => tables(civOf(id)).places[id]!;
+
+/** The chip and sentence word for what a house needs: a house good is named in the town's own tongue. */
+export function needLabel(civ: CivId, k: Service): string {
+  if (k.startsWith('goods')) return textOf(civ).goods[houseGoodOf(civ, k as HouseSlot)!];
+  return S.info[k as keyof typeof S.info] as string;
+}

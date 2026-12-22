@@ -65,7 +65,8 @@ function purse(s: GameState, changed: () => void): HTMLElement[] {
   });
   more.setAttribute('aria-label', S.council.morePay);
   more.disabled = s.salary >= maxSalary(s);
-  const rank = el('b', '', s.salary ? S.council.pay(S.ranks[s.salary - 1], SALARY[s.salary]) : S.council.noPay);
+  const rank = el('b', '', s.salary ? S.council.pay(SALARY[s.salary]) : S.council.noPay);
+  if (s.salary) rank.append(el('small', '', S.ranks[s.salary - 1]));
   pay.append(less, rank, more);
 
   const gifts = el('div', 'gifts');

@@ -428,7 +428,8 @@
 #hud .council .give { min-height: 46px; font: inherit; font-weight: 650; border-radius: 6px; background: var(--red); color: var(--parchment); border: 1px solid var(--red-dark); cursor: pointer; }
 #hud .council .give:disabled { opacity: 0.45; cursor: default; }
 .council .pay { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.council .pay b { text-align: center; }
+.council .pay b { text-align: center; min-width: 0; overflow-wrap: anywhere; }
+.council .pay b small { display: block; font-weight: normal; font-size: 12px; opacity: 0.8; }
 #hud .council .pay button { flex: none; width: 44px; height: 44px; font: inherit; font-size: 20px; border-radius: 6px; background: var(--parchment-dark); color: var(--ink); border: 1px solid var(--line); cursor: pointer; }
 .council .gifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .council .to-town { display: flex; flex-wrap: wrap; gap: 6px; }

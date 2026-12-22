@@ -487,7 +487,7 @@ export const S = {
     savings: 'Your savings',
     denarii: (n: number) => `${n} denarii`,
     noPay: 'No salary',
-    pay: (rank: string, n: number) => `${rank}'s pay, ${n} a month`,
+    pay: (n: number) => `Pay ${n} a month`,
     lessPay: 'Take less',
     morePay: 'Take more',
     payNote: (rank: string) => `Paid from the treasury into your savings. What you hold when you win goes with you to your next town. Your rank here is ${rank}: taking more costs his favour each year, taking less earns a little.`,

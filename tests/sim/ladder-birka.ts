@@ -61,8 +61,8 @@ export function withDock(id: 'birka', n = 14): { s: GameState; dock: Building; s
   const store = put('warehouse', 7)!;
   const spots = dockSpots(s);
   if (!spots.length) throw new Error('no dock spot');
-  // the spot nearest the road
-  spots.sort((a, b) => Math.abs(a.y - 30) + Math.abs(a.x - 40) - (Math.abs(b.y - 30) + Math.abs(b.x - 40)));
+  // the spot nearest the river, on the north shore of the lake
+  spots.sort((a, b) => Math.abs(a.y - 12) + Math.abs(a.x - 39) - (Math.abs(b.y - 12) + Math.abs(b.x - 39)));
   place(s, 'dock', spots[0].x, spots[0].y);
   const dock = buildingAt(s, spots[0].x, spots[0].y)!;
   roadToward(s, dock);

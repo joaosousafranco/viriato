@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { civById, relation } from '../../src/sim/civs';
 import { raidersOf, spawnRaid } from '../../src/sim/defence';
-import { LEVELS, Level, createLevel, levelById, nextLevels, offers, rankOf, unlocked } from '../../src/sim/levels';
+import { LEVELS, createLevel, levelById, nextLevels, offers, rankOf, unlocked } from '../../src/sim/levels';
 import { partnerById } from '../../src/sim/partners';
 import { GameState, LevelId, WALL, idx } from '../../src/sim/types';
 import { regionOf, SITES } from '../../src/ui/worldmap';
@@ -93,9 +93,7 @@ describe('slice 7b: the Norse levels on the Lusitanian coast', () => {
 });
 
 describe('the ladder hook', () => {
-  // two stand-ins for the rung 5 levels another branch adds
-  const stub = (id: string, extra: Partial<Level> = {}): Level => ({ ...levelById('fjord'), id: id as LevelId, step: 5, ...extra });
-  const roster = [...LEVELS, stub('dyflin'), stub('jorvik', { war: true }), stub('birka', { step: 4 })];
+  const roster = LEVELS;
 
   it('opens tagus and qabtil to the winner of dyflin or jorvik, and to no one else', () => {
     for (const id of COAST) {
@@ -156,9 +154,7 @@ describe('the one raid warning, on every raided level', () => {
     }
   });
 
-  // the coast levels wait for the rungs 2-5 of the ladder branch; until a real rung-5 Norse level exists, this stays skipped
-  const rung5 = LEVELS.filter((l) => l.civ === 'norse' && l.step === 5 && (l.id as string) === 'dyflin');
-  it.skipIf(!rung5.length)('a won rung 5 Norse level (dyflin) opens tagus and qabtil', () => {
+  it('a won rung 5 Norse level (dyflin) opens tagus and qabtil', () => {
     for (const id of COAST) expect(unlocked(levelById(id), ['dyflin' as LevelId])).toBe(true);
   });
 });

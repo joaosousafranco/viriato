@@ -1,4 +1,4 @@
-import { T } from '../types';
+import { MAP_SIZE, T } from '../types';
 import { meadowAt, noise, paintMap, patch } from './kit';
 
 /** The island of the lake: a round of land, ringed by water, with one causeway to the shore. */
@@ -13,7 +13,8 @@ export function birkaTiles(): number[] {
   const tiles = paintMap((x, y) => {
     const away = Math.hypot(x - CENTRE.x, y - CENTRE.y);
     // the ring of lake water round the island, broken by the causeway the road runs along
-    if (away >= ISLAND && away < RING && !(x < CENTRE.x && Math.abs(y - 30) <= 2)) return T.water;
+    // (the lake stops short of the east edge, so the river is the only water that touches the border)
+    if (away >= ISLAND && away < RING && x < MAP_SIZE - 4 && !(x < CENTRE.x && Math.abs(y - 30) <= 2)) return T.water;
     // the river out to the north edge
     if (y < 10 && Math.abs(x - outflow(y)) < 1.8) return T.water;
     // the hill of ore on the island
@@ -22,7 +23,8 @@ export function birkaTiles(): number[] {
     if (away < ISLAND - 2 && noise(x, y, 5, 133) > 0.36) return T.fertile;
     if (patch(x, y, 8, 48, 5, 134, 6) || patch(x, y, 10, 10, 4, 135, 5)) return T.fertile;
     const forest = noise(x, y, 6, 136) * 0.7 + noise(x, y, 3, 137) * 0.3;
-    if (forest > 0.58 && (away > RING || away < ISLAND - 6)) return T.forest;
+    // the entry road runs along y = 30: no forest on it
+    if (forest > 0.58 && y !== 30 && (away > RING || away < ISLAND - 6)) return T.forest;
     return T.grass;
   });
   return meadowAt(tiles, { x: 0, y: 30, side: 'west' }, 27, 8);

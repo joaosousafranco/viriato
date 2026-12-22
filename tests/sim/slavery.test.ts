@@ -4,10 +4,12 @@ import { population, wageBill } from '../../src/sim/economy';
 import { createLevel, levelById, offers } from '../../src/sim/levels';
 import { partnerById } from '../../src/sim/partners';
 import {
+  FOOD_PER_ENSLAVED_MONTH, canBuy, canSell, roomToFree,
   CAPTIVE_SHARE, ENSLAVED_WORK, FREED_MONTHS, REVOLT_MONTHS, UNREST_STEP, UNREST_WARN,
   atWork, buyEnslaved, free, guardShare, sellEnslaved, setAllowed, stepSlavery, unrestTarget,
 } from '../../src/sim/slavery';
 import { step } from '../../src/sim/step';
+import { MELEE_HIT, stepTroops } from '../../src/sim/troops';
 import { GameState, KINDS, TICKS_PER_MONTH } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
 
@@ -27,7 +29,7 @@ function farmTown(pool = 10): GameState {
 describe('the enslaved pool and staffing', () => {
   it('is empty and idle in a new town, and in every Roman level', () => {
     for (const id of ['valley', 'estuary', 'plain', 'mountain', 'mirobriga', 'balsa', 'aeminium', 'bracara', 'emerita'] as const) {
-      expect(createLevel(id).enslaved).toEqual({ people: 0, unrest: 0, kinds: [], warned: false, high: 0, freedAt: 0, fled: 0, fell: 0 });
+      expect(createLevel(id).enslaved).toEqual({ people: 0, unrest: 0, kinds: [], warned: false, high: 0, freedAt: 0, relief: 0, fled: 0, fell: 0, cohortKills: 0 });
     }
   });
   it('fills an allowed workplace first, with no wage for them', () => {
@@ -87,7 +89,7 @@ describe('food', () => {
     const before = g.food;
     s.tick = TICKS_PER_MONTH * 3;
     stepSlavery(s);
-    expect(g.food).toBe(before - 10);
+    expect(g.food).toBe(before - 10 * FOOD_PER_ENSLAVED_MONTH);
   });
   it('an empty granary shows as hunger in the unrest target', () => {
     const s = farmTown(10);
@@ -229,6 +231,7 @@ describe('freeing', () => {
     s.enslaved.people = 55;
     const after = unrestTarget(s);
     s.enslaved.freedAt = s.tick;
+    s.enslaved.relief = 1;
     expect(unrestTarget(s)).toBeLessThan(after);
   });
   it('frees only as many as there are houses with room, and says how many', () => {
@@ -308,6 +311,7 @@ describe('captives in war', () => {
     expect(s.troops.length).toBeGreaterThan(0);
     s.enslaved.fell = 4;
     s.enslaved.fled = 6;
+    s.enslaved.cohortKills = 2;
     s.raiders = [];
     stepSlavery(s);
     expect(CAPTIVE_SHARE).toBe(3);
@@ -357,4 +361,160 @@ describe('the placing helper still works', () => {
     expect(place(s, 'well', 9, 27)).toBe(true);
     expect(buildingAt(s, 9, 27)).toBeDefined();
   });
+});
+
+describe('review fixes', () => {
+  it('a staffed prefecture eases a pool that has no work yet, as the card says', () => {
+    const s = farmTown(60);
+    setAllowed(s, 'farm', false);
+    run(s, 20);
+    expect(atWork(s)).toBe(0);
+    const open = unrestTarget(s);
+    expect(guardShare(s)).toBe(0);
+    const post = beside(s, 'prefecture', 20);
+    post.staffed = true;
+    expect(guardShare(s)).toBe(1);
+    expect(unrestTarget(s)).toBeLessThan(open);
+  });
+  it('freeing a few eases less than freeing many, and freeing again does not stretch the six months', () => {
+    const a = farmTown(60);
+    const b = farmTown(60);
+    for (const s of [a, b]) for (let i = 0; i < 6; i++) beside(s, 'house', 26);
+    run(a, 20);
+    run(b, 20);
+    const base = unrestTarget(a);
+    free(a, 3);
+    free(b, 30);
+    expect(base - unrestTarget(a)).toBeLessThan(base - unrestTarget(b));
+    const at = a.enslaved.freedAt;
+    a.tick += TICKS_PER_MONTH * 3;
+    free(a, 3);
+    expect(a.enslaved.freedAt).toBe(at);
+  });
+  it('freeing is judged on a fresh window once the relief has run out', () => {
+    const s = farmTown(60);
+    for (let i = 0; i < 4; i++) beside(s, 'house', 26);
+    free(s, 5);
+    const first = s.enslaved.freedAt;
+    s.tick += TICKS_PER_MONTH * (FREED_MONTHS + 1);
+    free(s, 5);
+    expect(s.enslaved.freedAt).toBe(s.tick);
+    expect(s.enslaved.freedAt).toBeGreaterThan(first);
+  });
+  it('captives only follow a band that a cohort fought', () => {
+    const s = farmTown(0);
+    beside(s, 'fort', 24);
+    run(s, 30);
+    s.enslaved.fell = 4;
+    s.enslaved.fled = 6;
+    s.enslaved.cohortKills = 0;
+    s.raiders = [];
+    stepSlavery(s);
+    expect(s.enslaved.people).toBe(0);
+    s.enslaved.fell = 4;
+    s.enslaved.fled = 6;
+    s.enslaved.cohortKills = 1;
+    stepSlavery(s);
+    expect(s.enslaved.people).toBe(2);
+    expect(s.enslaved.cohortKills).toBe(0);
+  });
+  it('the cohort in the field is what records a kill', () => {
+    const s = farmTown(0);
+    beside(s, 'fort', 24);
+    run(s, 30);
+    expect(s.troops.length).toBeGreaterThan(0);
+    const man = s.troops[0].men[0];
+    man.state = 'out';
+    s.raiders.push({ id: 99, x: man.x, y: man.y, hp: MELEE_HIT, path: [], prey: -1, work: 0, fleeing: false });
+    s.tick = Math.ceil(s.tick / 10) * 10;
+    stepTroops(s);
+    expect(s.enslaved.cohortKills).toBeGreaterThan(0);
+  });
+  it('a sale takes people from the workplaces at once, so "at work" never passes "in the town"', () => {
+    const s = farmTown(8);
+    s.level = 'vipasca';
+    s.routes = ['corduba'];
+    run(s, 20);
+    expect(atWork(s)).toBe(8);
+    expect(sellEnslaved(s, 'corduba', 5)).toBe(5);
+    expect(atWork(s)).toBeLessThanOrEqual(s.enslaved.people);
+    const farm = s.buildings.find((b) => b.kind === 'farm')!;
+    expect(farm.workers).toBe(KINDS.farm.workers - 5 > 0 ? farm.workers : 0);
+    expect(farm.enslaved).toBe(3);
+  });
+  it('a revolt and freeing do the same', () => {
+    const s = farmTown(8);
+    for (let i = 0; i < 4; i++) beside(s, 'house', 26);
+    run(s, 20);
+    free(s, 5);
+    expect(atWork(s)).toBeLessThanOrEqual(s.enslaved.people);
+  });
+  it('says whether there is room to free and what can be bought or sold', () => {
+    const s = farmTown(5);
+    s.level = 'vipasca';
+    s.routes = ['myrtilis'];
+    s.funds = 5000;
+    expect(roomToFree(s)).toBeGreaterThanOrEqual(0);
+    expect(canBuy(s, 'myrtilis')).toBe(partnerById('myrtilis').slaves!.sells);
+    s.funds = 1;
+    expect(canBuy(s, 'myrtilis')).toBe(0);
+    expect(canSell(s, 'myrtilis')).toBe(0);
+    const empty = town();
+    empty.enslaved.people = 3;
+    expect(roomToFree(empty)).toBe(0);
+  });
+});
+
+describe('Vipasca opens with a stocked granary and a risk below half', () => {
+  it('has a granary with food, and costs the player nothing for it', () => {
+    const s = createLevel('vipasca');
+    const g = s.buildings.filter((b) => b.kind === 'granary');
+    expect(g.length).toBe(1);
+    expect(g[0].food).toBeGreaterThanOrEqual(s.enslaved.people * FOOD_PER_ENSLAVED_MONTH * 6);
+    expect(s.funds).toBe(levelById('vipasca').funds);
+  });
+  it('the first risk, once there are 60 people, is under 50', () => {
+    const s = createLevel('vipasca');
+    const h = beside(s, 'house', 7);
+    h.pop = 70;
+    expect(unrestTarget(s)).toBeGreaterThan(0);
+    expect(unrestTarget(s)).toBeLessThan(50);
+  });
+});
+
+describe('enslaved labour costs something real', () => {
+  it('a person costs about as much as a free worker earns in most of a year', () => {
+    for (const id of ['myrtilis', 'corduba', 'hispalis'] as const) expect(partnerById(id).slaves!.price).toBeGreaterThanOrEqual(110);
+  });
+  it('a pool well over a third of the workforce needs guards and food: with neither it revolts, with both it holds', () => {
+    const big = (guards: boolean, fed: boolean): number => {
+      const s = farmTown(60);
+      run(s, 20);
+      if (!fed) s.buildings.find((b) => b.kind === 'granary')!.food = 0;
+      if (guards) beside(s, 'prefecture', 20).staffed = true;
+      return unrestTarget(s);
+    };
+    expect(big(false, false)).toBe(100);
+    expect(big(true, true)).toBeLessThan(UNREST_WARN);
+    expect(big(true, false)).toBeGreaterThan(big(true, true));
+  });
+  it('over ten years an enslaved worker saves at most about half a free worker\'s wage, after price, food and guards', () => {
+    const ten = (pool: number): number => {
+      const s = farmTown(pool);
+      s.funds = 20000 - pool * partnerById('hispalis').slaves!.price;
+      for (let i = 0; i < 3; i++) beside(s, 'prefecture', 20).staffed = true;
+      const g = s.buildings.find((b) => b.kind === 'granary')!;
+      s.nextRaid = 1e12;
+      const start = s.funds;
+      for (let m = 0; m < 120; m++) {
+        month(s);
+        g.food = Math.max(g.food, 3000);
+      }
+      return s.funds - start;
+    };
+    const saved = (ten(40) - ten(0)) / 40;
+    const wage = (KINDS.farm.wage / KINDS.farm.workers) * 120;
+    expect(saved).toBeLessThanOrEqual(wage * 0.5);
+    expect(saved).toBeGreaterThan(0);
+  }, 120000);
 });

@@ -553,9 +553,12 @@ export interface Enslaved {
   high: number;
   /** Tick people were last freed, 0 if never. */
   freedAt: number;
-  /** Of the raid band in the field: how many have fled and how many have fallen. */
+  /** The share of the pool the last freeing set free, 0..1: how much of the relief it earns. */
+  relief: number;
+  /** Of the raid band in the field: how many have fled and how many have fallen, and how many a cohort struck down. */
   fled: number;
   fell: number;
+  cohortKills: number;
 }
 
 /** How one god stands with the town. */
@@ -581,7 +584,7 @@ export interface GodState {
 }
 
 /** A town with no enslaved people. */
-export const freshEnslaved = (): Enslaved => ({ people: 0, unrest: 0, kinds: [], warned: false, high: 0, freedAt: 0, fled: 0, fell: 0 });
+export const freshEnslaved = (): Enslaved => ({ people: 0, unrest: 0, kinds: [], warned: false, high: 0, freedAt: 0, relief: 0, fled: 0, fell: 0, cohortKills: 0 });
 
 export const idx = (x: number, y: number): number => y * MAP_SIZE + x;
 export const inMap = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE;

@@ -1,7 +1,7 @@
 import { CivId } from './civs';
 import { book } from './ledger';
 import { BURN_TICKS, population, tell } from './economy';
-import { FOOD_PER_PERSON_MONTH, SETTLER_GROUP, houseCapacity } from './houses';
+import { SETTLER_GROUP, houseCapacity } from './houses';
 import { distanceTo, roadNear, roadNextTo, roadPath } from './paths';
 import { PartnerId, partnerById } from './partners';
 import { partnersOf } from './trade';
@@ -33,6 +33,14 @@ export const GUARD_REACH = 12;
 export const FREED_MONTHS = 6;
 /** What the unrest target is made of: points for each whole share of the enslaved to the people of the town. */
 export const SHARE_WEIGHT = 300;
+/** Past this share of the pool to the town the risk climbs faster: a large pool needs guards and food. */
+export const LARGE_SHARE = 0.22;
+export const LARGE_WEIGHT = 600;
+/** Each person of the pool eats this much from the granaries each month: working people eat more than a house does. */
+export const FOOD_PER_ENSLAVED_MONTH = 2;
+/** What a granary holding food for six months of the pool takes off the risk. */
+export const FED_RELIEF = 15;
+export const FED_MONTHS = 6;
 /** A camp with fewer free people than this has no unrest yet: the pool is not weighed against a handful of settlers. */
 export const CAMP_POP = 60;
 /** Fewer people than this are counted as this many, so a young town is not judged on a handful. */
@@ -75,16 +83,32 @@ const GUARDS: readonly Kind[] = ['prefecture', 'tower', 'fort'];
 export const guarded = (s: GameState, b: Building): boolean =>
   s.buildings.some((g) => GUARDS.includes(g.kind) && g.staffed && distanceTo(g, b.x, b.y) <= GUARD_REACH);
 
-/** The share, 0..1, of the workplaces holding enslaved people that a guard post reaches. */
+/** Where the pool lives when it has no work: the middle of the houses, or the entry of a town with none. */
+function campOf(s: GameState): { x: number; y: number } {
+  const homes = s.buildings.filter((b) => b.kind === 'house');
+  if (!homes.length) return { x: s.entry.x, y: s.entry.y };
+  return { x: Math.round(homes.reduce((n, b) => n + b.x, 0) / homes.length), y: Math.round(homes.reduce((n, b) => n + b.y, 0) / homes.length) };
+}
+
+/**
+ * The share, 0..1, of the workplaces holding enslaved people that a guard post reaches. With nobody at work, the pool is
+ * judged where it lives: all of it is guarded, or none is.
+ */
 export function guardShare(s: GameState): number {
   const places = s.buildings.filter((b) => (b.enslaved ?? 0) > 0);
-  return places.length ? places.filter((b) => guarded(s, b)).length / places.length : 0;
+  if (places.length) return places.filter((b) => guarded(s, b)).length / places.length;
+  if (s.enslaved.people <= 0) return 0;
+  const c = campOf(s);
+  return s.buildings.some((g) => GUARDS.includes(g.kind) && g.staffed && distanceTo(g, c.x, c.y) <= GUARD_REACH) ? 1 : 0;
 }
 
 const granaryFood = (s: GameState): number => s.buildings.reduce((n, b) => (b.kind === 'granary' ? n + b.food : n), 0);
 
 /** The pool's food for two months is not in the granaries. */
-export const hungry = (s: GameState): boolean => s.enslaved.people > 0 && granaryFood(s) < s.enslaved.people * FOOD_PER_PERSON_MONTH * 2;
+export const hungry = (s: GameState): boolean => s.enslaved.people > 0 && granaryFood(s) < s.enslaved.people * FOOD_PER_ENSLAVED_MONTH * 2;
+
+/** The granaries hold food for the pool for six months or more. */
+const fed = (s: GameState): boolean => s.enslaved.people > 0 && granaryFood(s) >= s.enslaved.people * FOOD_PER_ENSLAVED_MONTH * FED_MONTHS;
 
 const freedRecently = (s: GameState): boolean => s.enslaved.freedAt > 0 && s.tick - s.enslaved.freedAt < FREED_MONTHS * TICKS_PER_MONTH;
 
@@ -97,11 +121,14 @@ export function unrestTarget(s: GameState): number {
   if (e.people <= 0 || population(s) < CAMP_POP) return 0;
   let weighted = idleCount(s);
   for (const b of s.buildings) if (b.enslaved) weighted += b.enslaved * (HARSH_WORK.includes(b.kind) ? HARSH_WEIGHT : 1);
+  const share = weighted / (Math.max(population(s), FREE_FLOOR) + e.people);
   const raw =
-    (SHARE_WEIGHT * weighted) / (Math.max(population(s), FREE_FLOOR) + e.people) +
+    SHARE_WEIGHT * share +
+    LARGE_WEIGHT * Math.max(0, share - LARGE_SHARE) +
     (hungry(s) ? HUNGER_UNREST : 0) -
+    (fed(s) ? FED_RELIEF : 0) -
     GUARD_RELIEF * guardShare(s) -
-    (freedRecently(s) ? FREED_RELIEF : 0);
+    (freedRecently(s) ? FREED_RELIEF * e.relief : 0);
   return Math.max(0, Math.min(100, raw));
 }
 
@@ -136,11 +163,40 @@ const left = (s: GameState, id: PartnerId, which: 'sells' | 'buys'): number => {
   return Math.max(0, have - (s.traded[`${id}:${which === 'sells' ? 'slaves' : 'slaves-sold'}`] ?? 0));
 };
 
+/** How many people could be bought from a town now: its yearly allowance, the open route and the treasury. */
+export function canBuy(s: GameState, id: PartnerId): number {
+  const p = partnerById(id);
+  if (!hasSlavery(s) || !p.slaves || !s.routes.includes(id) || !partnersOf(s).some((o) => o.id === id)) return 0;
+  return Math.max(0, Math.min(left(s, id, 'sells'), Math.floor(s.funds / p.slaves.price)));
+}
+
+/** How many people could be sold to a town now. */
+export function canSell(s: GameState, id: PartnerId): number {
+  const p = partnerById(id);
+  if (!hasSlavery(s) || !p.slaves || !s.routes.includes(id) || !partnersOf(s).some((o) => o.id === id)) return 0;
+  return Math.min(left(s, id, 'buys'), s.enslaved.people);
+}
+
+/** Take people off the workplaces when the pool is smaller than the number at work, the highest ids first. */
+function trimCrews(s: GameState): void {
+  let over = atWork(s) - s.enslaved.people;
+  for (let i = s.buildings.length - 1; i >= 0 && over > 0; i--) {
+    const b = s.buildings[i];
+    const cut = Math.min(b.enslaved ?? 0, over);
+    if (cut <= 0) continue;
+    over -= cut;
+    b.workers = Math.max(0, (b.workers ?? 0) - cut);
+    b.staffed = b.workers > 0;
+    if (b.enslaved! - cut > 0) b.enslaved = b.enslaved! - cut;
+    else delete b.enslaved;
+  }
+}
+
 /** Buy people from a town on an open route. Returns how many were bought: limited by the town's yearly allowance and the treasury. */
 export function buyEnslaved(s: GameState, id: PartnerId, n: number): number {
   const p = partnerById(id);
   if (!hasSlavery(s) || !p.slaves || !s.routes.includes(id) || !partnersOf(s).some((o) => o.id === id)) return 0;
-  const count = Math.min(Math.floor(n), left(s, id, 'sells'), Math.floor(s.funds / p.slaves.price));
+  const count = Math.min(Math.floor(n), canBuy(s, id));
   if (count <= 0) return 0;
   const cost = count * p.slaves.price;
   s.funds -= cost;
@@ -157,7 +213,7 @@ export function buyEnslaved(s: GameState, id: PartnerId, n: number): number {
 export function sellEnslaved(s: GameState, id: PartnerId, n: number): number {
   const p = partnerById(id);
   if (!hasSlavery(s) || !p.slaves || !s.routes.includes(id) || !partnersOf(s).some((o) => o.id === id)) return 0;
-  const count = Math.min(Math.floor(n), left(s, id, 'buys'), s.enslaved.people);
+  const count = Math.min(Math.floor(n), canSell(s, id));
   if (count <= 0) return 0;
   const gain = Math.floor(count * p.slaves.price * SELL_SHARE);
   s.funds += gain;
@@ -165,6 +221,7 @@ export function sellEnslaved(s: GameState, id: PartnerId, n: number): number {
   s.tradeIncome += gain;
   s.traded[`${id}:slaves-sold`] = (s.traded[`${id}:slaves-sold`] ?? 0) + count;
   s.enslaved.people -= count;
+  trimCrews(s);
   return count;
 }
 
@@ -174,6 +231,9 @@ function rooms(s: GameState): { house: Building; room: number }[] {
     .filter((b) => b.kind === 'house' && houseCapacity(b) - b.pop - b.incoming > 0 && roadNear(s, b) !== null)
     .map((house) => ({ house, room: houseCapacity(house) - house.pop - house.incoming }));
 }
+
+/** How many people the houses could take now. */
+export const roomToFree = (s: GameState): number => rooms(s).reduce((n, r) => n + r.room, 0);
 
 /**
  * Free people. They walk to houses with room and count as people of the town from then on. Returns how many were freed:
@@ -202,8 +262,14 @@ export function free(s: GameState, n: number): number {
     if (want <= 0) break;
   }
   if (freed > 0) {
+    const share = freed / e.people;
     e.people -= freed;
-    e.freedAt = s.tick;
+    // the relief is judged on the share freed, and a window already running is not stretched by freeing again
+    if (!freedRecently(s)) {
+      e.freedAt = s.tick;
+      e.relief = share;
+    } else e.relief = Math.max(e.relief, share);
+    trimCrews(s);
   }
   return freed;
 }
@@ -212,10 +278,11 @@ export function free(s: GameState, n: number): number {
 function resolveBand(s: GameState): void {
   const e = s.enslaved;
   if (s.raiders.length || (!e.fled && !e.fell)) return;
-  const beaten = e.fell > 0 && s.troops.some((t) => t.men.length > 0);
+  const beaten = e.fell > 0 && e.cohortKills > 0;
   const taken = beaten ? Math.floor(e.fled / CAPTIVE_SHARE) : 0;
   e.fled = 0;
   e.fell = 0;
+  e.cohortKills = 0;
   if (taken > 0) {
     e.people += taken;
     tell(s, 'captives');
@@ -227,6 +294,7 @@ function leave(s: GameState, n: number, from: Building | null): void {
   const going = Math.min(n, s.enslaved.people);
   s.enslaved.people -= going;
   show(s, 'fleeing', going, from);
+  trimCrews(s);
 }
 
 /** Runs every tick: the band's aftermath at once, the rest once a month. */
@@ -242,7 +310,7 @@ export function stepSlavery(s: GameState): void {
     return;
   }
   // the pool eats from the granaries; hunger shows in the target
-  let eat = e.people * FOOD_PER_PERSON_MONTH;
+  let eat = e.people * FOOD_PER_ENSLAVED_MONTH;
   for (const b of s.buildings) {
     if (b.kind !== 'granary' || eat <= 0) continue;
     const take = Math.min(b.food, eat);

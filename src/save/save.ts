@@ -50,8 +50,10 @@ function mendEnslaved(v: unknown): Enslaved {
     warned: r.warned === true,
     high: whole(r.high),
     freedAt: whole(r.freedAt),
+    relief: isNum(r.relief) ? Math.max(0, Math.min(1, r.relief)) : whole(r.freedAt) > 0 ? 1 : 0,
     fled: whole(r.fled),
     fell: whole(r.fell),
+    cohortKills: whole(r.cohortKills),
   };
 }
 

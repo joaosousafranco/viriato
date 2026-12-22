@@ -469,7 +469,7 @@ describe('saving enslaved people', () => {
     delete raw.enslaved;
     store.data[SAVE_KEY] = JSON.stringify(raw);
     const r = loadGame('valley', store);
-    expect(r.ok && r.state.enslaved).toEqual({ people: 0, unrest: 0, kinds: [], warned: false, high: 0, freedAt: 0, fled: 0, fell: 0 });
+    expect(r.ok && r.state.enslaved).toEqual({ people: 0, unrest: 0, kinds: [], warned: false, high: 0, freedAt: 0, relief: 0, fled: 0, fell: 0, cohortKills: 0 });
   });
   it('mends a pool with bad numbers or unknown kinds', () => {
     const s = town();
@@ -479,7 +479,7 @@ describe('saving enslaved people', () => {
     raw.enslaved = { people: -4.5, unrest: 900, kinds: ['mine', 'mine', 'nonsense', 3], warned: 'yes' };
     store.data[SAVE_KEY] = JSON.stringify(raw);
     const r = loadGame('valley', store);
-    expect(r.ok && r.state.enslaved).toEqual({ people: 0, unrest: 100, kinds: ['mine'], warned: false, high: 0, freedAt: 0, fled: 0, fell: 0 });
+    expect(r.ok && r.state.enslaved).toEqual({ people: 0, unrest: 100, kinds: ['mine'], warned: false, high: 0, freedAt: 0, relief: 0, fled: 0, fell: 0, cohortKills: 0 });
   });
   it('loads the old fixture with an empty pool and no enslaved crews', () => {
     const store = memory();

@@ -26,7 +26,7 @@ import type { Building } from './sim/types';
 import { createHome } from './ui/home';
 import { createHud } from './ui/hud';
 import { noticeText } from './ui/notice';
-import { S, textOf } from './ui/strings';
+import { S, errorText, textOf } from './ui/strings';
 
 type TilePos = { x: number; y: number };
 const TOOL_KEYS: Exclude<Tool, null>[] = ['road', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum'];
@@ -144,10 +144,40 @@ function play(town: GameState): void {
   save();
 }
 
+/** Models are loaded once, for one civilization's art: a town of another civilization is saved and the page loaded again onto it. */
+const NEXT_KEY = 'viriato.next';
+const otherArt = (town: GameState): boolean => civById(town.civ).art !== art;
+function reloadInto(town: GameState, intro: boolean): void {
+  // state and playing change only once both writes have succeeded: a failure leaves the town on screen as it was.
+  // The small session note goes first, so that if it fails the old slot is never touched; if the save then fails, the note is withdrawn.
+  try {
+    sessionStorage.setItem(NEXT_KEY, JSON.stringify({ level: town.level, intro }));
+  } catch {
+    return hud.toast(S.notices.saveFailed);
+  }
+  if (!saveGame(town)) {
+    try {
+      sessionStorage.removeItem(NEXT_KEY);
+    } catch {
+      /* nothing left to undo */
+    }
+    return hud.toast(S.notices.saveFailed);
+  }
+  playing = true;
+  state = town;
+  location.reload();
+}
+
 function found(level: LevelId, difficulty: Difficulty = state.difficulty): void {
-  clearSave(level);
   const town = createLevel(level, difficulty);
   town.savings = loadSavings();
+  if (otherArt(town)) {
+    // The new town's save replaces the old one in the same slot, so a failed write leaves the old town. A win once made is kept either way.
+    const old = loadGame(level);
+    if (old.ok && old.state.wonOnce) recordWin(level);
+    return reloadInto(town, true);
+  }
+  clearSave(level);
   play(town);
   hud.showIntro();
 }
@@ -155,6 +185,7 @@ function found(level: LevelId, difficulty: Difficulty = state.difficulty): void 
 function resume(level: LevelId): void {
   const r = loadGame(level);
   if (!r.ok) return showHome();
+  if (otherArt(r.state)) return reloadInto(r.state, false);
   play(r.state);
   if (state.status !== 'playing') ended(state.status);
 }
@@ -214,7 +245,7 @@ function setCamera(m: CamMode): void {
 // ---- stepping inside
 
 function nameOf(b: Building): string {
-  return (b.kind === 'house' ? S.houseLevels[b.level] : textOf(state.civ).tools[b.kind]).toLowerCase();
+  return (b.kind === 'house' ? textOf(state.civ).houseLevels[b.level] : textOf(state.civ).tools[b.kind]).toLowerCase();
 }
 
 function stepInside(b: Building): void {
@@ -281,7 +312,7 @@ function shape(a: TilePos, b: TilePos): TilePos[] {
 }
 
 function explain(err: PlaceError | 'nothing'): void {
-  hud.toast(S.errors[err]);
+  hud.toast(errorText(err, textOf(state.civ)));
 }
 
 /** Hold a drag for the confirm bar. A great work in the way is said so right there, so the one press of the tick answers it. */
@@ -497,8 +528,21 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => save());
 
 const saved = sandbox ? null : savedGames();
+/** A town of another civilization was chosen on the front page: the page was loaded again to bring its art. */
+let arrival: { level: LevelId; intro: boolean } | null = null;
+try {
+  const raw = sandbox ? null : sessionStorage.getItem(NEXT_KEY);
+  sessionStorage.removeItem(NEXT_KEY);
+  if (raw) arrival = JSON.parse(raw) as { level: LevelId; intro: boolean };
+} catch {
+  arrival = null;
+}
+const arrived = arrival ? loadGame(arrival.level) : null;
 if (sandbox) {
   state = createSandbox();
+  playing = true;
+} else if (arrival && arrived?.ok) {
+  state = arrived.state;
   playing = true;
 } else {
   // behind the front page stands the town played last, if there is one
@@ -509,7 +553,7 @@ view.setTerrain(state);
 resize();
 hud.update(state);
 hud.setCamera(rig.mode);
-if (!sandbox) showHome(saved);
+if (!sandbox && !(arrival && arrived?.ok)) showHome(saved);
 
 const activity = createActivityLayer(view.scene);
 let layer: Awaited<ReturnType<typeof createBuildingLayer>> | null = null;
@@ -527,7 +571,9 @@ try {
   hud.fatal(S.notices.loadFailed);
   throw err;
 }
-renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort', 'cryptoporticus', 'greattheatre'], art).then((t) => hud.setThumbs(t));
+renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'orchard', 'pigfarm', 'fishery', 'fishrack', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort', 'cryptoporticus', 'greattheatre'], art).then((t) => hud.setThumbs(t));
+
+if (arrival?.intro && arrived?.ok) hud.showIntro();
 
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

@@ -79,7 +79,7 @@ describe('workshops', () => {
     run(s, 1500, () => hs.some((h) => (h.goods.pots ?? 0) > 0));
     expect(hs.some((h) => (h.goods.pots ?? 0) > 0)).toBe(true);
     const h = hs.find((o) => (o.goods.pots ?? 0) > 0)!;
-    expect(needs(s, h).pots).toBe(true);
+    expect(needs(s, h).goods5).toBe(true);
   });
 
   it('a house uses up its pots over time', () => {

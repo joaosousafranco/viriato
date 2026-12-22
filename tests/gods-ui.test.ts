@@ -5,7 +5,7 @@ import { GODS, GameState, TICKS_PER_MONTH } from '../src/sim/types';
 import { advisorTabs } from '../src/ui/advisor';
 import { dedication, godCard, gods, godsKey } from '../src/ui/gods';
 import { noticeText } from '../src/ui/notice';
-import { S } from '../src/ui/strings';
+import { S, textOf } from '../src/ui/strings';
 import { town as baseTown } from './sim/helpers';
 
 /** Just enough of an element for the gods' screens to be built and pressed without a browser. */
@@ -100,8 +100,8 @@ describe('the Gods tab', () => {
     const buttons = root.find((e) => e.tag === 'button');
     expect(buttons).toHaveLength(12);
     const text = root.text();
-    expect(text).toContain(G.cost(FESTIVALS.small.cost, 0));
-    expect(text).toContain(G.cost(FESTIVALS.grand.cost, FESTIVALS.grand.wine));
+    expect(text).toContain(G.cost(textOf('rome'), FESTIVALS.small.cost, 0));
+    expect(text).toContain(G.cost(textOf('rome'), FESTIVALS.grand.cost, FESTIVALS.grand.wine));
   });
 
   it('holds a festival when a size is pressed, and reports the change', () => {
@@ -129,7 +129,7 @@ describe('the Gods tab', () => {
     expect(nabia.text()).toContain(G.why.wine);
     s.funds = 10;
     root = asFake(gods(s, () => {}));
-    expect(root.find((e) => e.tag === 'section')[1].text()).toContain(G.why.money);
+    expect(root.find((e) => e.tag === 'section')[1].text()).toContain(G.why.money(textOf('rome')));
     s.funds = 1000;
     s.gods.nabia.lastFestival = s.tick - 5;
     root = asFake(gods(s, () => {}));

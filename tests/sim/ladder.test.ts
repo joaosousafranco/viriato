@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS, createLevel, levelById, nextLevels, rankOf, unlocked } from '../../src/sim/levels';
+import { LEVELS as EVERY_LEVEL, createLevel, levelById, nextLevels, rankOf, unlocked } from '../../src/sim/levels';
 import { LevelId } from '../../src/sim/types';
 
 const FINALE: LevelId = 'emerita';
+/** Rome's ladder: the Norse have their own, which is tested on its own. */
+const LEVELS = EVERY_LEVEL.filter((l) => l.civ === 'rome');
 const RUNGS = Math.max(...LEVELS.map((l) => l.step));
 const byRung = (n: number) => LEVELS.filter((l) => l.step === n).map((l) => l.id);
 const open = (won: LevelId[]) => LEVELS.filter((l) => unlocked(l, won)).map((l) => l.id);

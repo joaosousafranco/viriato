@@ -28,7 +28,7 @@ export const HOUSE_CAPACITY = [0, 5, 9, 15, 22, 30, 40, 50, 60];
 export const MAX_HOUSE_LEVEL = 8;
 
 /** The places a town can be founded. Their maps and rules are in `levels.ts`. */
-export type LevelId = 'valley' | 'estuary' | 'plain' | 'mountain' | 'mirobriga' | 'balsa' | 'vipasca' | 'aeminium' | 'bracara' | 'emerita';
+export type LevelId = 'valley' | 'estuary' | 'plain' | 'mountain' | 'mirobriga' | 'balsa' | 'vipasca' | 'aeminium' | 'bracara' | 'emerita' | 'fjord';
 /** How hard the game is overall, whatever the level. */
 export type Difficulty = 'gentle' | 'normal' | 'hard';
 
@@ -64,6 +64,7 @@ export type Kind =
   | 'olivegrove'
   | 'vineyard'
   | 'claypit'
+  | 'fishrack'
   | 'lumberyard'
   | 'mine'
   | 'pottery'
@@ -89,13 +90,19 @@ export type Kind =
   | 'greattheatre';
 
 /** Things made, stored and traded. Food is counted apart, in the granaries. */
-export type Good = 'clay' | 'pots' | 'olives' | 'oil' | 'grapes' | 'wine' | 'timber' | 'furniture' | 'ore' | 'arms';
-export const GOODS: Good[] = ['clay', 'pots', 'olives', 'oil', 'grapes', 'wine', 'timber', 'furniture', 'ore', 'arms'];
-/** Goods the better houses use up. */
-export const HOUSE_GOODS = ['pots', 'oil', 'furniture', 'wine'] as const;
-export type HouseGood = (typeof HOUSE_GOODS)[number];
+export type Good = 'clay' | 'pots' | 'olives' | 'oil' | 'grapes' | 'wine' | 'timber' | 'furniture' | 'ore' | 'arms' | NorseGood;
+/** The goods only the Norse make or trade. Rome's are never among them. */
+export type NorseGood = 'soapstone' | 'ware' | 'wool' | 'cloth' | 'honey' | 'mead' | 'silver' | 'brooches' | 'stockfish' | 'furs' | 'amber' | 'ivory' | 'beads';
+export const NORSE_GOODS: NorseGood[] = ['soapstone', 'ware', 'wool', 'cloth', 'honey', 'mead', 'silver', 'brooches', 'stockfish', 'furs', 'amber', 'ivory', 'beads'];
+/** Rome's goods, in the order its warehouses list them. */
+export const ROMAN_GOODS: Good[] = ['clay', 'pots', 'olives', 'oil', 'grapes', 'wine', 'timber', 'furniture', 'ore', 'arms'];
+/** Every good of every civilization. */
+export const GOODS: Good[] = [...ROMAN_GOODS, ...NORSE_GOODS];
+/** The four goods a house asks for from level 5 up. Each civilization fills the slots with its own goods (see `Civ.houseGoods`). */
+export const HOUSE_SLOTS = ['goods5', 'goods6', 'goods7', 'goods8'] as const;
+export type HouseSlot = (typeof HOUSE_SLOTS)[number];
 /** What a caravan pays for one unit. Imports cost half as much again. */
-export const PRICES: Record<Good, number> = { clay: 2, pots: 5, olives: 2, oil: 6, grapes: 2, wine: 7, timber: 2, furniture: 6, ore: 4, arms: 9 };
+export const PRICES: Record<Good, number> = { clay: 2, pots: 5, olives: 2, oil: 6, grapes: 2, wine: 7, timber: 2, furniture: 6, ore: 4, arms: 9, soapstone: 2, ware: 5, wool: 2, cloth: 6, honey: 2, mead: 7, silver: 8, brooches: 9, stockfish: 4, furs: 7, amber: 8, ivory: 9, beads: 5 };
 export type Stock = Partial<Record<Good, number>>;
 
 export interface KindDef {
@@ -135,6 +142,8 @@ export const KINDS: Record<Kind, KindDef> = {
   olivegrove: { size: 3, cost: 80, workers: 6, wage: 8 },
   vineyard: { size: 3, cost: 80, workers: 6, wage: 8 },
   claypit: { size: 2, cost: 60, workers: 5, wage: 7 },
+  // The Norse fish-drying rack. Rome has none: it is left out of Rome's kinds.
+  fishrack: { size: 2, cost: 60, workers: 4, wage: 6 },
   lumberyard: { size: 2, cost: 60, workers: 5, wage: 7 },
   mine: { size: 2, cost: 120, workers: 8, wage: 10 },
   pottery: { size: 2, cost: 80, workers: 5, wage: 7 },
@@ -225,6 +234,7 @@ export const SITE: Partial<Record<Kind, 'fertile' | 'water' | 'forest' | 'rock' 
   olivegrove: 'fertile',
   vineyard: 'fertile',
   fishery: 'water',
+  fishrack: 'water',
   dock: 'sea',
   lumberyard: 'forest',
   mine: 'rock',

@@ -1,4 +1,5 @@
-import { modelUrl } from './modelUrl';
+import { CIVS } from '../sim/civs';
+import { ROME_ART, fallbackFolders, modelUrl } from './modelUrl';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -58,7 +59,8 @@ export async function renderThumbnails(names: string[], art = 'models'): Promise
   const mesh = new THREE.Mesh<THREE.BufferGeometry>(new THREE.BufferGeometry(), material);
   scene.add(mesh);
   for (const name of names) {
-    const geo = await loadWhole(name, art).catch(() => null);
+    // the fish rack is drawn as the fishery until it has a model of its own
+    const geo = await loadWhole(name === 'fishrack' ? 'fishery' : name, art).catch(() => null);
     if (!geo) continue;
     mesh.geometry = geo;
     mesh.geometry.computeBoundingSphere();
@@ -79,8 +81,31 @@ export async function renderThumbnails(names: string[], art = 'models'): Promise
   return out;
 }
 
+/** The colour a civilization's placeholder art is tinted by: Rome's models drawn for another civilization wear it. */
+const tintOf = (art: string): THREE.Color => new THREE.Color(CIVS.find((c) => c.art === art)?.tint ?? 0xffffff);
+const warned = new Set<string>();
+
+/** Load a model from the civilization's own folder; failing that, Rome's, tinted. Rome's own models are never tinted. */
+async function loadGltf(name: string, art: string): Promise<{ gltf: Awaited<ReturnType<GLTFLoader['loadAsync']>>; tint: THREE.Color | null }> {
+  let failure: unknown;
+  for (const folder of fallbackFolders(art)) {
+    try {
+      const gltf = await loader.loadAsync(modelUrl(import.meta.env.BASE_URL, folder, name));
+      const borrowed = folder === ROME_ART && art !== ROME_ART;
+      if (borrowed && import.meta.env.DEV && !warned.has(`${art}/${name}`)) {
+        warned.add(`${art}/${name}`);
+        console.warn(`no ${art}/${name}.glb yet: using Rome's, tinted`);
+      }
+      return { gltf, tint: borrowed ? tintOf(art) : null };
+    } catch (err) {
+      failure = err;
+    }
+  }
+  throw failure;
+}
+
 async function fetchModel(name: string, art: string): Promise<THREE.BufferGeometry> {
-  const gltf = await loader.loadAsync(modelUrl(import.meta.env.BASE_URL, art, name));
+  const { gltf, tint } = await loadGltf(name, art);
   const parts: THREE.BufferGeometry[] = [];
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o) => {
@@ -92,7 +117,7 @@ async function fetchModel(name: string, art: string): Promise<THREE.BufferGeomet
     const ao = g.attributes.color as THREE.BufferAttribute | undefined;
     for (const key of Object.keys(g.attributes)) if (key !== 'position' && key !== 'normal') g.deleteAttribute(key);
     const mat = mesh.material as THREE.MeshStandardMaterial;
-    const color = mat.color;
+    const color = tint ? mat.color.clone().multiply(tint) : mat.color;
     const [layer, scale] = detailFor(mat.name);
     const n = g.attributes.position.count;
     const col = new Float32Array(n * 3);
@@ -155,6 +180,8 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   await Promise.all(CROP_MODELS.map(async (n) => geos.set(n, await loadModel(n, art).catch(() => none))));
   const whole = new Map<string, THREE.BufferGeometry>();
   await Promise.all(CROP_KINDS.map(async (k) => whole.set(k, await loadWhole(k, art).catch(() => geos.get(k)!))));
+  // the fish rack has no model of its own yet: it stands as the fishery, in the town and in the placement ghost
+  geos.set('fishrack', geos.get('fishery')!);
 
   const group = new THREE.Group();
   scene.add(group);
@@ -343,7 +370,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     flowTime.value = seconds % 1000;
     let sig = `${s.nextId}:${s.buildings.length}:${s.rubble.length}:`;
     let levels = 0;
-    for (const b of s.buildings) levels += (b.level + (b.build ? 1 + b.build.stage : 0) * 7 + (cropStage(b) ?? 0) * 11 + (b.staffed ? 0 : 5) + (sickNow(s, b) ? 3 : 0)) * (b.id % 97);
+    for (const b of s.buildings) levels += (b.level + (b.build ? 1 + b.build.stage : 0) * 7 + (cropStage(b, s.civ) ?? 0) * 11 + (b.staffed ? 0 : 5) + (sickNow(s, b) ? 3 : 0)) * (b.id % 97);
     let roads = 0;
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === ROAD) roads += i;
     let walls = 0;
@@ -375,7 +402,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
       const turns = facing(s, b);
       const dull = KINDS[b.kind].workers > 0 && !b.staffed && !(b.build && !b.build.started);
       push(b.kind === 'house' ? `house${b.level}` : b.build ? `${b.kind}_stage${b.build.stage + 1}` : b.kind, b.x + size / 2, b.y + size / 2, turns, 0, dull, b.kind === 'house' && sickNow(s, b));
-      const stage = cropStage(b);
+      const stage = cropStage(b, s.civ);
       if (stage !== null) push(`${b.kind}_crop${stage}`, b.x + size / 2, b.y + size / 2, turns, 0, dull);
     }
     for (const i of s.rubble) push('rubble', (i % MAP_SIZE) + 0.5, Math.floor(i / MAP_SIZE) + 0.5, Math.floor(hash(i, 9) * 4));

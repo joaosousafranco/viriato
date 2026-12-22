@@ -1,4 +1,4 @@
-import { LEVEL_NEEDS, Service } from './houses';
+import { levelNeeds, Service } from './houses';
 import { GameState } from './types';
 
 /** The services a house is reached by: a walker visiting, water running, or goods delivered. */
@@ -6,7 +6,7 @@ export const COVERED = ['water', 'shrine', 'baths', 'health', 'school', 'fun', '
 export type Covered = (typeof COVERED)[number];
 
 /** Does a house of this level need this service to stay at it? */
-const asked = (level: number, k: Service): boolean => LEVEL_NEEDS.slice(1, level + 1).some((n) => n.includes(k));
+const asked = (s: GameState, level: number, k: Service): boolean => Array.from({ length: level }, (_, i) => levelNeeds(s.civ, i + 1)).some((n) => n.includes(k));
 
 /** For every service, how many lived-in houses it reached lately, out of the lived-in houses whose level asks for it. */
 export function coverageOf(s: GameState): Record<Covered, { reached: number; houses: number }> {
@@ -15,7 +15,7 @@ export function coverageOf(s: GameState): Record<Covered, { reached: number; hou
   for (const b of s.buildings) {
     if (b.kind !== 'house' || b.level < 1 || b.pop <= 0) continue;
     for (const k of COVERED) {
-      if (!asked(b.level, k)) continue;
+      if (!asked(s, b.level, k)) continue;
       out[k].houses++;
       if (b[k] > 0) out[k].reached++;
     }

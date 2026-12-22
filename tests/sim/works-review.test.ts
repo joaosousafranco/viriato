@@ -109,8 +109,8 @@ describe('what a finished work gives without a crew, and what it does not', () =
 describe('the card sentences of a work', () => {
   it('are built in strings: the shortfall, the terms and the start label', () => {
     expect(S.works.missing([{ good: 'ore', n: 8 }, { good: 'clay', n: 4 }], textOf('rome').goods)).toBe('Waiting for 8 iron ore, 4 clay. Fill a warehouse with it, or trade for it.');
-    expect(S.works.terms(100, [['timber', 16], ['clay', 16]], textOf('rome').goods)).toBe('100 denarii, paid when it starts. Timber 16, Clay 16.');
-    expect(S.works.startLabel(2, 150)).toBe('Start stage 2 · 150 denarii');
+    expect(S.works.terms(textOf('rome'), 100, [['timber', 16], ['clay', 16]], textOf('rome').goods)).toBe('100 denarii, paid when it starts. Timber 16, Clay 16.');
+    expect(S.works.startLabel(textOf('rome'), 2, 150)).toBe('Start stage 2 · 150 denarii');
     expect(S.works.noCrew(true)).toContain('goods');
     expect(S.works.noCrew(false)).not.toContain('goods');
   });

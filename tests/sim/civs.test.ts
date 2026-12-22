@@ -66,7 +66,7 @@ describe('every civilization is complete', () => {
   });
 
   it('starts at a first level on step 1 that is its own', () => {
-    for (const c of CIVS) {
+    for (const c of CIVS.filter((x) => x.playable)) {
       const first = LEVELS.find((l) => l.id === c.first)!;
       expect(first.step).toBe(1);
       expect(first.civ).toBe(c.id);
@@ -103,8 +103,9 @@ describe('every civilization is complete', () => {
     const rome = textOf('rome');
     for (const k of Object.keys(KINDS) as Kind[]) expect(blank(rome.tools[k]), k).toBe(false);
     for (const g of GOODS) expect(blank(rome.goods[g]), g).toBe(false);
-    for (const l of LEVELS) expect(blank(rome.levels[l.id]), l.id).toBe(false);
-    for (const p of PARTNERS) expect(blank(rome.places[p.id]), p.id).toBe(false);
+    // Rome's table speaks for Rome's levels; a level of another civilization is read through that civilization's own
+    for (const l of LEVELS.filter((x) => x.civ === 'rome')) expect(blank(rome.levels[l.id]), l.id).toBe(false);
+    for (const p of PARTNERS.filter((x) => x.civ === 'rome')) expect(blank(rome.places[p.id]), p.id).toBe(false);
   });
 
   it('falls back to Rome for an unknown civilization', () => {
@@ -136,5 +137,51 @@ describe('a partner town speaks in its own civilization\'s words', () => {
   it('reads Rome\'s partners from Rome\'s text by default', async () => {
     const { placeText } = await import('../../src/ui/strings');
     for (const p of PARTNERS) expect(placeText(p.id)).toBe(textOf(p.civ).places[p.id]);
+  });
+});
+
+describe('the Norse and their neighbours (slice 2)', () => {
+  const norse = () => civById('norse');
+  it('the Norse live AD 793 to 1066 and never meet Rome', () => {
+    expect([norse().from, norse().to]).toEqual([793, 1066]);
+    expect(relation(rome, norse())).toBeNull();
+  });
+  it('al-Andalus overlaps the Norse: trade and raids, at a cost in favour', () => {
+    const r = relation(norse(), civById('andalus'))!;
+    expect(r.trade).toBe(true);
+    expect(r.raids).toBe(true);
+    expect(r.favourPerRoute).toBe(-2);
+  });
+  it('only Rome and the Norse can be played', async () => {
+    const { playableCivs } = await import('../../src/sim/civs');
+    expect(playableCivs().map((c) => c.id)).toEqual(['rome', 'norse']);
+  });
+  it('every playable civilization starts on its own step-1 level; the others start nowhere', () => {
+    for (const c of CIVS) {
+      if (!c.playable) {
+        expect(c.first, c.id).toBeNull();
+        continue;
+      }
+      const first = LEVELS.find((l) => l.id === c.first)!;
+      expect(first.civ).toBe(c.id);
+      expect(first.step).toBe(1);
+    }
+    expect(norse().first).toBe('fjord');
+  });
+  it('the Norse build none of the Roman-only kinds, and have Norse words for each kind they build', () => {
+    for (const k of ['aqueduct', 'reservoir', 'fountain', 'orchard', 'cryptoporticus', 'greattheatre'] as const) expect(norse().kinds, k).not.toContain(k);
+    const t = textOf('norse');
+    for (const k of norse().kinds) expect(t.tools[k], k).toBeTruthy();
+    expect(norse().pipedBaths).toBe(false);
+    expect(rome.pipedBaths).toBe(true);
+  });
+  it('the Norse hold their own goods and Rome\'s timber, iron and arms, and build the workshops that make them', () => {
+    expect(norse().goods).toEqual(expect.arrayContaining(['timber', 'ore', 'arms', 'cloth', 'mead', 'ware', 'brooches']));
+    expect(norse().goods).not.toContain('pots');
+    for (const k of ['claypit', 'pottery', 'oilpress', 'olivegrove', 'vineyard', 'winery', 'carpenter'] as const) expect(norse().kinds, k).toContain(k);
+  });
+  it('Rome is tinted not at all, and the Norse are', () => {
+    expect(rome.tint).toBe(0xffffff);
+    expect(norse().tint).not.toBe(0xffffff);
   });
 });

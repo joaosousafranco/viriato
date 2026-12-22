@@ -1,10 +1,10 @@
 import { book } from './ledger';
-import { civById, relation } from './civs';
+import { civById, goodsOf, relation } from './civs';
 import { shiftFavour } from './favour';
 import { levelOf } from './levels';
 import { priceOf, quotaOf } from './market';
 import { PARTNERS, Partner, PartnerId, partnerById } from './partners';
-import { Building, GOODS, GameState, Good, TICKS_PER_MONTH } from './types';
+import { Building, GameState, Good, TICKS_PER_MONTH } from './types';
 
 /** How much of one good a trading post keeps in its yard. */
 export const POST_CAP = 40;
@@ -71,7 +71,7 @@ export function exportable(s: GameState, g: Good, sea = false): boolean {
 export function callAt(s: GameState, post: Building, from: PartnerId): void {
   const partner = partnerById(from);
   const load = partner.sea ? SHIP_LOAD : CARAVAN_LOAD;
-  for (const g of GOODS) {
+  for (const g of goodsOf(s)) {
     const mode = s.trade[g];
     if (!(mode === 'export' ? partner.buys[g] && !s.stockpiled.includes(g) : mode === 'import' && partner.sells[g])) continue;
     const have = post.goods[g] ?? 0;

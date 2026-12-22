@@ -6,7 +6,7 @@ import { S, textOf } from './strings';
 /** Months left until a tick, counting a part month as a whole one. */
 export const monthsLeft = (s: GameState, tick: number): number => Math.max(1, Math.ceil((tick - s.tick) / TICKS_PER_MONTH));
 
-const asked = (s: GameState, want: Want, amount: number): string => S.council.amount(amount, want === 'money' || want === 'food' ? want : textOf(s.civ).goods[want].toLowerCase());
+const asked = (s: GameState, want: Want, amount: number): string => S.council.amount(textOf(s.civ), amount, want === 'money' || want === 'food' ? want : textOf(s.civ).goods[want].toLowerCase());
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -24,12 +24,12 @@ function button(cls: string, text: string, onClick: () => void): HTMLButtonEleme
 
 /** The short note kept on screen while something is asked of the town, or his warriors are coming. */
 export function noteFor(s: GameState): { text: string; mood: '' | 'ready' | 'urgent' } | null {
-  if (s.anger) return { text: S.council.noteWrath(monthsLeft(s, s.anger)), mood: 'urgent' };
+  if (s.anger) return { text: S.council.noteWrath(textOf(s.civ), monthsLeft(s, s.anger)), mood: 'urgent' };
   const r = s.request;
   if (!r) return null;
   const left = monthsLeft(s, r.due);
   const mood = canSend(s) ? 'ready' : r.late || left <= 4 ? 'urgent' : '';
-  return { text: S.council.note(asked(s, r.want, r.amount), left, r.late), mood };
+  return { text: S.council.note(textOf(s.civ), asked(s, r.want, r.amount), left, r.late), mood };
 }
 
 /** What the tab shows; it is redrawn only when this changes, so that its buttons can be pressed. */
@@ -50,7 +50,7 @@ export function councilKey(s: GameState): string {
 /** The governor's own money: what they are paid, and what they do with it. */
 function purse(s: GameState, changed: () => void): HTMLElement[] {
   const savings = el('div', 'row');
-  savings.append(el('span', '', S.council.savings), el('b', '', S.council.denarii(s.savings)));
+  savings.append(el('span', '', S.council.savings), el('b', '', S.council.money(textOf(s.civ), s.savings)));
 
   const pay = el('div', 'pay');
   const less = button('', '−', () => {
@@ -70,12 +70,12 @@ function purse(s: GameState, changed: () => void): HTMLElement[] {
   pay.append(less, rank, more);
 
   const gifts = el('div', 'gifts');
-  S.council.gifts.forEach((name, i) => {
+  textOf(s.civ).gifts.forEach((name, i) => {
     const worth = giftWorth(s, i);
     const b = button('', '', () => {
       if (giveGift(s, i)) changed();
     });
-    b.append(el('b', '', name), el('span', '', S.council.giftLine(giftCost(s, i), worth)));
+    b.append(el('b', '', name), el('span', '', S.council.giftLine(textOf(s.civ), giftCost(s, i), worth)));
     b.disabled = s.savings < giftCost(s, i) || worth <= 0;
     gifts.append(b);
   });

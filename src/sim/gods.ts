@@ -1,3 +1,4 @@
+import { civById, makesIn } from './civs';
 import { population, tell } from './economy';
 import { shiftFavour } from './favour';
 import { book } from './ledger';
@@ -6,7 +7,7 @@ import { CROP_KINDS, cropStage } from './crops';
 import { turnRound } from './ships';
 import { CART_LOAD, GOODS_LOAD, SHRINE_TICKS } from './walkers';
 import { SICK_FROM_LEVEL } from './sickness';
-import { Building, GODS, God, GameState, GodState, PRESSURE_MIN_POP, PRODUCES, TICKS_PER_MONTH, hash } from './types';
+import { Building, GODS, God, GameState, GodState, PRESSURE_MIN_POP, TICKS_PER_MONTH, hash } from './types';
 
 /** How far a god's mood may move towards its target in a month. */
 export const GOD_STEP = 4;
@@ -110,6 +111,9 @@ export const FESTIVALS: Record<FestivalSize, { cost: number; wine: number; mood:
 export const GARLAND_TICKS = TICKS_PER_MONTH;
 export const PROCESSION_TICKS = TICKS_PER_MONTH / 2;
 
+/** The wine a festival takes: only a civilization that has wine to give is asked for it. */
+export const festivalWine = (s: GameState, size: FestivalSize): number => (civById(s.civ).goods.includes('wine') ? FESTIVALS[size].wine : 0);
+
 export type FestivalWhy = 'temple' | 'year' | 'money' | 'wine';
 
 /** May a festival of this size be held to this god now, and if not, the first thing in the way. */
@@ -119,7 +123,7 @@ export function canHoldFestival(s: GameState, g: God, size: FestivalSize): { ok:
   const last = s.gods[g].lastFestival;
   if (last > 0 && s.tick - last < YEAR) return { ok: false, why: 'year' };
   if (s.funds < f.cost) return { ok: false, why: 'money' };
-  if (townStock(s, 'wine') < f.wine) return { ok: false, why: 'wine' };
+  if (townStock(s, 'wine') < festivalWine(s, size)) return { ok: false, why: 'wine' };
   return { ok: true };
 }
 
@@ -129,7 +133,7 @@ export function holdFestival(s: GameState, g: God, size: FestivalSize): boolean 
   const f = FESTIVALS[size];
   s.funds -= f.cost;
   book(s, 'festivals', f.cost);
-  let wine = f.wine;
+  let wine = festivalWine(s, size);
   for (const b of s.buildings) {
     if (wine <= 0) break;
     if (b.kind !== 'warehouse' && b.kind !== 'tradepost' && b.kind !== 'dock') continue;
@@ -162,10 +166,10 @@ const pick = <T>(list: T[], s: GameState, salt: number): T | undefined => list[M
 export const isBlighted = (s: GameState, b: Building): boolean => (b.blight ?? 0) > s.tick;
 
 /** Bring a crop on to the next stage. */
-function advance(b: Building): void {
-  const stage = cropStage(b);
+function advance(s: GameState, b: Building): void {
+  const stage = cropStage(b, s.civ);
   if (stage === null || stage >= 3) return;
-  const load = PRODUCES[b.kind] === 'food' ? CART_LOAD : GOODS_LOAD;
+  const load = makesIn(s.civ, b.kind) === 'food' ? CART_LOAD : GOODS_LOAD;
   b.food = Math.max(b.food, Math.ceil(STAGE_AT[stage] * load - 1e-9));
 }
 
@@ -173,7 +177,7 @@ const lived = (s: GameState): Building[] => s.buildings.filter((b) => b.kind ===
 
 /** What each god gives a town it is pleased with. */
 const BLESS: Record<God, (s: GameState) => void> = {
-  ataegina: (s) => void s.buildings.filter((b) => CROP_KINDS.includes(b.kind) && !isBlighted(s, b)).forEach(advance),
+  ataegina: (s) => void s.buildings.filter((b) => CROP_KINDS.includes(b.kind) && !isBlighted(s, b)).forEach((b) => advance(s, b)),
   nabia: (s) => void s.buildings.filter((b) => b.kind === 'fishery' && !isBlighted(s, b)).forEach((b) => (b.food = CART_LOAD)),
   bandua: (s) => void (s.gods.bandua.ward = true),
   endovelicus: (s) => void lived(s).forEach((b) => (b.health = SHRINE_TICKS)),

@@ -1,11 +1,12 @@
 import { book } from './ledger';
 import { byId } from './build';
-import { GOOD_LEVEL, goodsCap, houseCapacity, larderCap } from './houses';
+import { houseGoodOf } from './civs';
+import { SLOT_LEVEL, goodsCap, houseCapacity, larderCap } from './houses';
 import { visit } from './gods';
 import { onVisit } from './sickness';
 import { callAt } from './trade';
 import { distanceTo, neighbours, roadNear, roadNextTo, roadPath } from './paths';
-import { Building, GameState, HOUSE_GOODS, MAP_SIZE, PASS_GROUPS, ROAD, Walker, WalkerRole, hash, idx } from './types';
+import { Building, GameState, HOUSE_SLOTS, MAP_SIZE, PASS_GROUPS, ROAD, Walker, WalkerRole, hash, idx } from './types';
 
 export const WALK_SPEED = 0.125; // tiles per tick
 export const ROAM_STEPS = 26;
@@ -140,8 +141,9 @@ function serve(s: GameState, w: Walker, x: number, y: number): void {
         home.food -= give;
       }
       // goods go only to houses grand enough to want them soon
-      for (const g of HOUSE_GOODS) {
-        if (b.level < GOOD_LEVEL[g] - 1) continue;
+      for (const slot of HOUSE_SLOTS) {
+        const g = houseGoodOf(s.civ, slot);
+        if (!g || b.level < SLOT_LEVEL[slot] - 1) continue;
         const some = Math.min(goodsCap(b) - (b.goods[g] ?? 0), home.goods[g] ?? 0);
         if (some <= 0) continue;
         b.goods[g] = (b.goods[g] ?? 0) + some;

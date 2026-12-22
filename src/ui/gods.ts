@@ -1,8 +1,8 @@
-import { ANGRY_AT, FESTIVALS, FESTIVAL_SIZES, FestivalSize, canHoldFestival, coverage, holdFestival, holyPlaces, festivalAge } from '../sim/gods';
+import { ANGRY_AT, FESTIVALS, FESTIVAL_SIZES, FestivalSize, canHoldFestival, coverage, festivalWine, holdFestival, holyPlaces, festivalAge } from '../sim/gods';
 import { GODS, God, GameState, TICKS_PER_MONTH } from '../sim/types';
 import { godCss } from '../render/godColours';
 import { addAdvisorTab } from './advisor';
-import { S } from './strings';
+import { S, textOf, type CivText } from './strings';
 
 const T = S.gods;
 
@@ -90,12 +90,12 @@ function festivalButtons(s: GameState, g: God, changed: () => void): HTMLElement
     b.type = 'button';
     b.disabled = !can.ok;
     b.setAttribute('aria-label', `${T.festivalTo(g)}: ${T.sizes[size]}`);
-    b.append(el('b', '', T.sizes[size]), el('span', '', T.cost(f.cost, f.wine)));
+    b.append(el('b', '', T.sizes[size]), el('span', '', T.cost(textOf(s.civ), f.cost, festivalWine(s, size))));
     b.addEventListener('click', () => {
       if (holdFestival(s, g, size)) changed();
     });
     grid.append(b);
-    if (!can.ok && !why) why = T.why[can.why];
+    if (!can.ok && !why) why = typeof T.why[can.why] === 'function' ? (T.why[can.why] as (t: CivText) => string)(textOf(s.civ)) : (T.why[can.why] as string);
   }
   return [grid, ...(why ? [el('p', 'note', why)] : [])];
 }

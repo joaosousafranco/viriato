@@ -121,3 +121,31 @@
   .home h1 { font-size: 40px; }
   .home > header p { margin-top: 4px; font-size: 15px; }
 }
+
+/* the civilizations to pick from: two banner cards, side by side where there is room and stacked on a narrow phone */
+.civ-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+@media (max-width: 519px) { .civ-cards { grid-template-columns: 1fr; } }
+#home .civ-cards .card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--parchment-dark);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+#home .civ-cards .card:hover { background: #fff8e6; }
+#home .civ-cards .card[aria-pressed='true'] { border-color: var(--red); box-shadow: inset 0 0 0 2px var(--red); background: #fff4dc; }
+.civ-cards .emblem { flex: none; width: 56px; height: 56px; }
+.civ-cards .emblem svg { display: block; width: 100%; height: 100%; }
+.civ-cards .about { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.civ-cards .name { font-family: var(--display); font-size: 20px; }
+.civ-cards .years { color: var(--ink-soft); font-size: 13px; }
+.civ-cards .line { font-size: 13px; line-height: 1.35; }
+.civ-cards .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.civ-cards .tag { font-size: 12px; background: var(--parchment); border-radius: 20px; padding: 2px 8px; }

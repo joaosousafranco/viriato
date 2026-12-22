@@ -418,6 +418,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     deadline: months((level.limit ?? 0) * 12),
     tax: DEFAULT_TAX,
     wages: DEFAULT_WAGES,
+    grace: 0,
   };
 }
 

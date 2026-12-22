@@ -1,4 +1,5 @@
 import { distanceTo, roadNear, roadPath } from './paths';
+import { EAGER_INTERVAL, settlerBandOf } from './mood';
 import { evict, spawn } from './walkers';
 import { APPEAL, Building, GameState, HOUSE_CAPACITY, HOUSE_GOODS, HouseGood, MAX_HOUSE_LEVEL, TICKS_PER_MONTH, hash, idx } from './types';
 import { FOUNTAIN_RADIUS, WATER_TICKS, WELL_RADIUS, stepWater } from './water';
@@ -166,7 +167,8 @@ function stepHouseList(s: GameState): void {
 
 /** Send settlers from the map entry to houses with room: they keep coming as long as there is any. */
 export function stepImmigration(s: GameState): void {
-  if (s.tick % SETTLER_INTERVAL !== 0) return;
+  const band = settlerBandOf(s);
+  if (band === 'none' || s.tick % (band === 'eager' ? EAGER_INTERVAL : SETTLER_INTERVAL) !== 0) return;
   // Recount reservations from the settlers actually on the road, so slots held
   // by settlers who were lost (road demolished) are released.
   const reserved = new Map<number, number>();
@@ -183,7 +185,7 @@ export function stepImmigration(s: GameState): void {
     if (road === null) continue;
     const path = roadPath(s, entry, road);
     if (!path) continue;
-    const group = Math.min(SETTLER_GROUP, houseCapacity(h) - h.pop - h.incoming);
+    const group = Math.min(band === 'few' ? Math.ceil(SETTLER_GROUP / 2) : SETTLER_GROUP, houseCapacity(h) - h.pop - h.incoming);
     h.incoming += group;
     spawn(s, 'settler', h, entry, { target: h.id, path, cargo: group });
     return;

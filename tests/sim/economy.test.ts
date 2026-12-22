@@ -29,7 +29,7 @@ describe('tax and wage steps', () => {
       const s = town();
       s.tax = tax;
       const [h] = settled(s, 1);
-      run(s, TICKS_PER_MONTH);
+      run(s, 30); // before the house grows and settlers come
       return h.tax;
     };
     expect(due(2) / due(1)).toBeCloseTo(1.5, 5);

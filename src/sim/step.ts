@@ -5,6 +5,7 @@ const GOODS_NEEDED: Service[] = ['pots', 'oil', 'furniture', 'wine'];
 import { stepDefence } from './defence';
 import { stepFavour } from './favour';
 import { stepMarket } from './market';
+import { stepLeaving } from './mood';
 import { stepPurse } from './purse';
 import { stepRatings } from './ratings';
 import { stepShips } from './ships';
@@ -31,6 +32,7 @@ export function step(s: GameState): void {
   stepPurse(s);
   stepMarket(s);
   stepMoney(s);
+  stepLeaving(s);
 }
 
 export function date(s: GameState): { day: number; month: number; year: number } {

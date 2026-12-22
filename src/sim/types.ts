@@ -14,6 +14,8 @@ export const TAX_STEPS = [0.5, 1, 1.5, 2];
 export const WAGE_STEPS = [0.8, 1, 1.25];
 /** The share of the people who work, by wage step: better pay brings more hands. */
 export const WORKER_SHARES = [0.4, 0.45, 0.5];
+/** Below this many people no pressure is felt: no one leaves, no god is angry, no sickness spreads. */
+export const PRESSURE_MIN_POP = 150;
 export const DEFAULT_TAX = 1;
 export const DEFAULT_WAGES = 1;
 /** No raiders trouble a town in its first two years. */
@@ -267,6 +269,7 @@ export interface Walker {
   work?: number; // ticks left standing at a job: dousing a fire, mending a building
   site?: number; // the building being worked on, or run to
   partner?: PartnerId; // the town a caravan comes from
+  leaving?: boolean; // homeless people driven out: they make for the edge of the map, not for another house
 }
 
 /** A building that was lost: what it was, where it stood and how it went. */
@@ -294,7 +297,7 @@ export type News =
   | 'shipsBlocked'
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
-  | 'threeYears' | 'oneYear' | 'heldOut'
+  | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving'
   | `market:${number}`; // a price or a demand changed: its place in the level's list
 
 /** What can be asked of a town: a good, food from the granaries, or money. */
@@ -399,6 +402,7 @@ export interface GameState {
   deadline: number; // tick by which the goals must be met, 0 for no limit
   tax: number; // step of TAX_STEPS
   wages: number; // step of WAGE_STEPS
+  grace: number; // tick before which no wrath or sickness falls, and no one is driven out
 }
 
 export const idx = (x: number, y: number): number => y * MAP_SIZE + x;

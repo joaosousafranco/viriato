@@ -139,6 +139,8 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   // A town saved before tax and wage steps pays the old rates: Fair and Standard.
   data.tax = isNum(data.tax) ? Math.max(0, Math.min(TAX_STEPS.length - 1, Math.floor(data.tax))) : DEFAULT_TAX;
   data.wages = isNum(data.wages) ? Math.max(0, Math.min(WAGE_STEPS.length - 1, Math.floor(data.wages))) : DEFAULT_WAGES;
+  // A town saved before the mood rules gets twelve months before anyone is driven out.
+  if (!isNum(data.grace)) data.grace = data.tick + TICKS_PER_MONTH * 12;
   // A town saved before there were time limits is never given one.
   if (!isNum(data.deadline)) data.deadline = 0;
   if (!record(data.ratings, ['culture', 'prosperity', 'peace'])) {

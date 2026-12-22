@@ -307,6 +307,7 @@ export const S = {
     threeYears: 'Three years left to meet the goals of this land.',
     oneYear: 'One year left! The town is given up if its goals are not met in time.',
     heldOut: 'You have held out. Meet the goals and the town is won.',
+    leaving: 'The people are sullen and families are leaving town. Ease the taxes, pay better, or feed and employ them.',
     loadFailed: 'The game could not load its models. Check your connection and try again.',
     crashed: 'Something went wrong. Your city was saved.',
     reload: 'Reload',

@@ -40,7 +40,7 @@ async function loadWhole(name: string, art: string): Promise<THREE.BufferGeometr
 }
 
 /** Small pictures of the models for the build menu, as data URLs. */
-export async function renderThumbnails(names: string[]): Promise<Record<string, string>> {
+export async function renderThumbnails(names: string[], art = 'models'): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   const canvas = document.createElement('canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -54,7 +54,7 @@ export async function renderThumbnails(names: string[]): Promise<Record<string, 
   const mesh = new THREE.Mesh<THREE.BufferGeometry>(new THREE.BufferGeometry(), material);
   scene.add(mesh);
   for (const name of names) {
-    const geo = await loadWhole(name, 'models').catch(() => null);
+    const geo = await loadWhole(name, art).catch(() => null);
     if (!geo) continue;
     mesh.geometry = geo;
     mesh.geometry.computeBoundingSphere();

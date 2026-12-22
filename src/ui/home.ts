@@ -125,7 +125,51 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
 
   function campaign(taken: Set<LevelId>, won: LevelId[], savings: number): HTMLElement {
     const section = el('section');
-    const standing = [S.home.rank(S.ranks[rankOf(won)]), savings ? S.home.purse(savings) : '', S.home.ladder].filter(Boolean).join(' ');
+    const standing = [S.home.rank(S.ranks[rankOf(won, civ)]), savings ? S.home.purse(savings) : '', S.home.ladder].filter(Boolean).join(' ');
+    function levels(): HTMLElement {
+      const list = el('ul', 'places');
+      // the level to press next stands out from those already won
+      const ahead = rankOf(won, civ) + 1;
+      for (const level of LEVELS.filter((l) => l.civ === civ)) {
+        const text = S.levels[level.id];
+        const title = S.levelTitle(level.step, text.name);
+        const free = unlocked(level, won);
+        const item = el('li', free ? 'place' : 'place locked');
+        const about = el('div', 'about');
+        const note = el('p', 'bad');
+        note.setAttribute('role', 'status');
+        about.append(el('h3', '', title), el('p', '', text.line), el('p', 'aim', S.home.aim(level.goal, level.limit)), note);
+        item.append(plan(text.name, createLevel(level.id)), about);
+        if (!free) {
+          item.append(el('p', 'lock', S.home.locked(level.step - 1)));
+          list.append(item);
+          continue;
+        }
+        const cls = level.step === ahead ? 'go' : 'go quiet';
+        const go = button(cls, S.home.start, () => {
+          if (!taken.has(level.id) || go.classList.contains('danger')) return h.onNew(level.id, difficulty);
+          disarm?.();
+          const label = (words: string): void => {
+            go.textContent = words;
+            go.setAttribute('aria-label', `${words}: ${title}`);
+          };
+          go.classList.add('danger');
+          label(S.home.replace);
+          note.textContent = S.home.replaceNote;
+          disarm = () => {
+            go.classList.remove('danger');
+            label(S.home.start);
+            note.textContent = '';
+            disarm = null;
+          };
+        });
+        go.setAttribute('aria-label', `${S.home.start}: ${title}`);
+        item.append(go);
+        list.append(item);
+      }
+      return list;
+    }
+
     // the levels shown are those of the chosen civilization
     let list = levels();
     const choose = civChoice(() => {
@@ -135,50 +179,6 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
     });
     section.append(el('h2', '', S.home.campaign), el('p', 'standing', standing), choose, difficultyChoice(), list);
     return section;
-
-    function levels(): HTMLElement {
-    const list = el('ul', 'places');
-    // the level to press next stands out from those already won
-    const ahead = rankOf(won) + 1;
-    for (const level of LEVELS.filter((l) => l.civ === civ)) {
-      const text = S.levels[level.id];
-      const title = S.levelTitle(level.step, text.name);
-      const free = unlocked(level, won);
-      const item = el('li', free ? 'place' : 'place locked');
-      const about = el('div', 'about');
-      const note = el('p', 'bad');
-      note.setAttribute('role', 'status');
-      about.append(el('h3', '', title), el('p', '', text.line), el('p', 'aim', S.home.aim(level.goal, level.limit)), note);
-      item.append(plan(text.name, createLevel(level.id)), about);
-      if (!free) {
-        item.append(el('p', 'lock', S.home.locked(level.step - 1)));
-        list.append(item);
-        continue;
-      }
-      const cls = level.step === ahead ? 'go' : 'go quiet';
-      const go = button(cls, S.home.start, () => {
-        if (!taken.has(level.id) || go.classList.contains('danger')) return h.onNew(level.id, difficulty);
-        disarm?.();
-        const label = (words: string): void => {
-          go.textContent = words;
-          go.setAttribute('aria-label', `${words}: ${title}`);
-        };
-        go.classList.add('danger');
-        label(S.home.replace);
-        note.textContent = S.home.replaceNote;
-        disarm = () => {
-          go.classList.remove('danger');
-          label(S.home.start);
-          note.textContent = '';
-          disarm = null;
-        };
-      });
-      go.setAttribute('aria-label', `${S.home.start}: ${title}`);
-      item.append(go);
-      list.append(item);
-    }
-    return list;
-    }
   }
 
   return {

@@ -169,13 +169,13 @@ export function offers(id: LevelId, kind: Kind): boolean {
 }
 
 /** May this level be started, having won those? */
-export function unlocked(level: Level, won: LevelId[]): boolean {
-  return (level.step === 1 && level.id === civById(level.civ).first) || LEVELS.some((l) => l.step === level.step - 1 && won.includes(l.id));
+export function unlocked(level: Level, won: LevelId[], roster: readonly Level[] = LEVELS): boolean {
+  return (level.step === 1 && level.id === civById(level.civ).first) || roster.some((l) => l.civ === level.civ && l.step === level.step - 1 && won.includes(l.id));
 }
 
-/** The highest rung of the campaign won so far: 0 before the first. */
-export function rankOf(won: LevelId[]): number {
-  return Math.max(0, ...LEVELS.filter((l) => won.includes(l.id)).map((l) => l.step));
+/** The highest rung of a civilization's campaign won so far: 0 before the first. */
+export function rankOf(won: LevelId[], civ: CivId, roster: readonly Level[] = LEVELS): number {
+  return Math.max(0, ...roster.filter((l) => l.civ === civ && won.includes(l.id)).map((l) => l.step));
 }
 
 /** The levels one rung up. None above the top. */

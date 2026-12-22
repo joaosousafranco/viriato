@@ -104,7 +104,6 @@ function flee(s: GameState, r: Raider, cur: number): void {
   r.path = seek(s, cur, onEdge) ?? [];
 }
 
-/** Bring a band of `n` raiders onto the map at its north or south edge. Returns how many came. */
 /** The civilizations that may raid this level: its own, and those named that can raid it. */
 export function raidersOf(level: Level): CivId[] {
   const own = civById(level.civ);
@@ -112,6 +111,7 @@ export function raidersOf(level: Level): CivId[] {
   return named.length ? named : [own.id];
 }
 
+/** Bring a band of `n` raiders onto the map at its north or south edge. Returns how many came. */
 export function spawnRaid(s: GameState, n: number, sent = false): number {
   const south = hash(s.raids, 31) < 0.5;
   const start = 4 + Math.floor(hash(s.raids, 37) * 22);

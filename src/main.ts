@@ -3,7 +3,6 @@ import { Gesture, Tool, attachPointer, createGestures, lineTiles, rectTiles } fr
 import { ticksFor } from './loop';
 import { CamMode, createRig, leaveStreet, nextCamera } from './render/cameras';
 import { createInteriors } from './render/interiors';
-import { civById } from './sim/civs';
 import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createActivityLayer } from './render/activity';
@@ -11,6 +10,7 @@ import { createShipsView } from './render/shipsView';
 import { createWalkersView } from './render/walkersView';
 import { clearSave, loadDifficulty, loadGame, loadSavings, loadWins, recordWin, saveDifficulty, saveGame, saveSavings, savedGames } from './save/save';
 import { PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
+import { civById } from './sim/civs';
 import { berthOf } from './sim/sea';
 import { createLevel, levelById, offers, rankOf } from './sim/levels';
 import { createSandbox } from './sim/sandbox';
@@ -102,7 +102,7 @@ function ended(status: 'won' | 'lost'): void {
     recordWin(state.level);
     saveSavings(state.savings);
   }
-  hud.showEnd(status, Math.max(rankOf(loadWins()), levelById(state.level).step));
+  hud.showEnd(status, Math.max(rankOf(loadWins(), state.civ), levelById(state.level).step));
 }
 
 // ---- the front page and back
@@ -457,6 +457,7 @@ const activity = createActivityLayer(view.scene);
 let layer: Awaited<ReturnType<typeof createBuildingLayer>> | null = null;
 let walkers: Awaited<ReturnType<typeof createWalkersView>>;
 let ships: Awaited<ReturnType<typeof createShipsView>>;
+// Models load once, for the town's civilization; a different civilization needs a reload.
 const art = civById(state.civ).art;
 try {
   [layer, walkers, ships] = await Promise.all([createBuildingLayer(view.scene, view.occupancy, art), createWalkersView(view.scene, art), createShipsView(view.scene, art)]);
@@ -466,7 +467,7 @@ try {
   hud.fatal(S.notices.loadFailed);
   throw err;
 }
-renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort']).then((t) => hud.setThumbs(t));
+renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort'], art).then((t) => hud.setThumbs(t));
 
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

@@ -13,6 +13,7 @@ export interface Civ extends Span {
   id: CivId;
   /** What it can build. A shared kind, such as a road, may be listed by several civilizations. */
   kinds: readonly Kind[];
+  /** Not enforced anywhere yet: what a civilization can build is decided by `kinds`, via `offers`. */
   goods: readonly Good[];
   /** The folder under public/ that holds its models. */
   art: string;

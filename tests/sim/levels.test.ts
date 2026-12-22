@@ -54,11 +54,23 @@ describe('the campaign', () => {
     expect(open(['valley', 'estuary'])).toEqual(['valley', 'estuary', 'plain', 'mountain']);
   });
 
+  it('keeps each civilization on its own ladder', () => {
+    const base = LEVELS[0];
+    const mk = (id: string, civ: string, step: number) => ({ ...base, id, civ, step }) as unknown as (typeof LEVELS)[number];
+    const roster = [...LEVELS, mk('far1', 'far', 1), mk('far2', 'far', 2)];
+    // a Roman win opens nothing of another civilization, and the other way round
+    expect(unlocked(roster[roster.length - 1], ['valley'] as LevelId[], roster)).toBe(false);
+    expect(unlocked(roster[roster.length - 1], ['far1'] as unknown as LevelId[], roster)).toBe(true);
+    expect(unlocked(levelById('estuary'), ['far1'] as unknown as LevelId[], roster)).toBe(false);
+    expect(rankOf(['valley', 'far1', 'far2'] as unknown as LevelId[], 'rome', roster)).toBe(1);
+    expect(rankOf(['valley', 'far1', 'far2'] as unknown as LevelId[], 'far' as 'rome', roster)).toBe(2);
+  });
+
   it('promotes the player one rank for each step won', () => {
-    expect(rankOf([])).toBe(0);
-    expect(rankOf(['valley'])).toBe(1);
-    expect(rankOf(['valley', 'estuary'])).toBe(2);
-    expect(rankOf(['valley', 'estuary', 'mountain'])).toBe(3);
+    expect(rankOf([], 'rome')).toBe(0);
+    expect(rankOf(['valley'], 'rome')).toBe(1);
+    expect(rankOf(['valley', 'estuary'], 'rome')).toBe(2);
+    expect(rankOf(['valley', 'estuary', 'mountain'], 'rome')).toBe(3);
   });
 
   it('knows what comes after each level', () => {

@@ -89,3 +89,14 @@ describe('every civilization is complete', () => {
     expect(civById('atlantis' as never).id).toBe('rome');
   });
 });
+
+describe('civilization ids', () => {
+  it('resolve to a real civilization everywhere they are used, so a typo fails here', () => {
+    const real = (id: string) => CIVS.some((c) => c.id === id);
+    for (const l of LEVELS) {
+      expect(real(l.civ), `level ${l.id}`).toBe(true);
+      for (const r of l.raiders ?? []) expect(real(r), `raider of ${l.id}`).toBe(true);
+    }
+    for (const p of PARTNERS) expect(real(p.civ), `partner ${p.id}`).toBe(true);
+  });
+});

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { loadGame, Store } from '../../src/save/save';
 import { paint, place } from '../../src/sim/build';
@@ -8,7 +7,13 @@ import { step } from '../../src/sim/step';
 import { LevelId } from '../../src/sim/types';
 import oldSave from '../fixtures/save-before-groundwork.json';
 
-const digest = (s: unknown): string => createHash('sha256').update(JSON.stringify(s)).digest('hex').slice(0, 16);
+/** FNV-1a (32 bit) over the JSON text, as 8 hex digits: pure TypeScript, so no Node typings are needed. */
+const digest = (s: unknown): string => {
+  const text = JSON.stringify(s);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, '0');
+};
 
 /** A fixed town on a level, run for 3000 ticks. */
 function played(id: LevelId): string {
@@ -30,10 +35,10 @@ function played(id: LevelId): string {
 describe('play is unchanged by the groundwork commits', () => {
   // Golden values captured by running this same script at dedad16, before the groundwork.
   const golden: Record<LevelId, string> = {
-    valley: 'ff461cc6938d9026',
-    estuary: 'a420a74ca66a8860',
-    plain: '1a37aead09d741b2',
-    mountain: '6aeb2cb9d7f26a66',
+    valley: '306fb3a7',
+    estuary: 'ea6774dd',
+    plain: 'af1360e4',
+    mountain: '008225c0',
   };
   for (const id of Object.keys(golden) as LevelId[])
     it(`${id}: the same town after 3000 ticks`, () => expect(played(id)).toBe(golden[id]));
@@ -45,7 +50,7 @@ describe('play is unchanged by the groundwork commits', () => {
     if (!r.ok) return;
     for (let t = 0; t < 1500; t++) step(r.state);
     // captured at dedad16: the state after the same 1500 further ticks
-    expect(digest(r.state)).toBe('7bc53fb7e9f36151');
+    expect(digest(r.state)).toBe('a03679d6');
   });
 });
 

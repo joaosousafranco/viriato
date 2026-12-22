@@ -159,6 +159,10 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   if (!Array.isArray(data.raiders)) data.raiders = [];
   if (!Array.isArray(data.troops)) data.troops = [];
   if (!Array.isArray(data.ships)) data.ships = [];
+  // Saves from before longships: none away, no route shut, no feud.
+  if (!Array.isArray(data.voyages)) data.voyages = [];
+  if (typeof data.closed !== 'object' || data.closed === null || Array.isArray(data.closed)) data.closed = {};
+  for (const k of ['feud', 'raidedAt'] as const) if (!isNum(data[k])) data[k] = 0;
   if (!Array.isArray(data.news)) data.news = [];
   if (typeof data.trade !== 'object' || data.trade === null) data.trade = {};
   for (const k of ['raids', 'raidersSlain', 'tradeIncome', 'tradeSpent'] as const) if (!isNum(data[k])) data[k] = 0;

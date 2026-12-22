@@ -8,6 +8,7 @@ import { roadNear, roadNextTo, roadPath } from './paths';
 import { PARTNERS } from './partners';
 import { worksHere } from './slavery';
 import { stageNeeds, stillToFetch } from './works';
+import { crewAway, routeClosed, shipNeeds, shipToFetch, wantsShip } from './fleet';
 import { POST_CAP, TRADE_YEAR, exportable } from './trade';
 import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, WAREHOUSE_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
 import { Building, GameState, Good, KINDS, Kind, LOSE_FUNDS, PASSIVE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKER_SHARES, WalkerRole, News, Ruin, hash, idx, isWorkKind } from './types';
@@ -31,6 +32,8 @@ export const FORT_ARMS_CAP = 24;
 export const CARAVAN_INTERVAL = TICKS_PER_MONTH * 2;
 /** Ticks between one town's caravan setting out and the next town's, so they do not arrive in a huddle. */
 export const CARAVAN_STAGGER = 40;
+/** How many staggered start times fit in one interval; partners further down the list share them. */
+export const CARAVAN_SLOTS = CARAVAN_INTERVAL / CARAVAN_STAGGER;
 /** Ticks for a full crew to make one cart load. Anything not listed takes 200. */
 export const GROW_TICKS: Partial<Record<Kind, number>> = { orchard: 240, pigfarm: 240, fishery: 260 };
 
@@ -66,12 +69,12 @@ type Slot = Building['kind'] | 'workBuilding' | 'workFinished';
  * starve its own suppliers of crew; a finished one, whose crew only gives plays and culture, comes
  * after the comforts that houses need.
  */
-const STAFF_ORDER: Slot[] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market', 'forum', 'prefecture', 'engineer', 'shrine', 'baths', 'clinic', 'school', 'workFinished', 'theatre', 'temple', 'barber', 'library', 'amphitheatre', 'claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'workBuilding', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'tower', 'fort', 'curia', 'circus'];
+const STAFF_ORDER: Slot[] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market', 'forum', 'prefecture', 'engineer', 'shrine', 'baths', 'clinic', 'school', 'workFinished', 'theatre', 'temple', 'barber', 'library', 'amphitheatre', 'claypit', 'fishrack', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'workBuilding', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'boatshed', 'tower', 'fort', 'curia', 'circus'];
 
 export type Sector = 'food' | 'industry' | 'city' | 'trade' | 'defence';
 const FOOD: Building['kind'][] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market'];
-const INDUSTRY: Building['kind'][] = ['claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy'];
-const TRADE: Building['kind'][] = ['warehouse', 'tradepost', 'dock'];
+const INDUSTRY: Building['kind'][] = ['claypit', 'fishrack', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy'];
+const TRADE: Building['kind'][] = ['warehouse', 'tradepost', 'dock', 'boatshed'];
 const DEFENCE: Building['kind'][] = ['tower', 'fort'];
 
 /** Which line of work a building belongs to: what feeds the town, what it makes, how it is run and kept, what it sells, how it is defended. */
@@ -108,7 +111,8 @@ export const workerShare = (s: GameState): number => WORKER_SHARES[s.wages];
  * building the town runs out on gets a part crew; the rest stand idle.
  */
 export function stepStaffing(s: GameState): void {
-  let free = Math.floor(population(s) * workerShare(s));
+  // the crews of ships at sea are away from their work
+  let free = Math.max(0, Math.floor(population(s) * workerShare(s)) - crewAway(s));
   // the enslaved pool crews the workplaces the player has set it to, before any free worker is called
   let pool = s.enslaved.people;
   const idle = (kind: Slot): boolean => s.idled.includes(makesIn(s.civ, kind as Building['kind']) as Good);
@@ -203,6 +207,15 @@ function fetch(s: GameState, b: Building, road: number, good: Good, role: 'porte
 /** The most porters a work sends at once for its goods. */
 const WORK_PORTERS = 3;
 
+/** A boat shed with an empty berth sends porters to the warehouses for the goods its next ship still lacks. */
+function sendForShip(s: GameState, b: Building, road: number): void {
+  if (!wantsShip(s, b)) return;
+  let out = s.walkers.filter((w) => w.home === b.id && w.role === 'porter').length;
+  for (const need of shipNeeds(b)) {
+    while (out < WORK_PORTERS && shipToFetch(s, b, need.good) > 0 && fetch(s, b, road, need.good)) out++;
+  }
+}
+
 /** A work under way sends porters to the warehouses for whatever its stage still lacks. */
 function sendForGoods(s: GameState, b: Building, road: number): void {
   let out = s.walkers.filter((w) => w.home === b.id && w.role === 'porter').length;
@@ -253,7 +266,7 @@ function runPost(s: GameState, b: Building, road: number): void {
 function stepCaravans(s: GameState): void {
   if (s.tick % TRADE_YEAR === 0) s.traded = {};
   for (const [i, p] of PARTNERS.entries()) {
-    if (p.sea || s.tick % CARAVAN_INTERVAL !== i * CARAVAN_STAGGER || !s.routes.includes(p.id)) continue;
+    if (p.sea || s.tick % CARAVAN_INTERVAL !== (i % CARAVAN_SLOTS) * CARAVAN_STAGGER || !s.routes.includes(p.id) || routeClosed(s, p.id)) continue;
     if (s.walkers.some((w) => w.role === 'caravan' && w.partner === p.id)) continue;
     const entry = idx(s.entry.x, s.entry.y);
     const post = nearest(s, entry, (o) => o.kind === 'tradepost' && o.staffed);
@@ -281,6 +294,11 @@ export function stepServices(s: GameState): void {
     if (road === null) continue;
     if (b.build?.started) {
       sendForGoods(s, b, road);
+      b.cooldown = 20;
+      continue;
+    }
+    if (b.kind === 'boatshed') {
+      sendForShip(s, b, road);
       b.cooldown = 20;
       continue;
     }

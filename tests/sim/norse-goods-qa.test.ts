@@ -58,7 +58,7 @@ describe('(a) Rome is exactly as it was before the civilization refactor', () =>
 
 describe('(b) every Norse good has a source', () => {
   /** Goods nothing in the Fjord yields yet; each is a known gap (stockfish waits for the fish rack), so the list must shrink, never grow unseen. */
-  const PENDING = ['stockfish', 'amber', 'ivory'];
+  const PENDING: string[] = [];
   const sources = (g: string): string[] => {
     const out: string[] = [];
     for (const l of norseLevels) {
@@ -74,9 +74,9 @@ describe('(b) every Norse good has a source', () => {
   it('the pending goods are all priced and Norse, so they are not typos', () => {
     for (const g of PENDING) expect(NORSE_GOODS).toContain(g);
   });
-  it('stockfish has no maker or seller anywhere in the game yet (fishrack not built)', () => {
-    expect(Object.values(civById('norse').makes)).not.toContain('stockfish');
-    expect(PARTNERS.some((p) => p.sells.stockfish)).toBe(false);
+  it('stockfish is made by the fish rack and bought by Kaupang and Dyflin', () => {
+    expect(civById('norse').makes.fishrack).toBe('stockfish');
+    expect(PARTNERS.filter((p) => p.buys.stockfish).map((p) => p.id).sort()).toEqual(['dyflin_p', 'kaupang_p']);
   });
   it('the four house goods are each makeable or buyable on the Fjord, so level 8 can be reached', () => {
     for (const g of civById('norse').houseGoods) expect(sources(g).length, g).toBeGreaterThan(0);

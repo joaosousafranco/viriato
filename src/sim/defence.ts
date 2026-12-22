@@ -9,6 +9,7 @@ import { passable, seek } from './ground';
 import { distanceTo, neighbours } from './paths';
 import { PEACE_LOSS_BREACH, PEACE_LOSS_SACKED, breakPeace } from './ratings';
 import { hasSlavery } from './slavery';
+import { FEUD_SOONER, MIN_RAID_GAP } from './fleet';
 import { GameState, MAP_SIZE, PASSIVE, Raider, TICKS_PER_MONTH, WALL, hash, idx } from './types';
 
 /** Raiders leave small settlements alone. */
@@ -173,12 +174,13 @@ function sack(s: GameState, r: Raider, cur: number): void {
 export function stepDefence(s: GameState): void {
   if (s.tick >= s.nextRaid) {
     if (population(s) >= RAID_MIN_POP) {
-      const band = Math.max(1, Math.round(Math.min(10, 3 + s.raids) * DIFFICULTIES[s.difficulty].raiders));
+      // a town that has raided others is raided back: a band bigger for each point of feud
+      const band = Math.max(1, Math.round(Math.min(10, 3 + s.raids) * DIFFICULTIES[s.difficulty].raiders)) + s.feud;
       // Bandua's blessing: the next band, and only that one, comes at half strength
       spawnRaid(s, s.gods.bandua.ward ? Math.max(1, Math.round(band / 2)) : band);
       s.gods.bandua.ward = false;
       s.raids++;
-      s.nextRaid = s.tick + levelOf(s).raidEvery;
+      s.nextRaid = s.tick + Math.max(TICKS_PER_MONTH * MIN_RAID_GAP, levelOf(s).raidEvery - s.feud * TICKS_PER_MONTH * FEUD_SOONER);
     } else s.nextRaid = s.tick + TICKS_PER_MONTH;
   }
   if (!s.raiders.length) return;

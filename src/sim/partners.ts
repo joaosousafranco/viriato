@@ -34,12 +34,12 @@ export const PARTNERS: Partner[] = [
   { id: 'hispalis', civ: 'rome', fee: 250, sells: { oil: 48, furniture: 48 }, buys: { pots: 64, timber: 48 }, slaves: { sells: 12, buys: 8, price: 85 } },
   // Rome's own harbour, across the sea: it takes the longest voyage and the dearest fee.
   { id: 'ostia', civ: 'rome', sea: true, fee: 600, sells: { furniture: 48, wine: 72 }, buys: { oil: 72, wine: 48, arms: 48 } },
-  // The Norse trading towns. Silver, glass beads and furs come only from them; numbers are first guesses, set by the ten-year Fjord run.
-  { id: 'kaupang_p', civ: 'norse', fee: 250, sells: { ore: 48, furs: 48 }, buys: { cloth: 32, ware: 32, wool: 32 } },
+  // The Norse trading towns. Silver, glass beads, furs, amber and walrus ivory come only from them (import only on purpose); stockfish goes to Kaupang and Dyflin; numbers are first guesses, set by the ten-year Fjord run.
+  { id: 'kaupang_p', civ: 'norse', fee: 250, sells: { ore: 48, furs: 48, ivory: 24 }, buys: { cloth: 32, ware: 32, wool: 32, stockfish: 32 } },
   { id: 'ribe_p', civ: 'norse', sea: true, fee: 300, sells: { silver: 32, beads: 32 }, buys: { mead: 32, wool: 48, ware: 32 } },
-  { id: 'hedeby_p', civ: 'norse', sea: true, fee: 400, sells: { silver: 48, beads: 32 }, buys: { cloth: 48, brooches: 32, mead: 32 } },
-  { id: 'birka_p', civ: 'norse', sea: true, fee: 450, sells: { furs: 80, silver: 32 }, buys: { arms: 48, cloth: 48 } },
-  { id: 'dyflin_p', civ: 'norse', sea: true, fee: 500, sells: { silver: 48, cloth: 32 }, buys: { arms: 32, brooches: 32 } },
+  { id: 'hedeby_p', civ: 'norse', sea: true, fee: 400, sells: { silver: 48, beads: 32, amber: 24 }, buys: { cloth: 48, brooches: 32, mead: 32 } },
+  { id: 'birka_p', civ: 'norse', sea: true, fee: 450, sells: { furs: 80, silver: 32, amber: 32 }, buys: { arms: 48, cloth: 48 } },
+  { id: 'dyflin_p', civ: 'norse', sea: true, fee: 500, sells: { silver: 48, cloth: 32, ivory: 24 }, buys: { arms: 32, brooches: 32, stockfish: 32 } },
   // The towns of al-Andalus, which the Norse reach on the coast levels.
   { id: 'ishbiliya', civ: 'andalus', sea: true, fee: 400, sells: { cloth: 48, beads: 32 }, buys: { furs: 48, amber: 32, ore: 48 } },
   { id: 'ushbuna', civ: 'andalus', sea: true, fee: 350, sells: { ivory: 24, silver: 32 }, buys: { timber: 64, furs: 32 } },

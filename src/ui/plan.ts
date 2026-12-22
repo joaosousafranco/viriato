@@ -1,6 +1,7 @@
 import { byId } from '../sim/build';
 import { population } from '../sim/economy';
 import { levelOf } from '../sim/levels';
+import { calendarMonth } from '../sim/seasons';
 import { date } from '../sim/step';
 import { GameState, LOSE_FUNDS, MAP_SIZE, PIPE, ROAD, T, WALL, hash } from '../sim/types';
 import { S, textOf } from './strings';
@@ -66,7 +67,7 @@ export function drawPlan(canvas: HTMLCanvasElement, s: GameState): void {
 /** A saved town in a sentence. */
 export function townLine(s: GameState): string {
   const d = date(s);
-  const line = S.home.town(textOf(s.civ), population(s), Math.floor(s.funds), `${S.months[d.month]}, ${S.year.toLowerCase()} ${d.year + 1}`);
+  const line = S.home.town(textOf(s.civ), population(s), Math.floor(s.funds), `${S.months[calendarMonth(s.civ, s.tick)]}, ${S.year.toLowerCase()} ${d.year + 1}`);
   if (s.status === 'lost') return `${line} ${s.funds < LOSE_FUNDS ? S.home.bankrupt : S.home.outOfTime}`;
   return s.wonOnce ? `${line} ${S.home.goalReached}` : line;
 }

@@ -6,6 +6,8 @@ import { GameState, KINDS, Kind, MAP_SIZE, TILE_KINDS, T, idx } from './types';
 const NOT_BUILDINGS: Kind[] = ['house', ...TILE_KINDS];
 /** The great works go up last, on whatever ground is left, so the rest of the town lies as it always has. */
 const WORK_KINDS: Kind[] = ['cryptoporticus', 'greattheatre'];
+/** Kinds only a Norse town can build: the sandbox is the Valley, so they are not in it. */
+export const NORSE_ONLY: Kind[] = ['fishrack', 'boatshed'];
 
 /**
  * A ready-made town with one of every building and enough people to crew them all.
@@ -35,7 +37,7 @@ export function createSandbox(): GameState {
   };
   // the choosy ones first, while their ground is still free
   const choosy: Kind[] = ['fishery', 'lumberyard', 'mine'];
-  const kinds = (Object.keys(KINDS) as Kind[]).filter((k) => !NOT_BUILDINGS.includes(k) && !choosy.includes(k) && !WORK_KINDS.includes(k)).sort((a, b) => KINDS[b].size - KINDS[a].size);
+  const kinds = (Object.keys(KINDS) as Kind[]).filter((k) => !NOT_BUILDINGS.includes(k) && !choosy.includes(k) && !WORK_KINDS.includes(k) && !NORSE_ONLY.includes(k)).sort((a, b) => KINDS[b].size - KINDS[a].size);
   // two reservoirs joined by an aqueduct, a bridge over the pond, and a wall with a gate along the south
   place(s, 'reservoir', 24, 35);
   place(s, 'reservoir', 10, 35);

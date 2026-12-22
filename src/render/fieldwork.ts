@@ -20,7 +20,7 @@ const TRADE: Partial<Record<Kind, HandRole>> = {
   theatre: 'actor', amphitheatre: 'gladiator', library: 'librarian', barber: 'barber',
   forum: 'taxman', curia: 'taxman', circus: 'charioteer',
   granary: 'porter', warehouse: 'porter', tradepost: 'porter', dock: 'porter', pottery: 'porter', oilpress: 'porter',
-  winery: 'porter', carpenter: 'porter', smithy: 'porter', claypit: 'porter', lumberyard: 'porter', mine: 'porter',
+  winery: 'porter', carpenter: 'porter', smithy: 'porter', claypit: 'porter', fishrack: 'porter', lumberyard: 'porter', mine: 'porter',
   // once finished: attendants on the terrace, actors on the stage (while going up, see `handRole`)
   cryptoporticus: 'attendant', greattheatre: 'actor',
 };

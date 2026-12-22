@@ -1,4 +1,4 @@
-import { civById } from './civs';
+import { civById, makesIn } from './civs';
 import { population, tell } from './economy';
 import { shiftFavour } from './favour';
 import { book } from './ledger';
@@ -7,7 +7,7 @@ import { CROP_KINDS, cropStage } from './crops';
 import { turnRound } from './ships';
 import { CART_LOAD, GOODS_LOAD, SHRINE_TICKS } from './walkers';
 import { SICK_FROM_LEVEL } from './sickness';
-import { Building, GODS, God, GameState, GodState, PRESSURE_MIN_POP, PRODUCES, TICKS_PER_MONTH, hash } from './types';
+import { Building, GODS, God, GameState, GodState, PRESSURE_MIN_POP, TICKS_PER_MONTH, hash } from './types';
 
 /** How far a god's mood may move towards its target in a month. */
 export const GOD_STEP = 4;
@@ -166,10 +166,10 @@ const pick = <T>(list: T[], s: GameState, salt: number): T | undefined => list[M
 export const isBlighted = (s: GameState, b: Building): boolean => (b.blight ?? 0) > s.tick;
 
 /** Bring a crop on to the next stage. */
-function advance(b: Building): void {
-  const stage = cropStage(b);
+function advance(s: GameState, b: Building): void {
+  const stage = cropStage(b, s.civ);
   if (stage === null || stage >= 3) return;
-  const load = PRODUCES[b.kind] === 'food' ? CART_LOAD : GOODS_LOAD;
+  const load = makesIn(s.civ, b.kind) === 'food' ? CART_LOAD : GOODS_LOAD;
   b.food = Math.max(b.food, Math.ceil(STAGE_AT[stage] * load - 1e-9));
 }
 
@@ -177,7 +177,7 @@ const lived = (s: GameState): Building[] => s.buildings.filter((b) => b.kind ===
 
 /** What each god gives a town it is pleased with. */
 const BLESS: Record<God, (s: GameState) => void> = {
-  ataegina: (s) => void s.buildings.filter((b) => CROP_KINDS.includes(b.kind) && !isBlighted(s, b)).forEach(advance),
+  ataegina: (s) => void s.buildings.filter((b) => CROP_KINDS.includes(b.kind) && !isBlighted(s, b)).forEach((b) => advance(s, b)),
   nabia: (s) => void s.buildings.filter((b) => b.kind === 'fishery' && !isBlighted(s, b)).forEach((b) => (b.food = CART_LOAD)),
   bandua: (s) => void (s.gods.bandua.ward = true),
   endovelicus: (s) => void lived(s).forEach((b) => (b.health = SHRINE_TICKS)),

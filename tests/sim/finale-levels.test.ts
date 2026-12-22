@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace } from '../../src/sim/build';
-import { passable } from '../../src/sim/defence';
+import { passable, spawnRaid } from '../../src/sim/defence';
 import { LEVELS, createLevel, levelById, nextLevels, unlocked } from '../../src/sim/levels';
 import { partnerById } from '../../src/sim/partners';
 import { berthOf } from '../../src/sim/sea';
+import { S } from '../../src/ui/strings';
 import { GameState, LevelId, MAP_SIZE, T, TICKS_PER_MONTH } from '../../src/sim/types';
 
 const LAST = ['aeminium', 'bracara', 'emerita'] as const;
@@ -68,5 +69,26 @@ describe('the last rungs', () => {
     expect(wet.length).toBeGreaterThanOrEqual(6);
     const far = row.slice(Math.max(...wet) + 1).filter((t) => t === T.fertile).length;
     expect(far).toBeGreaterThan(5);
+  });
+
+  it("brings Emerita's raiders in on the town's own bank, west of the river, whatever the hash picks", () => {
+    const base = createLevel('emerita');
+    const wet = Array.from({ length: MAP_SIZE }, (_, x) => base.tiles[30 * MAP_SIZE + x]).map((t, x) => (t === T.water ? x : -1)).filter((x) => x >= 0);
+    const river = Math.min(...wet);
+    for (let n = 0; n < 60; n++) {
+      const s = createLevel('emerita');
+      s.raids = n;
+      expect(spawnRaid(s, 1), `raid ${n}`).toBe(1);
+      expect(s.raiders[0].x, `raid ${n} starts west of the river`).toBeLessThan(river);
+    }
+  });
+
+  it('has step texts whose numbers still match the level', () => {
+    const words: Record<string, number> = { ten: 10, twelve: 12, fifteen: 15, 'twenty-five': 25 };
+    const num = (text: string, unit: string): number => words[text.match(new RegExp(`(${Object.keys(words).join('|')}) ${unit}`))![1]];
+    const steps = (id: LevelId) => S.levels[id].steps.join(' ');
+    expect(num(steps('bracara'), 'years'), 'bracara hold-out').toBe(levelById('bracara').goal.years);
+    expect(num(steps('emerita'), 'months'), 'emerita raids').toBe(levelById('emerita').raidEvery / TICKS_PER_MONTH);
+    expect(num(steps('emerita'), 'years'), 'emerita limit').toBe(levelById('emerita').limit);
   });
 });

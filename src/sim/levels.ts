@@ -178,10 +178,10 @@ export function rankOf(won: LevelId[], civ: CivId, roster: readonly Level[] = LE
   return Math.max(0, ...roster.filter((l) => l.civ === civ && won.includes(l.id)).map((l) => l.step));
 }
 
-/** The levels one rung up. None above the top. */
-export function nextLevels(id: LevelId): Level[] {
-  const step = levelById(id).step;
-  return LEVELS.filter((l) => l.step === step + 1);
+/** The levels one rung up, in the same civilization. None above the top. */
+export function nextLevels(id: LevelId, roster: readonly Level[] = LEVELS): Level[] {
+  const from = roster.find((l) => l.id === id) ?? levelById(id);
+  return roster.filter((l) => l.civ === from.civ && l.step === from.step + 1);
 }
 
 /** A new town on one of the levels: deterministic 60x60 map with a short road in from the west. */

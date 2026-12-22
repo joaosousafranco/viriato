@@ -54,6 +54,16 @@ describe('the campaign', () => {
     expect(open(['valley', 'estuary'])).toEqual(['valley', 'estuary', 'plain', 'mountain']);
   });
 
+  it('never moves on from a level of one civilization to a level of another', () => {
+    const base = LEVELS[0];
+    const mk = (id: string, civ: string, step: number) => ({ ...base, id, civ, step }) as unknown as (typeof LEVELS)[number];
+    const roster = [...LEVELS, mk('far1', 'far', 1), mk('far2', 'far', 2)];
+    const ids = (id: string) => nextLevels(id as LevelId, roster).map((l) => l.id as string);
+    expect(ids('valley')).toEqual(['estuary']);
+    expect(ids('far1')).toEqual(['far2']);
+    expect(ids('far2')).toEqual([]);
+  });
+
   it('keeps each civilization on its own ladder', () => {
     const base = LEVELS[0];
     const mk = (id: string, civ: string, step: number) => ({ ...base, id, civ, step }) as unknown as (typeof LEVELS)[number];

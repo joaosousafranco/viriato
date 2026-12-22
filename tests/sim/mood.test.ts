@@ -3,6 +3,7 @@ import { loadGame, Store } from '../../src/save/save';
 import { createLevel } from '../../src/sim/levels';
 import { moodParts, settlerBand, townMood } from '../../src/sim/mood';
 import { GameState, PRESSURE_MIN_POP, TICKS_PER_MONTH } from '../../src/sim/types';
+import { S } from '../../src/ui/strings';
 import { beside, houses, run, settled, town } from './helpers';
 
 const year = TICKS_PER_MONTH * 12;
@@ -158,5 +159,20 @@ describe('grace for old saves', () => {
     const store: Store = { getItem: () => JSON.stringify(raw), setItem: () => {}, removeItem: () => {} };
     const r = loadGame('valley', store);
     expect(r.ok && r.state.grace).toBe(5000 + year);
+  });
+});
+
+describe('the Treasury card names why people leave', () => {
+  it('Heavy tax with hunger and idleness (mood 5) names all three causes and their remedies', () => {
+    const parts = { tax: -20, wages: 0, hunger: -15, idle: -10 };
+    const text = S.treasury.leavingWhy(parts, true);
+    expect(text).toContain('taxes');
+    expect(text).toContain('hunger');
+    expect(text).toContain('idleness');
+    expect(text).toMatch(/ease the taxes/i);
+    expect(text).toMatch(/feed the town/i);
+    expect(text).toMatch(/find the people work/i);
+    expect(S.treasury.leavingWhy(parts, false)).toContain('feed the town');
+    expect(S.treasury.leavingWhy({ tax: -50, wages: 0, hunger: 0, idle: 0 }, true)).not.toContain('feed the town');
   });
 });

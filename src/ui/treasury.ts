@@ -80,8 +80,8 @@ function mood(s: GameState): HTMLElement[] {
   out.push(el('p', 'note', T.bands[settlerBandOf(s)]));
   if (settlerBand(m) === 'none' && population(s) > PRESSURE_MIN_POP) {
     const wait = Math.ceil((s.grace - s.tick) / TICKS_PER_MONTH);
-    out.push(el('p', 'bad', wait > 0 ? T.graceNote(wait) : T.leaving));
-  } else if (m < 35 && population(s) > PRESSURE_MIN_POP) out.push(el('p', 'bad', T.leavingSoon));
+    out.push(el('p', 'bad', wait > 0 ? T.graceNote(wait) : T.leavingWhy(parts, true)));
+  } else if (m < 35 && population(s) > PRESSURE_MIN_POP) out.push(el('p', 'bad', T.leavingWhy(parts, false)));
   return out;
 }
 

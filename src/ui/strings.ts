@@ -555,8 +555,19 @@ export const S = {
       few: 'People are put off: settlers come in groups of half the size.',
       none: 'No settlers come.',
     },
-    leaving: 'Families are leaving the town. Ease the taxes, pay better, or feed and employ them.',
-    leavingSoon: 'If this goes on, families will leave the town.',
+    /** What is turning the people, by part of the mood, and what mends it. */
+    cause: { tax: 'the taxes', wages: 'the low wages', hunger: 'hunger', idle: 'idleness' },
+    remedy: { tax: 'ease the taxes', wages: 'pay better', hunger: 'feed the town', idle: 'find the people work' },
+    /** The sentence under the mood once families are leaving (now) or will be (soon), naming the causes and the remedies. */
+    leavingWhy: (parts: { tax: number; wages: number; hunger: number; idle: number }, now: boolean): string => {
+      const keys = (['tax', 'wages', 'hunger', 'idle'] as const).filter((k) => parts[k] < 0);
+      const list = (a: string[]): string => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+      const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+      const head = now ? 'Families are leaving the town' : 'If this goes on, families will leave the town';
+      if (!keys.length) return `${head}.`;
+      const T = S.treasury;
+      return `${head}, because of ${list(keys.map((k) => T.cause[k]))}. ${cap(list(keys.map((k) => T.remedy[k])))}.`;
+    },
     graceNote: (months: number) => `Nobody is driven out for ${months === 1 ? 'one more month' : `${months} more months`}.`,
     bookHead: 'The books',
     thisYear: 'This year',

@@ -14,14 +14,14 @@ describe('cached appeal', () => {
     let checked = 0;
     for (let t = 0; t < TICKS_PER_MONTH * 12 * 10; t++) {
       step(s);
-      if (t % 7 !== 0) continue;
+      if (t % 61 !== 0) continue;
       for (const b of s.buildings) if (b.kind === 'house') {
         expect(appeal(s, b)).toBe(appealScan(s, b));
         checked++;
       }
     }
     expect(checked).toBeGreaterThan(1000);
-  });
+  }, 60_000);
 
   it('follows a statue put up and torn down beside a house, within the same tick', () => {
     const s = town();

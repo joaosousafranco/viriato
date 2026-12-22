@@ -20,6 +20,8 @@ const VOLLEY = 10;
 const HEAL_TICKS = 10;
 /** A fort sends out one man every few ticks, so the cohort marches in file. */
 const FILE_TICKS = 4;
+/** A man who finds no way home waits this long before he looks again. */
+const RETRY_TICKS = 20;
 
 export type StandardRefusal = 'far' | 'water' | 'rock' | 'blocked' | 'cut off';
 export type CanSet = { ok: true } | { ok: false; why: StandardRefusal };
@@ -113,7 +115,10 @@ export function recall(s: GameState, fortId: number): void {
 function headHome(s: GameState, fort: Building, m: Soldier): void {
   const from = tileOf(m.x, m.y);
   const home = gate(s, fort, from);
-  m.path = home === null ? [] : wayTo(s, from, home) ?? [];
+  const way = home === null ? null : wayTo(s, from, home);
+  m.path = way ?? [];
+  // no way: stand where he is and look again later, not on every tick
+  m.retry = way ? undefined : s.tick + RETRY_TICKS;
 }
 
 /** Where in the camp each man stands: round the standard, a tile off at most. */
@@ -166,18 +171,23 @@ export function stepTroops(s: GameState): void {
     fight(s, t);
     t.men = t.men.filter((m) => m.hp > 0);
     let sent = false;
+    // one search per file tick for the whole cohort, not one for every man at home
+    let leave: { out: number; way: number[] } | null | undefined;
     for (const m of t.men) {
       if (m.state === 'home') {
         if (s.tick % HEAL_TICKS === 0 && m.hp < SOLDIER_HP) m.hp++;
         if (t.standard !== null && !sent && s.tick % FILE_TICKS === 0 && m.hp >= SOLDIER_HP - 2) {
-          const out = gate(s, fort, t.standard);
-          const way = out === null ? null : wayTo(s, out, t.standard);
-          if (out !== null && way) {
+          if (leave === undefined) {
+            const out = gate(s, fort, t.standard);
+            const way = out === null ? null : wayTo(s, out, t.standard);
+            leave = out !== null && way ? { out, way } : null;
+          }
+          if (leave) {
             sent = true;
             m.state = 'out';
-            m.x = out % MAP_SIZE;
-            m.y = Math.floor(out / MAP_SIZE);
-            m.path = way;
+            m.x = leave.out % MAP_SIZE;
+            m.y = Math.floor(leave.out / MAP_SIZE);
+            m.path = [...leave.way];
           }
         }
         continue;
@@ -193,7 +203,7 @@ export function stepTroops(s: GameState): void {
           m.state = 'home';
           m.x = fort.x + 1;
           m.y = fort.y + 1;
-        } else headHome(s, fort, m);
+        } else if (s.tick >= (m.retry ?? 0)) headHome(s, fort, m);
       } else {
         // in camp: take a place about the standard
         const i = t.men.indexOf(m) % RING.length;

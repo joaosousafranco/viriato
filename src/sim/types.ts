@@ -369,6 +369,8 @@ export interface Soldier {
   path: number[];
   /** At the fort, out on the march or at camp, or walking home hurt. */
   state: 'home' | 'out' | 'wounded';
+  /** Tick before which a man with no way home does not look for one again. Missing means now. */
+  retry?: number;
 }
 
 /** A fort's cohort and where its standard stands (a tile), null while it is at home. */

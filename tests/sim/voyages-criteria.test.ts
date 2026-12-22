@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Store, loadGame, saveGame, slotKey } from '../../src/save/save';
-import { buildingAt, canPlace, place } from '../../src/sim/build';
+import { buildingAt, canPlace, demolish, place } from '../../src/sim/build';
 import { civById } from '../../src/sim/civs';
 import { LEVELS, createLevel, levelOf, offers } from '../../src/sim/levels';
 import { stepDefence, RAID_MIN_POP } from '../../src/sim/defence';
 import { CARAVAN_INTERVAL, population, stepStaffing, workerShare } from '../../src/sim/economy';
 import { SEASONAL, calendarMonth, monthOfYear, nextSpring, sailing } from '../../src/sim/seasons';
-import { openRoute, townStock } from '../../src/sim/trade';
+import { exportable, openRoute, townStock } from '../../src/sim/trade';
 import { GameState, KINDS, TICKS_PER_MONTH } from '../../src/sim/types';
 import {
   BERTHS, CREW, FEUD_SOONER, MIN_RAID_GAP, RAID_CLOSE_MONTHS, RAID_SILVER, SHIP_COST, SHIP_MONTHS,
@@ -166,6 +166,21 @@ describe('(b) crew', () => {
       }
     }
     expect(s.voyages).toHaveLength(0);
+  });
+  it('a shed lost while its ship is away: the spoils reach the warehouse, the ship is lost, and the news says so', () => {
+    const { s, shed, store } = withShip();
+    const v = sail(s, shed, 'raid', 'ribe_p')!;
+    v.lost = false;
+    expect(demolish(s, shed.x, shed.y)).toBe(true);
+    store.goods = {};
+    const silver = s.tradeIncome;
+    home(s);
+    expect(s.voyages).toHaveLength(0);
+    expect(s.news).toContain('shipLostAtHome');
+    expect(s.news).not.toContain('voyageHome');
+    expect(s.tradeIncome).toBeGreaterThan(silver);
+    expect(Object.values(store.goods).reduce((n, g) => n + (g ?? 0), 0)).toBeGreaterThan(0);
+    expect(crewAway(s)).toBe(0);
   });
   it('two ships away take two crews, and no more can sail than the town has hands for', () => {
     const { s, shed } = short();
@@ -351,6 +366,17 @@ describe('(d) a raid shuts the route for exactly 24 months', () => {
     }
     expect(seen).toBeGreaterThan(0);
   });
+  it('a closed route draws no exports: its goods are not exportable while shut, and are when it opens', () => {
+    const { s } = withShip();
+    s.trade.wool = 'export';
+    stock(s.buildings.find((b) => b.kind === 'warehouse')!, { wool: 60 });
+    openRoute(s, 'ribe_p'); // the only route, and it buys wool, by sea
+    expect(exportable(s, 'wool', true)).toBe(true);
+    s.closed.ribe_p = s.tick + month(6);
+    expect(exportable(s, 'wool', true)).toBe(false);
+    s.tick += month(6);
+    expect(exportable(s, 'wool', true)).toBe(true);
+  });
   it('after 24 months the route can be opened and sailed again', () => {
     const { s, shed } = withShip();
     s.closed.ribe_p = s.tick + month(24);
@@ -489,6 +515,10 @@ describe('(e) the feud', () => {
         expect(line, `feud ${feud} ${aim}`).toBeDefined();
         expect(line!.className, `feud ${feud} ${aim}`).toBe(cls);
         for (const n of names) expect(line!.textContent.toLowerCase(), `feud ${feud} ${aim}`).toContain(n);
+        // the PO's words: a raid shows the feud AFTER it; a trade shows the feud as it stands; both give the one rule
+        const shown = aim === 'raid' ? feud + 1 : feud;
+        const head = aim === 'raid' ? `After this raid the feud will be ${shown}` : `Feud ${shown}`;
+        expect(line!.textContent, `feud ${feud} ${aim}`).toContain(`${head}: each point brings raids on your town 3 months sooner and one more raider.`);
       }
     } finally {
       g.document = saved;
@@ -529,6 +559,16 @@ describe('(f) the boat shed builds a ship', () => {
     expect(shed.staffed).toBe(false);
     expect(shed.fleet.worked).toBe(0);
     expect(shed.fleet.ships).toBe(1);
+  });
+  it('an unstaffed shed refuses with "nocrew", but "no ship in the berths" comes first', () => {
+    const { s, shed } = harbour(0);
+    openRoute(s, 'ribe_p');
+    shed.fleet = { ships: 0, got: {}, worked: 0 };
+    shed.staffed = false;
+    expect(canSail(s, shed, 'trade', 'ribe_p')).toBe('noship');
+    shed.fleet.ships = 1;
+    expect(canSail(s, shed, 'trade', 'ribe_p')).toBe('nocrew');
+    expect(sail(s, shed, 'trade', 'ribe_p')).toBeNull();
   });
   it('a ship at sea holds its berth: one at home and one away leave no room for a third', () => {
     const { s, shed, store } = withShip();

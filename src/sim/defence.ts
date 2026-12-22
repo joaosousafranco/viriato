@@ -2,7 +2,7 @@ import { byId } from './build';
 import { CivId, civById, relation } from './civs';
 import { WARBAND_BEATEN, shiftFavour } from './favour';
 import { population, ruin, tell } from './economy';
-import { DIFFICULTIES, Level, levelOf } from './levels';
+import { DEFAULT_RAID_FROM, DIFFICULTIES, Level, levelOf } from './levels';
 import { distanceTo, neighbours } from './paths';
 import { PEACE_LOSS_BREACH, PEACE_LOSS_SACKED, breakPeace } from './ratings';
 import { GameState, MAP_SIZE, PASSIVE, PIPE, ROAD, Raider, T, TICKS_PER_MONTH, WALL, hash, idx } from './types';
@@ -111,14 +111,17 @@ export function raidersOf(level: Level): CivId[] {
   return named.length ? named : [own.id];
 }
 
-/** Bring a band of `n` raiders onto the map at its north or south edge. Returns how many came. */
+/** Bring a band of `n` raiders onto the map at an edge its level allows (north and south by default). Returns how many came. */
 export function spawnRaid(s: GameState, n: number, sent = false): number {
-  const south = hash(s.raids, 31) < 0.5;
+  const sides = levelOf(s).raidFrom ?? DEFAULT_RAID_FROM;
+  const side = sides[Math.min(sides.length - 1, Math.floor(hash(s.raids, 31) * sides.length))];
   const start = 4 + Math.floor(hash(s.raids, 37) * 22);
-  const y = south ? MAP_SIZE - 1 : 0;
+  // the first open tile along that edge, looking on from a place the hash picks
   let at = -1;
   for (let k = 0; k < MAP_SIZE && at < 0; k++) {
-    const x = (start + k) % MAP_SIZE;
+    const c = (start + k) % MAP_SIZE;
+    const x = side === 'west' ? 0 : side === 'east' ? MAP_SIZE - 1 : c;
+    const y = side === 'north' ? 0 : side === 'south' ? MAP_SIZE - 1 : c;
     if (passable(s, idx(x, y))) at = idx(x, y);
   }
   if (at < 0) return 0;

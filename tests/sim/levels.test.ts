@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildingAt, canPlace, paint, place } from '../../src/sim/build';
-import { stepDefence } from '../../src/sim/defence';
+import { spawnRaid, stepDefence } from '../../src/sim/defence';
 import { stepMoney } from '../../src/sim/economy';
 import { civById } from '../../src/sim/civs';
 import { LEVELS, createLevel, goalLines, goalsMet, levelById, levelOf, nextLevels, offers, rankOf, unlocked } from '../../src/sim/levels';
@@ -222,5 +222,53 @@ describe('civilizations in the campaign', () => {
     const stray = { ...levelById('valley'), id: 'estuary' as LevelId, step: 1 };
     expect(stray.id).not.toBe(civById(stray.civ).first);
     expect(unlocked(stray, [])).toBe(false);
+  });
+});
+
+describe('where a level is entered and raided from', () => {
+  const withLevel = (patch: Partial<(typeof LEVELS)[number]>, fn: () => void) => {
+    const level = levelById('valley');
+    const saved = { ...level };
+    Object.assign(level, patch);
+    try {
+      fn();
+    } finally {
+      for (const k of Object.keys(patch)) delete (level as unknown as Record<string, unknown>)[k];
+      Object.assign(level, saved);
+    }
+  };
+
+  it('comes in from the west at the middle and is raided from north and south by default', () => {
+    const s = createLevel('valley');
+    expect(s.entry).toEqual({ x: 0, y: 30 });
+    expect(s.occ[30 * 60 + 5]).toBe(-1);
+    s.raids = 0;
+    for (let i = 0; i < 20; i++) {
+      s.raids = i;
+      s.raiders = [];
+      spawnRaid(s, 1);
+      expect([0, 59]).toContain(Math.round(s.raiders[0].y));
+    }
+  });
+
+  it('can come in from the north, with its road laid inwards from there', () => {
+    withLevel({ entry: { x: 20, y: 0, side: 'north' } }, () => {
+      const s = createLevel('valley');
+      expect(s.entry).toEqual({ x: 20, y: 0 });
+      for (let y = 0; y < 6; y++) expect(s.occ[y * 60 + 20]).toBe(-1);
+      expect(s.occ[30 * 60 + 0]).toBe(0);
+    });
+  });
+
+  it('can be raided from the east only', () => {
+    withLevel({ raidFrom: ['east'] }, () => {
+      const s = createLevel('valley');
+      for (let i = 0; i < 10; i++) {
+        s.raids = i;
+        s.raiders = [];
+        spawnRaid(s, 1);
+        expect(Math.round(s.raiders[0].x)).toBe(59);
+      }
+    });
   });
 });

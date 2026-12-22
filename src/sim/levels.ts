@@ -28,6 +28,23 @@ export interface Land {
   crags?: boolean;
 }
 
+/** An edge of the map. */
+export type Side = 'north' | 'south' | 'east' | 'west';
+
+/** Where the road comes in, and from which edge. Without one, in from the west at the middle. */
+export interface Entry {
+  x: number;
+  y: number;
+  side: Side;
+}
+export const DEFAULT_ENTRY: Entry = { x: 0, y: 30, side: 'west' };
+/** Raiders arrive from the north and south edges unless a level says otherwise. */
+export const DEFAULT_RAID_FROM: readonly Side[] = ['north', 'south'];
+
+/**
+ * Level ids are save keys (each level has its own save slot and its own win record): never rename or remove
+ * one. Adding a level is safe.
+ */
 export interface Level {
   id: LevelId;
   /** The civilization whose land this is. */
@@ -38,6 +55,10 @@ export interface Level {
   step: number;
   /** The warlike one of two levels on the same rung. */
   war?: boolean;
+  /** Where the entry road is. Defaults to `DEFAULT_ENTRY`. */
+  entry?: Entry;
+  /** The edges raiders may come from. Defaults to `DEFAULT_RAID_FROM`. */
+  raidFrom?: readonly Side[];
   funds: number;
   goal: Goal;
   /** Years in which the goals must be met, or the town is given up. */
@@ -188,8 +209,11 @@ export function nextLevels(id: LevelId, roster: readonly Level[] = LEVELS): Leve
 export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): GameState {
   const level = levelById(id);
   const occ = new Array<number>(MAP_SIZE * MAP_SIZE).fill(0);
-  const entry = { x: 0, y: 30 };
-  for (let x = 0; x < 6; x++) occ[idx(x, entry.y)] = ROAD;
+  const at = level.entry ?? DEFAULT_ENTRY;
+  const entry = { x: at.x, y: at.y };
+  // a short road runs inwards from the edge it comes in by
+  const inward = { west: [1, 0], east: [-1, 0], north: [0, 1], south: [0, -1] }[at.side];
+  for (let i = 0; i < 6; i++) occ[idx(at.x + inward[0] * i, at.y + inward[1] * i)] = ROAD;
 
   return {
     version: 1,

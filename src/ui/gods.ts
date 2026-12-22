@@ -1,10 +1,12 @@
-import { ANGRY_AT, FESTIVALS, FESTIVAL_SIZES, FestivalSize, canHoldFestival, coverage, festivalWine, holdFestival, holyPlaces, festivalAge } from '../sim/gods';
-import { GODS, God, GameState, TICKS_PER_MONTH } from '../sim/types';
+import { ANGRY_AT, FESTIVALS, FESTIVAL_SIZES, FestivalSize, canHoldFestival, coverage, festivalNeed, holdFestival, holyPlaces, festivalAge } from '../sim/gods';
+import { GODS, God, GameState, Good, TICKS_PER_MONTH } from '../sim/types';
 import { godCss } from '../render/godColours';
 import { addAdvisorTab } from './advisor';
-import { S, textOf, type CivText } from './strings';
+import { S, textOf, type CivText, type GodText } from './strings';
 
 const T = S.gods;
+/** The gods of the town's own civilization: their names and the words about them. */
+const gt = (s: GameState) => textOf(s.civ).gods;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -23,7 +25,7 @@ export function moodMeter(mood: number): HTMLElement {
 }
 
 /** In a sentence: how the god feels. */
-export const moodNote = (mood: number): string => (mood <= ANGRY_AT ? T.moodNote.angry : mood >= 80 ? T.moodNote.pleased : T.moodNote.calm);
+export const moodNote = (mood: number, g: GodText): string => (mood <= ANGRY_AT ? g.angry : mood >= 80 ? T.moodNote.pleased : T.moodNote.calm);
 
 /** What a god's wrath or blessing is still doing to the town, in sentences: only Bandua's last. */
 export function godEffects(s: GameState, g: God): string[] {
@@ -40,9 +42,9 @@ export function godCard(s: GameState, g: God, openGods: () => void): HTMLElement
   const dedicated = el('div', 'row god-row');
   const dot = el('i', 'god-dot');
   dot.style.background = godCss(g);
-  dedicated.append(dot, el('span', '', T.dedicated(g)));
+  dedicated.append(dot, el('span', '', T.dedicated(g, gt(s))));
   const out: HTMLElement[] = [dedicated, row, moodMeter(mood)];
-  if (mood <= ANGRY_AT) out.push(el('p', 'warn', T.moodNote.angry));
+  if (mood <= ANGRY_AT) out.push(el('p', 'warn', gt(s).angry));
   for (const line of godEffects(s, g)) out.push(el('p', 'warn', line));
   const go = el('button', 'primary enter', T.festival);
   go.type = 'button';
@@ -59,7 +61,7 @@ export function dedication(s: GameState, changed: () => void): HTMLElement {
   root.append(el('span', 'label', T.chooseGod));
   const buttons = el('div', 'choices');
   for (const g of GODS) {
-    const b = el('button', 'choice', T.names[g]);
+    const b = el('button', 'choice', gt(s).names[g]);
     b.type = 'button';
     b.setAttribute('aria-pressed', String(s.lastGod === g));
     const dot = el('i', 'god-dot');
@@ -89,13 +91,13 @@ function festivalButtons(s: GameState, g: God, changed: () => void): HTMLElement
     const b = el('button', '', '');
     b.type = 'button';
     b.disabled = !can.ok;
-    b.setAttribute('aria-label', `${T.festivalTo(g)}: ${T.sizes[size]}`);
-    b.append(el('b', '', T.sizes[size]), el('span', '', T.cost(textOf(s.civ), f.cost, festivalWine(s, size))));
+    b.setAttribute('aria-label', `${T.festivalTo(g, gt(s))}: ${T.sizes[size]}`);
+    b.append(el('b', '', T.sizes[size]), el('span', '', T.cost(textOf(s.civ), f.cost, festivalNeed(s, size).n, festivalNeed(s, size).good)));
     b.addEventListener('click', () => {
       if (holdFestival(s, g, size)) changed();
     });
     grid.append(b);
-    if (!can.ok && !why) why = typeof T.why[can.why] === 'function' ? (T.why[can.why] as (t: CivText) => string)(textOf(s.civ)) : (T.why[can.why] as string);
+    if (!can.ok && !why) why = typeof T.why[can.why] === 'function' ? (T.why[can.why] as (t: CivText, good?: Good) => string)(textOf(s.civ), festivalNeed(s, size).good) : (T.why[can.why] as string);
   }
   return [grid, ...(why ? [el('p', 'note', why)] : [])];
 }
@@ -106,7 +108,7 @@ function godSection(s: GameState, g: God, changed: () => void): HTMLElement {
   const head = el('h4', '');
   const dot = el('i', 'god-dot');
   dot.style.background = godCss(g);
-  head.append(dot, el('span', '', T.names[g]), el('small', '', T.domains[g]));
+  head.append(dot, el('span', '', gt(s).names[g]), el('small', '', gt(s).domains[g]));
   const places = holyPlaces(s, g);
   const row = el('div', mood <= ANGRY_AT ? 'row danger' : 'row');
   row.append(el('span', '', T.mood), el('b', '', T.moodOf(mood)));
@@ -115,11 +117,11 @@ function godSection(s: GameState, g: God, changed: () => void): HTMLElement {
     head,
     row,
     moodMeter(mood),
-    el('p', mood <= ANGRY_AT ? 'bad' : 'note', moodNote(mood)),
+    el('p', mood <= ANGRY_AT ? 'bad' : 'note', moodNote(mood, gt(s))),
     ...godEffects(s, g).map((line) => el('p', 'bad', line)),
-    el('p', 'note', `${T.served(places.shrines, places.temples)}. ${T.reach(Math.round(coverage(s, g) * 100))}`),
+    el('p', 'note', `${T.served(places.shrines, places.temples, gt(s))}. ${T.reach(Math.round(coverage(s, g) * 100))}`),
     el('p', 'note', last === null ? T.neverFestival : T.lastFestival(last)),
-    el('p', 'note', `${T.blessingHead}: ${T.blessing[g]} ${T.wrathHead}: ${T.wrath[g]}`),
+    el('p', 'note', `${T.blessingHead}: ${gt(s).blessing[g]} ${T.wrathHead}: ${gt(s).wrath[g]}`),
     ...festivalButtons(s, g, changed),
   );
   return sec;
@@ -135,7 +137,7 @@ export const godsKey = (s: GameState): string =>
 
 export function gods(s: GameState, changed: () => void): HTMLElement {
   const root = el('div', 'council gods');
-  root.append(el('p', 'note', T.intro));
+  root.append(el('p', 'note', gt(s).intro));
   for (const g of GODS) root.append(godSection(s, g, changed));
   return root;
 }

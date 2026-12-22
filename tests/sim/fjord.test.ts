@@ -6,7 +6,7 @@ import { civById, playableCivs } from '../../src/sim/civs';
 import { LEVELS, createLevel, nextLevels, offers, unlocked } from '../../src/sim/levels';
 import { PARTNERS } from '../../src/sim/partners';
 import { partnersOf } from '../../src/sim/trade';
-import { FESTIVALS, canHoldFestival, festivalWine } from '../../src/sim/gods';
+import { FESTIVALS, canHoldFestival, festivalNeed } from '../../src/sim/gods';
 import { step } from '../../src/sim/step';
 import { GameState, KINDS, Kind, MAP_SIZE, T, TICKS_PER_MONTH, idx } from '../../src/sim/types';
 import { S, textOf } from '../../src/ui/strings';
@@ -174,12 +174,12 @@ describe('ten years in the Fjord against ten years in the Valley', () => {
   });
 });
 
-describe('a Norse festival asks for no wine', () => {
-  it('Rome\'s grand festival still wants its wine; a Norse one wants silver only', () => {
-    expect(festivalWine(town(), 'grand')).toBe(FESTIVALS.grand.wine);
+describe('a Norse grand festival asks for mead, Rome\'s for wine', () => {
+  it('the same amount of each, and nothing for the small ones', () => {
+    expect(festivalNeed(town(), 'grand')).toEqual({ good: 'wine', n: FESTIVALS.grand.wine });
     const norse = createLevel('fjord');
-    expect(festivalWine(norse, 'grand')).toBe(0);
-    expect(festivalWine(norse, 'small')).toBe(0);
+    expect(festivalNeed(norse, 'grand')).toEqual({ good: 'mead', n: FESTIVALS.grand.wine });
+    expect(festivalNeed(norse, 'small').n).toBe(0);
     void canHoldFestival;
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace, place } from '../../src/sim/build';
-import { levelOf } from '../../src/sim/levels';
+import { roadNextTo } from '../../src/sim/paths';
+import { LEVELS, levelOf } from '../../src/sim/levels';
 import { PARTNERS, partnerById } from '../../src/sim/partners';
 import { ENSLAVED_WORK, UNREST_WARN, buyEnslaved, canBuy, canSell, hasSlavery, sellEnslaved, setAllowed } from '../../src/sim/slavery';
 import { openRoute } from '../../src/sim/trade';
@@ -15,8 +16,8 @@ import { beside, run } from './helpers';
 import { harbour, stock } from './voyage-helpers';
 
 const month = (n: number): number => n * TICKS_PER_MONTH;
-function withShip() {
-  const h = harbour(12);
+function withShip(houses = 12) {
+  const h = harbour(houses);
   stock(h.store, { timber: 200, ore: 60, cloth: 80, arms: 0 });
   h.shed.fleet = { ships: 1, got: {}, worked: 0 };
   stepStaffing(h.s);
@@ -24,8 +25,8 @@ function withShip() {
 }
 const home = (s: GameState): void => void run(s, month(30), () => s.voyages.length === 0);
 /** A raid on Hedeby that comes home. */
-function raid() {
-  const h = withShip();
+function raid(houses = 12) {
+  const h = withShip(houses);
   h.s.tick = month(2);
   const v = sail(h.s, h.shed, 'raid', 'hedeby_p')!;
   v.lost = false;
@@ -85,7 +86,7 @@ describe('captives from a raid', () => {
     for (let i = 0; i < 200; i++) {
       const n = captivesOf({ ...v, id: v.id + i });
       expect(n).toBeGreaterThanOrEqual(1);
-      expect(n).toBeLessThanOrEqual(Math.ceil(CREW.raid * RAID_CAPTIVES * 1.4));
+      expect(n).toBeLessThanOrEqual(Math.round(RAID_CAPTIVES * CREW.raid * (0.6 + 0.8)));
     }
     expect(captivesOf(v)).toBe(captivesOf({ ...v }));
   });
@@ -104,14 +105,31 @@ describe('captives from a raid', () => {
     expect(trade.s.enslaved.people).toBe(0);
   });
   it('they walk off the quay when a work place waits for them', () => {
-    const { s } = raid();
-    setAllowed(s, 'farm', true);
+    const { s, shed } = raid(4);
+    beside(s, 'claypit');
+    setAllowed(s, 'claypit', true);
     home(s);
     expect(s.news.some((n) => n.startsWith('thralls:'))).toBe(true);
+    const w = s.walkers.find((x) => x.role === 'bought');
+    expect(w).toBeDefined();
+    // spawned on the road tile beside the shed, so at most a step or two along when the voyage is seen home
+    const quay = roadNextTo(s, shed)!;
+    const d = (a: number, b: number): number => Math.abs((a % MAP_SIZE) - (b % MAP_SIZE)) + Math.abs(Math.floor(a / MAP_SIZE) - Math.floor(b / MAP_SIZE));
+    expect(d(w!.path[0], quay)).toBeLessThanOrEqual(2);
   });
 });
 
 describe('Norse partners trade in thralls', () => {
+  it('a live Norse level has a partner that buys thralls, and a route to it opens like the others', () => {
+    const buyers = LEVELS.filter((l) => l.civ === 'norse').flatMap((l) => l.partners.map((id) => ({ level: l.id, id }))).filter((x) => partnerById(x.id).slaves?.buys);
+    expect(buyers).toContainEqual({ level: 'fjord', id: 'birka_p' });
+    const { s } = harbour();
+    s.funds = 5000;
+    const before = s.funds;
+    expect(openRoute(s, 'birka_p')).toBe(true);
+    expect(s.routes).toContain('birka_p');
+    expect(s.funds).toBe(before - partnerById('birka_p').fee);
+  });
   const norse = PARTNERS.filter((p) => p.civ === 'norse');
   it('Hedeby and Dyflin sell, Birka buys, at the price Rome pays', () => {
     expect(partnerById('hedeby_p').slaves!.sells).toBeGreaterThan(0);

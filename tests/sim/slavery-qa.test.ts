@@ -6,7 +6,7 @@ import { createLevel, levelById, LEVELS, offers } from '../../src/sim/levels';
 import { partnerById } from '../../src/sim/partners';
 import { cultureNow, prosperityNow } from '../../src/sim/ratings';
 import {
-  CAMP_POP, FREED_MONTHS, FREED_RELIEF, GUARD_REACH, HUNGER_UNREST, REVOLT_MONTHS, UNREST_STEP, UNREST_WARN,
+  CAMP_POP, FED_RELIEF, FOOD_PER_ENSLAVED_MONTH, FREE_FLOOR, LARGE_SHARE, LARGE_WEIGHT, SHARE_WEIGHT, FREED_MONTHS, FREED_RELIEF, GUARD_REACH, HUNGER_UNREST, REVOLT_MONTHS, UNREST_STEP, UNREST_WARN,
   atWork, buyEnslaved, free, guardShare, hasSlavery, sellEnslaved, setAllowed, stepSlavery, unrestTarget,
 } from '../../src/sim/slavery';
 import { step } from '../../src/sim/step';
@@ -183,7 +183,7 @@ describe('(b) the enslaved at work', () => {
     s.enslaved.people = 10;
     s.tick = TICKS_PER_MONTH;
     stepSlavery(s);
-    expect([a.food, b.food]).toEqual([0, 94]);
+    expect([a.food, b.food]).toEqual([0, 100 - (10 * FOOD_PER_ENSLAVED_MONTH - 4)]);
     a.food = 0;
     b.food = 3;
     s.tick += TICKS_PER_MONTH;
@@ -206,7 +206,9 @@ describe('(c) the revolt risk', () => {
     for (const pool of [10, 40]) {
       const s = farmTown(pool);
       setAllowed(s, 'farm', false);
-      expect(unrestTarget(s)).toBeCloseTo((300 * pool) / (population(s) + pool), 6);
+      // the granary holds food for six months of them: that takes FED_RELIEF off
+      const x = pool / (Math.max(population(s), FREE_FLOOR) + pool);
+      expect(unrestTarget(s)).toBeCloseTo(Math.max(0, SHARE_WEIGHT * x + LARGE_WEIGHT * Math.max(0, x - LARGE_SHARE) - FED_RELIEF), 6);
     }
   });
   it('is 0 under 60 free people, however many are enslaved, and starts at 60', () => {
@@ -230,15 +232,17 @@ describe('(c) the revolt risk', () => {
     const s = farmTown(20);
     setAllowed(s, 'farm', false);
     const g = s.buildings.find((b) => b.kind === 'granary')!;
-    g.food = 40;
+    g.food = 20 * FOOD_PER_ENSLAVED_MONTH * 2;
     const fed = unrestTarget(s);
-    g.food = 39;
+    g.food -= 1;
     expect(unrestTarget(s)).toBeCloseTo(fed + HUNGER_UNREST, 6);
   });
   it('a mine counts one and a half times a field, exactly', () => {
     const s = farmTown(8);
     run(s, 20);
     const pool = s.enslaved.people;
+    // food for two months, not six: no relief for being fully stocked
+    s.buildings.find((b) => b.kind === 'granary')!.food = pool * FOOD_PER_ENSLAVED_MONTH * 2;
     const farm = s.buildings.find((b) => b.kind === 'farm')!;
     const idle = pool - farm.enslaved!;
     const base = (300 * (idle + farm.enslaved!)) / (population(s) + pool);
@@ -276,6 +280,8 @@ describe('(c) the revolt risk', () => {
     setAllowed(s, 'farm', false);
     s.tick = 1000;
     s.enslaved.freedAt = 0;
+    s.enslaved.relief = 1;
+    s.buildings.find((b) => b.kind === 'granary')!.food = 20 * FOOD_PER_ENSLAVED_MONTH * 2;
     const plain = unrestTarget(s);
     expect(plain).toBeGreaterThan(FREED_RELIEF);
     s.enslaved.freedAt = s.tick;
@@ -488,6 +494,7 @@ describe('(f) captives after a band is beaten', () => {
     run(s, 30);
     expect(s.troops.some((t) => t.men.length > 0)).toBe(true);
     s.raiders = [];
+    s.enslaved.cohortKills = 1;
     return s;
   }
   it('a third of those who fled are taken, rounded down: 0, 0, 1, 2, 2, 3 for 0, 2, 3, 6, 8, 9', () => {
@@ -518,7 +525,7 @@ describe('(f) captives after a band is beaten', () => {
     stepSlavery(noFall);
     expect(noFall.enslaved.people).toBe(0);
     const noCohort = withCohort();
-    noCohort.troops = [];
+    noCohort.enslaved.cohortKills = 0;
     noCohort.enslaved.fell = 3;
     noCohort.enslaved.fled = 9;
     stepSlavery(noCohort);
@@ -562,7 +569,7 @@ describe('(h) with an empty pool, every Roman level plays ten years as it did be
   /** FNV-1a over the town's JSON without the slavery bookkeeping, as in compat.test.ts. */
   const digest = (s: GameState): string => {
     const text = JSON.stringify(s, function (this: unknown, k: string, v: unknown) {
-      return this === s && k === 'enslaved' ? undefined : v;
+      return this === s && ['enslaved', 'voyages', 'closed', 'feud', 'raidedAt'].includes(k) ? undefined : v;
     });
     let h = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
@@ -573,6 +580,9 @@ describe('(h) with an empty pool, every Roman level plays ten years as it did be
     s.funds = 1e6;
     s.enslaved.people = 0;
     s.enslaved.kinds = [];
+    // the camp's own starting granary is not part of what was there before slavery
+    for (const b of s.buildings.splice(0)) for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === b.id) s.occ[i] = 0;
+    s.nextId = 1;
     paint(s, 'road', Array.from({ length: 25 }, (_, i) => ({ x: 6 + i, y: 30 })));
     for (let i = 0; i < 8; i++) place(s, 'house', 7 + i * 2, 28);
     for (let i = 0; i < 6; i++) place(s, 'house', 7 + i * 2, 31);

@@ -10,7 +10,7 @@ function ready(kind: 'cryptoporticus' | 'jarlshall'): { s: GameState; w: Buildin
   s.funds = 1e6;
   const w = beside(s, kind, 20);
   expect(startStage(s, w)).toBe(true);
-  w.goods = { timber: 999, clay: 999, ore: 999, cloth: 999, brooches: 999, mead: 999, stone: 999, marble: 999 };
+  w.goods = { timber: 999, clay: 999, ore: 999, cloth: 999, brooches: 999, mead: 999 };
   w.staffed = true;
   w.workers = 99;
   w.build!.worked = 1e6 * TICKS_PER_MONTH;
@@ -43,7 +43,7 @@ describe('finishing a great work is never lost behind other news', () => {
       s.news = Array.from({ length: 12 }, () => 'fire' as const);
       stepWorks(s);
       if (s.news.includes('workDone')) break;
-      w.goods = { timber: 999, clay: 999, ore: 999, stone: 999, marble: 999 };
+      w.goods = { timber: 999, clay: 999, ore: 999 };
       if (!startStage(s, w)) break;
       w.build!.worked = 1e6 * TICKS_PER_MONTH;
     }

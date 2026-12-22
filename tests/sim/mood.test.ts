@@ -3,6 +3,7 @@ import { loadGame, Store } from '../../src/save/save';
 import { createLevel } from '../../src/sim/levels';
 import { moodParts, settlerBand, townMood } from '../../src/sim/mood';
 import { GameState, PRESSURE_MIN_POP, TICKS_PER_MONTH } from '../../src/sim/types';
+import { population } from '../../src/sim/economy';
 import { S } from '../../src/ui/strings';
 import { beside, houses, run, settled, town } from './helpers';
 
@@ -174,5 +175,18 @@ describe('the Treasury card names why people leave', () => {
     expect(text).toMatch(/find the people work/i);
     expect(S.treasury.leavingWhy(parts, false)).toContain('feed the town');
     expect(S.treasury.leavingWhy({ tax: -50, wages: 0, hunger: 0, idle: 0 }, true)).not.toContain('feed the town');
+  });
+});
+
+describe('the 150 floor', () => {
+  it('a town of 151 never drops below 150 in a month of leaving', () => {
+    const s = town();
+    const hs = settled(s, 11); // 165 people
+    s.tax = 3;
+    s.grace = 0;
+    hs[0].pop -= 14;
+    expect(population(s)).toBe(151);
+    run(s, TICKS_PER_MONTH);
+    expect(population(s)).toBe(150);
   });
 });

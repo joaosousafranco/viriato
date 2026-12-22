@@ -79,7 +79,9 @@ export function stepLeaving(s: GameState): void {
     const h = full[(start + k) % full.length];
     const road = roadNear(s, h);
     if (road === null) continue;
-    const going = Math.max(1, Math.floor(h.pop / 4));
+    // the floor is exact: never send so many that the town falls below it
+    const going = Math.min(Math.max(1, Math.floor(h.pop / 4)), population(s) - PRESSURE_MIN_POP);
+    if (going <= 0) break;
     h.pop -= going;
     evict(s, h, going, road, true);
     sent++;

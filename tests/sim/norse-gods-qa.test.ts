@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, saveGame, slotKey, Store } from '../../src/save/save';
 import { stepStaffing } from '../../src/sim/economy';
-import { ANGRY_AT, BLESS_AT, WRATH_AT, canHoldFestival, holdFestival, stepGods } from '../../src/sim/gods';
+import { ANGRY_AT, BLESS_AT, WARD_TICKS, WRATH_AT, canHoldFestival, holdFestival, stepGods, wardActive } from '../../src/sim/gods';
 import { createLevel, offers } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
 import { openRoute } from '../../src/sim/trade';
 import { GODS, God, GameState, TICKS_PER_MONTH } from '../../src/sim/types';
-import { NJORD_WARD, RISK_MIN, canSail, sail, voyageRisk } from '../../src/sim/voyages';
+import { NJORD_WARD, RISK_MIN, canSail, sail, voyageRisk, wardCut } from '../../src/sim/voyages';
 import { noticeText } from '../../src/ui/notice';
 import { textOf } from '../../src/ui/strings';
 import { beside, settled, town as romeTown } from './helpers';
@@ -38,6 +38,11 @@ const withShip = () => {
   stepStaffing(h.s);
   openRoute(h.s, 'ribe_p');
   return h;
+};
+/** Njord's ward as a blessing leaves it: set, and good for a year from now. */
+const ward = (s: GameState): void => {
+  s.gods.nabia.ward = true;
+  s.gods.nabia.until = s.tick + WARD_TICKS;
 };
 /** Njord's blessing, given by the monthly step. */
 const bless = (s: GameState): void => {
@@ -108,7 +113,7 @@ describe('(b) Njord’s ward', () => {
     for (const aim of ['trade', 'raid'] as const) {
       s.gods.nabia.ward = false;
       const before = voyageRisk(s, aim, 'hedeby_p');
-      s.gods.nabia.ward = true;
+      ward(s);
       const after = voyageRisk(s, aim, 'hedeby_p');
       expect(before - after).toBeCloseTo(0.05, 5);
     }
@@ -124,7 +129,7 @@ describe('(b) Njord’s ward', () => {
           s.buildings.filter((b) => b.kind === 'warehouse').forEach((b) => (b.goods.arms = arms));
           s.gods.nabia.ward = false;
           const plain = voyageRisk(s, aim, to);
-          s.gods.nabia.ward = true;
+          ward(s);
           const warded = voyageRisk(s, aim, to);
           expect(warded).toBeGreaterThanOrEqual(RISK_MIN);
           expect(warded).toBeLessThanOrEqual(plain);
@@ -133,20 +138,49 @@ describe('(b) Njord’s ward', () => {
         }
     expect(atFloor, 'the grid must reach the floor, or the clamp is not tested').toBeGreaterThan(0);
   });
-  it('is cleared on sailing, so the voyage after sails at full risk; a ship that cannot sail leaves it alone', () => {
+  it('is used up by a voyage it cut, so the voyage after sails at full risk; a ship that cannot sail leaves it alone', () => {
     const { s, shed } = withShip();
     s.tick = MONTH * 2;
-    s.gods.nabia.ward = true;
+    ward(s);
     expect(canSail(s, shed, 'trade', 'hedeby_p')).not.toBeNull(); // a route not yet open
     expect(sail(s, shed, 'trade', 'hedeby_p')).toBeNull();
     expect(s.gods.nabia.ward).toBe(true);
     s.gods.nabia.ward = false;
     const full = voyageRisk(s, 'trade', 'ribe_p');
-    s.gods.nabia.ward = true;
+    ward(s);
+    expect(wardCut(s, 'trade', 'ribe_p')).toBeGreaterThan(0);
     const v = sail(s, shed, 'trade', 'ribe_p')!;
     expect(v.risk).toBeCloseTo(Math.max(RISK_MIN, full - NJORD_WARD), 5);
     expect(s.gods.nabia.ward).toBe(false);
     expect(voyageRisk(s, 'trade', 'ribe_p')).toBe(full);
+  });
+  it('is kept by a voyage it would not change, because the risk is at its floor already', () => {
+    const { s, shed } = withShip();
+    s.tick = MONTH * 2;
+    s.gods.nabia.ward = false;
+    shed.fleet = { ships: 3, got: {}, worked: 0 };
+    s.buildings.filter((b) => b.kind === 'warehouse').forEach((b) => (b.goods.arms = 12));
+    expect(voyageRisk(s, 'trade', 'ribe_p'), 'the setup must sit at the floor').toBe(RISK_MIN);
+    ward(s);
+    expect(wardCut(s, 'trade', 'ribe_p')).toBe(0);
+    expect(sail(s, shed, 'trade', 'ribe_p')).not.toBeNull();
+    expect(s.gods.nabia.ward).toBe(true);
+  });
+  it('runs out after one year: no cut then, and the monthly step clears it', () => {
+    const { s } = withShip();
+    ward(s);
+    const start = s.tick;
+    const cut = wardCut(s, 'trade', 'hedeby_p');
+    expect(cut).toBeGreaterThan(0);
+    s.tick = start + WARD_TICKS - 1;
+    expect(wardActive(s)).toBe(true);
+    expect(wardCut(s, 'trade', 'hedeby_p')).toBe(cut);
+    s.tick = start + WARD_TICKS;
+    expect(wardActive(s)).toBe(false);
+    expect(wardCut(s, 'trade', 'hedeby_p')).toBe(0);
+    s.gods.nabia.mood = 50;
+    stepGods(s);
+    expect(s.gods.nabia.ward).toBe(false);
   });
   it('a second blessing while one is pending does not stack', () => {
     const { s } = withShip();
@@ -248,12 +282,12 @@ describe('(c) the remedy is on offer before the wrath turns red, and the line na
 });
 
 describe('(d) Rome’s gods are unchanged from before the Norse words', () => {
-  // Captured at f12ad9f (the base of the slice: origin/main before it), by running the same script there.
+  // Words captured at f12ad9f. The ten-year run was captured at f12ad9f as 104a8a25 and re-taken at origin/main 0aeade7 (slavery-core) as 24ee2228: slavery changed it, not the gods.
   it('the words of Rome’s gods in four moods: tab, cards, dedication and news', () => {
     expect(fnv(romeGodText())).toBe('bde1f542');
   });
   it('a Roman town with shrines, festivals and blessings runs ten years to the same state', () => {
-    expect(romeGodRun()).toBe('104a8a25');
+    expect(romeGodRun()).toBe('24ee2228');
   });
 });
 

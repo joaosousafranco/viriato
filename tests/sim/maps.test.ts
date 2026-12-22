@@ -96,3 +96,21 @@ describe('what sets the maps apart', () => {
     }
   });
 });
+
+/** FNV-1a (32 bit) over the tiles as text: pure TypeScript, so no Node typings are needed. */
+function fnv(tiles: number[]): string {
+  let h = 0x811c9dc5;
+  for (const c of tiles.join(',')) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, '0');
+}
+
+describe('existing maps are unchanged', () => {
+  // captured at a1a797c, before the map toolkit refactor: new games on these levels must keep their land tile for tile
+  const GOLDEN: Record<string, string> = { valley: '812402ef', estuary: 'b802b5a7', plain: 'c72af7af', mountain: 'a1b3282f' };
+  for (const level of LEVELS)
+    it(`${level.id} is tile for tile what it was`, () => {
+      const tiles = level.tiles();
+      expect(tiles.length).toBe(MAP_SIZE * MAP_SIZE);
+      expect(fnv(tiles)).toBe(GOLDEN[level.id]);
+    });
+});

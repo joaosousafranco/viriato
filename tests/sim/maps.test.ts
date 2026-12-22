@@ -147,3 +147,30 @@ describe('Mirobriga', () => {
     expect(count(s, T.fertile)).toBeGreaterThan(count(createLevel('estuary'), T.fertile));
   });
 });
+
+describe('Balsa', () => {
+  const s = createLevel('balsa');
+  const level = LEVELS.find((l) => l.id === 'balsa')!;
+
+  it('comes in from the north, with the sea along the whole southern edge and raiders from the east and west', () => {
+    expect(level.entry).toEqual({ x: 30, y: 0, side: 'north' });
+    expect(level.raidFrom).toEqual(['east', 'west']);
+    for (let x = 0; x < MAP_SIZE; x++) expect(s.tiles[idx(x, MAP_SIZE - 1)], `x=${x}`).toBe(T.water);
+  });
+
+  it('is a lagoon coast: a lot of water, some marsh pools, and only a narrow band of farmland', () => {
+    expect(count(s, T.water)).toBeGreaterThan(count(createLevel('mirobriga'), T.water));
+    expect(count(s, T.fertile)).toBeGreaterThan(80);
+    expect(count(s, T.fertile)).toBeLessThan(count(createLevel('valley'), T.fertile));
+    // the farmland keeps to the band between the hills and the marsh
+    const rows = s.tiles.flatMap((t, i) => (t === T.fertile ? [Math.floor(i / MAP_SIZE)] : []));
+    expect(Math.min(...rows)).toBeGreaterThanOrEqual(19);
+    expect(Math.max(...rows)).toBeLessThanOrEqual(32);
+  });
+
+  it('has quays on the lagoon with a sailing way in from the edge of the map', () => {
+    let berths = 0;
+    for (let y = 0; y < MAP_SIZE; y++) for (let x = 0; x < MAP_SIZE; x++) if (canPlace({ ...s, funds: 1e6 }, 'dock', x, y) === null && berthOf(s, { x, y })) berths++;
+    expect(berths).toBeGreaterThan(10);
+  });
+});

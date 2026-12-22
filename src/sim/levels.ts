@@ -1,5 +1,5 @@
 import { CivId, civById } from './civs';
-import { MIROBRIGA_ENTRY, River, estuaryRiver, estuaryTiles, mirobrigaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
+import { BALSA_ENTRY, MIROBRIGA_ENTRY, balsaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
 import { PartnerId, partnerById } from './partners';
 import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
 
@@ -192,6 +192,32 @@ export const LEVELS: Level[] = [
     lacks: ['mine'],
     land: { river: null, hills: 1.3, dryness: 0.1, coast: 'west' },
     tiles: mirobrigaTiles,
+  },
+  {
+    id: 'balsa',
+    civ: 'rome',
+    step: 5,
+    entry: BALSA_ENTRY,
+    // the sea is to the south: only the land edges are open to raiders, and lightly
+    raidFrom: ['east', 'west'],
+    partners: ['gades', 'olisipo', 'myrtilis', 'corduba', 'hispalis'],
+    funds: 5500,
+    // taxes, wages and the yearly ledger (and marsh fevers) arrive with their systems and join the challenge
+    goal: { people: 500, culture: 60, prosperity: 60, peace: 40, favour: 55 },
+    limit: 18,
+    firstRaid: months(36),
+    raidEvery: months(24),
+    requests: { first: 16, every: 17 },
+    market: [
+      { month: 16, good: 'furniture', price: 2 },
+      { month: 30, partner: 'hispalis', good: 'pots', quota: 128 },
+      { month: 46, good: 'wine', price: 2 },
+      { month: 60, partner: 'gades', good: 'oil', quota: 112 },
+      { month: 84, good: 'pots', price: -1 },
+    ],
+    lacks: ['lumberyard', 'mine'],
+    land: { river: null, hills: 0.5, dryness: 0.6, coast: 'south' },
+    tiles: balsaTiles,
   },
 ];
 

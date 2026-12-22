@@ -417,6 +417,20 @@ export const S = {
       wonTitle: 'The hill is blessed',
       wonText: 'Smoke rises from the sanctuary, ships ride in the bay and the town is full.',
     },
+    balsa: {
+      name: 'Balsa',
+      line: 'Peaceful work on the lagoon coast: salt pans, fishing and a thin strip of farmland between the hills and the marsh. No timber or iron. Only light raids, but a long road to a city.',
+      heading: 'Raise a city at Balsa',
+      steps: [
+        'The road comes in from the north. The farmland is a narrow strip: farm it first.',
+        'Fish the lagoon and stock a granary. Wine and oil come only from trade.',
+        'Dock at the lagoon and sell pots, buying the timber you cannot cut here.',
+        'Raise baths, doctors and schools: the people here want fine houses.',
+        'You have eighteen years. Raiders come rarely, from the east and the west.',
+      ],
+      wonTitle: 'The lagoon city thrives',
+      wonText: 'Salt, fish and pots leave in ships, and fine houses stand where there was marsh.',
+    },
   } as Record<LevelId, { name: string; line: string; heading: string; steps: string[]; wonTitle: string; wonText: string }>,
   goals: {
     heading: 'Goals',

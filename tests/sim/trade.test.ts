@@ -50,12 +50,13 @@ describe('Hispalis and Ostia', () => {
   it('start with yearly quotas of 48 to 72', () => {
     for (const id of ['hispalis', 'ostia'] as const) for (const side of ['sells', 'buys'] as const) for (const n of Object.values(partnerById(id)[side])) expect(n).toBeGreaterThanOrEqual(48), expect(n).toBeLessThanOrEqual(72);
   });
-  it('are not yet offered by any level, and every partner a level lists exists', () => {
+  it('are offered only from Balsa on, and every partner a level lists exists', () => {
     const ids = PARTNERS.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const level of LEVELS) {
-      expect(level.partners).not.toContain('hispalis');
-      expect(level.partners).not.toContain('ostia');
+      // Hispalis arrives with Balsa; Ostia with Emerita
+      if (level.step < 5) expect(level.partners).not.toContain('hispalis');
+      if (level.step < 7) expect(level.partners).not.toContain('ostia');
       for (const p of level.partners) expect(ids).toContain(p);
       expect(ids).not.toContain(level.id);
     }

@@ -58,6 +58,7 @@ const UP_THE_TAGUS: [number, number][] = [[-8.95, 38.95], [-8.68, 39.23], [-8.2,
 const SEAWAYS: Partial<Record<LevelId, Partial<Record<PartnerId, [number, number][]>>>> = {
   valley: { olisipo: [[-9.14, 38.72], ...UP_THE_TAGUS], gades: [...FROM_GADES, ...UP_THE_TAGUS] },
   mirobriga: { olisipo: [[-9.14, 38.72], [-9.4, 38.45], [-9.2, 38.1]], gades: [...FROM_GADES.slice(0, 5), [-9.3, 38.1]] },
+  balsa: { olisipo: [[-9.14, 38.72], [-9.45, 38.3], [-9.3, 37.0], [-8.5, 36.9]], gades: [[-6.28, 36.52], [-6.9, 36.75], [-7.65, 36.85]] },
   estuary: { gades: FROM_GADES, portuscale: [[-8.62, 41.15], [-9.1, 40.9], [-9.35, 40.1], [-9.7, 39.2], [-9.65, 38.75], [-9.35, 38.68], [-9.1, 38.71]] },
 };
 export const SITES: Record<LevelId, [number, number]> = {
@@ -66,6 +67,7 @@ export const SITES: Record<LevelId, [number, number]> = {
   plain: [-7.85, 38.08],
   mountain: [-7.55, 40.3],
   mirobriga: [-8.69, 38.02],
+  balsa: [-7.64, 37.15],
 };
 
 const SVG = 'http://www.w3.org/2000/svg';

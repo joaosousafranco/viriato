@@ -34,6 +34,7 @@ describe('the campaign', () => {
       ['plain', 3, false],
       ['mountain', 3, true],
       ['mirobriga', 4, false],
+      ['balsa', 5, false],
     ]);
   });
 
@@ -56,6 +57,9 @@ describe('the campaign', () => {
     // either town of rung 3 opens rung 4
     expect(open(['valley', 'estuary', 'plain'])).toEqual(['valley', 'estuary', 'plain', 'mountain', 'mirobriga']);
     expect(open(['valley', 'estuary', 'mountain'])).toContain('mirobriga');
+    // Balsa opens when Mirobriga is won, and not before
+    expect(open(['valley', 'estuary', 'plain'])).not.toContain('balsa');
+    expect(open(['valley', 'estuary', 'plain', 'mirobriga'])).toContain('balsa');
   });
 
   it('never moves on from a level of one civilization to a level of another', () => {
@@ -92,7 +96,8 @@ describe('the campaign', () => {
     expect(nextLevels('estuary').map((l) => l.id)).toEqual(['plain', 'mountain']);
     expect(nextLevels('plain').map((l) => l.id)).toEqual(['mirobriga']);
     expect(nextLevels('mountain').map((l) => l.id)).toEqual(['mirobriga']);
-    expect(nextLevels('mirobriga')).toEqual([]);
+    expect(nextLevels('mirobriga').map((l) => l.id)).toEqual(['balsa']);
+    expect(nextLevels('balsa')).toEqual([]);
   });
 });
 
@@ -110,6 +115,8 @@ describe('what each land can produce', () => {
     expect(missing('mountain')).toEqual(['dock', 'olivegrove', 'vineyard']);
     // Mirobriga has a harbour, but no iron
     expect(missing('mirobriga')).toEqual(['mine']);
+    // Balsa has a harbour on the lagoon, but no timber or iron
+    expect(missing('balsa')).toEqual(['lumberyard', 'mine']);
   });
 
   it('will not let a building be placed where the land cannot support it', () => {
@@ -118,6 +125,24 @@ describe('what each land can produce', () => {
     expect(place(s, 'vineyard', 8, 27)).toBe(false);
     expect(s.funds).toBe(levelById('estuary').funds);
     expect(canPlace(s, 'well', 8, 27)).toBeNull();
+  });
+});
+
+describe('Balsa', () => {
+  const balsa = levelById('balsa');
+  it('is the peaceful town of rung 5, asking more than Mirobriga and giving eighteen years', () => {
+    const m = levelById('mirobriga').goal;
+    expect(balsa.step).toBe(5);
+    expect(balsa.war).toBeFalsy();
+    expect(balsa.goal.people).toBeGreaterThan(m.people);
+    expect(balsa.goal.culture!).toBeGreaterThan(m.culture!);
+    expect(balsa.goal.prosperity!).toBeGreaterThan(m.prosperity!);
+    expect(balsa.limit).toBe(18);
+    expect(createLevel('balsa').deadline).toBe(TICKS_PER_MONTH * 12 * 18);
+    expect(balsa.funds).toBe(5500);
+  });
+  it('trades with the ports of the south and the west, and can reach Hispalis by road', () => {
+    expect(balsa.partners).toEqual(['gades', 'olisipo', 'myrtilis', 'corduba', 'hispalis']);
   });
 });
 

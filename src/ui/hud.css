@@ -341,7 +341,8 @@
   .goals.open { display: grid; grid-template-columns: repeat(2, auto); column-gap: 10px; }
   .goals .goal { column-gap: 6px; font-size: 12px; }
   #hud .goals { padding-inline: 8px; }
-  .info { left: 10px; right: 10px; top: auto; bottom: calc(92px + var(--sab)); width: auto; max-height: calc(100% - var(--top-h) - var(--sat) - var(--sab) - 100px); }
+  /* full width above the build strip, but stopping short of the camera buttons: they end 100px below the top bar */
+  .info { left: 10px; right: 10px; top: auto; bottom: calc(92px + var(--sab)); width: auto; max-height: calc(100% - var(--top-h) - var(--sat) - var(--sab) - 200px); }
 }
 @media (max-width: 560px) {
   .speeds { display: none; }

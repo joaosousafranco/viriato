@@ -122,7 +122,7 @@ export function voyageCard(s: GameState, b: Building, refresh: () => void): HTML
     out.push(el('p', 'warn', T.raidNote(RAID_CLOSE_MONTHS)));
     // the remedy is named whether or not the town has built it yet
     const k = t.tools;
-    out.push(el('p', s.feud + 1 >= 3 ? 'warn' : 'note', `${T.feud(s.feud + 1)} ${T.remedy(k.tower, k.wall, k.fort)}`));
+    out.push(el('p', s.feud + 1 >= 3 ? 'warn' : 'note', `${T.feudAfter(s.feud + 1)} ${T.remedy(k.tower, k.wall, k.fort)}`));
   }
   if (s.feud > 0 && aim !== 'raid') out.push(el('p', s.feud >= 3 ? 'warn' : 'note', `${T.feud(s.feud)} ${T.remedy(t.tools.tower, t.tools.wall, t.tools.fort)}`));
 

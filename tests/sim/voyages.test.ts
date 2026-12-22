@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Store, loadGame, saveGame } from '../../src/save/save';
 import { DIFFICULTIES, createLevel, levelOf } from '../../src/sim/levels';
-import { openRoute, townStock } from '../../src/sim/trade';
+import { exportable, openRoute, townStock } from '../../src/sim/trade';
 import { nextSpring, sailing } from '../../src/sim/seasons';
 import { stepStaffing } from '../../src/sim/economy';
 import { FEUD_SOONER, MIN_RAID_GAP, RAID_CLOSE_MONTHS, RAID_FAVOUR, RAID_SILVER, SHIP_MONTHS, BERTHS, CREW, canSail, crewAway, lostRoll, routeClosed, sail, voyageMonths, voyageRisk } from '../../src/sim/voyages';
@@ -337,5 +337,47 @@ describe('the remedy for the raids back', () => {
     // the Norse year opens in March on the calendar; Rome's is unchanged
     expect(calendarMonth('norse', 0)).toBe(2);
     expect(calendarMonth('rome', 0)).toBe(0);
+  });
+});
+
+describe('review fixes: slice 5', () => {
+  it('a closed route draws no exports to the dock', () => {
+    const { s, store } = withShip();
+    openRoute(s, 'ribe_p');
+    s.trade.wool = 'export';
+    store.goods.wool = 100;
+    expect(exportable(s, 'wool', true)).toBe(true);
+    s.closed.ribe_p = s.tick + month(10);
+    expect(exportable(s, 'wool', true)).toBe(false);
+  });
+  it('a raid coming home never puts the next raid on the town later', () => {
+    const { s, shed } = withShip();
+    const v = sail(s, shed, 'raid', 'hedeby_p')!;
+    v.lost = false;
+    s.nextRaid = v.back + month(1); // already close: sooner than a raid-gap away
+    const before = s.nextRaid;
+    for (let i = 0; i < month(12) && s.feud === 0; i++) run(s, 1);
+    expect(s.feud).toBe(1);
+    expect(s.tick).toBeLessThan(before);
+    expect(s.nextRaid).toBeLessThanOrEqual(before);
+  });
+  it('a shed lost while its ship is away: the crew still bring the spoils, the ship is lost, and the news says so', () => {
+    const { s, shed } = withShip();
+    const v = sail(s, shed, 'raid', 'hedeby_p')!;
+    v.lost = false;
+    const funds = s.funds;
+    s.buildings = s.buildings.filter((b) => b.id !== shed.id);
+    run(s, v.back - s.tick + 600);
+    expect(s.voyages).toHaveLength(0);
+    expect(s.funds).toBeGreaterThan(funds);
+    expect(s.news).toContain('shipLostAtHome');
+    expect(s.news).not.toContain('voyageHome');
+  });
+  it('a shed with no crew cannot send a ship, and says why', () => {
+    const { s, shed } = withShip();
+    expect(canSail(s, shed, 'trade', 'ribe_p')).not.toBe('nocrew');
+    shed.staffed = false;
+    expect(canSail(s, shed, 'raid', 'hedeby_p')).toBe('nocrew');
+    expect(sail(s, shed, 'raid', 'hedeby_p')).toBeNull();
   });
 });

@@ -96,12 +96,13 @@ export const lostRoll = (id: number, tick: number, partner: number, risk: number
 /** One in how many ships is lost, for the card's words. */
 export const oneIn = (risk: number): number => Math.max(2, Math.round(1 / risk));
 
-export type Refusal = 'winter' | 'noship' | 'nosea' | 'closed' | 'noroute' | 'hands' | 'noway';
+export type Refusal = 'winter' | 'noship' | 'nosea' | 'closed' | 'noroute' | 'hands' | 'noway' | 'nocrew';
 
 /** Why this ship cannot sail now, or null when it can. */
 export function canSail(s: GameState, shed: Building, aim: 'trade' | 'raid', to: PartnerId): Refusal | null {
   if (!sailing(s.tick)) return 'winter';
   if (!(shed.fleet?.ships ?? 0)) return 'noship';
+  if (!shed.staffed) return 'nocrew';
   if (!destinationsOf(s).includes(to)) return 'nosea';
   if (routeClosed(s, to)) return 'closed';
   if (aim === 'trade' && !s.routes.includes(to)) return 'noroute';
@@ -249,8 +250,7 @@ function dock(s: GameState, v: Voyage): void {
   s.closed[v.partner] = s.tick + months(RAID_CLOSE_MONTHS);
   s.feud++;
   s.raidedAt = s.tick;
-  // the town raided will pay back: the next raid on us is brought forward
-  s.nextRaid = Math.max(s.tick + months(MIN_RAID_GAP / 2), s.nextRaid - months(FEUD_SOONER));
+  // the feud's pull on the next raid on us is made once, where raids are set (defence.ts): a raid never delays one
   tell(s, 'raidedRoute');
 }
 
@@ -296,7 +296,8 @@ function finish(s: GameState, v: Voyage): boolean {
     fleet.ships++;
   }
   dock(s, v);
-  tell(s, 'voyageHome');
+  // the shed was lost while she was away: the crew bring their goods to the warehouse, but the ship has no berth
+  tell(s, shed ? 'voyageHome' : 'shipLostAtHome');
   return false;
 }
 

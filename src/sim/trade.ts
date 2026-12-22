@@ -64,7 +64,7 @@ export function exportable(s: GameState, g: Good, sea = false): boolean {
     s.trade[g] === 'export' &&
     !s.stockpiled.includes(g) &&
     townStock(s, g) > (s.tradeLimit[g] ?? 0) &&
-    s.routes.some((id) => !!partnerById(id).sea === sea && partnerById(id).buys[g] && left(s, id, g) > 0)
+    s.routes.some((id) => !routeClosed(s, id) && !!partnerById(id).sea === sea && partnerById(id).buys[g] && left(s, id, g) > 0)
   );
 }
 

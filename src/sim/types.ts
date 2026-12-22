@@ -369,7 +369,7 @@ export const PASS_GROUPS = {
 export type PassGroup = keyof typeof PASS_GROUPS;
 
 export type News =
-  | 'shipsBlocked' | 'sailed' | 'voyageHome' | 'voyageLost' | 'raidedRoute'
+  | 'shipsBlocked' | 'sailed' | 'voyageHome' | 'voyageLost' | 'shipLostAtHome' | 'raidedRoute'
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
   | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick' | 'standardLost' | 'cohortScattered' | 'cohortUnstaffed' | 'stageDone' | 'workDone'

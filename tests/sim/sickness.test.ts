@@ -9,6 +9,7 @@ import { PRESSURE_MIN_POP, T, TICKS_PER_MONTH, GameState, Building } from '../..
 import { population } from '../../src/sim/economy';
 import { SHRINE_TICKS } from '../../src/sim/walkers';
 import oldSave from '../fixtures/save-before-groundwork.json';
+import { stepImmigration } from '../../src/sim/houses';
 import { beside, run, settled, town } from './helpers';
 
 /** A town of about two hundred people, none of it reached by a doctor, with the clock past its grace. */
@@ -214,5 +215,21 @@ describe('houses too small to fall sick are never counted or marked', () => {
 describe('the warning mark is written once', () => {
   it('the advisor line names the same percentage the rules use', () => {
     expect(S.coverage.atRisk(2, SICK_WARN)).toContain(`${SICK_WARN}%`);
+  });
+});
+
+describe('a sick house is closed to settlers', () => {
+  it('takes no new people while it is sick, and does again once it has recovered', () => {
+    const s = town();
+    const [h] = settled(s, 1, 7, 4);
+    h.pop = 3;
+    s.tick = 20; // a multiple of the settler interval
+    h.sick = { risk: 0, until: s.tick + SICK_TICKS };
+    stepImmigration(s);
+    expect(s.walkers.filter((w) => w.role === 'settler')).toHaveLength(0);
+    expect(h.incoming).toBe(0);
+    s.tick = h.sick.until;
+    stepImmigration(s);
+    expect(s.walkers.filter((w) => w.role === 'settler')).toHaveLength(1);
   });
 });

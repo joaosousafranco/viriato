@@ -166,7 +166,7 @@ function stepHouseList(s: GameState): void {
   }
 }
 
-/** Send settlers from the map entry to houses with room: they keep coming as long as there is any. */
+/** Send settlers from the map entry to houses with room: they keep coming as long as there is any. A sick house is shut to them, as in a quarantine, until it has recovered. */
 export function stepImmigration(s: GameState): void {
   const band = settlerBandOf(s);
   if (band === 'none' || s.tick % (band === 'eager' ? EAGER_INTERVAL : SETTLER_INTERVAL) !== 0) return;
@@ -177,7 +177,7 @@ export function stepImmigration(s: GameState): void {
   for (const b of s.buildings) if (b.kind === 'house') b.incoming = reserved.get(b.id) ?? 0;
   if (s.walkers.filter((w) => w.role === 'settler').length >= MAX_SETTLERS) return;
   const entry = idx(s.entry.x, s.entry.y);
-  const open = s.buildings.filter((b) => b.kind === 'house' && houseCapacity(b) - b.pop - b.incoming > 0);
+  const open = s.buildings.filter((b) => b.kind === 'house' && !sickNow(s, b) && houseCapacity(b) - b.pop - b.incoming > 0);
   if (!open.length) return;
   const start = Math.floor(hash(s.tick, 17) * open.length);
   for (let k = 0; k < Math.min(open.length, 4); k++) {

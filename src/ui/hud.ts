@@ -36,6 +36,9 @@ export interface HudHandlers {
   onDoor(): void;
   onConfirm(): void;
   onCancel(): void;
+  /** From a fort's card: choose where its standard stands, or call its cohort home. */
+  onStandard(b: Building): void;
+  onRecall(b: Building): void;
   onSave(): void;
   onLoad(): void;
   /** Found the town again on the same level. */
@@ -55,6 +58,8 @@ export interface Hud {
   setInside(name: string | null): void;
   /** Street view: offer the door of the building beside the walker, or take the offer away (null). */
   setDoor(name: string | null): void;
+  /** Waiting for the tap that plants a standard: show the prompt and a cancel chip (null to hide). */
+  setCommand(text: string | null): void;
   setPending(p: { count: number; cost: number; affordable: boolean } | null): void;
   /** Show an error that stops the game, with a reload button. */
   fatal(msg: string): void;
@@ -666,7 +671,18 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
           info.append(line);
         } else if (b.kind !== 'market') info.append(row(S.info.stored, S.info.empty));
       }
-      if (b.kind === 'fort') info.append(row(S.info.arms, String(Math.floor(b.goods.arms ?? 0))));
+      if (b.kind === 'fort') {
+        info.append(row(S.info.arms, String(Math.floor(b.goods.arms ?? 0))));
+        const troop = s.troops.find((t) => t.fort === b.id);
+        if (troop) {
+          const n = (k: 'home' | 'out' | 'wounded'): number => troop.men.filter((m) => m.state === k).length;
+          info.append(row(S.troops.cohort, S.troops.count(n('home'), n('out'), n('wounded'))));
+          const orders = el('div', 'orders');
+          orders.append(button('primary', S.troops.setStandard, () => h.onStandard(b), undefined, troop.standard === null ? S.troops.setStandard : S.troops.moveStandard));
+          if (troop.standard !== null) orders.append(button('primary', S.troops.recall, () => h.onRecall(b), undefined, S.troops.recall));
+          info.append(orders);
+        }
+      }
       if (b.kind === 'reservoir') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.full : S.info.dry));
       if (b.kind === 'fountain' || b.kind === 'baths') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.piped : S.info.noPipe));
       if (b.kind === 'tradepost') info.append(el('p', 'note', S.world.onCard(s.routes.filter((id) => !partnerById(id).sea).length)));
@@ -775,7 +791,16 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       doorBtn.setAttribute('aria-label', label);
       doorBtn.querySelector('.label')!.textContent = label;
     },
+    setCommand(text) {
+      confirm.classList.toggle('open', text !== null);
+      confirm.classList.toggle('command', text !== null);
+      if (text !== null) {
+        confirm.classList.remove('short');
+        confirmText.textContent = text;
+      }
+    },
     setPending(p) {
+      confirm.classList.remove('command');
       confirm.classList.toggle('open', !!p);
       if (p) {
         confirmText.textContent = p.cost ? `${p.count} × · ${p.cost}` : `${p.count} ×`;

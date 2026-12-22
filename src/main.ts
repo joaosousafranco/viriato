@@ -1,3 +1,4 @@
+import { createCommand } from './input/command';
 import { createKeys } from './input/keys';
 import { Gesture, Tool, attachPointer, createGestures, lineTiles, rectTiles } from './input/pointer';
 import { ticksFor } from './loop';
@@ -10,8 +11,9 @@ import { createShipsView } from './render/shipsView';
 import { createGodsView } from './render/godsView';
 import { createWalkersView } from './render/walkersView';
 import { clearSave, loadDifficulty, loadGame, loadSavings, loadWins, recordWin, saveDifficulty, saveGame, saveSavings, savedGames } from './save/save';
-import { PlaceError, buildingAt, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
+import { PlaceError, buildingAt, byId, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
 import { civById } from './sim/civs';
+import { recall } from './sim/troops';
 import { berthOf } from './sim/sea';
 import { createLevel, levelById, offers, rankOf } from './sim/levels';
 import { createSandbox } from './sim/sandbox';
@@ -60,7 +62,15 @@ const hud = createHud(document.getElementById('hud')!, {
     if (door) stepInside(door);
   },
   onConfirm: () => commit(),
-  onCancel: () => clearPreview(),
+  onCancel: () => {
+    if (!endCommand()) clearPreview();
+  },
+  onStandard: (b) => beginCommand(b),
+  onRecall: (b) => {
+    recall(state, b.id);
+    hud.toast(S.troops.recalled);
+    hud.showInfo(state, b);
+  },
   onSave: () => hud.toast(save() ? S.notices.saved : S.notices.saveFailed),
   onLoad: () => {
     const r = loadGame(state.level);
@@ -165,7 +175,24 @@ function adopt(next: GameState): void {
   if (rig.mode === 'street') setCamera(leaveStreet());
 }
 
+/** The "set standard" mode: the next tap on the map plants the chosen fort's standard. */
+const command = createCommand();
+
+function beginCommand(b: Building): void {
+  setTool(null);
+  command.begin(b.id);
+  hud.showInfo(state, null);
+  hud.setCommand(S.troops.pick);
+}
+
+function endCommand(): boolean {
+  const was = command.cancel();
+  if (was) hud.setCommand(null);
+  return was;
+}
+
 function setTool(t: Tool): void {
+  endCommand();
   if (t && t !== 'clear' && t !== 'demolish' && !offers(state.level, t)) return hud.toast(S.errors.locked);
   tool = t;
   clearPreview();
@@ -298,11 +325,22 @@ function onGesture(g: Gesture): void {
   switch (g.type) {
     case 'tap': {
       if (streetMode || g.button !== 0) {
-        if (g.button === 2 && tool) setTool(null);
+        if (g.button === 2 && (tool || command.fort !== null)) setTool(null);
         return;
       }
       const t = view.tileAt(g.x, g.y, rig.camera);
       if (!t) return;
+      if (command.fort !== null) {
+        const fortId = command.fort;
+        const r = command.tap(state, t.y * MAP_SIZE + t.x);
+        if (r.type === 'refused') hud.toast(S.troops.why[r.why]);
+        else if (r.type === 'set') {
+          hud.setCommand(null);
+          hud.toast(S.troops.placed);
+          hud.showInfo(state, byId(state, fortId) ?? null);
+        }
+        return;
+      }
       if (tool) {
         if (pending) clearPreview();
         preview = shape(t, t);
@@ -396,6 +434,7 @@ const keys = createKeys((k) => {
     if (hud.modalOpen()) hud.closeModal();
     else if (interiors.active) stepOutside();
     else if (rig.mode === 'street') setCamera(leaveStreet());
+    else if (endCommand()) return;
     else if (pending || preview.length > 1) clearPreview();
     else setTool(null);
     return;

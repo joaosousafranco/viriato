@@ -44,6 +44,9 @@ ROLES = {
                    robe=True, grey=True),
     "homeless": dict(tunic="tunic_drab", macro=dict(gender=1.0, age=0.5, muscle=0.3, weight=0.25), h=0.97,
                      barefoot=True),
+    # someone driven out by the town's mood: a homeless figure with a bindle on a stick, walking for the map's edge
+    "leaver": dict(tunic="tunic_drab", macro=dict(gender=1.0, age=0.5, muscle=0.4, weight=0.3), h=0.97,
+                   barefoot=True),
     "attendant": dict(tunic="tunic_paleblue", macro=dict(gender=1.0, age=0.42, muscle=0.5, weight=0.45), h=0.97),
     "doctor": dict(tunic="tunic_cream", macro=dict(gender=1.0, age=0.85, muscle=0.4, weight=0.5), h=0.98,
                    robe=True, grey=True, beard=True),
@@ -66,7 +69,7 @@ ROLES = {
 }
 
 
-NEW_ROLES = ("homeless", "attendant", "doctor", "teacher", "actor", "gladiator", "librarian", "barber")
+NEW_ROLES = ("homeless", "leaver", "attendant", "doctor", "teacher", "actor", "gladiator", "librarian", "barber")
 # Circus, works, garrison, trade and the hills. Props follow the walk contract above: anything the
 # hand holds that should swing with the arm is in an untextured material (leather, bronze, iron,
 # shield_*) and stays between hip and shoulder height; everything else is in a textured one.
@@ -608,7 +611,7 @@ class Figure:
             self.overlay(mat, extra, [(c + no * w, no), (c - no * w, -no), above(belt + 0.004),
                                       left_of(0.031), right_of(-0.031)])
 
-        if role == "homeless":
+        if role in ("homeless", "leaver"):
             # patches on chest and skirt, a sack hung over one shoulder down the back
             self.overlay("tunic_patch", 0.0012, [((0, mid_y, 0), front), right_of(0.002), left_of(0.017),
                                                  above(chest - 0.012), below(chest + 0.006)])
@@ -618,9 +621,15 @@ class Figure:
             self.panel([5, 6, 7], self.hem + 0.036, self.hem + 0.012, ["tunic_brown"], extra=0.0014, steps=2)
             self.overlay("hide_dark", 0.003, [right_of(-0.027), left_of(-0.015), above(chest - 0.012)])
             sx, sy_, sz_ = -0.012, self.back_y + 0.02, chest - 0.012
-            m.ball(sx, sy_, sz_, 0.027, "hide", sz=1.25, seg=8, rings=6)
-            self.spin((sx - 0.004, sy_ - 0.004, sz_ + 0.028), (-0.2, -0.25, 1),
-                      [(0.0, 0.011), (0.008, 0.006), (0.012, 0.009)], "hide", n=6)
+            if role == "leaver":
+                # a stick over the shoulder with a big pale bundle tied to its end, hanging behind the back
+                m.beam((0.03, self.front_y + 0.01, chest - 0.02), (-0.05, self.back_y - 0.1, chest + 0.075),
+                       0.005, 0.005, "leather")
+                m.ball(-0.05, self.back_y - 0.1, chest + 0.045, 0.04, "linen", sz=0.9, seg=10, rings=6)
+            else:
+                m.ball(sx, sy_, sz_, 0.027, "hide", sz=1.25, seg=8, rings=6)
+                self.spin((sx - 0.004, sy_ - 0.004, sz_ + 0.028), (-0.2, -0.25, 1),
+                          [(0.0, 0.011), (0.008, 0.006), (0.012, 0.009)], "hide", n=6)
         elif role == "attendant":
             # folded towel over the shoulder, oil flask in one hand and strigil in the other
             self.overlay("white", 0.004, [right_of(0.011), left_of(0.027), above(chest - 0.016)])

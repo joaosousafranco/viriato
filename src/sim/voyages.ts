@@ -285,7 +285,7 @@ function advance(s: GameState, v: Voyage): boolean {
     v.path = way.slice(1);
     return true;
   }
-  return move(v) ? finish(s, v) : true;
+  return move(v) && s.tick >= v.back ? finish(s, v) : true; // a ship waits at her quay for the day she is due
 }
 
 /** Docking: the ship goes back to its berth and brings its goods. Always false: the voyage is over. */

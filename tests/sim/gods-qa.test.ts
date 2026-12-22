@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { loadGame, saveGame, Store } from '../../src/save/save';
 import { buildingAt, canPlace, place } from '../../src/sim/build';
 import { FESTIVALS, GARLAND_TICKS, WRATH_COOLDOWN, WRATH_MONTHS, festivalAge, godOf, holdFestival, stepGods } from '../../src/sim/gods';
+import { population } from '../../src/sim/economy';
 import { ledgerTotal, spendingOf } from '../../src/sim/ledger';
 import { goalLines, goalsMet, createLevel } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
-import { Building, GODS, God, GameState, KINDS, MAP_SIZE, TICKS_PER_MONTH } from '../../src/sim/types';
+import { Building, GODS, God, GameState, KINDS, MAP_SIZE, PRESSURE_MIN_POP, TICKS_PER_MONTH } from '../../src/sim/types';
 import oldSave from '../fixtures/save-before-groundwork.json';
 import { beside, houses, run, town } from './helpers';
 
@@ -381,7 +382,9 @@ describe('save and load in the middle of a festival or a blessing', () => {
 
   it('mid-wrath: a god\'s count of low months and its cooldown survive a save', () => {
     const s = town();
-    houses(s, 14, 7);
+    // houses() places empty houses: fill them so the town is above the pressure line and the gods can act at all
+    for (const h of houses(s, 14, 7)) h.pop = 15;
+    expect(population(s)).toBeGreaterThan(PRESSURE_MIN_POP);
     s.wonOnce = true;
     s.tick = MONTH * 60;
     s.grace = 0;
@@ -402,6 +405,9 @@ describe('save and load in the middle of a festival or a blessing', () => {
       stepGods(t);
     }
     expect(back.gods).toEqual(s.gods);
+    // the month did something: the pressed god counted up and the cooled one counted towards its next
+    expect(s.gods.nabia.low).not.toBe(WRATH_MONTHS - 1);
+    expect(s.gods.endovelicus.low).toBeGreaterThan(-WRATH_COOLDOWN);
   });
 });
 

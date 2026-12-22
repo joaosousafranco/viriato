@@ -24,7 +24,8 @@ function people(s: GameState, n: number, pop = 15, level = 3): Building[] {
   return out;
 }
 
-const kinds = Object.keys(KINDS) as Kind[];
+/** Rome's kinds: the fish rack is the Norse alone. */
+const kinds = (Object.keys(KINDS) as Kind[]).filter((k) => k !== 'fishrack');
 
 /** Rome's ladder: the Norse have their own, which is tested on its own. */
 const LEVELS = EVERY_LEVEL.filter((l) => l.civ === 'rome');

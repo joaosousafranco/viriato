@@ -148,11 +148,19 @@ function play(town: GameState): void {
 const NEXT_KEY = 'viriato.next';
 const otherArt = (town: GameState): boolean => civById(town.civ).art !== art;
 function reloadInto(town: GameState, intro: boolean): void {
-  // state and playing change only once both writes have succeeded: a failure leaves the town on screen as it was
-  if (!saveGame(town)) return hud.toast(S.notices.saveFailed);
+  // state and playing change only once both writes have succeeded: a failure leaves the town on screen as it was.
+  // The small session note goes first, so that if it fails the old slot is never touched; if the save then fails, the note is withdrawn.
   try {
     sessionStorage.setItem(NEXT_KEY, JSON.stringify({ level: town.level, intro }));
   } catch {
+    return hud.toast(S.notices.saveFailed);
+  }
+  if (!saveGame(town)) {
+    try {
+      sessionStorage.removeItem(NEXT_KEY);
+    } catch {
+      /* nothing left to undo */
+    }
     return hud.toast(S.notices.saveFailed);
   }
   playing = true;

@@ -65,11 +65,11 @@ type Slot = Building['kind'] | 'workBuilding' | 'workFinished';
  * starve its own suppliers of crew; a finished one, whose crew only gives plays and culture, comes
  * after the comforts that houses need.
  */
-const STAFF_ORDER: Slot[] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market', 'forum', 'prefecture', 'engineer', 'shrine', 'baths', 'clinic', 'school', 'workFinished', 'theatre', 'temple', 'barber', 'library', 'amphitheatre', 'claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'workBuilding', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'tower', 'fort', 'curia', 'circus'];
+const STAFF_ORDER: Slot[] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market', 'forum', 'prefecture', 'engineer', 'shrine', 'baths', 'clinic', 'school', 'workFinished', 'theatre', 'temple', 'barber', 'library', 'amphitheatre', 'claypit', 'fishrack', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'workBuilding', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'tower', 'fort', 'curia', 'circus'];
 
 export type Sector = 'food' | 'industry' | 'city' | 'trade' | 'defence';
 const FOOD: Building['kind'][] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market'];
-const INDUSTRY: Building['kind'][] = ['claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy'];
+const INDUSTRY: Building['kind'][] = ['claypit', 'fishrack', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy'];
 const TRADE: Building['kind'][] = ['warehouse', 'tradepost', 'dock'];
 const DEFENCE: Building['kind'][] = ['tower', 'fort'];
 

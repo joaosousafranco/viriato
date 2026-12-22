@@ -101,13 +101,13 @@ export function appeal(s: GameState, b: Building): number {
   return value;
 }
 
-/** Which needs a house has met right now. */
 /** Does the house hold some of the good that fills this slot in its civilization? */
 const held = (s: GameState, b: Building, slot: HouseSlot): boolean => {
   const g = houseGoodOf(s.civ, slot);
   return g !== undefined && (b.goods[g] ?? 0) > 0;
 };
 
+/** Which needs a house has met right now. */
 export function needs(s: GameState, b: Building): Needs {
   return {
     road: roadNear(s, b) !== null,

@@ -367,7 +367,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     flowTime.value = seconds % 1000;
     let sig = `${s.nextId}:${s.buildings.length}:${s.rubble.length}:`;
     let levels = 0;
-    for (const b of s.buildings) levels += (b.level + (b.build ? 1 + b.build.stage : 0) * 7 + (cropStage(b) ?? 0) * 11 + (b.staffed ? 0 : 5) + (sickNow(s, b) ? 3 : 0)) * (b.id % 97);
+    for (const b of s.buildings) levels += (b.level + (b.build ? 1 + b.build.stage : 0) * 7 + (cropStage(b, s.civ) ?? 0) * 11 + (b.staffed ? 0 : 5) + (sickNow(s, b) ? 3 : 0)) * (b.id % 97);
     let roads = 0;
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === ROAD) roads += i;
     let walls = 0;
@@ -387,6 +387,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
       q.setFromAxisAngle(up, (turns * Math.PI) / 2);
       p.set(x, y, z);
       // a model that is not there stands as rubble
+      if (name === 'fishrack' && !geos.has(name)) name = 'fishery';
       if (!geos.has(name)) name = 'rubble';
       if (!lists.has(name)) lists.set(name, []);
       const mm = new THREE.Matrix4().compose(p, q, one);
@@ -399,7 +400,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
       const turns = facing(s, b);
       const dull = KINDS[b.kind].workers > 0 && !b.staffed && !(b.build && !b.build.started);
       push(b.kind === 'house' ? `house${b.level}` : b.build ? `${b.kind}_stage${b.build.stage + 1}` : b.kind, b.x + size / 2, b.y + size / 2, turns, 0, dull, b.kind === 'house' && sickNow(s, b));
-      const stage = cropStage(b);
+      const stage = cropStage(b, s.civ);
       if (stage !== null) push(`${b.kind}_crop${stage}`, b.x + size / 2, b.y + size / 2, turns, 0, dull);
     }
     for (const i of s.rubble) push('rubble', (i % MAP_SIZE) + 0.5, Math.floor(i / MAP_SIZE) + 0.5, Math.floor(hash(i, 9) * 4));

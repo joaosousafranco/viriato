@@ -64,6 +64,7 @@ export type Kind =
   | 'olivegrove'
   | 'vineyard'
   | 'claypit'
+  | 'fishrack'
   | 'lumberyard'
   | 'mine'
   | 'pottery'
@@ -141,6 +142,8 @@ export const KINDS: Record<Kind, KindDef> = {
   olivegrove: { size: 3, cost: 80, workers: 6, wage: 8 },
   vineyard: { size: 3, cost: 80, workers: 6, wage: 8 },
   claypit: { size: 2, cost: 60, workers: 5, wage: 7 },
+  // The Norse fish-drying rack. Rome has none: it is left out of Rome's kinds.
+  fishrack: { size: 2, cost: 60, workers: 4, wage: 6 },
   lumberyard: { size: 2, cost: 60, workers: 5, wage: 7 },
   mine: { size: 2, cost: 120, workers: 8, wage: 10 },
   pottery: { size: 2, cost: 80, workers: 5, wage: 7 },
@@ -231,6 +234,7 @@ export const SITE: Partial<Record<Kind, 'fertile' | 'water' | 'forest' | 'rock' 
   olivegrove: 'fertile',
   vineyard: 'fertile',
   fishery: 'water',
+  fishrack: 'water',
   dock: 'sea',
   lumberyard: 'forest',
   mine: 'rock',

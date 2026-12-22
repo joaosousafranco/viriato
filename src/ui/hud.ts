@@ -667,7 +667,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       if (def.workers && !(b.build && !b.build.started)) info.append(row(S.info.crew, `${b.workers} / ${def.workers}`));
       const made = makesIn(s.civ, b.kind);
       if (made) info.append(row(made === 'food' ? S.info.growth : `${S.info.ready}: ${textOf(s.civ).goods[made]}`, `${Math.round((b.food / (made === 'food' ? CART_LOAD : GOODS_LOAD)) * 100)}%`));
-      const crop = cropStage(b);
+      const crop = cropStage(b, s.civ);
       if (crop !== null) info.append(row(S.info.crop, S.info.cropStage[crop]));
       const input = usesIn(s.civ, b.kind);
       if (input) info.append(row(`${S.info.material}: ${textOf(s.civ).goods[input]}`, String(Math.floor(b.goods[input] ?? 0))));

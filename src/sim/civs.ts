@@ -43,19 +43,19 @@ export interface Civ extends Span {
  * garden herb garden, statue rune stone, arch picture stone, plaza paved yard, dock jetty, tradepost trading post,
  * wall palisade, gate gatehouse, tower watchtower, fort ring fort.
  * claypit soapstone quarry, pottery stone carver, olivegrove sheepfold, oilpress loom house, vineyard bee yard, winery mead brewery,
- * carpenter silversmith: their goods and recipes are in `makes` and `uses` below.
+ * carpenter silversmith, fishrack fish-drying rack (a raw maker of stockfish beside water, like the quarry): their goods and recipes are in `makes` and `uses` below.
  */
 const NORSE_KINDS: Kind[] = [
   'road', 'roadblock', 'bridge', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden',
   'amphitheatre', 'library', 'barber', 'temple', 'statue', 'plaza', 'pigfarm', 'fishery', 'lumberyard', 'mine', 'smithy', 'warehouse', 'tradepost', 'dock',
   'circus', 'curia', 'engineer', 'arch', 'wall', 'gate', 'tower', 'fort',
-  'olivegrove', 'vineyard', 'claypit', 'pottery', 'oilpress', 'winery', 'carpenter',
+  'olivegrove', 'vineyard', 'claypit', 'pottery', 'oilpress', 'winery', 'carpenter', 'fishrack',
 ];
 
 /** Wool from the sheepfold, cloth from the loom; honey from the bee yard, mead from honey alone; soapstone to ware; bog iron straight to iron. */
 const NORSE_MAKES: Civ['makes'] = {
   farm: 'food', pigfarm: 'food', fishery: 'food',
-  olivegrove: 'wool', oilpress: 'cloth', vineyard: 'honey', winery: 'mead', claypit: 'soapstone', pottery: 'ware', carpenter: 'brooches',
+  olivegrove: 'wool', oilpress: 'cloth', vineyard: 'honey', winery: 'mead', claypit: 'soapstone', fishrack: 'stockfish', pottery: 'ware', carpenter: 'brooches',
   lumberyard: 'timber', mine: 'ore', smithy: 'arms',
 };
 const NORSE_USES: Civ['uses'] = { oilpress: 'wool', winery: 'honey', pottery: 'soapstone', carpenter: 'silver', smithy: 'ore' };
@@ -64,7 +64,7 @@ const ANDALUS_GOODS: Good[] = ['cloth', 'silver', 'beads', 'ivory', 'furs', 'amb
 
 export const CIVS: Civ[] = [
   // From the Romans landing in Hispania to the Suebi, Vandals and Alans crossing the Pyrenees.
-  { id: 'rome', from: -218, to: 409, kinds: Object.keys(KINDS) as Kind[], goods: ROMAN_GOODS, makes: PRODUCES, uses: CONSUMES, houseGoods: ['pots', 'oil', 'furniture', 'wine'], art: 'models', playable: true, first: 'valley', pipedBaths: true, tint: 0xffffff },
+  { id: 'rome', from: -218, to: 409, kinds: (Object.keys(KINDS) as Kind[]).filter((k) => k !== 'fishrack'), goods: ROMAN_GOODS, makes: PRODUCES, uses: CONSUMES, houseGoods: ['pots', 'oil', 'furniture', 'wine'], art: 'models', playable: true, first: 'valley', pipedBaths: true, tint: 0xffffff },
   // From Lindisfarne to Stamford Bridge. Until their own goods arrive they hold only what Rome's land also gives.
   { id: 'norse', from: 793, to: 1066, kinds: NORSE_KINDS, goods: [...NORSE_GOODS, 'timber', 'ore', 'arms'], makes: NORSE_MAKES, uses: NORSE_USES, houseGoods: ['ware', 'cloth', 'mead', 'brooches'], art: 'models/norse', playable: true, first: 'fjord', pipedBaths: false, tint: 0xc4cfdc },
   // Al-Andalus, from the crossing at Gibraltar to the fall of the caliphate: a neighbour to trade with and be raided by, never played.

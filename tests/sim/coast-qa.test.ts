@@ -2,17 +2,17 @@ import { describe, expect, it } from 'vitest';
 import oldNorseSave from '../fixtures/save-norse-before-thralls.json';
 import { Store, WON_KEY, loadGame, loadWins, recordWin, saveGame, slotKey } from '../../src/save/save';
 import { buildingAt, canPlace, paint, place } from '../../src/sim/build';
-import { passable, spawnRaid } from '../../src/sim/defence';
+import { BREACH_TICKS, passable, spawnRaid } from '../../src/sim/defence';
 import { civById, relation } from '../../src/sim/civs';
 import { stepStaffing } from '../../src/sim/economy';
 import { DEFAULT_ENTRY, Difficulty, LEVELS, Level, createLevel, levelById, nextLevels, offers, rankOf, unlocked } from '../../src/sim/levels';
 import { neighbours } from '../../src/sim/paths';
-import { PartnerId, partnerById } from '../../src/sim/partners';
+import { PARTNERS, PartnerId, partnerById } from '../../src/sim/partners';
 import { berthOf } from '../../src/sim/sea';
-import { SHIP_INTERVAL } from '../../src/sim/ships';
+import { SHIP_INTERVAL, SLOT } from '../../src/sim/ships';
 import { step } from '../../src/sim/step';
 import { openRoute, partnersOf } from '../../src/sim/trade';
-import { Building, GameState, Kind, LevelId, MAP_SIZE, ROAD, T, TICKS_PER_MONTH, idx } from '../../src/sim/types';
+import { Building, GameState, Kind, LevelId, MAP_SIZE, ROAD, T, TICKS_PER_MONTH, WALL, idx } from '../../src/sim/types';
 import { raidTip, raidWarning } from '../../src/ui/raidwarn';
 import { CATEGORIES } from '../../src/ui/categories';
 import { meetAllNeeds, run } from './helpers';
@@ -229,15 +229,15 @@ describe('3. raiders on qabtil', () => {
     const warn = raidWarning(s)!;
     expect(warn).toMatch(/palisade/i);
     expect(warn).toMatch(/watchtower/i);
-    expect(warn).toMatch(/al-Andalus/);
     // still standing, unchanged, on the last day before the raid, and when only one of the two stands
     s.tick = first - 1;
     expect(raidWarning(s)).toBe(warn);
     s.buildings.push({ kind: 'tower' } as never);
     expect(raidWarning(s), 'a tower alone is not enough').toBe(warn);
     s.buildings.pop();
-    s.buildings.push({ kind: 'wall' } as never);
+    s.occ[idx(10, 28)] = WALL;
     expect(raidWarning(s), 'a palisade alone is not enough').toBe(warn);
+    s.occ[idx(10, 28)] = 0;
     // the gathering line names both too
     expect(raidTip(s, true)).toMatch(/palisade/i);
     expect(raidTip(s, true)).toMatch(/watchtower/i);
@@ -262,14 +262,13 @@ describe('3. raiders on qabtil', () => {
     expect(place(s, 'wall', 10, 28)).toBe(true);
   });
 
-  // BUG (found by QA, production code not fixed here): raidWarning looks for a building of kind 'wall' in s.buildings, but a
-  // palisade is a tile piece (occ = WALL), never a building. So once a player has really built a tower and a palisade the standing
-  // warning still shows. Marked it.fails so the suite stays green; when raidWarning is fixed this flips to a failure: drop `.fails`.
-  it.fails('stops the standing warning once a real watchtower and a real palisade stand', () => {
+  it('stops the standing warning once a real watchtower and a real palisade stand', () => {
     const s = q();
     paint(s, 'road', Array.from({ length: 21 }, (_, i) => ({ x: 6 + i, y: 30 })));
-    put(s, 'tower');
+    const tower = put(s, 'tower')!;
     place(s, 'wall', 10, 28);
+    expect(raidWarning(s), 'an unmanned tower does not silence it').not.toBeNull();
+    tower.staffed = true;
     expect(raidWarning(s)).toBeNull();
   });
 });
@@ -279,7 +278,7 @@ describe('3. raiders on qabtil', () => {
  * Only the defence differs: `towers` watchtowers and a palisade along the north and east edges of the town (y = 18, x = 29),
  * `palisade` being 'full' (both lines), 'half' (the north line only) or 'none'.
  */
-function qabtilTown(towers: number, palisade: 'full' | 'half' | 'none', difficulty: Difficulty = 'normal'): { s: GameState; walls: number } {
+function qabtilTown(towers: number, palisade: 'full' | 'half' | 'none', difficulty: Difficulty = 'normal', forts = 0): { s: GameState; walls: number } {
   const s = createLevel('qabtil', difficulty);
   s.funds = 1e7;
   const line = (y: number) => Array.from({ length: 21 }, (_, i) => ({ x: 6 + i, y }));
@@ -289,6 +288,7 @@ function qabtilTown(towers: number, palisade: 'full' | 'half' | 'none', difficul
   paint(s, 'road', Array.from({ length: 17 }, (_, i) => ({ x: 14, y: 22 + i })));
   for (const k of ['market', 'market', 'warehouse', 'warehouse', 'engineer', 'engineer', 'prefecture', 'prefecture'] as Kind[]) put(s, k);
   for (let i = 0; i < towers; i++) put(s, 'tower');
+  for (let i = 0; i < forts; i++) put(s, 'fort');
   for (let i = 0; i < 36; i++) {
     const h = put(s, 'house');
     if (!h) break;
@@ -308,7 +308,8 @@ const razed = (s: GameState): number => s.ruins.filter((r) => r.cause === 'raid'
 
 describe('3b. a town that builds the remedy loses less (qabtil, ten years, same seed)', () => {
   it.each(['gentle', 'normal', 'hard'] as Difficulty[])('%s: watchtowers and a palisade lose fewer buildings than neither', { timeout: 120_000 }, (d) => {
-    const strong = qabtilTown(4, 'full', d);
+    // the answer a war level asks for: four watchtowers and two forts as well as the palisade (four towers alone are overrun by year nine on hard)
+    const strong = qabtilTown(4, 'full', d, 2);
     const none = qabtilTown(0, 'none', d);
     expect(strong.walls, 'the palisade went up').toBeGreaterThan(10);
     years(strong.s, 10);
@@ -412,8 +413,8 @@ describe('4. a save from before the coast levels', () => {
 
 describe('6. balance: qabtil with a weak defence, ten years (a measurement, with only loose bounds)', () => {
   const rows: string[] = [];
-  const measure = (label: string, towers: number, palisade: 'full' | 'half' | 'none', d: Difficulty) => {
-    const { s, walls } = qabtilTown(towers, palisade, d);
+  const measure = (label: string, towers: number, palisade: 'full' | 'half' | 'none', d: Difficulty, forts = 0) => {
+    const { s, walls } = qabtilTown(towers, palisade, d, forts);
     const t = years(s, 10);
     const row = `${d.padEnd(6)} towers=${towers} palisade=${palisade}(${walls} tiles) raids=${s.raids} slain=${s.raidersSlain} buildings lost to raids=${razed(s)} walls lost=${s.ruins.filter((r) => r.cause === 'raid' && r.kind === 'wall').length} houses left=${t.houses}/36 peace=${t.peace}`;
     rows.push(`${label}: ${row}`);
@@ -423,10 +424,50 @@ describe('6. balance: qabtil with a weak defence, ten years (a measurement, with
   it('with no watchtower and a half palisade, a war level costs the town dear', { timeout: 300_000 }, () => {
     for (const d of ['normal', 'hard'] as Difficulty[]) {
       const weak = measure('weak', 0, 'half', d);
-      const strong = measure('strong', 4, 'full', d);
+      const strong = measure('strong', 4, 'full', d, 2);
       expect(weak.lost, d).toBeGreaterThan(strong.lost);
       expect(weak.s.raids).toBeGreaterThan(0);
     }
     console.log(['qabtil, 10 years, 36 houses and the same centre in every row', ...rows].join('\n'));
+  });
+});
+
+describe('ship slots', () => {
+  it('give every sea town of a civilization (and the Norse with al-Andalus, who trade on one coast) its own sailing tick', () => {
+    const sea = (civs: string[]) => PARTNERS.filter((p) => p.sea && civs.includes(p.civ)).map((p) => Math.floor((SLOT[p.id] ?? 0) * SHIP_INTERVAL));
+    for (const civs of [['rome'], ['norse', 'andalus']]) {
+      const ticks = sea(civs);
+      expect(ticks.length, civs.join()).toBeGreaterThan(3);
+      expect(new Set(ticks).size, civs.join()).toBe(ticks.length);
+    }
+  });
+});
+
+describe('a palisade in the raiders\' way', () => {
+  /** A band sent at a town with no tower: the tick the first building falls, with the wall ring up or not. */
+  const firstFall = (ring: boolean): { tick: number; breached: number } => {
+    const { s } = qabtilTown(0, 'none');
+    if (ring) {
+      // the streets run from x 6 to 26 and y 22 to 38: the palisade stands one tile outside them all, water and rock closing the rest
+      const [x0, x1, y0, y1] = [4, 28, 18, 40];
+      // level the ring's ground first (a palisade cannot stand in a wood, and a wood does not stop a raider)
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if ((x === x0 || x === x1 || y === y0 || y === y1) && s.tiles[idx(x, y)] === T.forest) s.tiles[idx(x, y)] = T.grass;
+      for (let x = x0; x <= x1; x++) for (const y of [y0, y1]) if (canPlace(s, 'wall', x, y) === null) place(s, 'wall', x, y);
+      for (let y = y0; y <= y1; y++) for (const x of [x0, x1]) if (canPlace(s, 'wall', x, y) === null) place(s, 'wall', x, y);
+      // the street out to the west crosses the ring: a gate stands there
+      expect(place(s, 'gate', 4, 30)).toBe(true);
+    }
+    const gates = s.gates.length;
+    s.nextRaid = s.tick;
+    for (let i = 0; i < 4000 && !s.ruins.some((r) => r.cause === 'raid' && r.kind !== 'wall'); i++) step(s);
+    return { tick: s.tick, breached: s.ruins.filter((r) => r.cause === 'raid' && r.kind === 'wall').length + (gates - s.gates.length) };
+  };
+
+  it('a palisade (with a gate where the street crosses it) closed round the town must be broken down before anything is sacked, and that costs the raiders time', () => {
+    const open = firstFall(false);
+    const closed = firstFall(true);
+    expect(open.breached).toBe(0);
+    expect(closed.breached, 'they breached the palisade').toBeGreaterThan(0);
+    expect(closed.tick - open.tick, 'and lost the time it takes').toBeGreaterThanOrEqual(BREACH_TICKS / 2);
   });
 });

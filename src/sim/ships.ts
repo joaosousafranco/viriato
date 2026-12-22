@@ -16,7 +16,20 @@ export const SHIP_INTERVAL = CARAVAN_INTERVAL;
  * Where in the interval each sea town's ship leaves, as a share of it. The first three keep the thirds they
  * always had, so adding a town never moves another's sailings; a new sea town takes a slot of its own here.
  */
-const SLOT: Record<string, number> = { olisipo: 0, gades: 1 / 3, portuscale: 2 / 3, ostia: 1 / 6 };
+/** Where in the cycle each sea town's ship sails (a fraction of SHIP_INTERVAL): no two towns share one, so a level's ships do not all arrive on the same tick. */
+export const SLOT: Record<string, number> = {
+  olisipo: 0,
+  ostia: 1 / 6,
+  gades: 1 / 3,
+  portuscale: 2 / 3,
+  ribe_p: 0,
+  hedeby_p: 1 / 12,
+  birka_p: 1 / 4,
+  dyflin_p: 5 / 12,
+  ishbiliya: 1 / 2,
+  ushbuna: 7 / 12,
+  qadis: 5 / 6,
+};
 const SEA = PARTNERS.filter((p) => p.sea);
 const departure = (id: string): number => Math.floor((SLOT[id] ?? 0) * SHIP_INTERVAL);
 

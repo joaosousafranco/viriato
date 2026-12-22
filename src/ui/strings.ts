@@ -258,6 +258,7 @@ export const S = {
     crew: (n: number) => `${n} of your people leave their work and go aboard.`,
     away: (months: number, spring: boolean) => (spring ? `Away about ${plural(months, 'month')}, and back in spring.` : `Away about ${plural(months, 'month')}.`),
     risk: (risk: number) => `Storms and fighting: about 1 in ${Math.max(2, Math.round(1 / risk))} ships is lost.`,
+    ward: (god: string, points: number) => `${god}'s blessing is on the next ship: the risk is ${points} points lower.`,
     arms: (n: number) => (n ? `${n} arms from the warehouses go aboard and lower the risk.` : 'No arms aboard. Arms in a warehouse lower the risk.'),
     sells: (t: CivText, silver: number, goods: string) => (goods ? `Sells ${goods} for about ${silver} ${coin(t)}.` : 'Nothing is marked for sale that this town buys. Mark goods to sell in the Trade tab.'),
     buys: (goods: string) => `Brings back ${goods} if you have marked them to buy.`,
@@ -822,35 +823,37 @@ export const S = {
       endovelicus: 'a house has lost its healing.',
     } as Record<God, string>,
     news: {
-      angry: (g: God) => `${S.gods.names[g]} is angry. Dedicate a shrine to ${S.gods.names[g]}, or hold a festival.`,
-      smitten: (g: God) => `${S.gods.names[g]}'s wrath has fallen: ${S.gods.taken[g]} Hold a festival to ${S.gods.names[g]} to ease the god.`,
-      blessed: (g: God) => `${S.gods.names[g]} is pleased with the town. ${S.gods.blessing[g]}`,
-      festival: (g: God) => `A festival to ${S.gods.names[g]} fills the streets.`,
+      angry: (g: God, t: GodText = ROME_GODS) => `${t.names[g]} is angry. Dedicate ${t.place.shrine} to ${t.names[g]}, or hold a festival.`,
+      smitten: (g: God, t: GodText = ROME_GODS) => `${t.names[g]}'s wrath has fallen: ${t.taken[g]} Hold a festival to ${t.names[g]} to ease the god.`,
+      blessed: (g: God, t: GodText = ROME_GODS) => `${t.names[g]} is pleased with the town. ${t.blessing[g]}`,
+      festival: (g: God, t: GodText = ROME_GODS) => `A festival to ${t.names[g]} fills the streets.`,
     },
-    dedicated: (g: God) => `Dedicated to ${S.gods.names[g]}`,
+    dedicated: (g: God, t: GodText = ROME_GODS) => `Dedicated to ${t.names[g]}`,
     chooseGod: 'Dedicate it to',
     mood: 'Divine mood',
     moodOf: (n: number) => `${n} of 100`,
+    /** Rome's words for the places of worship, as the sentences about the gods use them. */
+    place: { shrine: 'a shrine', temple: 'a temple', shrines: 'shrine', temples: 'temple' },
     moodNote: { angry: 'Angry. Dedicate a shrine, or hold a festival.', calm: 'At ease.', pleased: 'Well pleased.' },
-    served: (shrines: number, temples: number) => (shrines + temples ? `${plural(shrines, 'shrine')}, ${plural(temples, 'temple')}` : 'No shrine or temple'),
+    served: (shrines: number, temples: number, t: GodText = ROME_GODS) => (shrines + temples ? `${plural(shrines, t.place.shrines)}, ${plural(temples, t.place.temples)}` : `No ${t.place.shrines} or ${t.place.temples}`),
     reach: (pct: number) => `Priests reach ${pct} in every hundred houses.`,
     blessingHead: 'When pleased',
     wrathHead: 'When angry',
     festival: 'Hold a festival',
-    festivalTo: (g: God) => `Hold a festival to ${S.gods.names[g]}`,
+    festivalTo: (g: God, t: GodText = ROME_GODS) => `Hold a festival to ${t.names[g]}`,
     sizes: { small: 'Small', medium: 'Medium', grand: 'Grand' },
-    cost: (t: CivText, money: number, wine: number) => (wine ? `${money} ${coin(t)} and ${wine} ${t.goods.wine.toLowerCase()}` : `${money} ${coin(t)}`),
+    cost: (t: CivText, money: number, drink: number, good: Good = 'wine') => (drink ? `${money} ${coin(t)} and ${drink} ${t.goods[good].toLowerCase()}` : `${money} ${coin(t)}`),
     why: {
       money: (t: CivText) => `Not enough ${coin(t)}.`,
-      wine: 'Not enough wine in the warehouses.',
+      drink: (t: CivText, good: Good = 'wine') => `Not enough ${t.goods[good].toLowerCase()} in the warehouses.`,
       year: 'A festival was held less than a year ago.',
-      temple: 'There is no shrine or temple to this god.',
+      temple: (t: CivText) => `There is no ${t.gods.place.shrines} or ${t.gods.place.temples} to this god.`,
     },
     lastFestival: (months: number) => (months === 0 ? 'Last festival: this month.' : `Last festival: ${plural(months, 'month')} ago.`),
     neverFestival: 'No festival yet.',
     curse: (months: number) => `Gates and walls break twice as fast for ${months} more ${months === 1 ? 'month' : 'months'}.`,
     warded: 'The next raid will be halved.',
-    held: (g: God, size: string) => `${size} festival held to ${S.gods.names[g]}.`,
+    held: (g: God, size: string, t: GodText = ROME_GODS) => `${size} festival held to ${t.names[g]}.`,
   },
   council: {
     tabs: { town: 'Town' },
@@ -1011,7 +1014,35 @@ export interface CivText {
   /** The risk lines that name their remedy. */
   sickHigh: string;
   burning: string;
+  /** The gods of the four slots, and the words around them. */
+  gods: GodText;
 }
+
+/** The gods of one civilization: who they are, what they give and take, and where they are worshipped. */
+export interface GodText {
+  intro: string;
+  names: Record<God, string>;
+  domains: Record<God, string>;
+  blessing: Record<God, string>;
+  wrath: Record<God, string>;
+  taken: Record<God, string>;
+  /** The places of worship: "a shrine" for a sentence, "shrine" to count. */
+  place: { shrine: string; temple: string; shrines: string; temples: string };
+  /** What an angry god's meter says. */
+  angry: string;
+}
+
+/** Rome's gods: the game's own table. */
+const ROME_GODS: GodText = {
+  intro: S.gods.intro,
+  names: S.gods.names,
+  domains: S.gods.domains,
+  blessing: S.gods.blessing,
+  wrath: S.gods.wrath,
+  taken: S.gods.taken,
+  place: S.gods.place,
+  angry: S.gods.moodNote.angry,
+};
 
 const ROME_TEXT: CivText = {
   tools: S.tools,
@@ -1029,6 +1060,7 @@ const ROME_TEXT: CivText = {
   posts: { engineer: "an engineer's post", prefecture: 'a prefecture' },
   sickHigh: 'Sickness is near. A clinic or baths within reach, with water and staff, send doctors and attendants round: a doctor clears the risk, baths halve it.',
   burning: 'On fire! A prefect must reach it before it falls.',
+  gods: ROME_GODS,
 };
 
 /** The Norse words for the roles the Norse build (docs/scope/adr-vikings-kinds.md). Roman-only kinds keep Rome's name: they are never offered. */
@@ -1142,6 +1174,38 @@ const ANDALUS_PLACES: CivText['places'] = {
   qurtuba: { name: 'Qurtuba', line: 'The caliph’s city, far up the river. Its caravans bring ivory, cloth and silver, and take arms, furs and amber.' },
 };
 
+/** The Norse keep faith with Freyja, Njord, Thor and Odin, in the four slots Rome gives to its own gods. */
+const NORSE_GODS: GodText = {
+  intro: 'Each god is pleased by priests who call at your houses, and by festivals. An angry god takes back what that god looks after.',
+  names: { ataegina: 'Freyja', nabia: 'Njord', bandua: 'Thor', endovelicus: 'Odin' },
+  domains: {
+    ataegina: 'Harvest and plenty',
+    nabia: 'The sea and the catch',
+    bandua: 'Thunder and the ward against raiders',
+    endovelicus: 'Wisdom and healing',
+  },
+  blessing: {
+    ataegina: 'Every field, fold and hive grows a stage.',
+    nabia: "Every fishing hut's nets come up full, and the next longship to sail within the year is safer.",
+    bandua: 'The next band of raiders is halved.',
+    endovelicus: 'Every house is made well again.',
+  },
+  wrath: {
+    ataegina: 'One field loses its crop.',
+    nabia: 'A ship is turned back, or a fishing hut stops for three months.',
+    bandua: 'Raiders break a gatehouse down faster for a year.',
+    endovelicus: 'A house loses its healing.',
+  },
+  taken: {
+    ataegina: "a field's crop was taken and the ground lies blighted for three months.",
+    nabia: 'a ship was turned back, or a fishing hut stopped for three months.',
+    bandua: 'raiders will break gatehouses and palisades twice as fast for a year.',
+    endovelicus: 'a house has lost its healing.',
+  },
+  place: { shrine: 'a holy grove', temple: 'a hof', shrines: 'holy grove', temples: 'hof' },
+  angry: 'Angry. Dedicate a holy grove, or hold a festival.',
+};
+
 const NORSE_TEXT: CivText = {
   tools: { ...S.tools, ...NORSE_TOOLS },
   goods: { ...S.goods, ore: 'Iron', silver: 'Silver bars' },
@@ -1174,6 +1238,7 @@ const NORSE_TEXT: CivText = {
   posts: { engineer: "a wright's post", prefecture: "a watchman's post" },
   sickHigh: 'Sickness is near. A healer or bathhouse within reach, with staff, send healers and attendants round: a healer clears the risk, a bathhouse halves it.',
   burning: 'On fire! A watchman must reach it before it falls.',
+  gods: NORSE_GODS,
 };
 
 /** Al-Andalus is never played, so it has words only for the rungs and the purse a civilization must have. */

@@ -9,7 +9,7 @@ type GodNews = keyof typeof S.gods.news;
 /** The sentence a piece of news is told in. */
 export function noticeText(s: GameState, news: News): string {
   const god = /^(angry|smitten|blessed|festival):(.+)$/.exec(news);
-  if (god) return S.gods.news[god[1] as GodNews](god[2] as God);
+  if (god) return S.gods.news[god[1] as GodNews](god[2] as God, textOf(s.civ).gods);
   if (!news.startsWith('market:')) {
     const line = S.notices[news as Exclude<News, `market:${number}` | `${GodNews}:${God}`>];
     return typeof line === 'function' ? line(textOf(s.civ)) : line;

@@ -122,11 +122,11 @@ describe('the Gods tab', () => {
     let root = asFake(gods(s, () => {}));
     const ataegina = root.find((e) => e.tag === 'section')[0];
     expect(ataegina.find((e) => e.tag === 'button').every((b) => b.disabled)).toBe(true);
-    expect(ataegina.text()).toContain(G.why.temple);
+    expect(ataegina.text()).toContain(G.why.temple(textOf('rome')));
     const nabia = root.find((e) => e.tag === 'section')[1];
     const [, , grand] = nabia.find((e) => e.tag === 'button');
     expect(grand.disabled).toBe(true);
-    expect(nabia.text()).toContain(G.why.wine);
+    expect(nabia.text()).toContain(G.why.drink(textOf('rome')));
     s.funds = 10;
     root = asFake(gods(s, () => {}));
     expect(root.find((e) => e.tag === 'section')[1].text()).toContain(G.why.money(textOf('rome')));

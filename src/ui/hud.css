@@ -341,7 +341,8 @@
   .goals.open { display: grid; grid-template-columns: repeat(2, auto); column-gap: 10px; }
   .goals .goal { column-gap: 6px; font-size: 12px; }
   #hud .goals { padding-inline: 8px; }
-  .info { left: 10px; right: 10px; top: auto; bottom: calc(92px + var(--sab)); width: auto; max-height: calc(100% - var(--top-h) - var(--sat) - var(--sab) - 100px); }
+  /* full width above the build strip, but stopping short of the camera buttons: they end 100px below the top bar */
+  .info { left: 10px; right: 10px; top: auto; bottom: calc(92px + var(--sab)); width: auto; max-height: calc(100% - var(--top-h) - var(--sat) - var(--sab) - 200px); }
 }
 @media (max-width: 560px) {
   .speeds { display: none; }
@@ -499,6 +500,10 @@
 /* ---------- a fort's orders */
 .orders { display: flex; gap: 8px; margin: 8px 0 4px; }
 #hud .orders button { flex: 1 1 0; min-height: 44px; padding: 0 8px; }
+/* a voyage's choices: what for, and where to. Two buttons of one size; one or the other is on */
+#hud .orders button[aria-pressed='true'], #hud .dests button[aria-pressed='true'] { background: var(--red); border-color: var(--red-dark); color: var(--parchment); }
+.dests { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; }
+#hud .dests button { min-height: 44px; padding: 6px 12px; text-align: left; touch-action: manipulation; }
 
 /* ---------- a great work's card */
 #hud .start-stage { display: block; width: 100%; min-height: 44px; margin: 8px 0 4px; padding: 0 12px; }

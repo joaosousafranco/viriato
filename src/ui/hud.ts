@@ -12,6 +12,8 @@ import { LEVEL_APPEAL, levelNeeds, houseCapacity, needs } from '../sim/houses';
 import { goalLines, levelById, nextLevels, offers } from '../sim/levels';
 import { SICK_FROM_LEVEL, SICK_WARN, sickNow } from '../sim/sickness';
 import { date } from '../sim/step';
+import { calendarMonth } from '../sim/seasons';
+import { voyageCard } from './voyage';
 import { Building, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, LOSE_FUNDS, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, TICKS_PER_MONTH, isWorkKind } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
@@ -580,7 +582,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     const tiles: number[] = [];
     if (ruin) {
       const month = Math.floor(ruin.tick / TICKS_PER_MONTH);
-      info.append(row(S.info.ruinCause[ruin.cause], `${S.months[month % 12]}, ${S.year} ${Math.floor(month / 12) + 1}`));
+      info.append(row(S.info.ruinCause[ruin.cause], `${S.months[calendarMonth(s.civ, ruin.tick)]}, ${S.year} ${Math.floor(month / 12) + 1}`));
       const size = KINDS[ruin.kind].size;
       for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) if (s.rubble.includes((ruin.y + dy) * MAP_SIZE + ruin.x + dx)) tiles.push((ruin.y + dy) * MAP_SIZE + ruin.x + dx);
     } else {
@@ -693,6 +695,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         }
       }
       if (isWorkKind(b.kind)) info.append(...workCard(s, b, () => fillInfo(s, b)));
+      if (b.kind === 'boatshed') info.append(...voyageCard(s, b, () => fillInfo(s, b)));
       if (b.kind === 'reservoir') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.full : S.info.dry));
       if (b.kind === 'fountain' || (b.kind === 'baths' && civById(s.civ).pipedBaths)) info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.piped : S.info.noPipe));
       if (b.kind === 'tradepost') info.append(el('p', 'note', S.world.onCard(s.routes.filter((id) => !partnerById(id).sea).length)));
@@ -759,7 +762,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       showGoals(s);
       showNote(s);
       const d = date(s);
-      when.textContent = `${S.months[d.month]} · ${S.year} ${d.year + 1}`;
+      when.textContent = `${S.months[calendarMonth(s.civ, s.tick)]} · ${S.year} ${d.year + 1}`;
       speedButtons.forEach((b, i) => b.classList.toggle('on', s.speed === i));
       speedCycle.textContent = s.speed === 0 ? 'Ⅱ' : SPEED_LABEL[s.speed];
       speedCycle.classList.toggle('on', s.speed === 0);

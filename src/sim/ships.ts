@@ -3,6 +3,7 @@ import { CARAVAN_INTERVAL } from './economy';
 import { PARTNERS } from './partners';
 import { berthOf, sails, wayFromSea } from './sea';
 import { callAt } from './trade';
+import { routeClosed } from './fleet';
 import { GameState, MAP_SIZE, Ship, idx } from './types';
 
 /** Tiles a ship covers in a tick, and how long it lies at the quay. */
@@ -22,7 +23,7 @@ const departure = (id: string): number => Math.floor((SLOT[id] ?? 0) * SHIP_INTE
 /** Every other month each town with an open sea route sends a ship to a working dock it can reach. */
 function sendShips(s: GameState): void {
   for (const p of SEA) {
-    if (s.tick % SHIP_INTERVAL !== departure(p.id) || !s.routes.includes(p.id)) continue;
+    if (s.tick % SHIP_INTERVAL !== departure(p.id) || !s.routes.includes(p.id) || routeClosed(s, p.id)) continue;
     if (s.ships.some((o) => o.partner === p.id)) continue;
     const docks = s.buildings.filter((b) => b.kind === 'dock' && b.staffed);
     // the quietest quay first

@@ -56,6 +56,16 @@ export function population(s: GameState): number {
 /** Order in which kinds get workers: the food chain first, then taxes, safety, religion and comforts. */
 const STAFF_ORDER: Building['kind'][] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market', 'forum', 'prefecture', 'engineer', 'shrine', 'baths', 'clinic', 'school', 'theatre', 'temple', 'barber', 'library', 'amphitheatre', 'claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'tower', 'fort', 'curia', 'circus'];
 
+export type Sector = 'food' | 'industry' | 'city' | 'trade' | 'defence';
+const FOOD: Building['kind'][] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market'];
+const INDUSTRY: Building['kind'][] = ['claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy'];
+const TRADE: Building['kind'][] = ['warehouse', 'tradepost', 'dock'];
+const DEFENCE: Building['kind'][] = ['tower', 'fort'];
+
+/** Which line of work a building belongs to: what feeds the town, what it makes, how it is run and kept, what it sells, how it is defended. */
+export const sectorOf = (kind: Building['kind']): Sector =>
+  FOOD.includes(kind) ? 'food' : INDUSTRY.includes(kind) ? 'industry' : TRADE.includes(kind) ? 'trade' : DEFENCE.includes(kind) ? 'defence' : 'city';
+
 /** Share of its full crew a building has, 0..1: it works that much slower when short-handed. */
 export function crew(b: Building): number {
   const need = KINDS[b.kind].workers;

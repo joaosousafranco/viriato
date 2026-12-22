@@ -46,3 +46,30 @@ export function breakPeace(s: GameState, loss: number): void {
   s.ratings.peace = Math.max(0, s.ratings.peace - loss);
   s.lastLoss = s.tick;
 }
+
+/** What holds a rating back: the thing that falls short, and the share of the people it falls short for (0..1). */
+export interface Gap {
+  key: string;
+  share: number;
+}
+export type CultureGap = keyof typeof CULTURE;
+
+/** For each rating the town's largest shortfall, or null where nothing holds it back. */
+export function ratingGaps(s: GameState): { culture: (Gap & { key: CultureGap }) | null; prosperity: Gap | null; peace: Gap | null } {
+  const pop = residents(s, () => 0).pop;
+  let culture: (Gap & { key: CultureGap }) | null = null;
+  let weight = 0;
+  let unfinished = 0;
+  if (pop) {
+    for (const [key, worth] of Object.entries(CULTURE) as [CultureGap, number][]) {
+      const lacking = residents(s, (b) => (b[key] > 0 ? 0 : 1)).total / pop;
+      if (lacking > 0 && lacking * worth > weight) [culture, weight] = [{ key, share: lacking }, lacking * worth];
+    }
+    unfinished = residents(s, (b) => (b.level < MAX_HOUSE_LEVEL ? 1 : 0)).total / pop;
+  }
+  return {
+    culture,
+    prosperity: unfinished > 0 ? { key: 'houses', share: unfinished } : null,
+    peace: pop && s.lastLoss > 0 && s.tick - s.lastLoss < TICKS_PER_MONTH ? { key: 'damage', share: 1 } : null,
+  };
+}

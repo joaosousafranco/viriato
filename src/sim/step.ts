@@ -11,7 +11,7 @@ import { stepRatings } from './ratings';
 import { stepShips } from './ships';
 import { stepWalkers } from './walkers';
 import { DAYS_PER_MONTH, GameState, KINDS, TICKS_PER_DAY, TICKS_PER_MONTH } from './types';
-import { wageBill, workerShare } from './economy';
+import { Sector, sectorOf, wageBill, workerShare } from './economy';
 
 export { population };
 
@@ -53,6 +53,8 @@ export interface Report {
   taxCollected: number;
   /** Settlers have stopped coming because the town lacks food. */
   hungry: boolean;
+  /** People at work, by sector. */
+  labour: Record<Sector, number>;
   /** Houses lacking each thing they need to hold their level. */
   needs: { water: number; food: number; shrine: number; road: number; comforts: number; goods: number };
 }
@@ -68,11 +70,13 @@ export function report(s: GameState): Report {
     taxCollected: s.taxCollected,
     hungry: !wellFed(s),
     needs: { water: 0, food: 0, shrine: 0, road: 0, comforts: 0, goods: 0 },
+    labour: { food: 0, industry: 0, city: 0, trade: 0, defence: 0 },
   };
   r.workers = Math.floor(r.pop * workerShare(s));
   for (const b of s.buildings) {
     r.jobs += KINDS[b.kind].workers;
     if (b.staffed) r.wages += wageBill(s, b);
+    r.labour[sectorOf(b.kind)] += b.workers ?? 0;
     if (b.kind === 'granary' || b.kind === 'market') r.foodStored += b.food;
     if (b.kind !== 'house') continue;
     r.housingFree += houseCapacity(b) - b.pop;

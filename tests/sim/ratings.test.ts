@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { RAIDER_HP, SACK_TICKS } from '../../src/sim/defence';
-import { PEACE_GAIN, PEACE_LOSS_SACKED, RATING_STEP, cultureNow, prosperityNow } from '../../src/sim/ratings';
-import { step } from '../../src/sim/step';
+import { PEACE_GAIN, PEACE_LOSS_SACKED, RATING_STEP, cultureNow, prosperityNow, ratingGaps } from '../../src/sim/ratings';
+import { report, step } from '../../src/sim/step';
 import { TICKS_PER_MONTH, idx } from '../../src/sim/types';
-import { run, settled, town } from './helpers';
+import { beside, run, settled, town } from './helpers';
 
 describe('culture', () => {
   it('counts the share of people whom faith, learning and shows reach', () => {
@@ -61,5 +61,47 @@ describe('ratings over time', () => {
     expect(s.ratings.peace).toBe(after);
     run(s, TICKS_PER_MONTH);
     expect(s.ratings.peace).toBe(after + PEACE_GAIN);
+  });
+});
+
+describe('what holds the ratings back', () => {
+  it('O-1: with half the people unschooled, culture names school as its largest gap', () => {
+    const s = town();
+    const homes = settled(s, 4);
+    for (const h of homes) h.shrine = h.fun = h.books = h.games = h.races = 100;
+    homes[0].school = homes[1].school = 100;
+    const gap = ratingGaps(s).culture;
+    expect(gap).toEqual({ key: 'school', share: 0.5 });
+  });
+
+  it('culture has no gap when everything reaches everyone, and prosperity names the share not in the finest houses', () => {
+    const s = town();
+    const homes = settled(s, 2);
+    for (const h of homes) h.shrine = h.fun = h.school = h.books = h.games = h.races = 100;
+    expect(ratingGaps(s).culture).toBeNull();
+    homes[0].level = 8;
+    expect(ratingGaps(s).prosperity).toEqual({ key: 'houses', share: 0.5 });
+  });
+
+  it('peace names damage in the last month, and nothing otherwise', () => {
+    const s = town();
+    settled(s, 1);
+    expect(ratingGaps(s).peace).toBeNull();
+    s.lastLoss = s.tick = TICKS_PER_MONTH * 5;
+    expect(ratingGaps(s).peace).toEqual({ key: 'damage', share: 1 });
+  });
+});
+
+describe('labour by sector', () => {
+  it('splits the people at work into food, trades, city, defence and trade posts', () => {
+    const s = town();
+    settled(s, 8);
+    beside(s, 'farm');
+    beside(s, 'prefecture');
+    run(s, 20);
+    const l = report(s).labour;
+    expect(l.food).toBe(8);
+    expect(l.city).toBe(4);
+    expect(l.food + l.city + l.industry + l.trade + l.defence).toBe(12);
   });
 });

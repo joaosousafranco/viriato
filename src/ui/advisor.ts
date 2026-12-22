@@ -1,4 +1,5 @@
 import { goalLines } from '../sim/levels';
+import { ratingGaps } from '../sim/ratings';
 import { report } from '../sim/step';
 import { GameState, TICKS_PER_MONTH } from '../sim/types';
 import { council, councilKey } from './council';
@@ -32,6 +33,16 @@ export interface AdvisorTab {
   key?(s: GameState): string;
 }
 
+/** The sentence saying what holds a goal's rating back, if anything does. */
+function holdingBack(s: GameState, id: string): string {
+  const gaps = ratingGaps(s);
+  const pct = (share: number): number => Math.max(1, Math.round(share * 100));
+  if (id === 'culture' && gaps.culture) return S.goals.gap.culture[gaps.culture.key](pct(gaps.culture.share));
+  if (id === 'prosperity' && gaps.prosperity) return S.goals.gap.prosperity(pct(gaps.prosperity.share));
+  if (id === 'peace' && gaps.peace) return S.goals.gap.peace;
+  return '';
+}
+
 function townTab(s: GameState, body: HTMLElement): void {
   const r = report(s);
   body.append(el('h3', '', S.goals.heading));
@@ -39,7 +50,10 @@ function townTab(s: GameState, body: HTMLElement): void {
     const line = row(S.goals.names[g.id], S.goals.of(g.have, g.need));
     if (g.have >= g.need) line.classList.add('met');
     body.append(line);
-    if (g.id !== 'people' && g.have < g.need) body.append(el('p', 'note', S.goals.how[g.id]));
+    if (g.id !== 'people' && g.have < g.need) {
+      const held = holdingBack(s, g.id);
+      body.append(el('p', 'note', held ? `${held} ${S.goals.how[g.id]}` : S.goals.how[g.id]));
+    }
   }
   const left = monthsToDeadline(s);
   if (left) body.append(row(S.goals.timeName, S.goals.time(left)), el('p', 'note', S.goals.timeNote));
@@ -47,6 +61,7 @@ function townTab(s: GameState, body: HTMLElement): void {
     el('h3', '', S.advisorLines.town),
     row(S.advisorLines.housing, String(r.housingFree)),
     row(S.advisorLines.workers, `${r.workers} / ${r.jobs}`),
+    row(S.advisorLines.labour, (Object.keys(r.labour) as (keyof typeof r.labour)[]).filter((k) => r.labour[k]).map((k) => `${S.advisorLines.sectors[k]} ${r.labour[k]}`).join(', ') || '0'),
     row(S.advisorLines.food, String(r.foodStored)),
     row(S.advisorLines.wages, String(r.wages)),
     row(S.advisorLines.taxes, String(r.taxCollected)),

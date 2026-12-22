@@ -192,6 +192,10 @@
 #hud .confirm .ok { background: var(--green); color: #fff; padding-right: 16px; }
 #hud .confirm .ok:disabled { opacity: 0.45; }
 #hud .confirm.command .ok { display: none; }
+/* a warning is a sentence, not a tally: let it wrap, and keep the bar on the screen */
+.confirm.warning { white-space: normal; width: min(92vw, 440px); border-radius: 22px; }
+.confirm.warning span { flex: 1; font-weight: 600; line-height: 1.3; font-variant-numeric: normal; }
+.confirm.warning button { flex: none; }
 #hud .confirm .no { background: var(--red); color: #fff; }
 
 /* ---------- info card */

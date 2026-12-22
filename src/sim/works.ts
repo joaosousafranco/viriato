@@ -1,4 +1,5 @@
 import { book } from './ledger';
+import { buildingAt } from './build';
 import { distanceTo } from './paths';
 import { SHRINE_TICKS } from './walkers';
 import { GameState, Building, Good, Stage, Stock, TICKS_PER_MONTH, WORKS, isWorkKind } from './types';
@@ -89,4 +90,10 @@ export function stepWorks(s: GameState): void {
       if (s.news.length < 12) s.news.push(done ? 'workDone' : 'stageDone');
     }
   }
+}
+
+/** What pulling down these tiles would throw away: a work part built, a finished one, or no work at all. */
+export function lossAt(s: GameState, tiles: { x: number; y: number }[]): 'part' | 'finished' | null {
+  const work = tiles.map((p) => buildingAt(s, p.x, p.y)).find((b) => b && isWorkKind(b.kind));
+  return work ? (work.build ? 'part' : 'finished') : null;
 }

@@ -13,13 +13,14 @@ import { createTroopsView } from './render/troopsView';
 import { createWalkersView } from './render/walkersView';
 import { clearSave, loadDifficulty, loadGame, loadSavings, loadWins, recordWin, saveDifficulty, saveGame, saveSavings, savedGames } from './save/save';
 import { PlaceError, buildingAt, byId, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
+import { lossAt } from './sim/works';
 import { civById } from './sim/civs';
 import { recall } from './sim/troops';
 import { berthOf } from './sim/sea';
 import { createLevel, levelById, offers, rankOf } from './sim/levels';
 import { createSandbox } from './sim/sandbox';
 import { step } from './sim/step';
-import { Difficulty, GameState, KINDS, Kind, LevelId, MAP_SIZE, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap, isWorkKind } from './sim/types';
+import { Difficulty, GameState, KINDS, Kind, LevelId, MAP_SIZE, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
 import { enterable, nearestOpen } from './ui/enter';
 import type { Building } from './sim/types';
 import { createHome } from './ui/home';
@@ -45,6 +46,7 @@ let tool: Tool = null;
 let anchor: TilePos | null = null; // where a build drag started
 let preview: TilePos[] = []; // tiles currently previewed
 let pending = false; // a touch drag waiting for confirm
+let warned = false; // the confirm bar already shows what pulling this down would lose
 let saveBroken = false;
 /** Development town opened with ?sandbox: never loaded from or written to the save. */
 const sandbox = new URLSearchParams(location.search).has('sandbox');
@@ -260,6 +262,7 @@ function clearPreview(): void {
   preview = [];
   anchor = null;
   pending = false;
+  warned = false;
   layer?.setGhost(null, []);
   hud.setPending(null);
 }
@@ -281,10 +284,25 @@ function explain(err: PlaceError | 'nothing'): void {
   hud.toast(S.errors[err]);
 }
 
+/** Hold a drag for the confirm bar. A great work in the way is said so right there, so the one press of the tick answers it. */
+function holdForConfirm(): void {
+  pending = true;
+  warned = tool === 'demolish' && lossAt(state, preview) !== null;
+  showPending();
+}
+
+/** The confirm bar for the drag being held: the tally, or what a great work's loss would cost. */
+function showPending(): void {
+  const loss = warned ? lossAt(state, preview) : null;
+  hud.setPending(costOf(preview), loss ? (loss === 'part' ? S.works.lostWarning : S.works.lostWarningDone) : undefined);
+}
+
 function commit(): void {
   const tiles = preview;
   const t = tool;
   const price = costOf(tiles);
+  // a great work cannot be taken back: say so in the confirm bar before it goes (a touch drag has said it already)
+  if (t === 'demolish' && !warned && lossAt(state, tiles)) return holdForConfirm();
   clearPreview();
   if (!t || !tiles.length) return;
   // All or nothing: never build part of a drag because the money ran out.
@@ -295,9 +313,6 @@ function commit(): void {
     if (n) view.setTerrain(state);
     else explain('nothing');
   } else if (t === 'demolish') {
-    // a great work cannot be taken back: say so before it goes
-    const work = tiles.map((p) => buildingAt(state, p.x, p.y)).find((b) => b && isWorkKind(b.kind));
-    if (work && !window.confirm(work.build ? S.works.lostWarning : S.works.lostWarningDone)) return;
     let n = 0;
     for (const p of tiles) if (demolish(state, p.x, p.y)) n++;
     if (n) view.setTerrain(state);
@@ -389,8 +404,7 @@ function onGesture(g: Gesture): void {
         if (dragType === 'mouse') {
           commit();
         } else if (preview.length) {
-          pending = true;
-          hud.setPending(costOf(preview));
+          holdForConfirm();
         }
       } else if (dragButton === 2 || dragButton === 1) rig.snap();
       return;
@@ -555,7 +569,7 @@ function tick(now: number): void {
   }
   if (state.buildings.length !== buildingCount) {
     buildingCount = state.buildings.length;
-    if (pending) hud.setPending(costOf(preview));
+    if (pending) showPending();
   }
 
   if (home.open) {

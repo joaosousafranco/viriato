@@ -61,7 +61,8 @@ export interface Hud {
   setDoor(name: string | null): void;
   /** Waiting for the tap that plants a standard: show the prompt and a cancel chip (null to hide). */
   setCommand(text: string | null): void;
-  setPending(p: { count: number; cost: number; affordable: boolean } | null): void;
+  /** Hold a drag for the tick or the cross; `warning` replaces the tally with a sentence the player must answer. */
+  setPending(p: { count: number; cost: number; affordable: boolean } | null, warning?: string): void;
   /** Show an error that stops the game, with a reload button. */
   fatal(msg: string): void;
   setThumbs(t: Record<string, string>): void;
@@ -802,11 +803,12 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         confirmText.textContent = text;
       }
     },
-    setPending(p) {
+    setPending(p, warning) {
       confirm.classList.remove('command');
       confirm.classList.toggle('open', !!p);
+      confirm.classList.toggle('warning', !!p && !!warning);
       if (p) {
-        confirmText.textContent = p.cost ? `${p.count} × · ${p.cost}` : `${p.count} ×`;
+        confirmText.textContent = warning ?? (p.cost ? `${p.count} × · ${p.cost}` : `${p.count} ×`);
         ok.disabled = p.count === 0 || !p.affordable;
         confirm.classList.toggle('short', !p.affordable);
       }

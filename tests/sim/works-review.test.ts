@@ -3,7 +3,7 @@ import { appealScan } from '../../src/sim/houses';
 import { cultureNow, CRYPTO_CULTURE } from '../../src/sim/ratings';
 import { S } from '../../src/ui/strings';
 import { stepStaffing, workerShare } from '../../src/sim/economy';
-import { startStage } from '../../src/sim/works';
+import { lossAt, startStage } from '../../src/sim/works';
 import { step } from '../../src/sim/step';
 import { APPEAL, Building, GameState, KINDS, T, idx } from '../../src/sim/types';
 import { beside, houses, meetAllNeeds, run, town } from './helpers';
@@ -113,5 +113,19 @@ describe('the card sentences of a work', () => {
     expect(S.works.startLabel(2, 150)).toBe('Start stage 2 · 150 denarii');
     expect(S.works.noCrew(true)).toContain('goods');
     expect(S.works.noCrew(false)).not.toContain('goods');
+  });
+});
+
+describe('what pulling a drag down would lose', () => {
+  it('names a work part built, a finished one, or nothing; any tile of the work counts', () => {
+    const s = town();
+    s.funds = 1e5;
+    const w = beside(s, 'cryptoporticus', 7);
+    const house = beside(s, 'house', 12);
+    expect(lossAt(s, [{ x: house.x, y: house.y }])).toBeNull();
+    expect(lossAt(s, [])).toBeNull();
+    expect(lossAt(s, [{ x: house.x, y: house.y }, { x: w.x + 2, y: w.y + 2 }])).toBe('part');
+    delete w.build;
+    expect(lossAt(s, [{ x: w.x, y: w.y }])).toBe('finished');
   });
 });

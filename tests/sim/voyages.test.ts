@@ -323,3 +323,19 @@ describe('old saves', () => {
     expect(DIFFICULTIES.normal.raiders).toBe(1);
   });
 });
+
+describe('the remedy for the raids back', () => {
+  it('the watchtower, the palisade and the ring fort are on offer wherever a boat shed is, and the card names them', async () => {
+    const { LEVELS, offers } = await import('../../src/sim/levels');
+    const { textOf } = await import('../../src/ui/strings');
+    const { calendarMonth } = await import('../../src/sim/seasons');
+    for (const l of LEVELS.filter((x) => offers(x.id, 'boatshed'))) for (const k of ['tower', 'wall', 'fort'] as const) expect(offers(l.id, k), `${l.id} ${k}`).toBe(true);
+    for (const l of LEVELS.filter((x) => x.civ === 'rome')) expect(offers(l.id, 'boatshed'), l.id).toBe(false);
+    expect(offers('fjord', 'boatshed')).toBe(true);
+    const t = textOf('norse');
+    expect(t.tools.tower && t.tools.wall && t.tools.fort).toBeTruthy();
+    // the Norse year opens in March on the calendar; Rome's is unchanged
+    expect(calendarMonth('norse', 0)).toBe(2);
+    expect(calendarMonth('rome', 0)).toBe(0);
+  });
+});

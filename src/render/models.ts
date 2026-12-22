@@ -60,7 +60,7 @@ export async function renderThumbnails(names: string[], art = 'models'): Promise
   scene.add(mesh);
   for (const name of names) {
     // the fish rack is drawn as the fishery until it has a model of its own
-    const geo = await loadWhole(name === 'fishrack' ? 'fishery' : name, art).catch(() => null);
+    const geo = await loadWhole(name === 'fishrack' ? 'fishery' : name === 'boatshed' ? 'dock' : name, art).catch(() => null);
     if (!geo) continue;
     mesh.geometry = geo;
     mesh.geometry.computeBoundingSphere();
@@ -146,7 +146,7 @@ const quays = new WeakMap<Building, number>();
 /** Quarter turns so the model's front (+z) faces the nearest road. */
 export function facing(s: GameState, b: Building): number {
   const size = KINDS[b.kind].size;
-  if (b.kind === 'dock') {
+  if (b.kind === 'dock' || b.kind === 'boatshed') {
     // the quay is at the back: turn it to where the ships lie, and keep it there if a bridge cuts them off
     let turns = quays.get(b);
     if (turns === undefined) quays.set(b, (turns = berthOf(s, b)?.turns ?? quaysides(s, b.x, b.y, size)[0]?.turns ?? 0));
@@ -182,6 +182,8 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   await Promise.all(CROP_KINDS.map(async (k) => whole.set(k, await loadWhole(k, art).catch(() => geos.get(k)!))));
   // the fish rack has no model of its own yet: it stands as the fishery, in the town and in the placement ghost
   geos.set('fishrack', geos.get('fishery')!);
+  // the boat shed is drawn as the dock, whose quay faces the water, until the art lane delivers its own
+  geos.set('boatshed', geos.get('dock')!);
 
   const group = new THREE.Group();
   scene.add(group);

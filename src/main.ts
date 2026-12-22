@@ -285,7 +285,7 @@ function costOf(tiles: TilePos[]): { count: number; cost: number; affordable: bo
 function showPreview(tiles: TilePos[]): void {
   preview = tiles;
   // a dock shows beforehand which way its quay will face
-  const turns = tool === 'dock' && tiles.length === 1 ? (berthOf(state, tiles[0])?.turns ?? 0) : 0;
+  const turns = (tool === 'dock' || tool === 'boatshed') && tiles.length === 1 ? (berthOf(state, tiles[0])?.turns ?? 0) : 0;
   layer?.setGhost(tool, tiles.map((t) => ({ ...t, ok: tileOk(t) })), turns);
 }
 
@@ -571,7 +571,7 @@ try {
   hud.fatal(S.notices.loadFailed);
   throw err;
 }
-renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'orchard', 'pigfarm', 'fishery', 'fishrack', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort', 'cryptoporticus', 'greattheatre'], art).then((t) => hud.setThumbs(t));
+renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'orchard', 'pigfarm', 'fishery', 'fishrack', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'boatshed', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort', 'cryptoporticus', 'greattheatre'], art).then((t) => hud.setThumbs(t));
 
 if (arrival?.intro && arrived?.ok) hud.showIntro();
 

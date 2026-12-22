@@ -10,11 +10,12 @@ import { berthOf } from '../sim/sea';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
 import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
 import { goalLines, levelById, nextLevels, offers } from '../sim/levels';
-import { date, report } from '../sim/step';
+import { date } from '../sim/step';
 import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, LOSE_FUNDS, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRODUCES, TICKS_PER_MONTH } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
-import { council, councilKey, noteFor } from './council';
+import { Advisor, createAdvisor, monthsToDeadline } from './advisor';
+import { noteFor } from './council';
 import { S } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
 
@@ -284,11 +285,6 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     goalsEl.setAttribute('aria-label', [...goalsEl.children].map((c) => [...c.children].slice(0, 2).map((x) => x.textContent).join(': ')).join('. '));
   }
 
-  /** Months left to meet the goals, or 0 where there is no clock to beat. */
-  function monthsToDeadline(s: GameState): number {
-    return s.deadline && !s.wonOnce ? Math.max(0, Math.ceil((s.deadline - s.tick) / TICKS_PER_MONTH)) : 0;
-  }
-
   // ---- confirm bar (touch drags)
   const confirm = el('div', 'confirm');
   const confirmText = el('span');
@@ -393,64 +389,14 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     return r;
   }
 
-  let advisorTab: 'town' | 'viriato' = 'town';
-  let councilShown = '';
-  function openAdvisor(tab: 'town' | 'viriato'): void {
-    advisorTab = tab;
+  let advisor: Advisor | null = null;
+  function openAdvisor(tab: string): void {
+    advisor = createAdvisor(tab, () => latest && api.update(latest));
     openSheet('advisor');
   }
 
   function fillAdvisor(): void {
-    if (!latest) return;
-    const body = sheet.querySelector('.body')!;
-    for (const b of sheet.querySelectorAll<HTMLElement>('header .tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === advisorTab));
-    if (advisorTab === 'viriato') {
-      const key = councilKey(latest);
-      if (key === councilShown) return;
-      councilShown = key;
-      body.textContent = '';
-      body.append(council(latest, () => latest && api.update(latest)));
-      return;
-    }
-    councilShown = '';
-    const r = report(latest);
-    body.textContent = '';
-    body.append(el('h3', '', S.goals.heading));
-    for (const g of goalLines(latest)) {
-      const line = row(S.goals.names[g.id], S.goals.of(g.have, g.need));
-      if (g.have >= g.need) line.classList.add('met');
-      body.append(line);
-      if (g.id !== 'people' && g.have < g.need) body.append(el('p', 'note', S.goals.how[g.id]));
-    }
-    const left = monthsToDeadline(latest);
-    if (left) body.append(row(S.goals.timeName, S.goals.time(left)), el('p', 'note', S.goals.timeNote));
-    body.append(
-      el('h3', '', S.advisorLines.town),
-      row(S.advisorLines.housing, String(r.housingFree)),
-      row(S.advisorLines.workers, `${r.workers} / ${r.jobs}`),
-      row(S.advisorLines.food, String(r.foodStored)),
-      row(S.advisorLines.wages, String(r.wages)),
-      row(S.advisorLines.taxes, String(r.taxCollected)),
-      row(S.advisorLines.trade, `${latest.tradeIncome} / ${latest.tradeSpent}`),
-      row(S.advisorLines.raids, `${latest.raids} / ${latest.raidersSlain}`),
-    );
-    const tips = el('ul', 'tips');
-    const tip = (n: number, text: string): void => {
-      if (n > 0) tips.append(el('li', '', `${n} ${text}`));
-    };
-    if (latest.raiders.length) tips.append(el('li', 'bad', S.advisorLines.raidNow));
-    else if (r.pop >= 120 && latest.nextRaid - latest.tick < TICKS_PER_MONTH * 2) tips.append(el('li', 'bad', S.advisorLines.raidSoon));
-    if (r.hungry) tips.append(el('li', 'bad', S.advisorLines.tipHungry));
-    tip(r.needs.road, S.advisorLines.tipRoad);
-    tip(r.needs.water, S.advisorLines.tipWater);
-    tip(r.needs.food, S.advisorLines.tipFood);
-    tip(r.needs.shrine, S.advisorLines.tipShrine);
-    tip(r.needs.comforts, S.advisorLines.tipComforts);
-    tip(r.needs.goods, S.advisorLines.tipGoods);
-    if (r.workers < r.jobs) tips.append(el('li', '', S.advisorLines.tipWorkers));
-    if (r.pop > 20 && !latest.buildings.some((b) => b.kind === 'forum')) tips.append(el('li', '', S.advisorLines.tipForum));
-    if (!tips.children.length) tips.append(el('li', 'good', S.advisorLines.allGood));
-    body.append(el('h3', '', S.advisorLines.needs), tips);
+    if (latest && advisor) advisor.fill(latest, sheet.querySelector<HTMLElement>('.body')!);
   }
 
   function openWorld(o: typeof worldOptions): void {
@@ -473,19 +419,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       foot.append(closeBtn);
       sheet.append(head, body, foot);
     } else if (kind === 'advisor') {
-      const tabs = el('div', 'tabs');
-      tabs.setAttribute('role', 'tablist');
-      for (const id of ['town', 'viriato'] as const) {
-        const b = button('', S.council.tabs[id], () => {
-          advisorTab = id;
-          fillAdvisor();
-        }, undefined, S.council.tabs[id]);
-        b.dataset.tab = id;
-        b.setAttribute('role', 'tab');
-        tabs.append(b);
-      }
-      head.append(el('h2', '', S.advisor), tabs);
-      councilShown = '';
+      head.append(el('h2', '', S.advisor), advisor!.tabs);
       sheet.append(head, body, foot);
       foot.append(closeBtn);
       fillAdvisor();

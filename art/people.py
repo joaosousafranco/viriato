@@ -22,6 +22,8 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import Model, PALETTE, _bake_ao, _linear  # noqa: E402
 
+PALETTE.setdefault("tunic_undyed", "#cfc4a8")  # cloth as it came from the loom
+
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "models")
 
 BODY_HEIGHT = 0.266       # sole to crown, before hair
@@ -64,6 +66,9 @@ ROLES = {
     "caravan": dict(tunic="tunic_ochre", macro=dict(gender=1.0, age=0.6, muscle=0.5, weight=0.6), h=0.98,
                     tris=1500),
     "peasant": dict(tunic="tunic_drab", macro=dict(gender=1.0, age=0.5, muscle=0.8, weight=0.45), h=0.98),
+    # one of the town's enslaved people: the work of a peasant in plain undyed cloth and bare feet, with no hat and no tool
+    "enslaved": dict(tunic="tunic_undyed", macro=dict(gender=1.0, age=0.5, muscle=0.8, weight=0.45), h=0.98,
+                     barefoot=True),
     "raider": dict(tunic="tunic_wool", macro=dict(gender=1.0, age=0.45, muscle=0.95, weight=0.5), h=1.0,
                    hairline=0.011),
 }
@@ -580,6 +585,8 @@ class Figure:
             sx, sy_ = hand.x + 0.012, hand.y - 0.014
             m.plain_box(sx, sy_, 0.0, 0.006, 0.006, 0.24, "timber")
             m.plain_box(sx, sy_ - 0.014, 0.0, 0.03, 0.03, 0.005, "iron")
+        elif role == "enslaved":
+            pass  # plain cloth and nothing carried: they are told apart by what they wear
         elif role in NEW_ROLES:
             self.new_accessories(m)
         elif role in FIELD_ROLES:

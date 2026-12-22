@@ -4,7 +4,7 @@ import { partnerById } from '../sim/partners';
 import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
 import { SALARY } from '../sim/purse';
-import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, GodState, KINDS, LevelId, MAP_SIZE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKS, isWorkKind } from '../sim/types';
+import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, Enslaved, GameState, GodState, KINDS, Kind, LevelId, MAP_SIZE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKS, isWorkKind } from '../sim/types';
 
 /** The Valley's slot. It was the only one before there were levels, so old towns are found there. */
 export const SAVE_KEY = 'viriato.save.v1';
@@ -36,6 +36,26 @@ const numbers = (v: unknown, length?: number): boolean =>
   Array.isArray(v) && (length === undefined || v.length === length) && v.every(isNum);
 const record = (v: unknown, keys: string[]): boolean =>
   typeof v === 'object' && v !== null && keys.every((k) => isNum((v as Record<string, unknown>)[k]));
+
+const whole = (v: unknown, max = Infinity): number => (isNum(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0);
+
+/** What a save says of its enslaved people, made safe: defaults for anything missing. */
+function mendEnslaved(v: unknown): Enslaved {
+  const r = (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  const kinds = Array.isArray(r.kinds) ? (r.kinds.filter((k, i, all) => typeof k === 'string' && k in KINDS && all.indexOf(k) === i) as Kind[]) : [];
+  return {
+    people: whole(r.people),
+    unrest: whole(r.unrest, 100),
+    kinds,
+    warned: r.warned === true,
+    high: whole(r.high),
+    freedAt: whole(r.freedAt),
+    relief: isNum(r.relief) ? Math.max(0, Math.min(1, r.relief)) : whole(r.freedAt) > 0 ? 1 : 0,
+    fled: whole(r.fled),
+    fell: whole(r.fell),
+    cohortKills: whole(r.cohortKills),
+  };
+}
 
 function valid(v: unknown): v is GameState {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
@@ -195,6 +215,9 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   if (!GODS.includes(data.lastGod)) data.lastGod = GODS[0];
   for (const b of data.buildings)
     if ((b.kind === 'shrine' || b.kind === 'temple') && !(typeof b.temple === 'object' && b.temple !== null && GODS.includes(b.temple.god))) b.temple = { god: GODS[b.id % GODS.length] };
+  // A town saved before there were enslaved people has none. A saved pool is mended: whole numbers, kinds the game knows.
+  data.enslaved = mendEnslaved((data as { enslaved?: unknown }).enslaved);
+  for (const b of data.buildings) if (!isNum(b.enslaved) || b.enslaved <= 0) delete b.enslaved;
   // A town saved before there were time limits is never given one.
   if (!isNum(data.deadline)) data.deadline = 0;
   if (!record(data.ratings, ['culture', 'prosperity', 'peace'])) {

@@ -19,6 +19,8 @@ import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
 import { Advisor, createAdvisor, monthsToDeadline } from './advisor';
 import './treasury';
+import './labour';
+import { workplaceLines } from './labour';
 import './coverage';
 import { dedication, godCard } from './gods';
 import { workCard } from './works';
@@ -667,6 +669,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         info.append(el('p', full ? 'fine' : 'warn', full ? S.info.staffed : b.workers > 0 ? S.info.shortStaffed : S.info.unstaffed));
       }
       if (def.workers && !(b.build && !b.build.started)) info.append(row(S.info.crew, `${b.workers} / ${def.workers}`));
+      info.append(...workplaceLines(s, b, () => fillInfo(s, b)));
       const made = makesIn(s.civ, b.kind);
       if (made) info.append(row(made === 'food' ? S.info.growth : `${S.info.ready}: ${textOf(s.civ).goods[made]}`, `${Math.round((b.food / (made === 'food' ? CART_LOAD : GOODS_LOAD)) * 100)}%`));
       const crop = cropStage(b, s.civ);

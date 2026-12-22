@@ -26,7 +26,7 @@ import type { Building } from './sim/types';
 import { createHome } from './ui/home';
 import { createHud } from './ui/hud';
 import { noticeText } from './ui/notice';
-import { S } from './ui/strings';
+import { S, textOf } from './ui/strings';
 
 type TilePos = { x: number; y: number };
 const TOOL_KEYS: Exclude<Tool, null>[] = ['road', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum'];
@@ -214,7 +214,7 @@ function setCamera(m: CamMode): void {
 // ---- stepping inside
 
 function nameOf(b: Building): string {
-  return (b.kind === 'house' ? S.houseLevels[b.level] : S.tools[b.kind]).toLowerCase();
+  return (b.kind === 'house' ? S.houseLevels[b.level] : textOf(state.civ).tools[b.kind]).toLowerCase();
 }
 
 function stepInside(b: Building): void {

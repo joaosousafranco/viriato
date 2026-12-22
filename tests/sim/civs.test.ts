@@ -84,6 +84,29 @@ describe('every civilization is complete', () => {
     }
   });
 
+  it("gives every civilization a non-empty name for every kind, good, level and partner it uses, and Rome's for every one in the game", () => {
+    const blank = (v: unknown): boolean => {
+      if (typeof v === 'string') return v.trim() === '';
+      if (v && typeof v === 'object') return Object.values(v).some(blank);
+      return true;
+    };
+    for (const c of CIVS) {
+      const t = textOf(c.id);
+      expect(blank(t.currency), `${c.id} currency`).toBe(false);
+      expect(blank(t.patron), `${c.id} patron`).toBe(false);
+      expect(t.ranks.length, `${c.id} ranks`).toBeGreaterThan(0);
+      for (const k of c.kinds) expect(blank(t.tools[k]), `${c.id} ${k}`).toBe(false);
+      for (const g of c.goods) expect(blank(t.goods[g]), `${c.id} ${g}`).toBe(false);
+      for (const l of LEVELS.filter((x) => x.civ === c.id)) expect(blank(t.levels[l.id]), `${c.id} ${l.id}`).toBe(false);
+      for (const p of PARTNERS.filter((x) => x.civ === c.id)) expect(blank(t.places[p.id]), `${c.id} ${p.id}`).toBe(false);
+    }
+    const rome = textOf('rome');
+    for (const k of Object.keys(KINDS) as Kind[]) expect(blank(rome.tools[k]), k).toBe(false);
+    for (const g of GOODS) expect(blank(rome.goods[g]), g).toBe(false);
+    for (const l of LEVELS) expect(blank(rome.levels[l.id]), l.id).toBe(false);
+    for (const p of PARTNERS) expect(blank(rome.places[p.id]), p.id).toBe(false);
+  });
+
   it('falls back to Rome for an unknown civilization', () => {
     expect(isCivId('atlantis')).toBe(false);
     expect(civById('atlantis' as never).id).toBe('rome');
@@ -98,5 +121,20 @@ describe('civilization ids', () => {
       for (const r of l.raiders ?? []) expect(real(r), `raider of ${l.id}`).toBe(true);
     }
     for (const p of PARTNERS) expect(real(p.civ), `partner ${p.id}`).toBe(true);
+  });
+});
+
+describe('a partner town speaks in its own civilization\'s words', () => {
+  it('looks its name up through the partner\'s civ, not the player\'s', async () => {
+    const { placeText } = await import('../../src/ui/strings');
+    const norse = { ...textOf('rome'), places: { ostia: { name: 'Norse Ostia', line: 'x' } } } as unknown as ReturnType<typeof textOf>;
+    const tables = (c: string) => (c === 'norse' ? norse : textOf('rome'));
+    const civOf = () => 'norse' as Civ['id'];
+    expect(placeText('ostia', civOf, tables).name).toBe('Norse Ostia');
+  });
+
+  it('reads Rome\'s partners from Rome\'s text by default', async () => {
+    const { placeText } = await import('../../src/ui/strings');
+    for (const p of PARTNERS) expect(placeText(p.id)).toBe(textOf(p.civ).places[p.id]);
   });
 });

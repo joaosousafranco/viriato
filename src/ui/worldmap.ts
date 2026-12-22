@@ -5,7 +5,7 @@ import { priceOf, quotaOf } from '../sim/market';
 import { PartnerId } from '../sim/partners';
 import { IMPORT_MARKUP, LIMIT_MAX, LIMIT_STEP, costOf, left, openRoute, partnersOf, setTrade, townStock } from '../sim/trade';
 import { GOODS, GameState, Good, Kind, LevelId, PRICES, PRODUCES } from '../sim/types';
-import { S } from './strings';
+import { S, placeText, textOf } from './strings';
 
 export interface WorldOptions {
   state: GameState;
@@ -211,10 +211,10 @@ function pin(where: [number, number], name: string, cls: string, mark: SVGElemen
 
 /** Every pin the map of a town shows: its partners' towns, or the sites to choose between, and the town itself. */
 export function pinsOf(s: GameState, choose?: LevelId[]): PinSpec[] {
-  if (choose) return choose.map((id) => ({ id, at: SITES[id], name: S.levels[id].name }));
+  if (choose) return choose.map((id) => ({ id, at: SITES[id], name: textOf(levelById(id).civ).levels[id].name }));
   return [
     { id: 'mine', at: SITES[s.level], name: S.world.yourTown },
-    ...partnersOf(s).map((p) => ({ id: p.id, at: TOWNS[p.id], name: S.world.places[p.id].name, ...(OFF_MAP[p.id] ? { edge: true } : {}) })),
+    ...partnersOf(s).map((p) => ({ id: p.id, at: TOWNS[p.id], name: placeText(p.id).name, ...(OFF_MAP[p.id] ? { edge: true } : {}) })),
   ];
 }
 
@@ -288,7 +288,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
     requestAnimationFrame(remeasure);
     if (o.choose) {
       for (const id of o.choose)
-        add(id, SITES[id], S.levels[id].name, `site${id === site ? ' picked' : ''}`, home(), () => {
+        add(id, SITES[id], textOf(levelById(id).civ).levels[id].name, `site${id === site ? ' picked' : ''}`, home(), () => {
           site = id;
           draw();
         });
@@ -302,7 +302,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
       m.append(svg('path', { class: `route${way || p.sea ? ' sea' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, d }));
     }
     for (const p of partnersOf(s))
-      add(p.id, TOWNS[p.id], S.world.places[p.id].name, `town${p.sea ? ' port' : ''}${OFF_MAP[p.id] ? ' offmap' : ''}${p.id === town ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, OFF_MAP[p.id] ? arrow() : dot(), () => {
+      add(p.id, TOWNS[p.id], placeText(p.id).name, `town${p.sea ? ' port' : ''}${OFF_MAP[p.id] ? ' offmap' : ''}${p.id === town ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, OFF_MAP[p.id] ? arrow() : dot(), () => {
         town = p.id;
         draw();
       });
@@ -326,7 +326,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
       const [price, was] = side === 'sells' ? [costOf(s, g), Math.ceil(PRICES[g] * IMPORT_MARKUP)] : [priceOf(s, g), PRICES[g]];
       const amount = (s.routes.includes(id) ? S.world.leftNow(left(s, id, g), n) : S.world.yearly(n)) + (n === usual ? '' : S.market.was(usual));
       const li = el('li');
-      li.append(el('b', '', S.goods[g]), el('span', '', amount), el('span', '', S.world.each(price) + (price === was ? '' : S.market.was(was))));
+      li.append(el('b', '', textOf(s.civ).goods[g]), el('span', '', amount), el('span', '', S.world.each(price) + (price === was ? '' : S.market.was(was))));
       list.append(li);
     }
     return [el('h4', '', heading), list];
@@ -343,8 +343,8 @@ export function worldMap(o: WorldOptions): HTMLElement {
       const go = site;
       panel.append(
         civLine(level.civ),
-        el('h3', '', S.levelTitle(level.step, S.levels[site].name)),
-        el('p', '', S.levels[site].line),
+        el('h3', '', S.levelTitle(level.step, textOf(level.civ).levels[site].name)),
+        el('p', '', textOf(level.civ).levels[site].line),
         el('p', 'aim', S.home.aim(level.goal, level.limit)),
         button('go', S.world.startHere, () => o.onChoose?.(go)),
       );
@@ -352,7 +352,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
     }
     const p = partnersOf(s).find((x) => x.id === town);
     if (!p) return panel;
-    const text = S.world.places[p.id];
+    const text = placeText(p.id);
     panel.append(civLine(s.civ), el('h3', '', text.name), el('p', 'civ-note', S.world.ofCiv(S.civs[p.civ].adjective)), el('p', '', text.line), ...(p.sea ? [el('p', 'sea-note', S.world.bySea)] : []), ...goodsList(p.id, 'sells', S.world.youBuy), ...goodsList(p.id, 'buys', S.world.theyBuy));
     if (s.routes.includes(p.id)) {
       panel.append(el('p', 'fine', p.sea ? S.world.openedSea : S.world.opened));
@@ -374,11 +374,11 @@ export function worldMap(o: WorldOptions): HTMLElement {
     const name = el('div', 'name');
     const [now, was] = mode === 'import' ? [costOf(s, g), Math.ceil(PRICES[g] * IMPORT_MARKUP)] : [priceOf(s, g), PRICES[g]];
     const price = (mode === 'import' ? S.world.costs(now) : S.world.sells(now)) + (now === was ? '' : S.market.was(was));
-    name.append(el('b', '', S.goods[g]), el('span', '', `${S.world.inStore(Math.floor(townStock(s, g)))}. ${price}.`));
+    name.append(el('b', '', textOf(s.civ).goods[g]), el('span', '', `${S.world.inStore(Math.floor(townStock(s, g)))}. ${price}.`));
 
     const choice = el('div', 'choice');
     choice.setAttribute('role', 'group');
-    choice.setAttribute('aria-label', S.goods[g]);
+    choice.setAttribute('aria-label', textOf(s.civ).goods[g]);
     for (const [value, label] of [[undefined, S.world.keep], ['export', S.world.sell], ['import', S.world.buy]] as const) {
       const b = button(mode === value ? 'on' : '', label, () => {
         setTrade(s, g, value);

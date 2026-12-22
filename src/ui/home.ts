@@ -5,7 +5,7 @@ import { LEVELS, createLevel, levelById, rankOf, unlocked } from '../sim/levels'
 import { Difficulty, GameState, LevelId } from '../sim/types';
 import { drawPlan, townLine } from './plan';
 import { standingLine } from './standing';
-import { S } from './strings';
+import { S, textOf } from './strings';
 
 export interface HomeHandlers {
   /** Carry on the saved town of a level. */
@@ -62,7 +62,7 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
     }
     const list = el('ul', 'saves');
     saved.forEach(({ level, result }, i) => {
-      const name = S.levels[level].name;
+      const name = textOf(levelById(level).civ).levels[level].name;
       const title = S.levelTitle(levelById(level).step, name);
       const item = el('li', 'save');
       const about = el('div', 'about');
@@ -132,7 +132,7 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
       // the level to press next stands out from those already won
       const ahead = rankOf(won, civ) + 1;
       for (const level of LEVELS.filter((l) => l.civ === civ)) {
-        const text = S.levels[level.id];
+        const text = textOf(level.civ).levels[level.id];
         const title = S.levelTitle(level.step, text.name);
         const free = unlocked(level, won);
         const item = el('li', free ? 'place' : 'place locked');

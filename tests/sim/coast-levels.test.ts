@@ -3,10 +3,18 @@ import { civById, relation } from '../../src/sim/civs';
 import { raidersOf, spawnRaid } from '../../src/sim/defence';
 import { LEVELS, Level, createLevel, levelById, nextLevels, offers, rankOf, unlocked } from '../../src/sim/levels';
 import { partnerById } from '../../src/sim/partners';
-import { LevelId } from '../../src/sim/types';
+import { GameState, LevelId, WALL, idx } from '../../src/sim/types';
 import { regionOf, SITES } from '../../src/ui/worldmap';
-import { raidWarning } from '../../src/ui/raidwarn';
+import { raidTip, raidWarning } from '../../src/ui/raidwarn';
 import { textOf } from '../../src/ui/strings';
+
+/** The same town with one tile of wall and one tower, the tower manned or not. */
+function wallAndTower(s: GameState, staffed: boolean): GameState {
+  const t = createLevel(s.level);
+  t.occ[idx(20, 20)] = WALL;
+  t.buildings.push({ kind: 'tower', staffed } as never);
+  return t;
+}
 
 const COAST: LevelId[] = ['tagus', 'qabtil'];
 const WEST_PARTNERS = ['ishbiliya', 'ushbuna', 'qadis', 'qurtuba'];
@@ -79,12 +87,8 @@ describe('slice 7b: the Norse levels on the Lusitanian coast', () => {
     expect(early, 'a warning from the first day').toBeTruthy();
     expect(early).toContain(t.tools.wall.toLowerCase());
     expect(early).toContain(t.tools.tower.toLowerCase());
-    expect(early).toMatch(/al-Andalus|Andalus/i);
-    // a peaceful level has no standing warning
-    expect(raidWarning(createLevel('tagus'))).toBeNull();
-    // once a tower and a palisade stand, the standing warning is gone
-    s.buildings.push({ kind: 'tower' } as never, { kind: 'wall' } as never);
-    expect(raidWarning(s)).toBeNull();
+    // once a wall stands and a tower is manned, the standing warning is gone
+    expect(raidWarning(wallAndTower(s, true))).toBeNull();
   });
 });
 
@@ -111,5 +115,50 @@ describe('the ladder hook', () => {
     expect(rankOf(rome, 'norse', roster)).toBe(0);
     for (const l of LEVELS.filter((x) => x.civ === 'rome')) expect(unlocked(l, COAST, roster) && l.step > 1, l.id).toBe(false);
     for (const l of LEVELS.filter((x) => x.civ === 'rome')) expect(nextLevels(l.id).some((n) => COAST.includes(n.id))).toBe(false);
+  });
+});
+
+describe('the one raid warning, on every raided level', () => {
+  it.each(LEVELS.map((l) => l.id))('%s names its own wall and tower from the first day', (id) => {
+    const s = createLevel(id);
+    const t = textOf(s.civ);
+    const line = raidWarning(s);
+    expect(line, id).toBeTruthy();
+    expect(line).toContain(t.tools.wall.toLowerCase());
+    expect(line).toContain(t.tools.tower.toLowerCase());
+  });
+
+  it('says palisade for the Norse and wall for Rome', () => {
+    expect(raidWarning(createLevel('fjord'))).toContain('palisade');
+    expect(raidWarning(createLevel('valley'))).toContain('wall');
+  });
+
+  it('is silenced only by some wall and a staffed tower', () => {
+    const s = createLevel('qabtil');
+    expect(raidWarning(wallAndTower(s, false)), 'an unmanned tower is not enough').toBeTruthy();
+    const noWall = createLevel('qabtil');
+    noWall.buildings.push({ kind: 'tower', staffed: true } as never);
+    expect(raidWarning(noWall), 'a tower without a wall is not enough').toBeTruthy();
+    const wallOnly = createLevel('qabtil');
+    wallOnly.occ[idx(20, 20)] = WALL;
+    expect(raidWarning(wallOnly)).toBeTruthy();
+    expect(raidWarning(wallAndTower(s, true))).toBeNull();
+  });
+
+  it('names the wall and the tower again when a band is gathering, and says nothing when none is', () => {
+    for (const id of ['fjord', 'valley', 'qabtil'] as LevelId[]) {
+      const s = createLevel(id);
+      const t = textOf(s.civ);
+      expect(raidTip(s, false)).toBeNull();
+      const soon = raidTip(s, true)!;
+      expect(soon, id).toContain(t.tools.wall.toLowerCase());
+      expect(soon).toContain(t.tools.tower.toLowerCase());
+    }
+  });
+
+  // the coast levels wait for the rungs 2-5 of the ladder branch; until a real rung-5 Norse level exists, this stays skipped
+  const rung5 = LEVELS.filter((l) => l.civ === 'norse' && l.step === 5 && (l.id as string) === 'dyflin');
+  it.skipIf(!rung5.length)('a won rung 5 Norse level (dyflin) opens tagus and qabtil', () => {
+    for (const id of COAST) expect(unlocked(levelById(id), ['dyflin' as LevelId])).toBe(true);
   });
 });

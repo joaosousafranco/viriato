@@ -79,6 +79,8 @@ export interface Level {
   /** Tick the first raiders set out, and how long between bands after that. */
   firstRaid: number;
   raidEvery: number;
+  /** Raiders added to every band here, on top of the usual size (0 when absent): a land of larger war bands. */
+  bandBonus?: number;
   /** Months before Viriato first asks for something, and between one request and the next. */
   requests: { first: number; every: number };
   /** What this land cannot produce: those raw materials have to be bought. */
@@ -387,12 +389,13 @@ export const LEVELS: Level[] = [
     step: 6,
     war: true,
     raiders: ['andalus'],
-    raidFrom: ['north', 'east'],
+    raidFrom: ['north', 'east', 'west'], // the land edges all open: the Guadalquivir has no back to turn
     partners: ['qadis', 'ishbiliya', 'ushbuna', 'qurtuba'],
     funds: 6000,
     goal: { people: 400, culture: 35, prosperity: 40, peace: 60, favour: 45, years: 10 },
-    firstRaid: months(18),
-    raidEvery: months(12),
+    firstRaid: months(15),
+    raidEvery: months(10),
+    bandBonus: 2, // larger bands than the Valley's: the war level of its rung
     requests: { first: 20, every: 20 },
     market: [
       { month: 12, good: 'arms', price: 2 },

@@ -81,7 +81,8 @@ function townTab(s: GameState, body: HTMLElement): void {
   const raidLine = raidTip(s, r.pop >= 120 && s.nextRaid - s.tick < TICKS_PER_MONTH * 2);
   if (raidLine) tips.append(el('li', 'bad', raidLine));
   const standing = raidWarning(s);
-  if (standing && !s.raiders.length) tips.append(el('li', 'bad', standing));
+  // neutral while the town is merely warned; red only once a band is gathering or here (the line above)
+  if (standing && !s.raiders.length && !raidLine) tips.append(el('li', '', standing));
   if (r.hungry) tips.append(el('li', 'bad', S.advisorLines.tipHungry));
   tip(r.needs.road, S.advisorLines.tipRoad);
   tip(r.needs.water, S.advisorLines.tipWater);

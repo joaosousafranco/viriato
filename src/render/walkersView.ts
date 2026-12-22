@@ -16,12 +16,13 @@ const SCALE = 0.62;
 /** Ground covered by one full stride (two steps): matches the leg swing so feet do not slide. */
 const STRIDE = 0.15;
 
-export async function createWalkersView(scene: THREE.Scene, art = 'models'): Promise<{ sync(s: GameState, alpha: number): void }> {
+/** `andalusRaiders`: the level is raided from al-Andalus, so that civilization's raider figure is loaded; elsewhere it is not. */
+export async function createWalkersView(scene: THREE.Scene, art = 'models', andalusRaiders = false): Promise<{ sync(s: GameState, alpha: number): void }> {
   const meshes = new Map<Figure, THREE.InstancedMesh>();
   const phases = new Map<Figure, THREE.InstancedBufferAttribute>();
   const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { sway: 0, grime: 0, bump: 0, walk: true, plain: true });
   await Promise.all(
-    [...ROLES, 'raider_andalus' as const].map(async (role) => {
+    (andalusRaiders ? [...ROLES, 'raider_andalus' as const] : ROLES).map(async (role) => {
       // Each role owns its geometry so it can carry a per-walker stride phase.
       // the riders of al-Andalus are drawn from that civilization's own art, wherever the town is
       const geo = role === 'raider_andalus' ? (await loadModel('walker_raider', 'models/andalus')).clone() : (await loadModel(`walker_${role}`, art)).clone();
@@ -55,7 +56,8 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models'): Pro
       for (const w of s.walkers) people.push({ id: w.id, role: w.role === 'envoy' ? 'cart' : w.role === 'bought' || w.role === 'fleeing' ? 'enslaved' : w.role === 'homeless' && w.leaving ? 'leaver' : w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: WALK_SPEED, free: false, work: w.work, site: w.site });
       // the priests of a festival, walking in file; ids below zero cannot clash with any walker's
       GODS.forEach((g, gi) => procession(s, g, s.speed ? alpha : 0).forEach((pr, k) => people.push({ id: -1 - gi * 8 - k, role: 'priest', x: pr.x - 0.5, y: pr.z - 0.5, path: [pr.ahead], speed: 0, free: false })));
-      for (const r of s.raiders) people.push({ id: r.id, role: r.civ === 'andalus' ? 'raider_andalus' : 'raider', x: r.x, y: r.y, path: r.work < 0 ? [] : r.path, speed: RAIDER_SPEED, free: true });
+      // a raider of al-Andalus in a town that did not load its figure (the level changed in place) is drawn as the plain raider
+      for (const r of s.raiders) people.push({ id: r.id, role: r.civ === 'andalus' && meshes.has('raider_andalus') ? 'raider_andalus' : 'raider', x: r.x, y: r.y, path: r.work < 0 ? [] : r.path, speed: RAIDER_SPEED, free: true });
       // the cohorts in the field: those at home are inside their fort
       for (const tr of s.troops)
         tr.men.forEach((m, k) => {

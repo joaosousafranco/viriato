@@ -566,7 +566,7 @@ let troopsOnMap: Awaited<ReturnType<typeof createTroopsView>>;
 // Models load once, for the town's civilization; a different civilization needs a reload.
 const art = civById(state.civ).art;
 try {
-  [layer, walkers, ships, godsOnMap, troopsOnMap] = await Promise.all([createBuildingLayer(view.scene, view.occupancy, art), createWalkersView(view.scene, art), createShipsView(view.scene, art), createGodsView(view.scene, art), createTroopsView(view.scene, art)]);
+  [layer, walkers, ships, godsOnMap, troopsOnMap] = await Promise.all([createBuildingLayer(view.scene, view.occupancy, art), createWalkersView(view.scene, art, !!levelById(state.level).raiders?.includes('andalus')), createShipsView(view.scene, art), createGodsView(view.scene, art), createTroopsView(view.scene, art)]);
 } catch (err) {
   console.error(err);
   home.hide();

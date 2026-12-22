@@ -373,14 +373,10 @@ export const S = {
     taxes: 'Taxes collected',
     trade: 'Trade: earned / spent',
     raids: 'Raids met / raiders slain',
-    raidSoon: 'Scouts report raiders gathering in the hills. Man your towers.',
+    // the remedy is named in each civilization's own words (palisade or wall, watchtower), on every raided level
+    raidStanding: (wall: string, tower: string) => `Raiders will come. Raise a ${wall.toLowerCase()} and man a ${tower.toLowerCase()} before they do.`,
+    raidSoon: (wall: string, tower: string) => `Scouts report raiders gathering. Close the ${wall.toLowerCase()} and man your ${tower.toLowerCase()}s.`,
     raidNow: 'Raiders are in the valley!',
-    // raiders from al-Andalus, on the Norse coast levels: each line names the remedy
-    andalusRaid: {
-      standing: (wall: string, tower: string) => `Riders of al-Andalus raid this coast. Raise a ${wall.toLowerCase()} and man a ${tower.toLowerCase()} before they come.`,
-      soon: (wall: string, tower: string) => `Scouts report riders of al-Andalus gathering inland. Close the ${wall.toLowerCase()} and man your ${tower.toLowerCase()}s.`,
-      now: 'Riders of al-Andalus are in the camp!',
-    },
     tipGoods: 'houses want goods they cannot get. You need workshops, a warehouse and a market.',
     tipComforts: 'houses lack a service they need to hold their level.',
     needs: 'Houses still lacking',

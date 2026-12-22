@@ -162,10 +162,44 @@ function fight(s: GameState, t: Troop): void {
   }
 }
 
+/** A fort is gone and its men are not: they go to the nearest other fort that is manned, or scatter. */
+function orphan(s: GameState, lost: Troop): void {
+  if (!lost.men.length) return;
+  let heir: Building | undefined;
+  let best = Infinity;
+  const at = lost.men[0];
+  for (const b of s.buildings) {
+    if (b.kind !== 'fort' || !b.staffed) continue;
+    const d = distanceTo(b, Math.round(at.x), Math.round(at.y));
+    if (d < best) {
+      best = d;
+      heir = b;
+    }
+  }
+  if (!heir) {
+    tell(s, 'cohortScattered');
+    return;
+  }
+  let t = troopOf(s, heir.id);
+  if (!t) {
+    t = { fort: heir.id, men: [], standard: null };
+    s.troops.push(t);
+  }
+  for (const m of lost.men) {
+    // those inside when the fort fell come out to the open ground where it stood
+    m.state = m.state === 'home' ? 'out' : m.state;
+    if (t.standard !== null) m.path = wayTo(s, tileOf(m.x, m.y), t.standard) ?? [];
+    else headHome(s, heir, m);
+    t.men.push(m);
+  }
+  lost.men = [];
+}
+
 /** Troops each tick, after the defence: raise cohorts, march, camp, fight, heal, come home. */
 export function stepTroops(s: GameState): void {
   if (s.tick % 10 === 0) muster(s);
   if (!s.troops.length) return;
+  for (const t of s.troops) if (!byId(s, t.fort)) orphan(s, t);
   s.troops = s.troops.filter((t) => byId(s, t.fort));
   for (const t of s.troops) {
     // a standard built over or walled in has nowhere to stand: bring the men home and say so

@@ -50,3 +50,39 @@ describe('a standard whose tile is taken', () => {
     recall(s, fort.id);
   });
 });
+
+describe('a fort lost while its cohort is out', () => {
+  it('sends the men to the nearest other fort, which they join', () => {
+    const { s, fort } = camped();
+    const other = beside(s, 'fort', 20);
+    other.staffed = true;
+    other.workers = 10;
+    const men = troopOf(s, fort.id)!.men.length;
+    s.buildings = s.buildings.filter((b) => b !== fort);
+    for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) s.occ[idx(fort.x + dx, fort.y + dy)] = 0;
+    run(s, 2);
+    expect(troopOf(s, fort.id)).toBeUndefined();
+    const t = troopOf(s, other.id)!;
+    expect(t.men.length).toBeGreaterThanOrEqual(men);
+    run(s, 6000, () => t.men.every((m) => m.state === 'home'));
+    expect(t.men.every((m) => m.state === 'home')).toBe(true);
+    expect(s.news).not.toContain('cohortScattered');
+  });
+
+  it('is disbanded with a line in the news when no other fort stands', () => {
+    const { s, fort } = camped();
+    s.buildings = s.buildings.filter((b) => b !== fort);
+    run(s, 2);
+    expect(troopOf(s, fort.id)).toBeUndefined();
+    expect(s.troops).toHaveLength(0);
+    expect(s.news).toContain('cohortScattered');
+  });
+
+  it('says nothing when a fort with no men is lost', () => {
+    const { s, fort } = withFort();
+    s.troops = []; // never raised
+    s.buildings = s.buildings.filter((b) => b !== fort);
+    run(s, 3);
+    expect(s.news).not.toContain('cohortScattered');
+  });
+});

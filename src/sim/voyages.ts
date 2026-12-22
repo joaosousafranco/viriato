@@ -32,6 +32,8 @@ export const ARMS_MAX = 12;
 export const ARMS_STEP = 4;
 export const ARMS_RELIEF = 0.05;
 export const RISK_MIN = 0.05;
+/** What Njord's blessing takes off the risk of the next voyage of a Norse town. */
+export const NJORD_WARD = 0.05;
 export const RISK_MAX = 0.6;
 
 const months = (n: number): number => TICKS_PER_MONTH * n;
@@ -87,6 +89,7 @@ export function voyageRisk(s: GameState, aim: 'trade' | 'raid', to: PartnerId): 
   let r = voyageMonths(to) * RISK_PER_MONTH;
   if (aim === 'raid') r += RAID_RISK + (GUARD[to] ?? 0);
   r -= (armsCarried(s) / ARMS_STEP) * ARMS_RELIEF;
+  if (s.gods.nabia.ward) r -= NJORD_WARD;
   return Math.round(Math.max(RISK_MIN, Math.min(RISK_MAX, r)) * 1000) / 1000;
 }
 
@@ -136,6 +139,7 @@ export function sail(s: GameState, shed: Building, aim: 'trade' | 'raid', to: Pa
   if (canSail(s, shed, aim, to)) return null;
   const berth = berthOf(s, shed)!;
   const risk = voyageRisk(s, aim, to);
+  s.gods.nabia.ward = false;
   const arms = armsCarried(s);
   if (arms) take(s, 'arms', arms);
   const cargo: Stock = aim === 'trade' ? tradeCargo(s, to) : {};

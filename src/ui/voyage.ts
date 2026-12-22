@@ -1,7 +1,7 @@
 import { BERTHS, SHIP_MONTHS, routeClosed, shipNeeds, wantsShip } from '../sim/fleet';
 import { PartnerId } from '../sim/partners';
 import { Building, GameState, Good, TICKS_PER_MONTH } from '../sim/types';
-import { CREW, RAID_CLOSE_MONTHS, armsCarried, canSail, destinationsOf, expected, sail, tradeCargo, voyageMonths, voyageRisk } from '../sim/voyages';
+import { CREW, RAID_CLOSE_MONTHS, armsCarried, canSail, destinationsOf, NJORD_WARD, expected, sail, tradeCargo, voyageMonths, voyageRisk } from '../sim/voyages';
 import { nextSpring, sailing } from '../sim/seasons';
 import { placeText, S, textOf } from './strings';
 
@@ -111,6 +111,7 @@ export function voyageCard(s: GameState, b: Building, refresh: () => void): HTML
   out.push(el('p', 'note', T.crew(CREW[aim])));
   out.push(el('p', 'note', T.away(spring ? monthsTo(s, nextSpring(back)) : gone, spring)));
   out.push(el('p', risk >= 0.3 ? 'warn' : 'note', T.risk(risk)));
+  if (s.gods.nabia.ward) out.push(el('p', 'note', T.ward(t.gods.names.nabia, Math.round(NJORD_WARD * 100))));
   out.push(el('p', 'note', T.arms(armsCarried(s))));
   const want = expected(s, aim, to);
   const names = (gs: Good[]): string => gs.map((g) => t.goods[g].toLowerCase()).join(', ');

@@ -178,7 +178,11 @@ const lived = (s: GameState): Building[] => s.buildings.filter((b) => b.kind ===
 /** What each god gives a town it is pleased with. */
 const BLESS: Record<God, (s: GameState) => void> = {
   ataegina: (s) => void s.buildings.filter((b) => CROP_KINDS.includes(b.kind) && !isBlighted(s, b)).forEach((b) => advance(s, b)),
-  nabia: (s) => void s.buildings.filter((b) => b.kind === 'fishery' && !isBlighted(s, b)).forEach((b) => (b.food = CART_LOAD)),
+  nabia: (s) => {
+    s.buildings.filter((b) => b.kind === 'fishery' && !isBlighted(s, b)).forEach((b) => (b.food = CART_LOAD));
+    // the Norse sail: Njord's blessing also lowers the risk of the next voyage (see `voyageRisk`)
+    if (s.civ === 'norse') s.gods.nabia.ward = true;
+  },
   bandua: (s) => void (s.gods.bandua.ward = true),
   endovelicus: (s) => void lived(s).forEach((b) => (b.health = SHRINE_TICKS)),
 };

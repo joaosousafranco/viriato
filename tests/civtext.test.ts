@@ -19,7 +19,7 @@ describe('the words a civilization owns', () => {
 });
 
 describe('nothing reads a civilization-owned name except through textOf', () => {
-  const banned = /\bS\.(tools|goods|levels|ranks|funds|toolHelp|houseLevels|world\.places)\b/;
+  const banned = /\bS\.(tools|goods|levels|ranks|funds|toolHelp|houseLevels|world\.places|gods\.(names|domains|blessing|wrath|taken|intro))\b/;
   const sources = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
   const walk = () => Object.keys(sources);
 
@@ -36,7 +36,7 @@ describe('nothing reads a civilization-owned name except through textOf', () => 
       lines.forEach((line: string, i: number) => {
         if (!banned.test(line)) return;
         const inStrings = file.endsWith('/ui/strings.ts');
-        const allowed = inStrings && (/^\s*rome:\s*\{/.test(line) || /typeof S\./.test(line) || /^\s*(tools|goods|levels|ranks|currency|help|houseLevels|places):\s/.test(line) || /\.\.\.\(?S\./.test(line) || /\bS\.(errors|goals)/.test(line));
+        const allowed = inStrings && (/^\s*rome:\s*\{/.test(line) || /typeof S\./.test(line) || /^\s*(tools|goods|levels|ranks|currency|help|houseLevels|places|gods):\s/.test(line) || /\.\.\.\(?S\./.test(line) || /\bS\.(errors|goals)/.test(line) || /^\s*(intro|names|domains|blessing|wrath|taken):\s*S\.gods\./.test(line));
         if (!allowed) offenders.push(`${file}:${i + 1}: ${line.trim()}`);
       });
     }
@@ -44,8 +44,8 @@ describe('nothing reads a civilization-owned name except through textOf', () => 
   });
 
   it('the guard itself recognises each banned read', () => {
-    for (const s of ['S.tools[k]', 'S.goods.clay', 'S.levels[id]', 'S.ranks[0]', 'S.funds', 'S.world.places[p]', 'S.toolHelp[t]', 'S.houseLevels[1]']) expect(banned.test(s), s).toBe(true);
-    for (const s of ['textOf(c).tools', 'S.world.ofCiv', 'S.toolsTitle', 'S.civs.rome']) expect(banned.test(s), s).toBe(false);
+    for (const s of ['S.tools[k]', 'S.goods.clay', 'S.levels[id]', 'S.ranks[0]', 'S.funds', 'S.world.places[p]', 'S.toolHelp[t]', 'S.houseLevels[1]', 'S.gods.names[g]', 'S.gods.wrath.bandua']) expect(banned.test(s), s).toBe(true);
+    for (const s of ['textOf(c).tools', 'S.world.ofCiv', 'S.toolsTitle', 'S.civs.rome', 'S.gods.news.angry', 'textOf(c).gods.names']) expect(banned.test(s), s).toBe(false);
   });
 });
 

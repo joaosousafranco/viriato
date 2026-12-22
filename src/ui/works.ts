@@ -64,7 +64,7 @@ export function workCard(s: GameState, b: Building, refresh: () => void): HTMLEl
   names.forEach((name, i) => {
     const state = i < n ? T.done : i === n ? (b.build!.started ? T.building : T.waiting) : '';
     const r = el('div', i < n ? 'row stage-done' : i === n ? 'row stage-now' : 'row');
-    r.append(el('span', '', `${i + 1}. ${name}`), el('b', '', state || `${WORKS[b.kind as 'cryptoporticus'][i].money}`));
+    r.append(el('span', '', `${i + 1}. ${name}`), el('b', '', state || T.startCost(WORKS[b.kind as 'cryptoporticus'][i].money)));
     list.append(r);
     if (i >= n) list.append(el('p', 'note small', goodsLine(b, i)));
   });

@@ -713,7 +713,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     const way = enterable(b);
     if (way === 'open') {
       info.append(button('primary enter', S.inside.enter, () => h.onEnter(b), undefined, S.inside.enter));
-    } else if (way === 'closed' && !(b.kind === 'house' && b.level === 0)) info.append(el('p', 'note closed', b.kind === 'house' ? S.inside.empty : S.inside.closed));
+    } else if (way === 'closed' && !(b.kind === 'house' && b.level === 0) && !(b.build && !b.build.started)) info.append(el('p', 'note closed', b.kind === 'house' ? S.inside.empty : S.inside.closed));
   }
 
   let toastTimer = 0;

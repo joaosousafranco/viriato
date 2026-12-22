@@ -360,19 +360,43 @@ describe('3. the pool', () => {
       level.partners.push(...had);
     }
   });
-  /* The calls below are not reachable from a button (the buttons pass 5 or Infinity), but a bad number from a
-     script or a future caller poisons the treasury or the pool. They are written as `it.fails`: they pass while the
-     bug stands and turn red the day it is fixed, when `.fails` should be removed. */
-  it.fails('BUG: buying NaN thralls leaves the funds a number (buyEnslaved(NaN) makes funds NaN)', () => {
+  /* A bad number from a script or a future caller (the buttons pass 5 or Infinity) must not poison the treasury or the pool. */
+  it('buying NaN or negative thralls leaves the funds a number', () => {
     const s = norseWithRoutes();
-    buyEnslaved(s, 'hedeby_p', NaN);
-    expect(Number.isFinite(s.funds)).toBe(true);
-    expect(Number.isFinite(s.enslaved.people)).toBe(true);
+    const funds = s.funds;
+    expect(buyEnslaved(s, 'hedeby_p', NaN)).toBe(0);
+    expect(buyEnslaved(s, 'hedeby_p', -Infinity)).toBe(0);
+    expect(s.funds).toBe(funds);
+    expect(s.enslaved.people).toBe(0);
   });
-  it.fails('BUG: taking NaN captives leaves the pool a number (takeCaptives(NaN) makes people NaN)', () => {
+  it('taking NaN captives leaves the pool a number', () => {
     const s = norseWithRoutes();
-    takeCaptives(s, NaN, null);
-    expect(Number.isFinite(s.enslaved.people)).toBe(true);
+    expect(takeCaptives(s, NaN, null)).toBe(0);
+    expect(takeCaptives(s, -Infinity, null)).toBe(0);
+    expect(s.enslaved.people).toBe(0);
+  });
+  it('selling NaN thralls leaves the funds and the pool as they were', () => {
+    const s = norseWithRoutes();
+    const level = levelOf(s);
+    const had = [...level.partners];
+    if (!level.partners.includes('birka_p')) level.partners.push('birka_p');
+    try {
+      openRoute(s, 'birka_p');
+      s.enslaved.people = 3;
+      const funds = s.funds;
+      expect(sellEnslaved(s, 'birka_p', NaN)).toBe(0);
+      expect(s.funds).toBe(funds);
+      expect(s.enslaved.people).toBe(3);
+    } finally {
+      level.partners.length = 0;
+      level.partners.push(...had);
+    }
+  });
+  it('freeing NaN people leaves the pool as it was', () => {
+    const s = norseWithRoutes();
+    s.enslaved.people = 3;
+    expect(free(s, NaN)).toBe(0);
+    expect(s.enslaved.people).toBe(3);
   });
   it('takeCaptives ignores zero and negative numbers', () => {
     const s = norseWithRoutes();

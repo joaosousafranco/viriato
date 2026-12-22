@@ -11,7 +11,7 @@ export const CATEGORIES: { id: CategoryId; tools: ToolName[] }[] = [
   { id: 'industry', tools: ['claypit', 'fishrack', 'pottery', 'olivegrove', 'oilpress', 'vineyard', 'winery', 'lumberyard', 'carpenter', 'mine', 'smithy'] },
   { id: 'trade', tools: ['warehouse', 'tradepost', 'dock', 'boatshed'] },
   { id: 'health', tools: ['baths', 'clinic', 'barber'] },
-  { id: 'culture', tools: ['school', 'library', 'theatre', 'amphitheatre', 'circus', 'cryptoporticus', 'greattheatre'] },
+  { id: 'culture', tools: ['school', 'library', 'theatre', 'amphitheatre', 'circus', 'cryptoporticus', 'greattheatre', 'jarlshall'] },
   { id: 'faith', tools: ['shrine', 'temple'] },
   { id: 'order', tools: ['prefecture', 'engineer', 'forum', 'curia'] },
   { id: 'defence', tools: ['wall', 'gate', 'tower', 'fort'] },

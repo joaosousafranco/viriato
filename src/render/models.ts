@@ -17,7 +17,7 @@ export interface BuildingLayer {
 }
 
 /** A great work is drawn by how many of its four stages are built: `<kind>_stage1` for none, `_stage4` for three, the plain kind when finished. */
-const WORK_MODELS = (['cryptoporticus', 'greattheatre'] as const).flatMap((k) => [k, ...[1, 2, 3, 4].map((n) => `${k}_stage${n}`)]);
+const WORK_MODELS = (['cryptoporticus', 'greattheatre', 'jarlshall'] as const).flatMap((k) => [k, ...[1, 2, 3, 4].map((n) => `${k}_stage${n}`)]);
 
 /** The Norse buildings of the sea: the boat shed and a hull on its stocks beside it, and the fish rack loaded and bare. */
 const NORSE_MODELS = ['boatshed', 'boatshed_stocks', 'fishrack', 'fishrack_bare'];

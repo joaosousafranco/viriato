@@ -2,7 +2,7 @@ import { book } from './ledger';
 import { buildingAt } from './build';
 import { distanceTo } from './paths';
 import { SHRINE_TICKS } from './walkers';
-import { GameState, Building, Good, Stage, Stock, TICKS_PER_MONTH, WORKS, isWorkKind } from './types';
+import { GameState, Building, Good, Kind, Stage, Stock, TICKS_PER_MONTH, WORKS, isWorkKind } from './types';
 
 /** The stage a great work is at, if it is still going up: the next to be built, or the one under way. */
 export function stageOf(b: Building): Stage | null {
@@ -60,13 +60,17 @@ function complete(b: Building): boolean {
 
 /** How far a finished Great Theatre's plays reach, in tiles: well beyond any actors' round. */
 export const THEATRE_REACH = 12;
+/** How far the feasts of a finished Jarl's Hall reach: a little less than the theatre's plays. */
+export const HALL_REACH = 10;
+const ENTERTAINS: Partial<Record<Kind, number>> = { greattheatre: THEATRE_REACH, jarlshall: HALL_REACH };
 
-/** A finished, crewed Great Theatre keeps every lived-in house in reach entertained. */
+/** A finished, crewed Great Theatre or Jarl's Hall keeps every lived-in house in reach entertained. */
 function entertain(s: GameState): void {
   if (s.tick % 20 !== 0) return;
   for (const t of s.buildings) {
-    if (t.kind !== 'greattheatre' || t.build || !t.staffed) continue;
-    for (const h of s.buildings) if (h.kind === 'house' && h.level >= 1 && distanceTo(t, h.x, h.y) <= THEATRE_REACH) h.fun = Math.max(h.fun, SHRINE_TICKS);
+    const reach = ENTERTAINS[t.kind];
+    if (!reach || t.build || !t.staffed) continue;
+    for (const h of s.buildings) if (h.kind === 'house' && h.level >= 1 && distanceTo(t, h.x, h.y) <= reach) h.fun = Math.max(h.fun, SHRINE_TICKS);
   }
 }
 
@@ -87,7 +91,9 @@ export function stepWorks(s: GameState): void {
     const goodsIn = (Object.entries(stage.goods) as [Good, number][]).every(([good, need]) => (got[good] ?? 0) >= need);
     if (goodsIn && b.build.worked >= stage.months * TICKS_PER_MONTH) {
       const done = complete(b);
-      if (s.news.length < 12) s.news.push(done ? 'workDone' : 'stageDone');
+      // a finished stage is never dropped for want of room: the oldest line makes way
+      while (s.news.length >= 12) s.news.shift();
+      s.news.push(done ? 'workDone' : 'stageDone');
     }
   }
 }

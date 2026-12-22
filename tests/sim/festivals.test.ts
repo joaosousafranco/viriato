@@ -63,9 +63,9 @@ describe('festivals (G-4, G-5)', () => {
 
   it('a grand festival needs wine in the warehouses, and uses it up', () => {
     const { s, store } = withShrine();
-    expect(canHoldFestival(s, 'bandua', 'grand')).toEqual({ ok: false, why: 'wine' });
+    expect(canHoldFestival(s, 'bandua', 'grand')).toEqual({ ok: false, why: 'drink' });
     store.goods.wine = FESTIVALS.grand.wine - 1;
-    expect(canHoldFestival(s, 'bandua', 'grand')).toEqual({ ok: false, why: 'wine' });
+    expect(canHoldFestival(s, 'bandua', 'grand')).toEqual({ ok: false, why: 'drink' });
     store.goods.wine = FESTIVALS.grand.wine + 5;
     expect(holdFestival(s, 'bandua', 'grand')).toBe(true);
     expect(store.goods.wine).toBe(5);

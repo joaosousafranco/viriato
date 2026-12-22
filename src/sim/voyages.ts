@@ -3,6 +3,7 @@ import { byId } from './build';
 import { goodsOf } from './civs';
 import { crew, population, tell, workerShare } from './economy';
 import { shiftFavour } from './favour';
+import { wardActive } from './gods';
 import { priceOf } from './market';
 import { PartnerId, partnerById } from './partners';
 import { hasSlavery, takeCaptives } from './slavery';
@@ -35,6 +36,8 @@ export const ARMS_MAX = 12;
 export const ARMS_STEP = 4;
 export const ARMS_RELIEF = 0.05;
 export const RISK_MIN = 0.05;
+/** What Njord's blessing takes off the risk of the next voyage of a Norse town. */
+export const NJORD_WARD = 0.05;
 export const RISK_MAX = 0.6;
 
 const months = (n: number): number => TICKS_PER_MONTH * n;
@@ -86,10 +89,17 @@ function give(s: GameState, g: Good, n: number): number {
 export const armsCarried = (s: GameState): number => Math.min(ARMS_MAX, Math.floor(inStore(s, 'arms') / ARMS_STEP) * ARMS_STEP);
 
 /** The chance a voyage is lost, as the card shows it before the ship sails. */
-export function voyageRisk(s: GameState, aim: 'trade' | 'raid', to: PartnerId): number {
+export const voyageRisk = (s: GameState, aim: 'trade' | 'raid', to: PartnerId): number => riskWith(s, aim, to, wardActive(s));
+
+/** How many points of risk Njord's ward takes off this voyage: nothing if it is off, run out, or the risk is at its floor already. */
+export const wardCut = (s: GameState, aim: 'trade' | 'raid', to: PartnerId): number =>
+  Math.round((riskWith(s, aim, to, false) - riskWith(s, aim, to, wardActive(s))) * 1000) / 1000;
+
+function riskWith(s: GameState, aim: 'trade' | 'raid', to: PartnerId, ward: boolean): number {
   let r = voyageMonths(to) * RISK_PER_MONTH;
   if (aim === 'raid') r += RAID_RISK + (GUARD[to] ?? 0);
   r -= (armsCarried(s) / ARMS_STEP) * ARMS_RELIEF;
+  if (ward) r -= NJORD_WARD;
   return Math.round(Math.max(RISK_MIN, Math.min(RISK_MAX, r)) * 1000) / 1000;
 }
 
@@ -139,6 +149,8 @@ export function sail(s: GameState, shed: Building, aim: 'trade' | 'raid', to: Pa
   if (canSail(s, shed, aim, to)) return null;
   const berth = berthOf(s, shed)!;
   const risk = voyageRisk(s, aim, to);
+  // the ward is spent only if it changed this voyage's risk
+  if (wardCut(s, aim, to) > 0) s.gods.nabia.ward = false;
   const arms = armsCarried(s);
   if (arms) take(s, 'arms', arms);
   const cargo: Stock = aim === 'trade' ? tradeCargo(s, to) : {};

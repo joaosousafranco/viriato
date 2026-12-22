@@ -25,7 +25,7 @@ function people(s: GameState, n: number, pop = 15, level = 3): Building[] {
 }
 
 /** Rome's kinds: the fish rack and the boat shed are the Norse alone. */
-const kinds = (Object.keys(KINDS) as Kind[]).filter((k) => k !== 'fishrack' && k !== 'boatshed');
+const kinds = (Object.keys(KINDS) as Kind[]).filter((k) => k !== 'fishrack' && k !== 'boatshed' && k !== 'jarlshall');
 
 /** Rome's ladder: the Norse have their own, which is tested on its own. */
 const LEVELS = EVERY_LEVEL.filter((l) => l.civ === 'rome');

@@ -211,6 +211,8 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
     if (!hadGods) god.since = data.tick; // neglect counts from the day an old town is loaded
     gods[g] = god;
   }
+  // A Norse ward waiting from before wards ran out has no end: it gets a year from the day the town is loaded.
+  if (gods.nabia.ward === true && !(isNum(gods.nabia.until) && gods.nabia.until > 0)) gods.nabia.until = data.tick + TICKS_PER_MONTH * 12;
   data.gods = gods as unknown as GameState['gods'];
   if (!GODS.includes(data.lastGod)) data.lastGod = GODS[0];
   for (const b of data.buildings)

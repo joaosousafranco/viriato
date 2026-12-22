@@ -412,7 +412,7 @@ export const S = {
       heading: 'Raise a sanctuary town at Mirobriga',
       steps: [
         'The road comes in from the south. Farm the fertile ground on either side of it.',
-        'Raise shrines and a school on the slopes: the hill is for the gods, and culture grows from them.',
+        'Raise shrines and a school on the slopes. The hill is for the gods: give each of the four a shrine or temple, and hold festivals, or one will turn from you.',
         'Dock a harbour in the bay and trade pots and wine with the ports along the coast.',
         'There is no iron here. If you need it, buy it.',
         'Raiders may come from the north and the east after two and a half years. Keep watch towers on both.',
@@ -484,7 +484,7 @@ export const S = {
       steps: [
         'The town begins on the west bank; the richest farmland lies across the river. Bridge it.',
         'Dock on the Anas: ships come up from the sea, from Gades, Olisipo and far-off Ostia.',
-        'Everything is wanted here: food, water, shrines, schools, baths, theatres and walls.',
+        'Everything is wanted here: food, water, shrines, schools, baths, theatres and walls. Keep all four gods content with temples and festivals.',
         'Raiders come every fifteen months from the north and the south.',
         'You have twenty-five years. Finish the town, and the campaign is done.',
       ],
@@ -494,7 +494,7 @@ export const S = {
   } as Record<LevelId, { name: string; line: string; heading: string; steps: string[]; wonTitle: string; wonText: string }>,
   goals: {
     heading: 'Goals',
-    names: { people: 'People', culture: 'Culture', prosperity: 'Prosperity', peace: 'Peace', favour: 'Favour', years: 'Years held' },
+    names: { people: 'People', culture: 'Culture', prosperity: 'Prosperity', peace: 'Peace', favour: 'Favour', gods: 'Every god at ease', years: 'Years held' },
     timeName: 'Time left',
     time: (months: number) => (months > 12 ? plural(Math.ceil(months / 12), 'year') : plural(months, 'month')),
     timeNote: 'The town is given up if its goals are not met in time.',
@@ -503,6 +503,7 @@ export const S = {
       prosperity: 'Prosperity rises as houses grow finer.',
       peace: 'Peace rises every month in which raiders do no damage.',
       favour: 'Favour rises when you send what Viriato asks: see the Viriato tab.',
+      gods: 'Raise the lowest god by dedicating shrines and temples to each, and by holding festivals.',
       years: 'The years pass on their own: the town has only to be standing.',
     },
     gap: {

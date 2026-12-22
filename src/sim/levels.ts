@@ -3,7 +3,7 @@ import { BALSA_ENTRY, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, 
 import { PartnerId, partnerById } from './partners';
 import { freshGods } from './gods';
 import { newBooks } from './ledger';
-import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
+import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
 
 /** On a date, a good's price moves by so much, or a town deals in a different amount of it each year. */
 export type MarketEvent = { month: number; good: Good; price: number } | { month: number; good: Good; partner: PartnerId; quota: number };
@@ -15,6 +15,8 @@ export interface Goal {
   prosperity?: number;
   peace?: number;
   favour?: number;
+  /** Every god's mood at least this high. */
+  gods?: number;
   /** Years the town has to hold out. */
   years?: number;
 }
@@ -179,8 +181,7 @@ export const LEVELS: Level[] = [
     raidFrom: ['north', 'east'],
     partners: ['ebora', 'myrtilis', 'gades', 'olisipo'],
     funds: 5000,
-    // provisional (D3): the gods' moods join these goals when gods and festivals exist
-    goal: { people: 400, culture: 55, prosperity: 50, peace: 40, favour: 50 },
+    goal: { people: 400, culture: 55, prosperity: 50, peace: 40, favour: 50, gods: 50 },
     firstRaid: months(30),
     raidEvery: months(18),
     requests: { first: 14, every: 16 },
@@ -299,8 +300,8 @@ export const LEVELS: Level[] = [
     step: 7,
     partners: ['corduba', 'hispalis', 'ebora', 'myrtilis', 'olisipo', 'gades', 'ostia'],
     funds: 8000,
-    // provisional (D3): the gods' moods and the Great Theatre join these goals when those exist
-    goal: { people: 900, culture: 75, prosperity: 70, peace: 60, favour: 60 },
+    // provisional (D3): the Great Theatre joins these goals when great works exist
+    goal: { people: 900, culture: 75, prosperity: 70, peace: 60, favour: 60, gods: 60 },
     limit: 25,
     firstRaid: months(30),
     // the north and south edges are both on the town's west bank, never across the river
@@ -442,6 +443,7 @@ export function goalLines(s: GameState): GoalLine[] {
   const lines: GoalLine[] = [{ id: 'people', have: s.buildings.reduce((n, b) => n + b.pop, 0), need: goal.people }];
   for (const id of ['culture', 'prosperity', 'peace'] as const) if (goal[id]) lines.push({ id, have: s.ratings[id], need: goal[id] });
   if (goal.favour) lines.push({ id: 'favour', have: s.favour, need: goal.favour });
+  if (goal.gods) lines.push({ id: 'gods', have: Math.floor(Math.min(...GODS.map((g) => s.gods[g].mood))), need: goal.gods });
   if (goal.years) lines.push({ id: 'years', have: Math.min(goal.years, Math.floor(s.tick / months(12))), need: goal.years });
   return lines;
 }

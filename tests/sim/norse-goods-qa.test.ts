@@ -58,7 +58,7 @@ describe('(a) Rome is exactly as it was before the civilization refactor', () =>
 
 describe('(b) every Norse good has a source', () => {
   /** Goods nothing in the Fjord yields yet; each is a known gap (stockfish waits for the fish rack), so the list must shrink, never grow unseen. */
-  const PENDING = ['stockfish', 'amber', 'ivory'];
+  const PENDING = ['stockfish', 'amber'];
   const sources = (g: string): string[] => {
     const out: string[] = [];
     for (const l of norseLevels) {

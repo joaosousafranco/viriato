@@ -14,7 +14,7 @@ export interface Civ extends Span {
   id: CivId;
   /** What it can build. A shared kind, such as a road, may be listed by several civilizations. */
   kinds: readonly Kind[];
-  /** Not enforced anywhere yet: what a civilization can build is decided by `kinds`, via `offers`. */
+  /** The goods it makes, trades and asks for; `goodsOf` and `houseGoodsOf` read it. What it can build is decided by `kinds`, via `offers`. */
   goods: readonly Good[];
   /** What each role kind makes: food for the granaries, or a good. Rome's is the `PRODUCES` table. */
   makes: Partial<Record<Kind, Good | 'food'>>;

@@ -996,6 +996,8 @@ export interface CivText {
   tools: Record<Kind | 'clear' | 'demolish', string>;
   goods: Record<Good, string>;
   levels: Record<LevelId, LevelText>;
+  /** How to meet the great-work goal, where the civilization's works are built of other things than Rome's. */
+  workHow?: string;
   places: Partial<Record<PartnerId, { name: string; line: string }>>;
   ranks: string[];
   /** The money word, as the top bar's label names it. */
@@ -1233,7 +1235,92 @@ const NORSE_TEXT: CivText = {
       wonTitle: 'The fjord prospers',
       wonText: 'Your steading has reached 150 people and keeps them fed. The Jarl is pleased.',
     },
+    ribe: {
+      name: 'Ribe',
+      line: 'Peace: a market on the marshes of Jutland, where a slow river meets the sea. Good ground and fish, but little rock, and fevers off the wet.',
+      heading: 'Raise a market town at Ribe',
+      steps: [
+        'The road comes in from the west. The river runs down from the north and the sea lies to the south.',
+        'There is little rock here: iron must be bought from Kaupang, and a smithy still turns it into arms.',
+        'The marsh breeds fevers. Past 150 people, houses that no healer visits fall ill: keep healers and bathhouses among them.',
+        'Longships call from Hedeby, Dyflin and Birka. Dock on the river, and buy and sell thralls with Dyflin and Birka if you wish.',
+        'Raiders come rarely, from the north and the east.',
+      ],
+      wonTitle: 'Ribe is a market',
+      wonText: 'Boats crowd the river mouth, and the stalls of Ribe are loud with silver and cloth.',
+    },
+    kaupang: {
+      name: 'Kaupang',
+      line: 'Peace: a market on a deep bay, with soapstone in the hills behind and forest on the slopes. Everything grows here: it asks much of your culture.',
+      heading: 'Raise Kaupang on the bay',
+      steps: [
+        'The road comes in from the west. The bay is to the east, and the hills with their soapstone lie north and south.',
+        'Quarry soapstone and have it carved: houses on this shore want a great deal of ware.',
+        'Dock on the bay and trade: Ribe, Hedeby, Dyflin and Birka send their ships.',
+        'Raise holy groves, rune masters, saga tellers and a skald’s hall: the people of Kaupang want fine houses.',
+        'You have fifteen years. Raiders come now and then, from the north and the south.',
+      ],
+      wonTitle: 'Kaupang thrives',
+      wonText: 'Carved ware leaves in every ship, and fine longhouses stand along the bay.',
+    },
+    hedeby: {
+      name: 'Hedeby',
+      line: 'War: flat land at the head of an inlet, with an earth rampart to the south. Raiders come through its gaps from the south and the east.',
+      heading: 'Hold Hedeby behind the rampart',
+      steps: [
+        'A rampart runs across the south, with three gaps in it, and raiders come through them.',
+        'Close the gaps with palisades and gatehouses, and stand watchtowers behind them.',
+        'There is little rock: buy iron from Kaupang and smith it into arms, and the ring fort’s warriors will meet the bands.',
+        'The first raiders come within a year, and every twelve months after. Answer the Jarl when he asks, or his warriors come as well.',
+        'Peace grows only while raiders do no damage. Hold out eight years.',
+      ],
+      wonTitle: 'The rampart holds',
+      wonText: 'The gaps are shut, the fields behind them are tilled and the raiders have given up the south.',
+    },
+    birka: {
+      name: 'Birka',
+      line: 'Peace: a trading island in a great lake, with no sea in sight. Its ships leave by the river to the north, and the road to it runs along a causeway.',
+      heading: 'Raise the trading island of Birka',
+      steps: [
+        'The road comes in from the west and crosses the water by a causeway to the island.',
+        'No sea reaches the lake: dock on the water ring and your longships sail out by the river to the north.',
+        'There is little iron on the island, so buy it from Kaupang. Furs from Kaupang and silver from Hedeby are what the island lives by.',
+        'Keep all four gods content with holy groves, hofs and feasts: the people of Birka are proud and pious.',
+        'You have eighteen years. Raiders come now and then, from the north and the south, over the causeway.',
+      ],
+      wonTitle: 'Birka is a market of the lake',
+      wonText: 'Furs and silver cross the lake in every season, and the island is full of fine houses.',
+    },
+    dyflin: {
+      name: 'Dyflin',
+      line: 'Peace: a longphort on a river that reaches the Irish Sea, built over the rubble of an older town. Raise the Jarl’s Hall here.',
+      heading: 'Raise the longphort of Dyflin',
+      steps: [
+        'The road comes in from the west. The river runs down from the north and out to the sea in the east.',
+        'Old stones lie under the south bank: someone built a town here long before you. Clear the rubble, or build over it.',
+        'Dock on the river: ships come in from Ribe, Hedeby and Birka, and from Birka too come thralls to buy and sell.',
+        'Raise the Jarl’s Hall: place it once, then pay for each of its four stages and keep timber, iron, cloth, brooches and mead in your store barns.',
+        'Raiders come rarely, from the north and the south.',
+      ],
+      wonTitle: 'Dyflin is a great longphort',
+      wonText: 'The Jarl’s Hall stands over the old stones, and every ship on the Irish Sea knows the town.',
+    },
+    jorvik: {
+      name: 'Jórvík',
+      line: 'War: a fortified town on the river Ouse, in the middle of a flat vale. Rival bands come from the north and the south.',
+      heading: 'Hold Jórvík on the Ouse',
+      steps: [
+        'The river runs past the east of the town, and the vale around it is wide, flat and rich.',
+        'Bands of rivals come early and often, from the north and the south: palisade the roads, close them with gatehouses and man watchtowers.',
+        'Ring forts and arms beat the bands, which grow larger as the years pass. Set a fort’s standard on open ground across their road and its warriors march out to meet them.',
+        'Answer the Jarl when he asks, or his own men come as well.',
+        'Peace grows only while raiders do no damage. Hold out twelve years.',
+      ],
+      wonTitle: 'Jórvík holds',
+      wonText: 'The palisades stand, the vale is tilled and the rival bands have given up the road.',
+    },
   },
+  workHow: 'Place the work from the Culture menu, then start each of its four stages from its card, and keep a store barn stocked with timber, iron, cloth, brooches and mead.',
   places: NORSE_PLACES,
   ranks: ['Landless man', 'Cotter', 'Freeholder', 'Hersir', 'Gothi', 'Lawspeaker', 'Captain of the housecarls', 'Jarl of the North'],
   currency: 'Silver',
@@ -1299,6 +1386,7 @@ const ANDALUS_TEXT: CivText = {
 
 /** A goal's way to be met, in the words of the civilization in play. */
 export const howGoal = (id: keyof typeof S.goals.how, t: CivText): string => {
+  if (id === 'work' && t.workHow) return t.workHow;
   const h = S.goals.how[id];
   return typeof h === 'function' ? h(t) : h;
 };

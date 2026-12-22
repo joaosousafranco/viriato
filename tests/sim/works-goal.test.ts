@@ -25,10 +25,11 @@ function ready(id: 'aeminium' | 'emerita') {
 const kindOf = { aeminium: 'cryptoporticus', emerita: 'greattheatre' } as const;
 
 describe('the great-work goal (W-4)', () => {
-  it('Aeminium asks the Cryptoporticus and Emerita the Great Theatre, and no other level asks one', () => {
+  it('Aeminium asks the Cryptoporticus and Emerita the Great Theatre, and no other level asks one but Dyflin, which asks the Jarl’s Hall', () => {
     expect(levelById('aeminium').goal.work).toBe('cryptoporticus');
     expect(levelById('emerita').goal.work).toBe('greattheatre');
-    for (const l of LEVELS.filter((l) => !['aeminium', 'emerita'].includes(l.id))) expect(l.goal.work, l.id).toBeUndefined();
+    expect(levelById('dyflin').goal.work).toBe('jarlshall');
+    for (const l of LEVELS.filter((l) => !['aeminium', 'emerita', 'dyflin'].includes(l.id))) expect(l.goal.work, l.id).toBeUndefined();
   });
 
   it('shows as a goal line counting the stages done out of four', () => {

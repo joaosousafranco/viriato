@@ -111,6 +111,12 @@ export const SITES: Record<LevelId, [number, number]> = {
   bracara: [-8.2, 41.38],
   emerita: [-6.34, 38.92],
   fjord: SITES_FJORD,
+  ribe: [8.55, 55.35],
+  kaupang: [10.25, 59.0],
+  hedeby: [9.55, 54.5],
+  birka: [17.55, 59.35],
+  dyflin: [-6.25, 53.35],
+  jorvik: [-1.08, 53.96],
 };
 
 const SVG = 'http://www.w3.org/2000/svg';

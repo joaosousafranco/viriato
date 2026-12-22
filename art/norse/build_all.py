@@ -1,0 +1,17 @@
+"""Build every Norse model into public/models/norse.
+
+Run: blender -b -P art/norse/build_all.py [-- house5 farm_crop2 ...]
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import civic, crafts, defence, farms, harbour, houses  # noqa: E402
+from kit import run  # noqa: E402
+
+ALL = {}
+for mod in (houses, farms, crafts, civic, defence, harbour):
+    ALL.update(mod.BUILDERS)
+
+if __name__ == "__main__":
+    run(ALL)

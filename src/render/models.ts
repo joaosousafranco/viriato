@@ -21,6 +21,15 @@ const WORK_MODELS = (['cryptoporticus', 'greattheatre'] as const).flatMap((k) =>
 
 const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'house7', 'house8', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'rubble', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort', ...WORK_MODELS];
 
+/** The kind a model belongs to: `house3` is a house, `farm_crop2` a farm, `greattheatre_stage1` a great theatre. */
+const kindOfModel = (name: string): string => name.replace(/_(crop|stage)\d$/, '').replace(/^house\d$/, 'house');
+
+/** The models a civilization has use for: only those of the kinds it can build, so no model is asked for that it will never have. */
+export const modelsFor = (art: string, names: readonly string[]): string[] => {
+  const civ = CIVS.find((c) => c.art === art);
+  return names.filter((n) => n === 'rubble' || !civ || (civ.kinds as readonly string[]).includes(kindOfModel(n)));
+};
+
 /** The crop on a farm is its own model, one for each stage, drawn over the farm. */
 const CROP_MODELS = CROP_KINDS.flatMap((k) => [0, 1, 2, 3].map((n) => `${k}_crop${n}`));
 
@@ -58,7 +67,7 @@ export async function renderThumbnails(names: string[], art = 'models'): Promise
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
   const mesh = new THREE.Mesh<THREE.BufferGeometry>(new THREE.BufferGeometry(), material);
   scene.add(mesh);
-  for (const name of names) {
+  for (const name of modelsFor(art, names)) {
     const geo = await loadWhole(name, art).catch(() => null);
     if (!geo) continue;
     mesh.geometry = geo;
@@ -173,12 +182,15 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   const geos = new Map<string, THREE.BufferGeometry>();
   // A model that fails to load must not take the whole town down with it: show rubble in its place.
   const rubble = await loadModel('rubble', art);
-  await Promise.all(BUILDING_MODELS.map(async (n) => geos.set(n, await loadModel(n, art).catch(() => rubble))));
+  await Promise.all(modelsFor(art, BUILDING_MODELS).map(async (n) => geos.set(n, await loadModel(n, art).catch(() => rubble))));
   // a crop that fails to load just leaves its field bare
   const none = new THREE.BufferGeometry();
-  await Promise.all(CROP_MODELS.map(async (n) => geos.set(n, await loadModel(n, art).catch(() => none))));
+  await Promise.all(modelsFor(art, CROP_MODELS).map(async (n) => geos.set(n, await loadModel(n, art).catch(() => none))));
+  // a kind this civilization cannot build has no model; the test town can still place one, so it stands as rubble
+  for (const n of BUILDING_MODELS) if (!geos.has(n)) geos.set(n, rubble);
+  for (const n of CROP_MODELS) if (!geos.has(n)) geos.set(n, none);
   const whole = new Map<string, THREE.BufferGeometry>();
-  await Promise.all(CROP_KINDS.map(async (k) => whole.set(k, await loadWhole(k, art).catch(() => geos.get(k)!))));
+  await Promise.all(CROP_KINDS.filter((k) => modelsFor(art, [k]).length > 0).map(async (k) => whole.set(k, await loadWhole(k, art).catch(() => geos.get(k)!))));
 
   const group = new THREE.Group();
   scene.add(group);

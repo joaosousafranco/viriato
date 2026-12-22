@@ -532,6 +532,8 @@ try {
 const arrived = arrival ? loadGame(arrival.level) : null;
 if (sandbox) {
   state = createSandbox();
+  // ?civ=norse shows the test town in the Norse art (its kinds are still Rome's: roles)
+  if (new URLSearchParams(location.search).get('civ') === 'norse') state.civ = 'norse';
   playing = true;
 } else if (arrival && arrived?.ok) {
   state = arrived.state;

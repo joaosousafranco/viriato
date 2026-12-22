@@ -90,10 +90,13 @@ export type Kind =
 
 /** Things made, stored and traded. Food is counted apart, in the granaries. */
 export type Good = 'clay' | 'pots' | 'olives' | 'oil' | 'grapes' | 'wine' | 'timber' | 'furniture' | 'ore' | 'arms';
-export const GOODS: Good[] = ['clay', 'pots', 'olives', 'oil', 'grapes', 'wine', 'timber', 'furniture', 'ore', 'arms'];
-/** Goods the better houses use up. */
-export const HOUSE_GOODS = ['pots', 'oil', 'furniture', 'wine'] as const;
-export type HouseGood = (typeof HOUSE_GOODS)[number];
+/** Rome's goods, in the order its warehouses list them. */
+export const ROMAN_GOODS: Good[] = ['clay', 'pots', 'olives', 'oil', 'grapes', 'wine', 'timber', 'furniture', 'ore', 'arms'];
+/** Every good of every civilization. */
+export const GOODS: Good[] = [...ROMAN_GOODS];
+/** The four goods a house asks for from level 5 up. Each civilization fills the slots with its own goods (see `Civ.houseGoods`). */
+export const HOUSE_SLOTS = ['goods5', 'goods6', 'goods7', 'goods8'] as const;
+export type HouseSlot = (typeof HOUSE_SLOTS)[number];
 /** What a caravan pays for one unit. Imports cost half as much again. */
 export const PRICES: Record<Good, number> = { clay: 2, pots: 5, olives: 2, oil: 6, grapes: 2, wine: 7, timber: 2, furniture: 6, ore: 4, arms: 9 };
 export type Stock = Partial<Record<Good, number>>;

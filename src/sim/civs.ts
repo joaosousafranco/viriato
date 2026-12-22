@@ -1,4 +1,5 @@
-import { GOODS, Good, KINDS, Kind, LevelId } from './types';
+import { CONSUMES, Good, HOUSE_SLOTS, HouseSlot, KINDS, Kind, LevelId, PRODUCES, ROMAN_GOODS } from './types';
+import type { GameState } from './types';
 
 /** The civilizations of the game. Rome and the Norse can be played; al-Andalus only trades and raids. */
 export type CivId = 'rome' | 'norse' | 'andalus';
@@ -15,6 +16,12 @@ export interface Civ extends Span {
   kinds: readonly Kind[];
   /** Not enforced anywhere yet: what a civilization can build is decided by `kinds`, via `offers`. */
   goods: readonly Good[];
+  /** What each role kind makes: food for the granaries, or a good. Rome's is the `PRODUCES` table. */
+  makes: Partial<Record<Kind, Good | 'food'>>;
+  /** The material each workshop turns into its product, one for one. Rome's is the `CONSUMES` table. */
+  uses: Partial<Record<Kind, Good>>;
+  /** The goods that fill the house slots for levels 5 to 8, in order. Empty when the civilization has none. */
+  houseGoods: readonly Good[];
   /** The folder under public/ that holds its models. */
   art: string;
   /** Whether a new game can be started as this civilization (al-Andalus only trades and raids). */
@@ -46,15 +53,26 @@ const NORSE_KINDS: Kind[] = [
 
 export const CIVS: Civ[] = [
   // From the Romans landing in Hispania to the Suebi, Vandals and Alans crossing the Pyrenees.
-  { id: 'rome', from: -218, to: 409, kinds: Object.keys(KINDS) as Kind[], goods: GOODS, art: 'models', playable: true, first: 'valley', pipedBaths: true, tint: 0xffffff },
+  { id: 'rome', from: -218, to: 409, kinds: Object.keys(KINDS) as Kind[], goods: ROMAN_GOODS, makes: PRODUCES, uses: CONSUMES, houseGoods: ['pots', 'oil', 'furniture', 'wine'], art: 'models', playable: true, first: 'valley', pipedBaths: true, tint: 0xffffff },
   // From Lindisfarne to Stamford Bridge. Until their own goods arrive they hold only what Rome's land also gives.
-  { id: 'norse', from: 793, to: 1066, kinds: NORSE_KINDS, goods: ['timber', 'ore', 'arms'], art: 'models/norse', playable: true, first: 'fjord', pipedBaths: false, tint: 0xc4cfdc },
+  { id: 'norse', from: 793, to: 1066, kinds: NORSE_KINDS, goods: ['timber', 'ore', 'arms'], makes: { farm: 'food', pigfarm: 'food', fishery: 'food', lumberyard: 'timber', mine: 'ore', smithy: 'arms' }, uses: { smithy: 'ore' }, houseGoods: [], art: 'models/norse', playable: true, first: 'fjord', pipedBaths: false, tint: 0xc4cfdc },
   // Al-Andalus, from the crossing at Gibraltar to the fall of the caliphate: a neighbour to trade with and be raided by, never played.
-  { id: 'andalus', from: 711, to: 1031, kinds: [], goods: [], art: 'models/andalus', playable: false, first: null, pipedBaths: true, tint: 0xffffff },
+  { id: 'andalus', from: 711, to: 1031, kinds: [], goods: [], makes: {}, uses: {}, houseGoods: [], art: 'models/andalus', playable: false, first: null, pipedBaths: true, tint: 0xffffff },
 ];
 
 /** The civilizations a new game can start as. */
 export const playableCivs = (roster: readonly Civ[] = CIVS): Civ[] => roster.filter((c) => c.playable);
+
+/** What a role kind makes in this civilization. */
+export const makesIn = (civ: CivId, k: Kind): Good | 'food' | undefined => civById(civ).makes[k];
+/** The material a workshop of this role uses in this civilization. */
+export const usesIn = (civ: CivId, k: Kind): Good | undefined => civById(civ).uses[k];
+/** The good that fills a house slot in this civilization, or undefined when it has none. */
+export const houseGoodOf = (civ: CivId, slot: HouseSlot): Good | undefined => civById(civ).houseGoods[HOUSE_SLOTS.indexOf(slot)];
+/** The house goods a civilization has, lowest level first. */
+export const houseGoodsOf = (civ: CivId): Good[] => HOUSE_SLOTS.map((s) => houseGoodOf(civ, s)).filter((g): g is Good => g !== undefined);
+/** The goods a town may hold, make and trade: its civilization's own. */
+export const goodsOf = (s: Pick<GameState, 'civ'>): readonly Good[] => civById(s.civ).goods;
 
 export const civById = (id: CivId): Civ => CIVS.find((c) => c.id === id) ?? CIVS[0];
 export const isCivId = (v: unknown): v is CivId => CIVS.some((c) => c.id === v);

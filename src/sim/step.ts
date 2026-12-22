@@ -1,7 +1,7 @@
 import { population, stepFire, stepMoney, stepServices, stepStaffing } from './economy';
-import { LEVEL_NEEDS, Service, wellFed, houseCapacity, needs, stepHouses, stepImmigration } from './houses';
+import { levelNeeds, Service, wellFed, houseCapacity, needs, stepHouses, stepImmigration } from './houses';
 
-const GOODS_NEEDED: Service[] = ['pots', 'oil', 'furniture', 'wine'];
+const GOODS_NEEDED: Service[] = [...HOUSE_SLOTS];
 import { rollLedger } from './ledger';
 import { stepDefence } from './defence';
 import { stepTroops } from './troops';
@@ -15,7 +15,7 @@ import { stepSickness } from './sickness';
 import { stepShips } from './ships';
 import { stepWalkers } from './walkers';
 import { stepWorks } from './works';
-import { DAYS_PER_MONTH, GameState, KINDS, TICKS_PER_DAY, TICKS_PER_MONTH } from './types';
+import { DAYS_PER_MONTH, GameState, HOUSE_SLOTS, KINDS, TICKS_PER_DAY, TICKS_PER_MONTH } from './types';
 import { Sector, sectorOf, wageBill, workerShare } from './economy';
 
 export { population };
@@ -97,7 +97,7 @@ export function report(s: GameState): Report {
     if (!n.food) r.needs.food++;
     if (!n.shrine) r.needs.shrine++;
     const held: Service[] = [];
-    for (let l = 5; l <= b.level; l++) held.push(...LEVEL_NEEDS[l]);
+    for (let l = 5; l <= b.level; l++) held.push(...levelNeeds(s.civ, l));
     if (held.some((k) => GOODS_NEEDED.includes(k) && !n[k])) r.needs.goods++;
     if (held.some((k) => !GOODS_NEEDED.includes(k) && !n[k])) r.needs.comforts++;
   }

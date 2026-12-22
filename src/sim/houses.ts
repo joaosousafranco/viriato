@@ -1,7 +1,8 @@
 import { distanceTo, roadNear, roadPath } from './paths';
 import { EAGER_INTERVAL, settlerBandOf } from './mood';
 import { evict, spawn } from './walkers';
-import { APPEAL, Building, GameState, HOUSE_CAPACITY, HOUSE_GOODS, HouseGood, MAX_HOUSE_LEVEL, TICKS_PER_MONTH, hash, idx } from './types';
+import { APPEAL, Building, GameState, HOUSE_CAPACITY, HOUSE_SLOTS, HouseSlot, MAX_HOUSE_LEVEL, TICKS_PER_MONTH, hash, idx } from './types';
+import { CivId, houseGoodOf, houseGoodsOf } from './civs';
 import { sickNow } from './sickness';
 import { FOUNTAIN_RADIUS, WATER_TICKS, WELL_RADIUS, stepWater } from './water';
 
@@ -31,7 +32,7 @@ export function wellFed(s: GameState): boolean {
 export const houseCapacity = (b: Building): number => HOUSE_CAPACITY[Math.max(1, b.level)];
 export const larderCap = (b: Building): number => b.pop * FOOD_PER_PERSON_MONTH * LARDER_MONTHS + 4;
 /** The house level that cannot do without each good. Sellers start leaving it one level earlier. */
-export const GOOD_LEVEL: Record<HouseGood, number> = { pots: 5, oil: 6, furniture: 7, wine: 8 };
+export const SLOT_LEVEL: Record<HouseSlot, number> = { goods5: 5, goods6: 6, goods7: 7, goods8: 8 };
 /** People one unit of a good serves for a month. */
 export const PEOPLE_PER_GOOD = 30;
 export const goodsCap = (b: Building): number => 1 + b.pop / 10;
@@ -49,17 +50,21 @@ export interface Needs {
   books: boolean;
   games: boolean;
   races: boolean;
-  pots: boolean;
-  oil: boolean;
-  furniture: boolean;
-  wine: boolean;
+  goods5: boolean;
+  goods6: boolean;
+  goods7: boolean;
+  goods8: boolean;
   /** How pleasant the surroundings are. Only worked out for houses grand enough to care. */
   appeal: number;
 }
 export type Service = Exclude<keyof Needs, 'appeal'>;
 
 /** What a house must have to hold each level, cumulatively. */
-export const LEVEL_NEEDS: Service[][] = [[], ['road'], ['water'], ['food'], ['shrine'], ['baths', 'health', 'pots'], ['school', 'fun', 'oil'], ['groom', 'books', 'furniture'], ['games', 'races', 'wine']];
+export const LEVEL_NEEDS: Service[][] = [[], ['road'], ['water'], ['food'], ['shrine'], ['baths', 'health', 'goods5'], ['school', 'fun', 'goods6'], ['groom', 'books', 'goods7'], ['games', 'races', 'goods8']];
+/** What a house of this civilization must have to hold a level: the same, less the house goods its people cannot get. */
+export function levelNeeds(civ: CivId, level: number): Service[] {
+  return LEVEL_NEEDS[level].filter((k) => !(HOUSE_SLOTS as readonly string[]).includes(k) || houseGoodOf(civ, k as HouseSlot) !== undefined);
+}
 /** How pleasant the surroundings must be to hold each level. */
 export const LEVEL_APPEAL = [0, 0, 0, 0, 0, 0, 2, 5, 9];
 /** Needs kept up by a visiting walker, counted down tick by tick. */
@@ -97,6 +102,12 @@ export function appeal(s: GameState, b: Building): number {
 }
 
 /** Which needs a house has met right now. */
+/** Does the house hold some of the good that fills this slot in its civilization? */
+const held = (s: GameState, b: Building, slot: HouseSlot): boolean => {
+  const g = houseGoodOf(s.civ, slot);
+  return g !== undefined && (b.goods[g] ?? 0) > 0;
+};
+
 export function needs(s: GameState, b: Building): Needs {
   return {
     road: roadNear(s, b) !== null,
@@ -111,16 +122,16 @@ export function needs(s: GameState, b: Building): Needs {
     books: b.books > 0,
     games: b.games > 0,
     races: b.races > 0,
-    pots: (b.goods.pots ?? 0) > 0,
-    oil: (b.goods.oil ?? 0) > 0,
-    furniture: (b.goods.furniture ?? 0) > 0,
-    wine: (b.goods.wine ?? 0) > 0,
+    goods5: held(s, b, 'goods5'),
+    goods6: held(s, b, 'goods6'),
+    goods7: held(s, b, 'goods7'),
+    goods8: held(s, b, 'goods8'),
     appeal: b.level >= 5 ? appeal(s, b) : 0,
   };
 }
 
-function meets(n: Needs, level: number): boolean {
-  for (let l = 1; l <= level; l++) if (n.appeal < LEVEL_APPEAL[l] || !LEVEL_NEEDS[l].every((k) => n[k])) return false;
+function meets(civ: CivId, n: Needs, level: number): boolean {
+  for (let l = 1; l <= level; l++) if (n.appeal < LEVEL_APPEAL[l] || !levelNeeds(civ, l).every((k) => n[k])) return false;
   return true;
 }
 
@@ -142,9 +153,9 @@ function stepHouseList(s: GameState): void {
     for (const k of VISITED) if (h[k] > 0) h[k]--;
     if (h.level < 1) continue;
     h.food = Math.max(0, h.food - (h.pop * FOOD_PER_PERSON_MONTH) / TICKS_PER_MONTH);
-    for (const g of HOUSE_GOODS) if (h.goods[g]) h.goods[g] = Math.max(0, h.goods[g]! - h.pop / PEOPLE_PER_GOOD / TICKS_PER_MONTH);
+    for (const g of houseGoodsOf(s.civ)) if (h.goods[g]) h.goods[g] = Math.max(0, h.goods[g]! - h.pop / PEOPLE_PER_GOOD / TICKS_PER_MONTH);
     const n = needs(s, h);
-    if (!meets(n, h.level)) {
+    if (!meets(s.civ, n, h.level)) {
       h.progress = Math.min(h.progress, 0) - 1;
       if (h.progress <= -DEVOLVE_TICKS && h.level > 1) {
         h.level--;
@@ -156,7 +167,7 @@ function stepHouseList(s: GameState): void {
           evict(s, h, over, roadNear(s, h));
         }
       }
-    } else if (h.level < MAX_HOUSE_LEVEL && meets(n, h.level + 1) && !sickNow(s, h)) {
+    } else if (h.level < MAX_HOUSE_LEVEL && meets(s.civ, n, h.level + 1) && !sickNow(s, h)) {
       h.progress = Math.max(h.progress, 0) + 1;
       if (h.progress >= EVOLVE_TICKS) {
         h.level++;

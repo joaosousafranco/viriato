@@ -8,11 +8,11 @@ import { roadNextTo } from '../sim/paths';
 import { partnerById } from '../sim/partners';
 import { berthOf } from '../sim/sea';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
-import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
+import { LEVEL_APPEAL, Service, levelNeeds, houseCapacity, needs } from '../sim/houses';
 import { goalLines, levelById, nextLevels, offers } from '../sim/levels';
 import { SICK_FROM_LEVEL, SICK_WARN, sickNow } from '../sim/sickness';
 import { date } from '../sim/step';
-import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, LOSE_FUNDS, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRODUCES, TICKS_PER_MONTH, isWorkKind } from '../sim/types';
+import { Building, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, LOSE_FUNDS, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, TICKS_PER_MONTH, isWorkKind } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
 import { Advisor, createAdvisor, monthsToDeadline } from './advisor';
@@ -22,7 +22,8 @@ import { dedication, godCard } from './gods';
 import { workCard } from './works';
 import { godOf } from '../sim/gods';
 import { noteFor } from './council';
-import { CIVS, civById, type CivId } from '../sim/civs';
+import { CIVS, civById, houseGoodOf, makesIn, usesIn, type CivId } from '../sim/civs';
+import type { HouseSlot } from '../sim/types';
 import { S, placeText, textOf, type CivText } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
 
@@ -116,6 +117,12 @@ function dockLine(s: GameState, b: Building): HTMLElement {
   const ship = s.ships.find((o) => o.dock === b.id && !o.returning);
   if (!ship) return el('p', 'note', S.world.dock.waiting);
   return el('p', 'fine', (ship.wait ? S.world.dock.atQuay : S.world.dock.coming)(placeText(ship.partner).name));
+}
+
+/** The chip and sentence word for a need: a house good is named in the town's own tongue. */
+function needLabel(s: GameState, k: Service): string {
+  if (k.startsWith('goods')) return textOf(s.civ).goods[houseGoodOf(s.civ, k as HouseSlot)!];
+  return S.info[k as keyof typeof S.info] as string;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
@@ -648,10 +655,10 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       };
       // Show what the house has to keep now, plus what the next level asks for.
       const upTo = Math.min(MAX_HOUSE_LEVEL, Math.max(b.level, 1) + 1);
-      for (let l = 1; l <= upTo; l++) for (const k of LEVEL_NEEDS[l]) chip(S.info[k], n[k]);
+      for (let l = 1; l <= upTo; l++) for (const k of levelNeeds(s.civ, l)) chip(needLabel(s, k), n[k]);
       if (LEVEL_APPEAL[upTo] > 0) chip(`${S.info.appeal} ${n.appeal} / ${LEVEL_APPEAL[upTo]}`, n.appeal >= LEVEL_APPEAL[upTo]);
       info.append(chips);
-      const wants = b.level < MAX_HOUSE_LEVEL ? LEVEL_NEEDS[upTo].map((k) => S.info[k].toLowerCase()) : [];
+      const wants = b.level < MAX_HOUSE_LEVEL ? levelNeeds(s.civ, upTo).map((k) => needLabel(s, k).toLowerCase()) : [];
       if (b.level < MAX_HOUSE_LEVEL && LEVEL_APPEAL[upTo] > LEVEL_APPEAL[b.level]) wants.push(S.info.finer);
       const next = wants.join(', ');
       info.append(el('p', 'note', b.level >= MAX_HOUSE_LEVEL ? S.info.top : b.level === 0 ? textOf(s.civ).help.house : `${S.info.wantsNext}: ${next}.`));
@@ -659,17 +666,17 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       info.append(el('p', 'note', textOf(s.civ).help[b.kind]));
       const def = KINDS[b.kind];
       if (roadNextTo(s, b) === null && !PASSIVE.includes(b.kind)) info.append(el('p', 'warn', S.info.noRoad));
-      else if (def.workers && s.idled.some((g) => g === PRODUCES[b.kind])) info.append(el('p', 'warn', S.info.stoodDown));
+      else if (def.workers && s.idled.some((g) => g === makesIn(s.civ, b.kind))) info.append(el('p', 'warn', S.info.stoodDown));
       else if (def.workers && !(b.build && !b.build.started)) {
         const full = b.workers >= def.workers;
         info.append(el('p', full ? 'fine' : 'warn', full ? S.info.staffed : b.workers > 0 ? S.info.shortStaffed : S.info.unstaffed));
       }
       if (def.workers && !(b.build && !b.build.started)) info.append(row(S.info.crew, `${b.workers} / ${def.workers}`));
-      const made = PRODUCES[b.kind];
+      const made = makesIn(s.civ, b.kind);
       if (made) info.append(row(made === 'food' ? S.info.growth : `${S.info.ready}: ${textOf(s.civ).goods[made]}`, `${Math.round((b.food / (made === 'food' ? CART_LOAD : GOODS_LOAD)) * 100)}%`));
       const crop = cropStage(b);
       if (crop !== null) info.append(row(S.info.crop, S.info.cropStage[crop]));
-      const input = CONSUMES[b.kind];
+      const input = usesIn(s.civ, b.kind);
       if (input) info.append(row(`${S.info.material}: ${textOf(s.civ).goods[input]}`, String(Math.floor(b.goods[input] ?? 0))));
       if (b.kind === 'granary' || b.kind === 'market') info.append(row(S.info.stock, String(Math.round(b.food))));
       if (b.kind === 'warehouse' || b.kind === 'market' || b.kind === 'tradepost' || b.kind === 'dock') {

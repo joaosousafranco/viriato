@@ -4,7 +4,8 @@ import { population, tell } from './economy';
 import { DIFFICULTIES, levelOf } from './levels';
 import { roadNextTo, roadPath } from './paths';
 import { townStock } from './trade';
-import { Building, GOODS, GameState, Good, PRODUCES, TICKS_PER_MONTH, Want, hash, idx } from './types';
+import { goodsOf, makesIn } from './civs';
+import { Building, GameState, Good, TICKS_PER_MONTH, Want, hash, idx } from './types';
 import { spawn } from './walkers';
 
 /** Favour lost each year a town has yet to win, and again for a year that ends in debt. */
@@ -90,8 +91,8 @@ function close(s: GameState): void {
 
 /** What he asks for next: something the town makes or holds, food if it has a granary, or money. */
 function ask(s: GameState): void {
-  const made = GOODS.filter((g) => townStock(s, g) > 0 || s.buildings.some((b) => PRODUCES[b.kind] === g));
-  const food = s.buildings.some((b) => b.kind === 'granary') && s.buildings.some((b) => PRODUCES[b.kind] === 'food');
+  const made = goodsOf(s).filter((g) => townStock(s, g) > 0 || s.buildings.some((b) => makesIn(s.civ, b.kind) === g));
+  const food = s.buildings.some((b) => b.kind === 'granary') && s.buildings.some((b) => makesIn(s.civ, b.kind) === 'food');
   const pool: Want[] = [...made, ...(food ? (['food'] as const) : []), 'money'];
   const want = pool[Math.floor(hash(s.requests, levelOf(s).step, 41) * pool.length)];
   // each request is a little larger than the last, up to a point

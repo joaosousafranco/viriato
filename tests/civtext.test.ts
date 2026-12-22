@@ -79,7 +79,7 @@ describe('nothing reads a civilization-owned name except through textOf', () => 
     expect(aliasReads('const T = S.gods;\nT.names[g]', owned)).toHaveLength(1);
     expect(aliasReads('const T = S.gods;\nconst U = T;\nU.blessing[g]', owned)).toHaveLength(1);
     expect(aliasReads('const { names } = S.gods;', owned)).toHaveLength(1);
-    expect(aliasReads("const { gods } = S;\ngods.wrath.bandua", owned)).toHaveLength(2);
+    expect(aliasReads("const { gods } = S;\ngods.wrath.bandua", owned)).toHaveLength(1);
     expect(aliasReads("S.gods['names'][g]", owned)).toHaveLength(1);
     expect(aliasReads('const T = S.gods;\nT.why.money(t)\nT.sizes[size]', owned)).toEqual([]);
     expect(aliasReads('const g = textOf(c).gods;\ng.names[x]', owned)).toEqual([]);

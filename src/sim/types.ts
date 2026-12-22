@@ -1,3 +1,4 @@
+import type { Books } from './ledger';
 import type { CivId } from './civs';
 import type { PartnerId } from './partners';
 
@@ -402,6 +403,7 @@ export interface GameState {
   deadline: number; // tick by which the goals must be met, 0 for no limit
   tax: number; // step of TAX_STEPS
   wages: number; // step of WAGE_STEPS
+  ledger: Books; // what came in and went out this year and last
   grace: number; // tick before which no wrath or sickness falls, and no one is driven out
 }
 

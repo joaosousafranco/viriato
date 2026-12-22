@@ -1,3 +1,4 @@
+import { book } from './ledger';
 import { shiftFavour } from './favour';
 import { levelOf } from './levels';
 import { GameState, TICKS_PER_MONTH } from './types';
@@ -41,6 +42,7 @@ export function donate(s: GameState, amount: number): void {
   const n = Math.max(0, Math.min(amount, s.savings));
   s.savings -= n;
   s.funds += n;
+  book(s, 'gifts', n);
 }
 
 /** The wage is paid monthly; each year Viriato judges whether it was fitting. */
@@ -49,6 +51,7 @@ export function stepPurse(s: GameState): void {
   const pay = SALARY[s.salary] ?? 0;
   if (pay && s.funds >= pay) {
     s.funds -= pay;
+    book(s, 'salary', pay);
     s.savings += pay;
   }
   if (s.tick % (TICKS_PER_MONTH * 12) !== 0) return;

@@ -1,3 +1,4 @@
+import { book } from './ledger';
 import { civById, relation } from './civs';
 import { shiftFavour } from './favour';
 import { levelOf } from './levels';
@@ -25,6 +26,7 @@ export function openRoute(s: GameState, id: PartnerId): boolean {
   const p = partnersOf(s).find((o) => o.id === id);
   if (!p || s.routes.includes(id) || s.funds < p.fee) return false;
   s.funds -= p.fee;
+  book(s, 'fees', p.fee);
   s.routes.push(id);
   // dealing with another civilization moves favour; with one's own it does not
   const by = relation(civById(s.civ), civById(p.civ))?.favourPerRoute ?? 0;
@@ -80,6 +82,7 @@ export function callAt(s: GameState, post: Building, from: PartnerId): void {
       if (n <= 0) continue;
       post.goods[g] = have - n;
       s.funds += n * priceOf(s, g);
+      book(s, 'trade', n * priceOf(s, g));
       s.tradeIncome += n * priceOf(s, g);
     } else {
       n = Math.floor(Math.min(load, POST_CAP - have, left(s, from, g), limit ? limit - townStock(s, g) : Infinity));
@@ -87,6 +90,7 @@ export function callAt(s: GameState, post: Building, from: PartnerId): void {
       if (n <= 0 || s.funds < cost) continue;
       post.goods[g] = have + n;
       s.funds -= cost;
+      book(s, 'imports', cost);
       s.tradeSpent += cost;
     }
     s.traded[`${from}:${g}`] = (s.traded[`${from}:${g}`] ?? 0) + n;

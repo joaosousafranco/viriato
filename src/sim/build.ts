@@ -1,3 +1,4 @@
+import { book } from './ledger';
 import { offers } from './levels';
 import { roadNear } from './paths';
 import { berthOf } from './sea';
@@ -97,6 +98,7 @@ export function place(s: GameState, kind: Kind, x: number, y: number): boolean {
   if (canPlace(s, kind, x, y)) return false;
   const def = KINDS[kind];
   s.funds -= def.cost;
+  book(s, 'building', def.cost);
   const here = idx(x, y);
   if (kind === 'roadblock' || kind === 'gate') {
     (kind === 'gate' ? s.gates : s.blocks).push(here);
@@ -199,6 +201,7 @@ export function clearLand(s: GameState, x: number, y: number): boolean {
   if (s.tiles[i] !== T.forest && r < 0) return false;
   if (s.funds < CLEAR_COST) return false;
   s.funds -= CLEAR_COST;
+  book(s, 'building', CLEAR_COST);
   if (r >= 0) s.rubble.splice(r, 1);
   if (s.tiles[i] === T.forest) s.tiles[i] = T.grass;
   forgetRuins(s);

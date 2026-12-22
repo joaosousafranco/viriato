@@ -1,3 +1,4 @@
+import { book } from './ledger';
 import { byId } from './build';
 import { GOOD_LEVEL, goodsCap, houseCapacity, larderCap } from './houses';
 import { callAt } from './trade';
@@ -122,6 +123,7 @@ function serve(s: GameState, w: Walker, x: number, y: number): void {
     else if (VISIT[w.role]) b[VISIT[w.role]!] = SHRINE_TICKS;
     else if (w.role === 'taxman') {
       s.funds += Math.floor(b.tax);
+      book(s, 'taxes', Math.floor(b.tax));
       s.taxCollected += Math.floor(b.tax);
       b.tax -= Math.floor(b.tax);
     } else if (w.role === 'seller' && home) {

@@ -1,3 +1,4 @@
+import { book } from './ledger';
 import { spawnRaid } from './defence';
 import { population, tell } from './economy';
 import { DIFFICULTIES, levelOf } from './levels';
@@ -58,6 +59,7 @@ export function sendRequest(s: GameState): boolean {
   if (!r || !canSend(s)) return false;
   if (r.want === 'money') {
     s.funds -= r.amount;
+    book(s, 'requests', r.amount);
     const hall = s.buildings.find((b) => b.kind === 'curia' || b.kind === 'forum');
     if (hall) convoy(s, hall, undefined, r.amount);
   } else {

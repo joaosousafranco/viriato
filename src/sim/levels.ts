@@ -1,6 +1,7 @@
 import { CivId, civById } from './civs';
 import { BALSA_ENTRY, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
 import { PartnerId, partnerById } from './partners';
+import { newBooks } from './ledger';
 import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
 
 /** On a date, a good's price moves by so much, or a town deals in a different amount of it each year. */
@@ -418,6 +419,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     deadline: months((level.limit ?? 0) * 12),
     tax: DEFAULT_TAX,
     wages: DEFAULT_WAGES,
+    ledger: newBooks(0),
     grace: 0,
   };
 }

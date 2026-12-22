@@ -1,3 +1,4 @@
+import { INCOME, SPENDING, newBooks } from '../sim/ledger';
 import { partnerById } from '../sim/partners';
 import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
@@ -57,6 +58,14 @@ function valid(v: unknown): v is GameState {
     s.walkers.every((w) => record(w, WALKER_KEYS) && typeof w.role === 'string' && numbers(w.path))
   );
 }
+
+const isLedger = (v: unknown): v is GameState['ledger'] => {
+  if (typeof v !== 'object' || v === null) return false;
+  const l = v as Record<string, unknown>;
+  const lines = [...INCOME, ...SPENDING];
+  const ok = (b: unknown): boolean => record(b, lines);
+  return isNum(l.year) && ok(l.now) && ok(l.last);
+};
 
 function storage(): Store {
   return globalThis.localStorage;
@@ -139,6 +148,8 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   // A town saved before tax and wage steps pays the old rates: Fair and Standard.
   data.tax = isNum(data.tax) ? Math.max(0, Math.min(TAX_STEPS.length - 1, Math.floor(data.tax))) : DEFAULT_TAX;
   data.wages = isNum(data.wages) ? Math.max(0, Math.min(WAGE_STEPS.length - 1, Math.floor(data.wages))) : DEFAULT_WAGES;
+  // A town saved before the ledger starts its books in the year it was saved in.
+  if (!isLedger(data.ledger)) data.ledger = newBooks(data.tick);
   // A town saved before the mood rules gets twelve months before anyone is driven out.
   if (!isNum(data.grace)) data.grace = data.tick + TICKS_PER_MONTH * 12;
   // A town saved before there were time limits is never given one.

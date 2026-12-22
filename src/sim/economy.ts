@@ -1,3 +1,4 @@
+import { book, rollLedger } from './ledger';
 import { removeBuilding } from './build';
 import { wellFed } from './houses';
 import { levelOf, goalsMet } from './levels';
@@ -310,8 +311,13 @@ export function stepFire(s: GameState): void {
 }
 
 export function stepMoney(s: GameState): void {
+  rollLedger(s);
   if (s.tick % TICKS_PER_MONTH === 0) {
-    for (const b of s.buildings) if (b.staffed) s.funds -= wageBill(s, b);
+    for (const b of s.buildings)
+      if (b.staffed) {
+        s.funds -= wageBill(s, b);
+        book(s, 'wages', wageBill(s, b));
+      }
   }
   if (s.funds < LOSE_FUNDS) {
     s.status = 'lost';

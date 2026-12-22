@@ -1,3 +1,4 @@
+import { book } from './ledger';
 import { byId } from './build';
 import { CivId, civById, relation } from './civs';
 import { WARBAND_BEATEN, shiftFavour } from './favour';
@@ -175,7 +176,9 @@ function sack(s: GameState, r: Raider, cur: number): void {
   if (b) {
     ruin(s, b, 'raid');
     breakPeace(s, PEACE_LOSS_SACKED);
-    s.funds -= Math.min(LOOT, Math.max(0, s.funds));
+    const loot = Math.min(LOOT, Math.max(0, s.funds));
+    s.funds -= loot;
+    book(s, 'loot', loot);
     tell(s, 'sacked');
     flee(s, r, cur);
     return;

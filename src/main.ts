@@ -148,22 +148,28 @@ function play(town: GameState): void {
 const NEXT_KEY = 'viriato.next';
 const otherArt = (town: GameState): boolean => civById(town.civ).art !== art;
 function reloadInto(town: GameState, intro: boolean): void {
-  playing = true;
-  state = town;
-  if (!save()) return hud.toast(S.notices.saveFailed);
+  // state and playing change only once both writes have succeeded: a failure leaves the town on screen as it was
+  if (!saveGame(town)) return hud.toast(S.notices.saveFailed);
   try {
     sessionStorage.setItem(NEXT_KEY, JSON.stringify({ level: town.level, intro }));
   } catch {
     return hud.toast(S.notices.saveFailed);
   }
+  playing = true;
+  state = town;
   location.reload();
 }
 
 function found(level: LevelId, difficulty: Difficulty = state.difficulty): void {
-  clearSave(level);
   const town = createLevel(level, difficulty);
   town.savings = loadSavings();
-  if (otherArt(town)) return reloadInto(town, true);
+  if (otherArt(town)) {
+    // The new town's save replaces the old one in the same slot, so a failed write leaves the old town. A win once made is kept either way.
+    const old = loadGame(level);
+    if (old.ok && old.state.wonOnce) recordWin(level);
+    return reloadInto(town, true);
+  }
+  clearSave(level);
   play(town);
   hud.showIntro();
 }

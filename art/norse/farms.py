@@ -136,7 +136,7 @@ def fleece_crop(stage):
     wool = (0.0, 0.45, 0.85, 1.0)[stage]
     spots = [(-0.9, -0.5), (-0.2, -0.9), (0.5, -0.4), (1.0, -0.9), (-0.5, 0.1), (0.2, 0.1), (0.9, 0.1), (-1.1, -1.1), (0.0, -0.4), (0.6, 0.55)]
     for i, (x, y) in enumerate(spots):
-        sheep(m, x, y, rot=rnd.uniform(0, TAU), wool=wool if stage < 3 or i % 3 else 0.2, s=1.8)
+        sheep(m, x, y, rot=rnd.uniform(0, TAU), wool=wool if stage < 3 or i % 3 else 0.2, s=3.0)
     if stage == 3:
         for i in range(3):
             m.ball(0.3 + i * 0.07, -1.1, 0.1 + i * 0.01, 0.06, "sheep", sz=0.5, seg=6, rings=3)

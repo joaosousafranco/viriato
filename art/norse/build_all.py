@@ -1,5 +1,7 @@
 """Build every Norse model into public/models/norse.
 
+Buildings and marks only; the figures need Blender's MPFB extension and are built by art/norse/people.py.
+
 Run: blender -b -P art/norse/build_all.py [-- house5 farm_crop2 ...]
 """
 import os

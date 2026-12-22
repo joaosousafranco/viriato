@@ -23,4 +23,9 @@ describe('Norse building models', () => {
   }
 
   it('has rubble for what falls', () => expect(FILES.has('rubble')).toBe(true));
+
+  it('has a walking figure for every role the town draws', () => {
+    const roles = ['peasant', 'raider', 'charioteer', 'engineer', 'soldier', 'porter', 'caravan', 'settler', 'homeless', 'leaver', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
+    for (const r of roles) expect(FILES.has(`walker_${r}`), `walker_${r}`).toBe(true);
+  });
 });

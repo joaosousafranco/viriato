@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { appealScan } from '../../src/sim/houses';
+import { cultureNow, CRYPTO_CULTURE } from '../../src/sim/ratings';
+import { S } from '../../src/ui/strings';
 import { stepStaffing, workerShare } from '../../src/sim/economy';
 import { startStage } from '../../src/sim/works';
 import { step } from '../../src/sim/step';
-import { Building, GameState, KINDS, T, idx } from '../../src/sim/types';
+import { APPEAL, Building, GameState, KINDS, T, idx } from '../../src/sim/types';
 import { beside, houses, meetAllNeeds, run, town } from './helpers';
 
 /** Lived-in houses (kept up for the whole test) holding exactly `n` workers at the town's wage step. */
@@ -83,5 +86,32 @@ describe('who gets the builders first when labour is short', () => {
     startStage(s, work);
     for (let t = 0; t < 12 * 40 * 20 && work.build!.stage === 0; t++) step(s);
     expect(work.build!.stage).toBeGreaterThan(0);
+  });
+});
+
+describe('what a finished work gives without a crew, and what it does not', () => {
+  it('its appeal belongs to the building and lifts the quarter with no crew; its culture needs the crew', () => {
+    const s = town();
+    s.funds = 1e5;
+    const [h] = houses(s, 1);
+    h.pop = 10;
+    const w = beside(s, 'cryptoporticus', 7);
+    delete w.build;
+    w.staffed = false;
+    w.workers = 0;
+    expect(appealScan(s, h)).toBe(APPEAL.cryptoporticus!.value);
+    const bare = cultureNow(s);
+    w.staffed = true;
+    expect(cultureNow(s)).toBe(Math.min(100, bare + CRYPTO_CULTURE));
+  });
+});
+
+describe('the card sentences of a work', () => {
+  it('are built in strings: the shortfall, the terms and the start label', () => {
+    expect(S.works.missing([{ good: 'ore', n: 8 }, { good: 'clay', n: 4 }])).toBe('Waiting for 8 iron ore, 4 clay. Fill a warehouse with it, or trade for it.');
+    expect(S.works.terms(100, [['timber', 16], ['clay', 16]])).toBe('100 denarii, paid when it starts. Timber 16, Clay 16.');
+    expect(S.works.startLabel(2, 150)).toBe('Start stage 2 · 150 denarii');
+    expect(S.works.noCrew(true)).toContain('goods');
+    expect(S.works.noCrew(false)).not.toContain('goods');
   });
 });

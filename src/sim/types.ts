@@ -253,7 +253,8 @@ export const APPEAL: Partial<Record<Kind, { value: number; radius: number }>> = 
   pigfarm: { value: -2, radius: 3 },
   lumberyard: { value: -1, radius: 2 },
   fort: { value: -2, radius: 2 },
-  // the monuments lift the whole quarter once they are finished
+  // the monuments lift the whole quarter once they are finished. Appeal belongs to the building itself,
+  // so it needs no crew (see `appealScan`); their culture and plays do need one (ratings.ts, works.ts)
   cryptoporticus: { value: 4, radius: 6 },
   greattheatre: { value: 5, radius: 8 },
 };

@@ -48,7 +48,7 @@ function townTab(s: GameState, body: HTMLElement): void {
   const r = report(s);
   body.append(el('h3', '', S.goals.heading));
   for (const g of goalLines(s)) {
-    const line = row(S.goals.names[g.id], S.goals.of(g.have, g.need));
+    const line = row(S.goals.lineName(g), S.goals.of(g.have, g.need));
     if (g.have >= g.need) line.classList.add('met');
     body.append(line);
     if (g.id !== 'people' && g.have < g.need) {

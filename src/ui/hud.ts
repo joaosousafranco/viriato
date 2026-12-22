@@ -299,7 +299,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       line.append(el('span', '', name), el('b', '', value), bar);
       goalsEl.append(line);
     };
-    for (const g of lines) add(g.have >= g.need ? 'goal done' : 'goal', S.goals.names[g.id], S.goals.of(g.have, g.need), g.have / g.need);
+    for (const g of lines) add(g.have >= g.need ? 'goal done' : 'goal', S.goals.lineName(g), S.goals.of(g.have, g.need), g.have / g.need);
     if (left) add(left <= 36 ? 'goal late' : 'goal', S.goals.timeName, S.goals.time(left), (left * TICKS_PER_MONTH) / s.deadline);
     goalsEl.setAttribute('aria-label', [...goalsEl.children].map((c) => [...c.children].slice(0, 2).map((x) => x.textContent).join(': ')).join('. '));
   }

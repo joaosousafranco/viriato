@@ -3,7 +3,7 @@ import { BALSA_ENTRY, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, 
 import { PartnerId, partnerById } from './partners';
 import { freshGods } from './gods';
 import { newBooks } from './ledger';
-import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
+import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, WorkKind, idx } from './types';
 
 /** On a date, a good's price moves by so much, or a town deals in a different amount of it each year. */
 export type MarketEvent = { month: number; good: Good; price: number } | { month: number; good: Good; partner: PartnerId; quota: number };
@@ -19,6 +19,8 @@ export interface Goal {
   gods?: number;
   /** Years the town has to hold out. */
   years?: number;
+  /** A great work that must be finished. */
+  work?: WorkKind;
 }
 
 /** What the country looks like, for drawing it beyond the edges of the map. */
@@ -259,8 +261,7 @@ export const LEVELS: Level[] = [
     raidFrom: ['east', 'north'],
     partners: ['conimbriga', 'scallabis', 'olisipo', 'portuscale'],
     funds: 6000,
-    // provisional (D3): the Cryptoporticus joins these goals when great works exist
-    goal: { people: 650, culture: 70, prosperity: 65, peace: 45, favour: 60 },
+    goal: { people: 650, culture: 70, prosperity: 65, peace: 45, favour: 60, work: 'cryptoporticus' },
     firstRaid: months(36),
     raidEvery: months(20),
     requests: { first: 18, every: 18 },
@@ -304,8 +305,7 @@ export const LEVELS: Level[] = [
     step: 7,
     partners: ['corduba', 'hispalis', 'ebora', 'myrtilis', 'olisipo', 'gades', 'ostia'],
     funds: 8000,
-    // provisional (D3): the Great Theatre joins these goals when great works exist
-    goal: { people: 900, culture: 75, prosperity: 70, peace: 60, favour: 60, gods: 60 },
+    goal: { people: 900, culture: 75, prosperity: 70, peace: 60, favour: 60, gods: 60, work: 'greattheatre' },
     limit: 25,
     firstRaid: months(30),
     // the north and south edges are both on the town's west bank, never across the river
@@ -437,10 +437,15 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
 /** A new town in the Valley, the first level. */
 export const createValley = (): GameState => createLevel('valley');
 
+/** Every great work is built in this many stages. */
+const WORK_STAGES = 4;
+
 export interface GoalLine {
   id: keyof Goal;
   have: number;
   need: number;
+  /** For a great-work line: which work. */
+  kind?: WorkKind;
 }
 
 /** The level's goals and how far the town has come with each. */
@@ -451,7 +456,14 @@ export function goalLines(s: GameState): GoalLine[] {
   if (goal.favour) lines.push({ id: 'favour', have: s.favour, need: goal.favour });
   if (goal.gods) lines.push({ id: 'gods', have: Math.floor(Math.min(...GODS.map((g) => s.gods[g].mood))), need: goal.gods });
   if (goal.years) lines.push({ id: 'years', have: Math.min(goal.years, Math.floor(s.tick / months(12))), need: goal.years });
+  if (goal.work) lines.push({ id: 'work', have: stagesDone(s, goal.work), need: WORK_STAGES, kind: goal.work });
   return lines;
+}
+
+/** How many stages of a work are built: all of them once it stands finished, none if there is no site. */
+function stagesDone(s: GameState, kind: WorkKind): number {
+  const b = s.buildings.find((o) => o.kind === kind);
+  return !b ? 0 : b.build ? b.build.stage : WORK_STAGES;
 }
 
 export const goalsMet = (s: GameState): boolean => goalLines(s).every((g) => g.have >= g.need);

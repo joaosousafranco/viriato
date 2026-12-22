@@ -1,4 +1,4 @@
-import { God, Good, Kind, LevelId } from '../sim/types';
+import { God, Good, Kind, LevelId, WorkKind } from '../sim/types';
 import type { Goal } from '../sim/levels';
 import type { PartnerId } from '../sim/partners';
 import type { CivId } from '../sim/civs';
@@ -521,6 +521,7 @@ export const S = {
         'Dock at the river and trade with Olisipo and Portuscale: ships come in from the sea.',
         'Raise baths, doctors, schools and theatres: the people here want fine houses.',
         'Raiders come rarely, from the east and the north.',
+        'Finish the Cryptoporticus, the vaulted terrace under the forum: place it once, then pay for each of its four stages and keep timber, clay and iron ore in your warehouses.',
       ],
       wonTitle: 'A city on the hill',
       wonText: 'Fine houses climb the slope and ships ride the river below them.',
@@ -549,6 +550,7 @@ export const S = {
         'Dock on the Anas: ships come up from the sea, from Gades, Olisipo and far-off Ostia.',
         'Everything is wanted here: food, water, shrines, schools, baths, theatres and walls. Keep all four gods content with temples and festivals.',
         'Raiders come every fifteen months from the north and the south.',
+        'Finish the Great Theatre, the pride of the capital: place it once, then pay for each of its four stages and keep timber, clay and iron ore in your warehouses.',
         'You have twenty-five years. Finish the town, and the campaign is done.',
       ],
       wonTitle: 'Emerita stands',
@@ -557,7 +559,9 @@ export const S = {
   } as Record<LevelId, { name: string; line: string; heading: string; steps: string[]; wonTitle: string; wonText: string }>,
   goals: {
     heading: 'Goals',
-    names: { people: 'People', culture: 'Culture', prosperity: 'Prosperity', peace: 'Peace', favour: 'Favour', gods: 'Every god at ease', years: 'Years held' },
+    names: { people: 'People', culture: 'Culture', prosperity: 'Prosperity', peace: 'Peace', favour: 'Favour', gods: 'Every god at ease', years: 'Years held', work: 'Great work' },
+    workName: (kind: WorkKind) => `Finish the ${kind === 'cryptoporticus' ? 'Cryptoporticus' : 'Great Theatre'}`,
+    lineName: (g: { id: string; kind?: WorkKind }) => (g.id === 'work' && g.kind ? S.goals.workName(g.kind) : S.goals.names[g.id as keyof typeof S.goals.names]),
     timeName: 'Time left',
     time: (months: number) => (months > 12 ? plural(Math.ceil(months / 12), 'year') : plural(months, 'month')),
     timeNote: 'The town is given up if its goals are not met in time.',
@@ -568,6 +572,7 @@ export const S = {
       favour: 'Favour rises when you send what Viriato asks: see the Viriato tab.',
       gods: 'Raise the lowest god by dedicating shrines and temples to each, and by holding festivals.',
       years: 'The years pass on their own: the town has only to be standing.',
+      work: 'Place the work from the Culture menu, then start each of its four stages from its card, and keep a warehouse stocked with timber, clay and iron ore.',
     },
     gap: {
       culture: {

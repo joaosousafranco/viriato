@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace, place } from '../../src/sim/build';
-import { recall, setStandard, troopOf } from '../../src/sim/troops';
+import { passableToFriends } from '../../src/sim/ground';
+import { muster, recall, setStandard, troopOf } from '../../src/sim/troops';
 import { MAP_SIZE, WALL, idx } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
 
@@ -84,5 +85,51 @@ describe('a fort lost while its cohort is out', () => {
     s.buildings = s.buildings.filter((b) => b !== fort);
     run(s, 3);
     expect(s.news).not.toContain('cohortScattered');
+  });
+});
+
+describe('the camp round a standard', () => {
+  const settle = (s: ReturnType<typeof town>, fort: { id: number }) =>
+    run(s, 6000, () => troopOf(s, fort.id)!.men.every((m) => m.state === 'out' && !m.path.length));
+
+  it('never puts a man off the edge of the map', () => {
+    const { s, fort } = withFort();
+    const at = idx(0, 20);
+    s.tiles[at] = 1;
+    muster(s);
+    troopOf(s, fort.id)!.standard = at;
+    settle(s, fort);
+    for (const m of troopOf(s, fort.id)!.men) {
+      expect(m.x).toBeGreaterThanOrEqual(0);
+      expect(m.x).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('never puts a man in a wall', () => {
+    const { s, fort } = withFort();
+    const cx = fort.x + 1;
+    const cy = fort.y - 15;
+    const at = idx(cx, cy);
+    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 1]]) s.occ[idx(cx + dx, cy + dy)] = WALL;
+    muster(s);
+    troopOf(s, fort.id)!.standard = at;
+    settle(s, fort);
+    for (const m of troopOf(s, fort.id)!.men) {
+      expect(m.state).toBe('out');
+      expect(passableToFriends(s, idx(Math.round(m.x), Math.round(m.y)))).toBe(true);
+    }
+  });
+});
+
+describe('a man’s place in the camp', () => {
+  it('stays his own when another man dies', () => {
+    const { s, fort } = camped();
+    const t = troopOf(s, fort.id)!;
+    const stay = t.men.slice(1).map((m) => [m, m.x, m.y] as const);
+    const dead = t.men[0];
+    dead.hp = 0;
+    run(s, 300);
+    expect(t.men).not.toContain(dead);
+    for (const [m, x, y] of stay) expect([m.x, m.y]).toEqual([x, y]);
   });
 });

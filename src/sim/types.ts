@@ -371,6 +371,8 @@ export interface Soldier {
   state: 'home' | 'out' | 'wounded';
   /** Tick before which a man with no way home does not look for one again. Missing means now. */
   retry?: number;
+  /** His own place in the camp round the standard, kept when others fall. Given when he first camps. */
+  slot?: number;
 }
 
 /** A fort's cohort and where its standard stands (a tile), null while it is at home. */

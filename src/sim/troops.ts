@@ -125,6 +125,23 @@ function headHome(s: GameState, fort: Building, m: Soldier): void {
 /** Where in the camp each man stands: round the standard, a tile off at most. */
 const RING: [number, number][] = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
 
+/** The tile in the camp for the man in this place: round the standard, on the map and open to friends. */
+function campSpot(s: GameState, standard: number, place: number): number {
+  const sx = standard % MAP_SIZE;
+  const sy = Math.floor(standard / MAP_SIZE);
+  const open = RING.map(([dx, dy]) => [sx + dx, sy + dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && passableToFriends(s, idx(x, y)));
+  const [x, y] = open[place % open.length];
+  return idx(x, y);
+}
+
+/** The lowest place in the camp no man of the cohort holds. */
+function freeSlot(t: Troop): number {
+  const held = new Set(t.men.map((m) => m.slot));
+  let n = 0;
+  while (held.has(n)) n++;
+  return n;
+}
+
 function walk(m: Soldier): void {
   const tx = m.path[0] % MAP_SIZE;
   const ty = Math.floor(m.path[0] / MAP_SIZE);
@@ -248,13 +265,11 @@ export function stepTroops(s: GameState): void {
         } else if (s.tick >= (m.retry ?? 0)) headHome(s, fort, m);
       } else {
         // in camp: take a place about the standard
-        const i = t.men.indexOf(m) % RING.length;
-        const sx = (t.standard % MAP_SIZE) + RING[i][0];
-        const sy = Math.floor(t.standard / MAP_SIZE) + RING[i][1];
-        const spot = idx(sx, sy);
-        const tx = passableToFriends(s, spot) ? sx : t.standard % MAP_SIZE;
-        const ty = passableToFriends(s, spot) ? sy : Math.floor(t.standard / MAP_SIZE);
-        m.path = Math.abs(m.x - tx) + Math.abs(m.y - ty) > 0.01 ? [idx(tx, ty)] : [];
+        if (m.slot === undefined) m.slot = freeSlot(t);
+        const spot = campSpot(s, t.standard, m.slot);
+        const tx = spot % MAP_SIZE;
+        const ty = Math.floor(spot / MAP_SIZE);
+        m.path = Math.abs(m.x - tx) + Math.abs(m.y - ty) > 0.01 ? [spot] : [];
       }
     }
   }

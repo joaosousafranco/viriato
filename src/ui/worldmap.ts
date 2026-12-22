@@ -97,6 +97,8 @@ const SEAWAYS: Partial<Record<LevelId, Partial<Record<PartnerId, [number, number
     ribe_p: [[8.6, 55.3], [7.4, 56.5], [5.3, 58.8], [4.6, 60.2], SITES_FJORD],
     hedeby_p: [[9.5, 54.5], [10.4, 54.9], [10.7, 55.8], [11.0, 57.0], [10.5, 58.2], [8.0, 58.7], [5.8, 58.9], [4.7, 60.0], SITES_FJORD],
   },
+  tagus: { ushbuna: [[-9.14, 38.72]], ishbiliya: [[-5.99, 37.39], [-6.28, 36.52], ...FROM_GADES.slice(1)], qadis: FROM_GADES },
+  qabtil: { qadis: [[-6.28, 36.52], [-6.2, 36.9]], ishbiliya: [[-5.99, 37.39]], ushbuna: [[-9.14, 38.72], [-9.4, 38.0], [-9.2, 37.1], [-8.6, 36.8], [-7.4, 36.75], [-6.5, 36.85]] },
   estuary: { gades: FROM_GADES, portuscale: [[-8.62, 41.15], [-9.1, 40.9], [-9.35, 40.1], [-9.7, 39.2], [-9.65, 38.75], [-9.35, 38.68], [-9.1, 38.71]] },
 };
 export const SITES: Record<LevelId, [number, number]> = {
@@ -117,6 +119,8 @@ export const SITES: Record<LevelId, [number, number]> = {
   birka: [17.55, 59.35],
   dyflin: [-6.25, 53.35],
   jorvik: [-1.08, 53.96],
+  tagus: [-9.45, 38.78],
+  qabtil: [-6.1, 37.15],
 };
 
 const SVG = 'http://www.w3.org/2000/svg';

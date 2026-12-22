@@ -16,3 +16,5 @@ export { HEDEBY_GAPS, hedebyTiles } from './hedeby';
 export { birkaTiles } from './birka';
 export { DYFLIN_RUBBLE, dyflinTiles } from './dyflin';
 export { jorvikRiver, jorvikTiles } from './jorvik';
+export { qabtilTiles } from './qabtil';
+export { tagusTiles } from './tagus';

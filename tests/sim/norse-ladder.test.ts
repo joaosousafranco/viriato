@@ -12,6 +12,7 @@ const memory = (): Store => {
   return { getItem: (k) => data[k] ?? null, setItem: (k, v) => void (data[k] = v), removeItem: (k) => void delete data[k] };
 };
 const norse = LEVELS.filter((l) => l.civ === 'norse');
+const COAST: LevelId[] = ['tagus', 'qabtil'];
 const rome = LEVELS.filter((l) => l.civ === 'rome');
 const ids = (ls: Level[]): LevelId[] => ls.map((l) => l.id);
 const open = (won: LevelId[]): LevelId[] => ids(norse.filter((l) => unlocked(l, won)));
@@ -157,7 +158,7 @@ describe('each Norse level on the ladder', () => {
   it('trades with Dyflin from Ribe on, and keeps Birka in reach so thralls can be bought and sold', () => {
     expect(rungs.filter((l) => l.partners.includes('dyflin_p')).length).toBeGreaterThanOrEqual(1);
     expect(LEVELS.find((l) => l.id === 'ribe')!.partners).toContain('dyflin_p');
-    for (const l of norse) {
+    for (const l of norse.filter((x) => !COAST.includes(x.id))) {
       if (l.id !== 'birka' && l.id !== 'fjord') expect(l.partners, l.id).toContain('birka_p');
       // a town never trades with the town it stands for
       expect(l.partners.includes(`${l.id}_p` as never), l.id).toBe(false);
@@ -176,8 +177,8 @@ describe('each Norse level on the ladder', () => {
       expect(offers(l.id, 'dock'), l.id).toBe(true);
     }
   });
-  it('names its partners, which are all Norse', () => {
-    for (const l of norse) for (const p of l.partners) expect(PARTNERS.find((x) => x.id === p)!.civ, `${l.id} ${p}`).toBe('norse');
+  it('names its partners, which are all Norse (the coast levels trade with al-Andalus)', () => {
+    for (const l of norse.filter((x) => !COAST.includes(x.id))) for (const p of l.partners) expect(PARTNERS.find((x) => x.id === p)!.civ, `${l.id} ${p}`).toBe('norse');
   });
 });
 

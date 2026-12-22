@@ -1,6 +1,6 @@
 import { canPlace, place } from './build';
 import { CivId, civById } from './civs';
-import { BALSA_ENTRY, DYFLIN_RUBBLE, birkaTiles, dyflinTiles, fjordTiles, hedebyTiles, jorvikRiver, jorvikTiles, kaupangTiles, ribeRiver, ribeTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
+import { BALSA_ENTRY, DYFLIN_RUBBLE, birkaTiles, dyflinTiles, fjordTiles, hedebyTiles, jorvikRiver, jorvikTiles, kaupangTiles, ribeRiver, ribeTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles, qabtilTiles, tagusTiles } from './maps';
 import { PartnerId, partnerById } from './partners';
 import { freshGods } from './gods';
 import { newBooks } from './ledger';
@@ -81,6 +81,8 @@ export interface Level {
   /** Tick the first raiders set out, and how long between bands after that. */
   firstRaid: number;
   raidEvery: number;
+  /** Raiders added to every band here, on top of the usual size (0 when absent): a land of larger war bands. */
+  bandBonus?: number;
   /** Months before Viriato first asks for something, and between one request and the next. */
   requests: { first: number; every: number };
   /** What this land cannot produce: those raw materials have to be bought. */
@@ -502,6 +504,57 @@ export const LEVELS: Level[] = [
     lacks: ['mine'],
     land: { river: jorvikRiver, hills: 0.3, dryness: 0 },
     tiles: jorvikTiles,
+  },
+  {
+    // The 844 camp at the mouth of the Tagus: the Norse trade with al-Andalus and raid it from here. Winning a rung 5 level opens it.
+    id: 'tagus',
+    civ: 'norse',
+    region: 'lusitania',
+    step: 6,
+    // the sea is to the south: only the land edges are open to raiders
+    raidFrom: ['north', 'east'],
+    partners: ['ushbuna', 'ishbiliya', 'qadis', 'qurtuba'],
+    funds: 6000,
+    goal: { people: 500, culture: 50, prosperity: 50, peace: 40, favour: 50 },
+    firstRaid: months(36),
+    raidEvery: months(24),
+    requests: { first: 18, every: 18 },
+    market: [
+      { month: 14, good: 'furs', price: 2 },
+      { month: 28, partner: 'ushbuna', good: 'timber', quota: 96 },
+      { month: 44, good: 'silver', price: -1 },
+      { month: 60, partner: 'ishbiliya', good: 'amber', quota: 48 },
+      { month: 84, good: 'arms', price: 2 },
+    ],
+    land: { river: null, hills: 0.6, dryness: 0.3, coast: 'south' },
+    tiles: tagusTiles,
+  },
+  {
+    // The winter camp on the Guadalquivir, where the riders of al-Andalus came down on the camp. Raiders come only from al-Andalus.
+    id: 'qabtil',
+    civ: 'norse',
+    region: 'lusitania',
+    step: 6,
+    war: true,
+    raiders: ['andalus'],
+    raidFrom: ['north', 'east', 'west'], // the land edges all open: the Guadalquivir has no back to turn
+    partners: ['qadis', 'ishbiliya', 'ushbuna', 'qurtuba'],
+    funds: 6000,
+    goal: { people: 400, culture: 35, prosperity: 40, peace: 60, favour: 45, years: 10 },
+    firstRaid: months(15),
+    raidEvery: months(10),
+    bandBonus: 2, // larger bands than the Valley's: the war level of its rung
+    requests: { first: 20, every: 20 },
+    market: [
+      { month: 12, good: 'arms', price: 2 },
+      { month: 26, partner: 'qadis', good: 'amber', quota: 48 },
+      { month: 40, good: 'timber', price: -1 },
+      { month: 58, partner: 'qurtuba', good: 'furs', quota: 72 },
+      { month: 76, good: 'arms', price: 2 },
+    ],
+    fever: 1.3, // the marsh
+    land: { river: null, hills: 0.4, dryness: 0.5, coast: 'south' },
+    tiles: qabtilTiles,
   },
 ];
 

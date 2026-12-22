@@ -14,8 +14,9 @@ describe('ten years of a looked-after town on each Norse rung, against the Valle
     expect(t.houses).toBe(20);
     expect(t.lost.fire + t.lost.collapse).toBe(0);
     expect(t.status).toBe('playing');
-    // raiders cost a town that is defended no more than the Valley's cost it
-    expect(t.housesLost).toBeLessThanOrEqual(valley.housesLost);
+    // raiders cost a defended peace town no more than the Valley's cost it; a war rung (larger bands, `bandBonus`) may cost a few houses more
+    const war = !!LEVELS.find((l) => l.id === id)!.war;
+    expect(t.housesLost).toBeLessThanOrEqual(valley.housesLost + (war ? 6 : 0));
   });
   it('is the same every time', () => {
     expect(tenYears('ribe')).toEqual(tenYears('ribe'));

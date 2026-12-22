@@ -14,7 +14,7 @@ describe('the world map', () => {
   it('draws the North for the Fjord and Lusitania for the Valley', () => {
     expect(regionOf('fjord')).toBe('north');
     expect(regionOf('valley')).toBe('lusitania');
-    for (const l of LEVELS) expect(regionOf(l.id), l.id).toBe(l.civ === 'norse' ? 'north' : 'lusitania');
+    for (const l of LEVELS) expect(regionOf(l.id), l.id).toBe(l.region ?? (l.civ === 'norse' ? 'north' : 'lusitania'));
   });
   it('puts every partner of every level on its level\'s map, or at its edge', () => {
     const onMap = (p: [number, number]) => p[0] > 0 && p[0] < 111 && p[1] > 0 && p[1] < 140;

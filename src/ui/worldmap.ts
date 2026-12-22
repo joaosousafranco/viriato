@@ -5,7 +5,7 @@ import { priceOf, quotaOf } from '../sim/market';
 import { PartnerId } from '../sim/partners';
 import { IMPORT_MARKUP, LIMIT_MAX, LIMIT_STEP, costOf, left, openRoute, partnersOf, setTrade, townStock } from '../sim/trade';
 import { GOODS, GameState, Good, Kind, LevelId, PRICES, PRODUCES } from '../sim/types';
-import { S, textOf } from './strings';
+import { S, placeText, textOf } from './strings';
 
 export interface WorldOptions {
   state: GameState;
@@ -214,7 +214,7 @@ export function pinsOf(s: GameState, choose?: LevelId[]): PinSpec[] {
   if (choose) return choose.map((id) => ({ id, at: SITES[id], name: textOf(levelById(id).civ).levels[id].name }));
   return [
     { id: 'mine', at: SITES[s.level], name: S.world.yourTown },
-    ...partnersOf(s).map((p) => ({ id: p.id, at: TOWNS[p.id], name: textOf(s.civ).places[p.id].name, ...(OFF_MAP[p.id] ? { edge: true } : {}) })),
+    ...partnersOf(s).map((p) => ({ id: p.id, at: TOWNS[p.id], name: placeText(p.id).name, ...(OFF_MAP[p.id] ? { edge: true } : {}) })),
   ];
 }
 
@@ -302,7 +302,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
       m.append(svg('path', { class: `route${way || p.sea ? ' sea' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, d }));
     }
     for (const p of partnersOf(s))
-      add(p.id, TOWNS[p.id], textOf(s.civ).places[p.id].name, `town${p.sea ? ' port' : ''}${OFF_MAP[p.id] ? ' offmap' : ''}${p.id === town ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, OFF_MAP[p.id] ? arrow() : dot(), () => {
+      add(p.id, TOWNS[p.id], placeText(p.id).name, `town${p.sea ? ' port' : ''}${OFF_MAP[p.id] ? ' offmap' : ''}${p.id === town ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, OFF_MAP[p.id] ? arrow() : dot(), () => {
         town = p.id;
         draw();
       });
@@ -352,7 +352,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
     }
     const p = partnersOf(s).find((x) => x.id === town);
     if (!p) return panel;
-    const text = textOf(s.civ).places[p.id];
+    const text = placeText(p.id);
     panel.append(civLine(s.civ), el('h3', '', text.name), el('p', 'civ-note', S.world.ofCiv(S.civs[p.civ].adjective)), el('p', '', text.line), ...(p.sea ? [el('p', 'sea-note', S.world.bySea)] : []), ...goodsList(p.id, 'sells', S.world.youBuy), ...goodsList(p.id, 'buys', S.world.theyBuy));
     if (s.routes.includes(p.id)) {
       panel.append(el('p', 'fine', p.sea ? S.world.openedSea : S.world.opened));

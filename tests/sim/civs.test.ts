@@ -123,3 +123,18 @@ describe('civilization ids', () => {
     for (const p of PARTNERS) expect(real(p.civ), `partner ${p.id}`).toBe(true);
   });
 });
+
+describe('a partner town speaks in its own civilization\'s words', () => {
+  it('looks its name up through the partner\'s civ, not the player\'s', async () => {
+    const { placeText } = await import('../../src/ui/strings');
+    const norse = { ...textOf('rome'), places: { ostia: { name: 'Norse Ostia', line: 'x' } } } as unknown as ReturnType<typeof textOf>;
+    const tables = (c: string) => (c === 'norse' ? norse : textOf('rome'));
+    const civOf = () => 'norse' as Civ['id'];
+    expect(placeText('ostia', civOf, tables).name).toBe('Norse Ostia');
+  });
+
+  it('reads Rome\'s partners from Rome\'s text by default', async () => {
+    const { placeText } = await import('../../src/ui/strings');
+    for (const p of PARTNERS) expect(placeText(p.id)).toBe(textOf(p.civ).places[p.id]);
+  });
+});

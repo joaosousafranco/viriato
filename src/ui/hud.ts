@@ -23,7 +23,7 @@ import { workCard } from './works';
 import { godOf } from '../sim/gods';
 import { noteFor } from './council';
 import { CIVS, type CivId } from '../sim/civs';
-import { S, textOf, type CivText } from './strings';
+import { S, placeText, textOf, type CivText } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
 
 export interface HudHandlers {
@@ -115,7 +115,7 @@ function dockLine(s: GameState, b: Building): HTMLElement {
   if (!s.routes.some((id) => partnerById(id).sea)) return el('p', 'note', S.world.dock.noRoute);
   const ship = s.ships.find((o) => o.dock === b.id && !o.returning);
   if (!ship) return el('p', 'note', S.world.dock.waiting);
-  return el('p', 'fine', (ship.wait ? S.world.dock.atQuay : S.world.dock.coming)(textOf(s.civ).places[ship.partner].name));
+  return el('p', 'fine', (ship.wait ? S.world.dock.atQuay : S.world.dock.coming)(placeText(ship.partner).name));
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {

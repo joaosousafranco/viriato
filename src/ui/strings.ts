@@ -1,6 +1,6 @@
 import { God, Good, Kind, LevelId, WorkKind } from '../sim/types';
 import type { Goal } from '../sim/levels';
-import type { PartnerId } from '../sim/partners';
+import { partnerById, type PartnerId } from '../sim/partners';
 import type { CivId } from '../sim/civs';
 
 /** All player-facing text. */
@@ -893,3 +893,10 @@ const TEXT: Record<CivId, CivText> = {
 };
 
 export const textOf = (civ: CivId): CivText => TEXT[civ] ?? TEXT.rome;
+
+/** A partner town's name and line, in the words of the partner's own civilization (not the player's). */
+export const placeText = (
+  id: PartnerId,
+  civOf: (id: PartnerId) => CivId = (i) => partnerById(i).civ,
+  tables: (civ: CivId) => CivText = textOf,
+) => tables(civOf(id)).places[id];

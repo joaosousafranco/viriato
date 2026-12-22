@@ -2,7 +2,7 @@ import { levelOf } from '../sim/levels';
 import { priceOf } from '../sim/market';
 import { partnerById } from '../sim/partners';
 import { God, GameState, News } from '../sim/types';
-import { S, textOf } from './strings';
+import { S, placeText, textOf } from './strings';
 
 type GodNews = keyof typeof S.gods.news;
 
@@ -15,6 +15,6 @@ export function noticeText(s: GameState, news: News): string {
   if (!e) return '';
   const good = textOf(s.civ).goods[e.good].toLowerCase();
   if ('price' in e) return S.market.price(good, e.price > 0, priceOf(s, e.good));
-  const town = textOf(s.civ).places[e.partner].name;
+  const town = placeText(e.partner).name;
   return partnerById(e.partner).buys[e.good] ? S.market.buys(town, e.quota, good) : S.market.sells(town, e.quota, good);
 }

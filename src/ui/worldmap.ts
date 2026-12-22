@@ -35,7 +35,10 @@ const RIVERS: [number, number][][] = [
 ];
 const HILLS: [number, number][] = [[-7.75, 40.45], [-7.45, 40.52], [-7.3, 40.28], [-7.1, 40.42], [-8.1, 39.95], [-6.2, 39.35], [-5.8, 39.45], [-6.0, 38.15], [-5.45, 38.28], [-4.9, 38.45], [-4.8, 39.45], [-4.45, 39.35], [-8.55, 37.33], [-8.15, 37.35]];
 
-const TOWNS: Record<PartnerId, [number, number]> = {
+/** Towns beyond the map are drawn as an arrow on its edge, pointing the way to them. Ostia lies far to the east, over the sea. */
+export const OFF_MAP: Partial<Record<PartnerId, true>> = { ostia: true };
+
+export const TOWNS: Record<PartnerId, [number, number]> = {
   scallabis: [-8.68, 39.23],
   conimbriga: [-8.49, 40.1],
   ebora: [-7.91, 38.57],
@@ -44,6 +47,8 @@ const TOWNS: Record<PartnerId, [number, number]> = {
   olisipo: [-9.14, 38.72],
   gades: [-6.28, 36.52],
   portuscale: [-8.62, 41.15],
+  hispalis: [-5.99, 37.39],
+  ostia: [-4.6, 38.9],
 };
 
 /** Round the southern capes and up the west coast to the mouth of the Tagus. */
@@ -83,10 +88,10 @@ function button(cls: string, text: string, onClick: () => void): HTMLButtonEleme
 }
 
 /** A pin on the map that can be pressed: a mark, its name, and a generous target for a finger. */
-function pin(where: [number, number], name: string, cls: string, mark: SVGElement, choose: () => void): SVGGElement {
+function pin(where: [number, number], name: string, cls: string, mark: SVGElement, choose: () => void, anchor: 'middle' | 'end' = 'middle'): SVGGElement {
   const [x, y] = at(...where);
   const g = svg('g', { class: `pin ${cls}`, tabindex: 0, role: 'button', 'aria-label': name, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
-  const label = svg('text', { y: -4.2, 'text-anchor': 'middle' });
+  const label = svg('text', { y: anchor === 'end' ? -5.6 : -4.2, x: anchor === 'end' ? 4 : 0, 'text-anchor': anchor });
   label.textContent = name;
   g.append(svg('circle', { class: 'hit', r: 7 }), svg('circle', { class: 'ring', r: 4 }), mark, label);
   g.addEventListener('click', choose);
@@ -100,6 +105,8 @@ function pin(where: [number, number], name: string, cls: string, mark: SVGElemen
 }
 
 const dot = (): SVGElement => svg('circle', { class: 'mark', r: 2 });
+/** Points east, off the edge of the map. */
+const arrow = (): SVGElement => svg('path', { class: 'mark', d: 'M-3.4 -1.1H0.6V-3.2L4 0L0.6 3.2V1.1H-3.4Z' });
 const home = (): SVGElement => svg('path', { class: 'mark', d: 'M-2.6 2.4V-0.8L0-3.2L2.6-0.8V2.4Z' });
 
 /** The country: sea, land, rivers and hills. */
@@ -143,13 +150,13 @@ export function worldMap(o: WorldOptions): HTMLElement {
       const bend = [(from[0] + to[0]) / 2 + (to[1] - from[1]) * 0.12, (from[1] + to[1]) / 2 - (to[0] - from[0]) * 0.12];
       const way = SEAWAYS[s.level]?.[p.id];
       const d = way ? path([...way, SITES[s.level]]) : `M${from.join(' ')}Q${bend.join(' ')} ${to.join(' ')}`;
-      m.append(svg('path', { class: `route${way ? ' sea' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, d }));
+      m.append(svg('path', { class: `route${way || p.sea ? ' sea' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, d }));
     }
     for (const p of partnersOf(s))
-      m.append(pin(TOWNS[p.id], S.world.places[p.id].name, `town${p.sea ? ' port' : ''}${p.id === town ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, dot(), () => {
+      m.append(pin(TOWNS[p.id], S.world.places[p.id].name, `town${p.sea ? ' port' : ''}${OFF_MAP[p.id] ? ' offmap' : ''}${p.id === town ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, OFF_MAP[p.id] ? arrow() : dot(), () => {
         town = p.id;
         draw();
-      }));
+      }, OFF_MAP[p.id] ? 'end' : 'middle'));
     const mine = svg('g', { class: 'mine', transform: `translate(${from.join(' ')})` });
     const label = svg('text', { y: 7.2, 'text-anchor': 'middle' });
     label.textContent = S.world.yourTown;

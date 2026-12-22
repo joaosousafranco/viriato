@@ -36,6 +36,32 @@ describe('the world', () => {
   });
 });
 
+describe('Hispalis and Ostia', () => {
+  it('are two more towns to trade with: Hispalis by land, Ostia by sea', () => {
+    expect(partnerById('hispalis').sea).toBeUndefined();
+    expect(partnerById('hispalis').civ).toBe('rome');
+    expect(partnerById('ostia').sea).toBe(true);
+    expect(partnerById('ostia').fee).toBe(600);
+    expect(Object.keys(partnerById('hispalis').sells).sort()).toEqual(['furniture', 'oil']);
+    expect(Object.keys(partnerById('hispalis').buys).sort()).toEqual(['pots', 'timber']);
+    expect(Object.keys(partnerById('ostia').sells).sort()).toEqual(['furniture', 'wine']);
+    expect(Object.keys(partnerById('ostia').buys).sort()).toEqual(['arms', 'oil', 'wine']);
+  });
+  it('start with yearly quotas of 48 to 72', () => {
+    for (const id of ['hispalis', 'ostia'] as const) for (const side of ['sells', 'buys'] as const) for (const n of Object.values(partnerById(id)[side])) expect(n).toBeGreaterThanOrEqual(48), expect(n).toBeLessThanOrEqual(72);
+  });
+  it('are not yet offered by any level, and every partner a level lists exists', () => {
+    const ids = PARTNERS.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const level of LEVELS) {
+      expect(level.partners).not.toContain('hispalis');
+      expect(level.partners).not.toContain('ostia');
+      for (const p of level.partners) expect(ids).toContain(p);
+      expect(ids).not.toContain(level.id);
+    }
+  });
+});
+
 describe('trade routes', () => {
   it('cost their fee to open, once', () => {
     const s = town();

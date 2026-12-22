@@ -2,7 +2,7 @@ import { CivId } from './civs';
 import { Stock } from './types';
 
 /** The towns of the world a trade route can be opened to. */
-export type PartnerId = 'scallabis' | 'conimbriga' | 'ebora' | 'myrtilis' | 'corduba' | 'olisipo' | 'gades' | 'portuscale';
+export type PartnerId = 'scallabis' | 'conimbriga' | 'ebora' | 'myrtilis' | 'corduba' | 'olisipo' | 'gades' | 'portuscale' | 'hispalis' | 'ostia';
 
 export interface Partner {
   id: PartnerId;
@@ -26,6 +26,9 @@ export const PARTNERS: Partner[] = [
   { id: 'olisipo', civ: 'rome', sea: true, fee: 300, sells: { timber: 96, oil: 48 }, buys: { pots: 96, furniture: 48 } },
   { id: 'gades', civ: 'rome', sea: true, fee: 400, sells: { wine: 72, ore: 48 }, buys: { oil: 72, arms: 48, pots: 48 } },
   { id: 'portuscale', civ: 'rome', sea: true, fee: 300, sells: { timber: 96, ore: 64 }, buys: { wine: 72, pots: 72 } },
+  { id: 'hispalis', civ: 'rome', fee: 250, sells: { oil: 48, furniture: 48 }, buys: { pots: 64, timber: 48 } },
+  // Rome's own harbour, across the sea: it takes the longest voyage and the dearest fee.
+  { id: 'ostia', civ: 'rome', sea: true, fee: 600, sells: { furniture: 48, wine: 72 }, buys: { oil: 72, wine: 48, arms: 48 } },
 ];
 
 export const partnerById = (id: PartnerId): Partner => PARTNERS.find((p) => p.id === id)!;

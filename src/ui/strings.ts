@@ -475,6 +475,8 @@ export const S = {
       olisipo: { name: 'Olisipo', line: 'The harbour at the mouth of the Tagus. Its ships take pots and furniture by the hold.' },
       gades: { name: 'Gades', line: 'An old sea city beyond the southern capes, with wine and metal to sell.' },
       portuscale: { name: 'Portus Cale', line: 'A northern river port that ships out timber and iron.' },
+      hispalis: { name: 'Hispalis', line: 'A river city of the Baetis, where oil and fine furniture are made.' },
+      ostia: { name: 'Ostia', line: 'The harbour of Rome, far across the sea to the east. Its ships take oil, wine and arms, and bring furniture and wine.' },
     } as Record<PartnerId, { name: string; line: string }>,
     youBuy: 'You can buy',
     theyBuy: 'They will buy',

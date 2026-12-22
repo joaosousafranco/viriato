@@ -48,13 +48,13 @@ export const TOWNS: Record<PartnerId, [number, number]> = {
   gades: [-6.28, 36.52],
   portuscale: [-8.62, 41.15],
   hispalis: [-5.99, 37.39],
-  ostia: [-4.3, 36.3],
+  ostia: [-4.5, 36.3],
 };
 
 /** Up the Anas from the sea off its mouth, past the capes to the south coast. */
 const UP_THE_ANAS: [number, number][] = [[-6.9, 36.75], [-7.4, 37.05], [-7.4, 37.18], [-7.47, 37.5], [-7.66, 37.64], [-7.48, 37.9], [-7.25, 38.2], [-7.06, 38.65], [-6.97, 38.88]];
 /** From the sea off Ostia, the east edge, round the strait and along the south coast. */
-const FROM_OSTIA: [number, number][] = [[-4.3, 36.3], [-5.4, 35.95], [-6.0, 36.08], [-6.5, 36.4]];
+const FROM_OSTIA: [number, number][] = [[-4.5, 36.3], [-5.4, 35.95], [-6.0, 36.08], [-6.5, 36.4]];
 
 /** Round the southern capes and up the west coast to the mouth of the Tagus. */
 const FROM_GADES: [number, number][] = [[-6.28, 36.52], [-6.9, 36.75], [-7.9, 36.6], [-9.2, 36.75], [-9.3, 37.8], [-9.7, 38.55], [-9.35, 38.68], [-9.1, 38.71]];
@@ -77,8 +77,8 @@ export const SITES: Record<LevelId, [number, number]> = {
   mirobriga: [-8.69, 38.02],
   balsa: [-7.64, 37.15],
   vipasca: [-8.16, 37.88],
-  aeminium: [-8.43, 40.2],
-  bracara: [-8.43, 41.55],
+  aeminium: [-8.2, 40.42],
+  bracara: [-8.2, 41.38],
   emerita: [-6.34, 38.92],
 };
 
@@ -103,13 +103,88 @@ function button(cls: string, text: string, onClick: () => void): HTMLButtonEleme
   return b;
 }
 
-/** A pin on the map that can be pressed: a mark, its name, and a generous target for a finger. */
-function pin(where: [number, number], name: string, cls: string, mark: SVGElement, choose: () => void, anchor: 'middle' | 'end' = 'middle'): SVGGElement {
+/** Where a pin's name sits, as offsets from the pin, and how far a finger may land from it and still choose it. */
+export interface LabelAt {
+  anchor: 'start' | 'middle' | 'end';
+  dx: number;
+  dy: number;
+  /** Tap radius, in map units. */
+  hit: number;
+}
+export interface PinSpec {
+  id: string;
+  at: [number, number];
+  name: string;
+  /** Towns beyond the edge are drawn as an arrow, with the name to its left. */
+  edge?: boolean;
+}
+export const MAP_W = 111;
+export const MAP_H = 140;
+/** Size of a letter and of a line of lettering, in map units. */
+const CHAR_W = 2.55;
+const LINE_H = 4.6;
+const TAP_MAX = 8;
+const TAP_MIN = 4;
+const MARK = 3.4;
+
+export interface Box { x0: number; y0: number; x1: number; y1: number }
+const crosses = (a: Box, b: Box): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/** The box a name takes up when hung from a pin in a given way. */
+export function labelBox(at: [number, number], name: string, l: Pick<LabelAt, 'anchor' | 'dx' | 'dy'>): Box {
+  const w = name.length * CHAR_W;
+  const x = at[0] + l.dx;
+  const x0 = l.anchor === 'middle' ? x - w / 2 : l.anchor === 'start' ? x : x - w;
+  // dy is the baseline: the letters stand above it
+  return { x0, x1: x0 + w, y0: at[1] + l.dy - LINE_H * 0.8, y1: at[1] + l.dy + LINE_H * 0.25 };
+}
+
+/**
+ * Hang each name where it crosses neither another name nor another pin's mark nor the edge of the map, trying
+ * above, below, right and left in turn; the first pins placed get their pick. Also gives each pin the biggest
+ * tap circle that does not run into its nearest neighbour's.
+ */
+export function placeLabels(pins: PinSpec[]): Map<string, LabelAt & { box: Box }> {
+  const spots = pins.map((p) => at(...p.at));
+  const marks: Box[] = spots.map(([x, y]) => ({ x0: x - MARK, y0: y - MARK, x1: x + MARK, y1: y + MARK }));
+  const placed = new Map<string, LabelAt & { box: Box }>();
+  const taken: Box[] = [];
+  pins.forEach((p, i) => {
+    const [x, y] = spots[i];
+    const tries: Pick<LabelAt, 'anchor' | 'dx' | 'dy'>[] = p.edge
+      ? [{ anchor: 'end', dx: -5, dy: 1.5 }, { anchor: 'end', dx: -5, dy: -5 }]
+      : [
+          { anchor: 'middle', dx: 0, dy: -4.6 },
+          { anchor: 'middle', dx: 0, dy: 8.6 },
+          { anchor: 'start', dx: 4.6, dy: 1.6 },
+          { anchor: 'end', dx: -4.6, dy: 1.6 },
+          { anchor: 'start', dx: 3.6, dy: -4.6 },
+          { anchor: 'end', dx: -3.6, dy: -4.6 },
+          { anchor: 'start', dx: 3.6, dy: 8.6 },
+          { anchor: 'end', dx: -3.6, dy: 8.6 },
+        ];
+    let best: { l: (typeof tries)[number]; box: Box; bad: number } | null = null;
+    for (const l of tries) {
+      const box = labelBox([x, y], p.name, l);
+      const inside = box.x0 >= 0 && box.x1 <= MAP_W && box.y0 >= 0 && box.y1 <= MAP_H;
+      const bad = (inside ? 0 : 100) + taken.filter((b) => crosses(b, box)).length * 10 + marks.filter((m, j) => j !== i && crosses(m, box)).length * 10 + (crosses(marks[i], box) ? 5 : 0);
+      if (!best || bad < best.bad) best = { l, box, bad };
+      if (!bad) break;
+    }
+    taken.push(best!.box);
+    const near = Math.min(Infinity, ...spots.filter((_, j) => j !== i).map(([sx, sy]) => Math.hypot(sx - x, sy - y)));
+    placed.set(p.id, { ...best!.l, box: best!.box, hit: Math.max(TAP_MIN, Math.min(TAP_MAX, near / 2)) });
+  });
+  return placed;
+}
+
+/** A pin on the map that can be pressed: a mark, its name, and as generous a target for a finger as its neighbours leave. */
+function pin(where: [number, number], name: string, cls: string, mark: SVGElement, choose: () => void, label: LabelAt): SVGGElement {
   const [x, y] = at(...where);
   const g = svg('g', { class: `pin ${cls}`, tabindex: 0, role: 'button', 'aria-label': name, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
-  const label = svg('text', { y: anchor === 'end' ? -5.6 : -4.2, x: anchor === 'end' ? 4 : 0, 'text-anchor': anchor });
-  label.textContent = name;
-  g.append(svg('circle', { class: 'hit', r: 7 }), svg('circle', { class: 'ring', r: 4 }), mark, label);
+  const text = svg('text', { y: label.dy, x: label.dx, 'text-anchor': label.anchor });
+  text.textContent = name;
+  g.append(svg('circle', { class: 'hit', r: label.hit.toFixed(1) }), svg('circle', { class: 'ring', r: 4 }), mark, text);
   g.addEventListener('click', choose);
   g.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -118,6 +193,15 @@ function pin(where: [number, number], name: string, cls: string, mark: SVGElemen
     choose();
   });
   return g;
+}
+
+/** Every pin the map of a town shows: its partners' towns, or the sites to choose between, and the town itself. */
+export function pinsOf(s: GameState, choose?: LevelId[]): PinSpec[] {
+  if (choose) return choose.map((id) => ({ id, at: SITES[id], name: S.levels[id].name }));
+  return [
+    { id: 'mine', at: SITES[s.level], name: S.world.yourTown },
+    ...partnersOf(s).map((p) => ({ id: p.id, at: TOWNS[p.id], name: S.world.places[p.id].name, ...(OFF_MAP[p.id] ? { edge: true } : {}) })),
+  ];
 }
 
 const dot = (): SVGElement => svg('circle', { class: 'mark', r: 2 });
@@ -153,12 +237,13 @@ export function worldMap(o: WorldOptions): HTMLElement {
   function map(): SVGSVGElement {
     const m = land();
     const from = at(...SITES[s.level]);
+    const labels = placeLabels(pinsOf(s, o.choose));
     if (o.choose) {
       for (const id of o.choose)
         m.append(pin(SITES[id], S.levels[id].name, `site${id === site ? ' picked' : ''}`, home(), () => {
           site = id;
           draw();
-        }));
+        }, labels.get(id)!));
       return m;
     }
     for (const p of partnersOf(s)) {
@@ -172,9 +257,10 @@ export function worldMap(o: WorldOptions): HTMLElement {
       m.append(pin(TOWNS[p.id], S.world.places[p.id].name, `town${p.sea ? ' port' : ''}${OFF_MAP[p.id] ? ' offmap' : ''}${p.id === town ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, OFF_MAP[p.id] ? arrow() : dot(), () => {
         town = p.id;
         draw();
-      }, OFF_MAP[p.id] ? 'end' : 'middle'));
+      }, labels.get(p.id)!));
     const mine = svg('g', { class: 'mine', transform: `translate(${from.join(' ')})` });
-    const label = svg('text', { y: 7.2, 'text-anchor': 'middle' });
+    const place = labels.get('mine')!;
+    const label = svg('text', { y: place.dy, x: place.dx, 'text-anchor': place.anchor });
     label.textContent = S.world.yourTown;
     mine.append(home(), label);
     m.append(mine);

@@ -403,6 +403,20 @@ export const S = {
       wonTitle: 'The mountain holds',
       wonText: 'The raiders have learned to leave this town alone. Viriato would be proud.',
     },
+    mirobriga: {
+      name: 'Mirobriga',
+      line: 'A sanctuary town on the hills above the Atlantic, with a harbour in the bay. Soil for the plough and a hill for the gods, but no iron. Raiders come from the north and the east.',
+      heading: 'Raise a sanctuary town at Mirobriga',
+      steps: [
+        'The road comes in from the south. Farm the fertile ground on either side of it.',
+        'Raise shrines and a school on the slopes: the hill is for the gods, and culture grows from them.',
+        'Dock a harbour in the bay and trade pots and wine with the ports along the coast.',
+        'There is no iron here. If you need it, buy it.',
+        'Raiders may come from the north and the east after two and a half years. Keep watch towers on both.',
+      ],
+      wonTitle: 'The hill is blessed',
+      wonText: 'Smoke rises from the sanctuary, ships ride in the bay and the town is full.',
+    },
   } as Record<LevelId, { name: string; line: string; heading: string; steps: string[]; wonTitle: string; wonText: string }>,
   goals: {
     heading: 'Goals',

@@ -57,6 +57,7 @@ const UP_THE_TAGUS: [number, number][] = [[-8.95, 38.95], [-8.68, 39.23], [-8.2,
 /** The way each town's ships take, ending at the player's town. */
 const SEAWAYS: Partial<Record<LevelId, Partial<Record<PartnerId, [number, number][]>>>> = {
   valley: { olisipo: [[-9.14, 38.72], ...UP_THE_TAGUS], gades: [...FROM_GADES, ...UP_THE_TAGUS] },
+  mirobriga: { olisipo: [[-9.14, 38.72], [-9.4, 38.45], [-9.2, 38.1]], gades: [...FROM_GADES.slice(0, 5), [-9.3, 38.1]] },
   estuary: { gades: FROM_GADES, portuscale: [[-8.62, 41.15], [-9.1, 40.9], [-9.35, 40.1], [-9.7, 39.2], [-9.65, 38.75], [-9.35, 38.68], [-9.1, 38.71]] },
 };
 export const SITES: Record<LevelId, [number, number]> = {
@@ -64,6 +65,7 @@ export const SITES: Record<LevelId, [number, number]> = {
   estuary: [-8.51, 38.37],
   plain: [-7.85, 38.08],
   mountain: [-7.55, 40.3],
+  mirobriga: [-8.69, 38.02],
 };
 
 const SVG = 'http://www.w3.org/2000/svg';

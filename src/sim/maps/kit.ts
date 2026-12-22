@@ -41,3 +41,29 @@ export function meadow(tiles: number[], x1: number, y0: number, y1: number): num
   for (let y = y0; y <= y1; y++) for (let x = 0; x <= x1; x++) if (tiles[idx(x, y)] !== T.water) tiles[idx(x, y)] = T.grass;
   return tiles;
 }
+
+/**
+ * The sea along one edge of the map: true where a tile is under it. `depth` says how many tiles of sea there
+ * are at each place along the edge, and the edge itself is always wet.
+ */
+export function coast(side: 'north' | 'south' | 'east' | 'west', depth: (along: number) => number): (x: number, y: number) => boolean {
+  return (x, y) => {
+    const along = side === 'west' || side === 'east' ? y : x;
+    const out = side === 'west' ? x : side === 'east' ? MAP_SIZE - 1 - x : side === 'north' ? y : MAP_SIZE - 1 - y;
+    return out < Math.max(1, depth(along));
+  };
+}
+
+const INWARD = { west: [1, 0], east: [-1, 0], north: [0, 1], south: [0, -1] } as const;
+
+/** Open ground where the first streets go: a strip `half` tiles either side of the entry road, running `length` tiles in from its edge. */
+export function meadowAt(tiles: number[], entry: { x: number; y: number; side: keyof typeof INWARD }, length: number, half: number): number[] {
+  const [dx, dy] = INWARD[entry.side];
+  for (let i = 0; i < length; i++)
+    for (let k = -half; k <= half; k++) {
+      const x = entry.x + dx * i - dy * k;
+      const y = entry.y + dy * i + dx * k;
+      if (x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && tiles[idx(x, y)] !== T.water) tiles[idx(x, y)] = T.grass;
+    }
+  return tiles;
+}

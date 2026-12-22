@@ -5,7 +5,8 @@ import { SITES } from '../src/ui/worldmap';
 
 describe('what the levels are called', () => {
   it('shows Salacia, Pax Julia and Mons Herminius for the old ids, and the Valley as before', () => {
-    expect(LEVELS.map((l) => l.id)).toEqual(['valley', 'estuary', 'plain', 'mountain']);
+    expect(LEVELS.map((l) => l.id)).toEqual(['valley', 'estuary', 'plain', 'mountain', 'mirobriga']);
+    expect(S.levels.mirobriga.name).toBe('Mirobriga');
     expect(S.levels.valley.name).toBe('The Valley');
     expect(S.levels.estuary.name).toBe('Salacia');
     expect(S.levels.plain.name).toBe('Pax Julia');

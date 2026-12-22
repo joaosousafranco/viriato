@@ -27,12 +27,13 @@ function people(s: GameState, n: number, pop = 15, level = 3): Building[] {
 const kinds = Object.keys(KINDS) as Kind[];
 
 describe('the campaign', () => {
-  it('is a ladder of three levels starting in the Valley, the last a choice of peace or war', () => {
+  it('is a ladder starting in the Valley, with a choice of peace or war on some rungs', () => {
     expect(LEVELS.map((l) => [l.id, l.step, !!l.war])).toEqual([
       ['valley', 1, false],
       ['estuary', 2, false],
       ['plain', 3, false],
       ['mountain', 3, true],
+      ['mirobriga', 4, false],
     ]);
   });
 
@@ -52,6 +53,9 @@ describe('the campaign', () => {
     expect(open([])).toEqual(['valley']);
     expect(open(['valley'])).toEqual(['valley', 'estuary']);
     expect(open(['valley', 'estuary'])).toEqual(['valley', 'estuary', 'plain', 'mountain']);
+    // either town of rung 3 opens rung 4
+    expect(open(['valley', 'estuary', 'plain'])).toEqual(['valley', 'estuary', 'plain', 'mountain', 'mirobriga']);
+    expect(open(['valley', 'estuary', 'mountain'])).toContain('mirobriga');
   });
 
   it('never moves on from a level of one civilization to a level of another', () => {
@@ -86,7 +90,9 @@ describe('the campaign', () => {
   it('knows what comes after each level', () => {
     expect(nextLevels('valley').map((l) => l.id)).toEqual(['estuary']);
     expect(nextLevels('estuary').map((l) => l.id)).toEqual(['plain', 'mountain']);
-    expect(nextLevels('plain')).toEqual([]);
+    expect(nextLevels('plain').map((l) => l.id)).toEqual(['mirobriga']);
+    expect(nextLevels('mountain').map((l) => l.id)).toEqual(['mirobriga']);
+    expect(nextLevels('mirobriga')).toEqual([]);
   });
 });
 
@@ -102,6 +108,8 @@ describe('what each land can produce', () => {
     // and a dock only where water leads to another town
     expect(missing('plain')).toEqual(['dock', 'lumberyard', 'mine']);
     expect(missing('mountain')).toEqual(['dock', 'olivegrove', 'vineyard']);
+    // Mirobriga has a harbour, but no iron
+    expect(missing('mirobriga')).toEqual(['mine']);
   });
 
   it('will not let a building be placed where the land cannot support it', () => {
@@ -199,8 +207,11 @@ describe('goals', () => {
 
   it('sends raiders as often as the level says', () => {
     for (const level of LEVELS) {
-      const s = createLevel(level.id);
+      // a town on the Valley's ground, under this level's rules for raids
+      const s = createLevel('valley');
       people(s, 10);
+      s.level = level.id;
+      s.nextRaid = level.firstRaid;
       s.tick = s.nextRaid;
       stepDefence(s);
       expect(s.raids).toBe(1);

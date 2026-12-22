@@ -81,6 +81,9 @@ function farHeight(x: number, z: number, land: Land): number {
   const river = land.river?.(z);
   // the floor stays flat out to the water's edge, however wide the river grows
   const valley = river ? smooth(6, 42, Math.max(0, Math.abs(x - river.x) - (river.half - RIVER_HALF))) : 1;
+  // the open sea lies flat and low beyond a coast
+  const out = land.coast === 'west' ? -x : land.coast === 'east' ? x - MAP_SIZE : land.coast === 'north' ? -z : land.coast === 'south' ? z - MAP_SIZE : -1;
+  if (out > 0) return -0.6 * smooth(0, 6, out);
   const rise = smooth(8, 120, d) * valley * land.hills;
   return rise * (3 + 26 * fbm(x * 0.013 + 7, z * 0.013 + 3, 21, 5) + 4 * fbm(x * 0.06, z * 0.06, 23, 3)) - (d > 0 ? 0.004 : 0);
 }
@@ -256,6 +259,18 @@ export function createView(canvas: HTMLCanvasElement): View {
       distant.add(lm, wm);
     });
 
+    if (land.coast) {
+      // the sea beyond the edge of the map, as one broad sheet of water
+      const far = x0 + N * CELL;
+      const [ax, bx, az, bz] = { west: [x0, 0, x0, far], east: [MAP_SIZE, far, x0, far], north: [x0, far, x0, 0], south: [x0, far, MAP_SIZE, far] }[land.coast];
+      const sg = new THREE.BufferGeometry();
+      sg.setAttribute('position', new THREE.Float32BufferAttribute([ax, 0.012, az, ax, 0.012, bz, bx, 0.012, az, bx, 0.012, bz], 3));
+      sg.setAttribute('depth', new THREE.Float32BufferAttribute([1, 1, 1, 1], 1));
+      sg.setIndex([0, 1, 2, 2, 1, 3]);
+      const sea = new THREE.Mesh(sg, waterMat);
+      sea.frustumCulled = false;
+      distant.add(sea);
+    }
     const water = land.river;
     if (!water) return;
     // the river running on down the valley, beyond the detailed ground
@@ -303,6 +318,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     const V = C + 1;
     const tileOr = (x: number, y: number): number => {
       if (inMap(x, y)) return s.tiles[idx(x, y)];
+      if ((country.coast === 'west' && x < 0) || (country.coast === 'east' && x >= MAP_SIZE) || (country.coast === 'north' && y < 0) || (country.coast === 'south' && y >= MAP_SIZE)) return T.water;
       const river = country.river?.(y + 0.5);
       return river && Math.abs(x + 0.5 - river.x) < river.half ? T.water : T.grass;
     };

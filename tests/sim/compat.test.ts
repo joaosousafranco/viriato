@@ -34,7 +34,7 @@ function played(id: LevelId): string {
 
 describe('play is unchanged by the groundwork commits', () => {
   // Golden values captured by running this same script at dedad16, before the groundwork.
-  const golden: Record<LevelId, string> = {
+  const golden: Partial<Record<LevelId, string>> = {
     valley: '306fb3a7',
     estuary: 'ea6774dd',
     plain: 'af1360e4',
@@ -69,11 +69,12 @@ describe('raids and the ladder are unchanged for the real levels', () => {
     expect(now.join(' ')).toBe(before);
   });
 
-  it('the Roman ladder is valley, then estuary, then plain or mountain, then nothing', () => {
+  it('the Roman ladder is valley, then estuary, then plain or mountain, then the rungs added since', () => {
     const next = (id: LevelId) => nextLevels(id).map((l) => l.id);
     expect(next('valley')).toEqual(['estuary']);
     expect(next('estuary')).toEqual(['plain', 'mountain']);
-    expect(next('plain')).toEqual([]);
-    expect(next('mountain')).toEqual([]);
+    // the rungs added after the groundwork: both of rung 3 lead on to Mirobriga
+    expect(next('plain')).toEqual(['mirobriga']);
+    expect(next('mountain')).toEqual(['mirobriga']);
   });
 });

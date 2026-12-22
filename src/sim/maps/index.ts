@@ -3,3 +3,4 @@ export { riverX, valleyRiver, valleyTiles } from './valley';
 export { estuaryRiver, estuaryTiles } from './estuary';
 export { plainTiles } from './plain';
 export { mountainRiver, mountainTiles } from './mountain';
+export { MIROBRIGA_ENTRY, mirobrigaTiles } from './mirobriga';

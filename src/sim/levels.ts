@@ -1,5 +1,5 @@
 import { CivId, civById } from './civs';
-import { River, estuaryRiver, estuaryTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
+import { MIROBRIGA_ENTRY, River, estuaryRiver, estuaryTiles, mirobrigaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
 import { PartnerId, partnerById } from './partners';
 import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
 
@@ -26,6 +26,8 @@ export interface Land {
   dryness: number;
   /** Rock stands up in crags rather than lying as stones, so that ridges and their passes show. */
   crags?: boolean;
+  /** The sea lies along this edge of the map. */
+  coast?: Side;
 }
 
 /** An edge of the map. */
@@ -166,6 +168,30 @@ export const LEVELS: Level[] = [
     lacks: ['olivegrove', 'vineyard'],
     land: { river: mountainRiver, hills: 1.9, dryness: 0.3, crags: true },
     tiles: mountainTiles,
+  },
+  {
+    id: 'mirobriga',
+    civ: 'rome',
+    step: 4,
+    entry: MIROBRIGA_ENTRY,
+    raidFrom: ['north', 'east'],
+    partners: ['ebora', 'myrtilis', 'gades', 'olisipo'],
+    funds: 5000,
+    // provisional (D3): the gods' moods join these goals when gods and festivals exist
+    goal: { people: 400, culture: 55, prosperity: 55, peace: 40, favour: 50 },
+    firstRaid: months(30),
+    raidEvery: months(18),
+    requests: { first: 14, every: 16 },
+    market: [
+      { month: 18, good: 'wine', price: 2 },
+      { month: 30, partner: 'gades', good: 'wine', quota: 96 },
+      { month: 44, good: 'furniture', price: 2 },
+      { month: 58, partner: 'olisipo', good: 'pots', quota: 120 },
+      { month: 76, good: 'oil', price: -1 },
+    ],
+    lacks: ['mine'],
+    land: { river: null, hills: 1.3, dryness: 0.1, coast: 'west' },
+    tiles: mirobrigaTiles,
   },
 ];
 

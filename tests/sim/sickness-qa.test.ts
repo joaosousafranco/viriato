@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadGame, saveGame, Store } from '../../src/save/save';
 import { buildingAt, canPlace, place } from '../../src/sim/build';
 import { createLevel } from '../../src/sim/levels';
-import { SICK_PER_TICK, SICK_TICKS, SICK_WARN, houseRisk, sickNow, stepSickness } from '../../src/sim/sickness';
+import { SICK_GUARANTEE, SICK_PER_TICK, SICK_TICKS, SICK_WARN, houseRisk, sickNow, stepSickness } from '../../src/sim/sickness';
 import { step } from '../../src/sim/step';
 import { Building, GameState, KINDS, T, TICKS_PER_MONTH } from '../../src/sim/types';
 import oldSave from '../fixtures/save-before-groundwork.json';
@@ -49,7 +49,7 @@ describe("Balsa's fever (S-5)", () => {
     expect((100 - SICK_WARN) / perMonth).toBeCloseTo(2.0, 1);
   });
 
-  it('the 70% warning comes at least three months before any house in a crowded, wet Balsa street falls sick', () => {
+  it('by the rule, not by luck: no house in a crowded, wet Balsa street falls sick within three months of its 70% warning', () => {
     const { s, hs } = ailing();
     s.level = 'balsa';
     for (const h of hs) s.tiles[(h.y - 2) * 60 + h.x] = T.water;
@@ -61,7 +61,7 @@ describe("Balsa's fever (S-5)", () => {
       for (const h of hs) if (h.sick!.until > 0 && !fell.has(h.id)) fell.set(h.id, (s.tick - start) / MONTH);
     }
     expect(fell.size).toBeGreaterThan(0);
-    expect(Math.min(...fell.values())).toBeGreaterThanOrEqual(3);
+    expect(Math.min(...fell.values())).toBeGreaterThanOrEqual(SICK_GUARANTEE / MONTH);
   });
 
   it('in a quiet dry Balsa street the warning leaves more than four months and the whole climb over sixteen', () => {

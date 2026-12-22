@@ -21,6 +21,8 @@ export const CLINIC_FACTOR = 0.5;
 export const SICK_CHANCE = 0.005;
 /** How long a house that fell sick cannot evolve. */
 export const SICK_TICKS = TICKS_PER_MONTH * 6;
+/** A house cannot fall sick until this long after its risk first reached the warning: time to answer, however fast the risk climbs. */
+export const SICK_GUARANTEE = TICKS_PER_MONTH * 3;
 /** The rules run once every this many ticks. */
 const BEAT = 10;
 
@@ -50,6 +52,7 @@ export function onVisit(b: Building, role: WalkerRole): void {
   if (!b.sick || b.sick.risk <= 0) return;
   if (role === 'doctor') b.sick.risk = 0;
   else if (role === 'attendant') b.sick.risk /= 2;
+  if (b.sick.risk < SICK_WARN) delete b.sick.warnAt;
 }
 
 /** Is the town big enough, and past its grace, for sickness to bite? */
@@ -77,11 +80,15 @@ export function stepSickness(s: GameState): void {
     if (b.kind !== 'house' || b.level < SICK_FROM_LEVEL || b.pop <= 0 || b.health > 0 || sickNow(s, b)) continue;
     const sick = (b.sick ??= { risk: 0, until: 0 });
     sick.risk = Math.min(100, sick.risk + houseRisk(s, b) * BEAT);
-    if (sick.risk < 100 || hash(s.tick, b.id, 31) >= SICK_CHANCE) continue;
+    // The warning's clock: written when risk first reaches the mark (an old save's houses get the first tick after the load), cleared when it falls below.
+    if (sick.risk >= SICK_WARN) sick.warnAt ??= s.tick;
+    else delete sick.warnAt;
+    if (sick.risk < 100 || s.tick - (sick.warnAt ?? s.tick) < SICK_GUARANTEE || hash(s.tick, b.id, 31) >= SICK_CHANCE) continue;
     const going = Math.ceil(b.pop / 2);
     b.pop -= going;
     evict(s, b, going, roadNear(s, b));
     sick.risk = 0;
+    delete sick.warnAt;
     sick.until = s.tick + SICK_TICKS;
     tell(s, 'fellSick');
   }

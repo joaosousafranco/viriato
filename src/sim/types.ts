@@ -258,8 +258,8 @@ export interface Building {
   faith?: number;
   /** Farms and fisheries: the tick until which an angry god has stopped the work. */
   blight?: number;
-  /** Houses: sickness risk, 0..100, and the tick until which a house that fell sick cannot evolve. Absent while there is nothing to record. */
-  sick?: { risk: number; until: number };
+  /** Houses: sickness risk, 0..100, and the tick until which a house that fell sick cannot evolve, and the tick its risk first reached the warning (it cannot fall sick for three months after). Absent while there is nothing to record. */
+  sick?: { risk: number; until: number; warnAt?: number };
 }
 
 export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor' | 'gladiator' | 'librarian' | 'barber' | 'charioteer' | 'engineer' | 'soldier' | 'porter' | 'caravan' | 'envoy';

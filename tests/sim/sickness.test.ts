@@ -233,3 +233,79 @@ describe('a sick house is closed to settlers', () => {
     expect(s.walkers.filter((w) => w.role === 'settler')).toHaveLength(1);
   });
 });
+
+describe('the warning is a guaranteed three months', () => {
+  const GUARANTEE = TICKS_PER_MONTH * 3;
+
+  it('a house at 100 risk that was only just warned cannot fall sick until three months have passed', () => {
+    const { s, hs } = ailing();
+    const h = hs[0];
+    h.sick = { risk: 100, until: 0 };
+    const warned = s.tick;
+    let fell = -1;
+    for (let t = 0; t < TICKS_PER_MONTH * 120 && fell < 0; t++) {
+      s.tick++;
+      stepSickness(s);
+      if (h.sick.until > 0) fell = s.tick - warned;
+    }
+    expect(fell).toBeGreaterThanOrEqual(GUARANTEE);
+  });
+
+  it('holds in the worst Balsa street: crowded, wet, no clinic, every house warned together', () => {
+    const { s, hs } = ailing();
+    s.level = 'balsa';
+    for (const h of hs) {
+      s.tiles[(h.y - 2) * 60 + h.x] = T.water;
+      h.sick = { risk: SICK_WARN, until: 0 };
+    }
+    const start = s.tick;
+    let first = Infinity;
+    for (let t = 0; t < TICKS_PER_MONTH * 60; t++) {
+      s.tick++;
+      stepSickness(s);
+      if (hs.some((h) => h.sick!.until > 0)) {
+        first = s.tick - start;
+        break;
+      }
+    }
+    expect(first).toBeLessThan(Infinity);
+    expect(first).toBeGreaterThanOrEqual(GUARANTEE);
+  });
+
+  it('the clock is recorded when risk first reaches the warning, and cleared when it drops below', () => {
+    const { s, hs } = ailing();
+    const h = hs[0];
+    h.sick = { risk: SICK_WARN - 0.001, until: 0 };
+    s.tick = 10;
+    stepSickness(s);
+    expect(h.sick.warnAt).toBe(10);
+    s.tick = 20;
+    stepSickness(s);
+    expect(h.sick.warnAt).toBe(10);
+    onVisit(h, 'doctor');
+    expect(h.sick.warnAt).toBeUndefined();
+    h.sick.risk = SICK_WARN - 0.001;
+    s.tick = 30;
+    stepSickness(s);
+    expect(h.sick.warnAt).toBe(30);
+  });
+
+  it('a bath attendant halving the risk below the warning restarts the three months', () => {
+    const { hs } = ailing();
+    const h = hs[0];
+    h.sick = { risk: 90, until: 0, warnAt: 0 };
+    onVisit(h, 'attendant');
+    expect(h.sick.risk).toBe(45);
+    expect(h.sick.warnAt).toBeUndefined();
+  });
+
+  it('an old save with houses already at the warning gets the three months from the load', () => {
+    const { s, hs } = ailing();
+    s.tick = 5000;
+    hs[0].sick = { risk: 100, until: 0 }; // as an old save holds it: no warnAt
+    s.tick -= s.tick % 10;
+    const loaded = s.tick;
+    stepSickness(s);
+    expect(hs[0].sick.warnAt).toBe(loaded);
+  });
+});

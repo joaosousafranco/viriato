@@ -15,7 +15,7 @@ export const TAX_STEPS = [0.5, 1, 1.5, 2];
 export const WAGE_STEPS = [0.8, 1, 1.25];
 /** The share of the people who work, by wage step: better pay brings more hands. */
 export const WORKER_SHARES = [0.4, 0.45, 0.5];
-/** Below this many people no pressure is felt: no one leaves, no god is angry, no sickness spreads. */
+/** Below this many people no pressure is felt: no one leaves (later: no god is angry, no sickness spreads). */
 export const PRESSURE_MIN_POP = 150;
 /** The four gods of the Lusitanians, each with a domain. A shrine or temple is dedicated to one. */
 export const GODS = ['ataegina', 'nabia', 'bandua', 'endovelicus'] as const;
@@ -414,7 +414,7 @@ export interface GameState {
   tax: number; // step of TAX_STEPS
   wages: number; // step of WAGE_STEPS
   ledger: Books; // what came in and went out this year and last
-  grace: number; // tick before which no wrath or sickness falls, and no one is driven out
+  grace: number; // tick before which no one is driven out (later: no wrath or sickness)
   gods: Record<God, GodState>;
   /** The god a shrine or temple is dedicated to unless the player picks another. */
   lastGod: God;

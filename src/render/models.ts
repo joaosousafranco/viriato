@@ -59,7 +59,8 @@ export async function renderThumbnails(names: string[], art = 'models'): Promise
   const mesh = new THREE.Mesh<THREE.BufferGeometry>(new THREE.BufferGeometry(), material);
   scene.add(mesh);
   for (const name of names) {
-    const geo = await loadWhole(name, art).catch(() => null);
+    // the fish rack is drawn as the fishery until it has a model of its own
+    const geo = await loadWhole(name === 'fishrack' ? 'fishery' : name, art).catch(() => null);
     if (!geo) continue;
     mesh.geometry = geo;
     mesh.geometry.computeBoundingSphere();
@@ -179,6 +180,8 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   await Promise.all(CROP_MODELS.map(async (n) => geos.set(n, await loadModel(n, art).catch(() => none))));
   const whole = new Map<string, THREE.BufferGeometry>();
   await Promise.all(CROP_KINDS.map(async (k) => whole.set(k, await loadWhole(k, art).catch(() => geos.get(k)!))));
+  // the fish rack has no model of its own yet: it stands as the fishery, in the town and in the placement ghost
+  geos.set('fishrack', geos.get('fishery')!);
 
   const group = new THREE.Group();
   scene.add(group);
@@ -387,7 +390,6 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
       q.setFromAxisAngle(up, (turns * Math.PI) / 2);
       p.set(x, y, z);
       // a model that is not there stands as rubble
-      if (name === 'fishrack' && !geos.has(name)) name = 'fishery';
       if (!geos.has(name)) name = 'rubble';
       if (!lists.has(name)) lists.set(name, []);
       const mm = new THREE.Matrix4().compose(p, q, one);

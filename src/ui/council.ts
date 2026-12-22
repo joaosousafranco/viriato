@@ -1,12 +1,12 @@
 import { WRATH_AT, DISPLEASED_AT, canSend, holding, sendRequest } from '../sim/favour';
 import { SALARY, donate, giftCost, giftWorth, giveGift, maxSalary, ownPay } from '../sim/purse';
 import { GameState, TICKS_PER_MONTH, Want } from '../sim/types';
-import { S } from './strings';
+import { S, textOf } from './strings';
 
 /** Months left until a tick, counting a part month as a whole one. */
 export const monthsLeft = (s: GameState, tick: number): number => Math.max(1, Math.ceil((tick - s.tick) / TICKS_PER_MONTH));
 
-const asked = (want: Want, amount: number): string => S.council.amount(amount, want === 'money' || want === 'food' ? want : S.goods[want].toLowerCase());
+const asked = (s: GameState, want: Want, amount: number): string => S.council.amount(amount, want === 'money' || want === 'food' ? want : textOf(s.civ).goods[want].toLowerCase());
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -29,7 +29,7 @@ export function noteFor(s: GameState): { text: string; mood: '' | 'ready' | 'urg
   if (!r) return null;
   const left = monthsLeft(s, r.due);
   const mood = canSend(s) ? 'ready' : r.late || left <= 4 ? 'urgent' : '';
-  return { text: S.council.note(asked(r.want, r.amount), left, r.late), mood };
+  return { text: S.council.note(asked(s, r.want, r.amount), left, r.late), mood };
 }
 
 /** What the tab shows; it is redrawn only when this changes, so that its buttons can be pressed. */
@@ -66,7 +66,7 @@ function purse(s: GameState, changed: () => void): HTMLElement[] {
   more.setAttribute('aria-label', S.council.morePay);
   more.disabled = s.salary >= maxSalary(s);
   const rank = el('b', '', s.salary ? S.council.pay(SALARY[s.salary]) : S.council.noPay);
-  if (s.salary) rank.append(el('small', '', S.ranks[s.salary - 1]));
+  if (s.salary) rank.append(el('small', '', textOf(s.civ).ranks[s.salary - 1]));
   pay.append(less, rank, more);
 
   const gifts = el('div', 'gifts');
@@ -93,7 +93,7 @@ function purse(s: GameState, changed: () => void): HTMLElement[] {
     el('h3', '', S.council.purse),
     savings,
     pay,
-    el('p', 'note', S.council.payNote(S.ranks[ownPay(s) - 1])),
+    el('p', 'note', S.council.payNote(textOf(s.civ).ranks[ownPay(s) - 1])),
     el('h3', '', S.council.giftHead),
     gifts,
     town,
@@ -108,7 +108,7 @@ export function council(s: GameState, changed: () => void): HTMLElement {
   fill.style.width = `${s.favour}%`;
   bar.append(fill);
   const head = el('div', 'row');
-  head.append(el('span', '', S.council.favour), el('b', '', S.council.of100(Math.floor(s.favour))));
+  head.append(el('span', '', S.council.favour(textOf(s.civ).patron)), el('b', '', S.council.of100(Math.floor(s.favour))));
   root.append(head, bar, el('p', 'note', S.council.how));
   if (s.anger) root.append(el('p', 'bad', S.council.coming(monthsLeft(s, s.anger), WRATH_AT)));
   else if (s.favour <= DISPLEASED_AT) root.append(el('p', 'bad', S.council.low(WRATH_AT)));
@@ -121,7 +121,7 @@ export function council(s: GameState, changed: () => void): HTMLElement {
   }
   const have = holding(s, r.want);
   const left = monthsLeft(s, r.due);
-  root.append(el('p', 'ask', S.council.asks(asked(r.want, r.amount))), el('p', r.late ? 'bad' : '', r.late ? S.council.late(left) : S.council.within(left)));
+  root.append(el('p', 'ask', S.council.asks(asked(s, r.want, r.amount))), el('p', r.late ? 'bad' : '', r.late ? S.council.late(left) : S.council.within(left)));
   const stock = el('div', have >= r.amount ? 'row met' : 'row');
   stock.append(el('span', '', r.want === 'money' ? S.council.inTreasury : S.council.inStore), el('b', '', S.goals.of(have, r.amount)));
   root.append(stock);
@@ -141,7 +141,7 @@ export function council(s: GameState, changed: () => void): HTMLElement {
     });
     sw.setAttribute('role', 'switch');
     sw.setAttribute('aria-checked', String(held));
-    sw.append(el('span', 'what', S.council.hold(S.goods[good].toLowerCase())), el('i', 'track'));
+    sw.append(el('span', 'what', S.council.hold(textOf(s.civ).goods[good].toLowerCase())), el('i', 'track'));
     root.append(sw, el('p', 'note', S.council.holdNote));
     if (!s.buildings.some((b) => b.kind === 'warehouse')) root.append(el('p', 'bad', S.council.needStore));
   }

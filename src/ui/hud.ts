@@ -22,7 +22,8 @@ import { dedication, godCard } from './gods';
 import { workCard } from './works';
 import { godOf } from '../sim/gods';
 import { noteFor } from './council';
-import { S } from './strings';
+import { CIVS, type CivId } from '../sim/civs';
+import { S, textOf, type CivText } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
 
 export interface HudHandlers {
@@ -114,7 +115,7 @@ function dockLine(s: GameState, b: Building): HTMLElement {
   if (!s.routes.some((id) => partnerById(id).sea)) return el('p', 'note', S.world.dock.noRoute);
   const ship = s.ships.find((o) => o.dock === b.id && !o.returning);
   if (!ship) return el('p', 'note', S.world.dock.waiting);
-  return el('p', 'fine', (ship.wait ? S.world.dock.atQuay : S.world.dock.coming)(S.world.places[ship.partner].name));
+  return el('p', 'fine', (ship.wait ? S.world.dock.atQuay : S.world.dock.coming)(textOf(s.civ).places[ship.partner].name));
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
@@ -152,6 +153,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   let rank = 0;
   let worldOptions: Omit<WorldOptions, 'state' | 'onChange'> = {};
   let levelShown: LevelId | null = null;
+  let civShown: CivId | null = null;
+  const civText = (): CivText => textOf(latest?.civ ?? CIVS[0].id);
 
   // ---- top bar
   const top = el('header', 'topbar');
@@ -162,7 +165,6 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   const funds = el('div', 'stat funds');
   const fundsValue = el('b');
   funds.append(icon('coin'), fundsValue);
-  funds.title = S.funds;
   const pop = el('div', 'stat pop');
   const popValue = el('b');
   const popBar = el('i', 'bar');
@@ -213,6 +215,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   const build = el('nav', 'build');
   build.setAttribute('aria-label', S.build);
   const toolButtons = new Map<string, HTMLButtonElement>();
+  const toolNames = new Map<string, HTMLElement>();
   const thumbs = new Map<string, HTMLImageElement>();
   const groups = new Map<CategoryId, HTMLElement>();
   const openGroup = (id: CategoryId): void => {
@@ -248,7 +251,9 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       }
       const cost = t === 'clear' ? 2 : t === 'demolish' ? 0 : KINDS[t as Kind].cost;
       const meta = el('span', 'meta');
-      meta.append(el('span', 'name', S.tools[t]), el('span', 'cost', cost ? String(cost) : '—'));
+      const nameEl = el('span', 'name', textOf(CIVS[0].id).tools[t]);
+      toolNames.set(t, nameEl);
+      meta.append(nameEl, el('span', 'cost', cost ? String(cost) : '—'));
       b.append(pic, meta);
       b.addEventListener('click', () => h.onTool(tool === t ? null : t));
       toolButtons.set(t, b);
@@ -479,7 +484,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       foot.append(closeBtn);
       sheet.append(head, body, foot);
     } else if (kind === 'intro') {
-      const level = S.levels[latest?.level ?? 'valley'];
+      const level = civText().levels[latest?.level ?? 'valley'];
       head.append(el('h2', '', level.heading));
       const list = el('ol');
       for (const s of level.steps) list.append(el('li', '', s));
@@ -490,7 +495,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       sheet.append(head, body, foot);
     } else {
       const won = end === 'won';
-      const level = S.levels[latest?.level ?? 'valley'];
+      const level = civText().levels[latest?.level ?? 'valley'];
       sheet.classList.toggle('lost', !won);
       // a town is lost to debt, or to the clock
       const late = !won && !!latest && latest.funds >= LOSE_FUNDS;
@@ -498,7 +503,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       body.append(el('p', '', won ? level.wonText : late ? S.end.lateText : S.end.lostText));
       if (won) {
         const next = latest ? nextLevels(latest.level) : [];
-        body.append(el('p', 'goal', next.length ? S.end.promoted(S.ranks[rank]) : `${S.end.promoted(S.ranks[rank])} ${S.end.complete}`));
+        body.append(el('p', 'goal', next.length ? S.end.promoted(civText().ranks[rank]) : `${S.end.promoted(civText().ranks[rank])} ${S.end.complete}`));
         if (next.length === 1) {
           const label = S.end.next(next[0].step);
           foot.append(
@@ -559,7 +564,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     info.textContent = '';
     const ruin = ruinAt(s, tile);
     const head = el('header');
-    const name = ruin ? (ruin.kind === 'house' ? S.houseLevels[1] : S.tools[ruin.kind]) : '';
+    const name = ruin ? (ruin.kind === 'house' ? S.houseLevels[1] : textOf(s.civ).tools[ruin.kind]) : '';
     head.append(el('h3', '', ruin ? S.info.ruinsOf(name) : S.info.ruins), button('x', S.close, () => api.showInfo(s, null), 'exit'));
     info.append(head);
     const act = (label: string, cost: number, cls: string, run: () => void): HTMLButtonElement => {
@@ -590,7 +595,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   function fillBlock(s: GameState, tile: number): void {
     info.textContent = '';
     const head = el('header');
-    head.append(el('h3', '', S.tools.roadblock), button('x', S.close, () => api.showInfo(s, null), 'exit'));
+    head.append(el('h3', '', textOf(s.civ).tools.roadblock), button('x', S.close, () => api.showInfo(s, null), 'exit'));
     info.append(head, el('p', 'note', S.info.blockHelp));
     const allowed = s.passes[tile] ?? [];
     const groups = Object.keys(PASS_GROUPS) as PassGroup[];
@@ -629,7 +634,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   function fillInfo(s: GameState, b: Building): void {
     info.textContent = '';
     const head = el('header');
-    const title = b.kind === 'house' ? S.houseLevels[b.level] : S.tools[b.kind];
+    const title = b.kind === 'house' ? S.houseLevels[b.level] : textOf(s.civ).tools[b.kind];
     head.append(el('h3', '', title), button('x', S.close, () => api.showInfo(s, null), 'exit'));
     info.append(head);
     if (b.kind === 'house') {
@@ -659,16 +664,16 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       }
       if (def.workers && !(b.build && !b.build.started)) info.append(row(S.info.crew, `${b.workers} / ${def.workers}`));
       const made = PRODUCES[b.kind];
-      if (made) info.append(row(made === 'food' ? S.info.growth : `${S.info.ready}: ${S.goods[made]}`, `${Math.round((b.food / (made === 'food' ? CART_LOAD : GOODS_LOAD)) * 100)}%`));
+      if (made) info.append(row(made === 'food' ? S.info.growth : `${S.info.ready}: ${textOf(s.civ).goods[made]}`, `${Math.round((b.food / (made === 'food' ? CART_LOAD : GOODS_LOAD)) * 100)}%`));
       const crop = cropStage(b);
       if (crop !== null) info.append(row(S.info.crop, S.info.cropStage[crop]));
       const input = CONSUMES[b.kind];
-      if (input) info.append(row(`${S.info.material}: ${S.goods[input]}`, String(Math.floor(b.goods[input] ?? 0))));
+      if (input) info.append(row(`${S.info.material}: ${textOf(s.civ).goods[input]}`, String(Math.floor(b.goods[input] ?? 0))));
       if (b.kind === 'granary' || b.kind === 'market') info.append(row(S.info.stock, String(Math.round(b.food))));
       if (b.kind === 'warehouse' || b.kind === 'market' || b.kind === 'tradepost' || b.kind === 'dock') {
         const held = GOODS.filter((g) => (b.goods[g] ?? 0) >= 1);
         if (held.length) {
-          const line = row(S.info.stored, held.map((g) => `${S.goods[g]} ${Math.floor(b.goods[g]!)}`).join(', '));
+          const line = row(S.info.stored, held.map((g) => `${textOf(s.civ).goods[g]} ${Math.floor(b.goods[g]!)}`).join(', '));
           if (held.length > 2) line.classList.add('stacked');
           info.append(line);
         } else if (b.kind !== 'market') info.append(row(S.info.stored, S.info.empty));
@@ -723,7 +728,12 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     orbit,
     update(s) {
       latest = s;
-      place.textContent = S.levelTitle(levelById(s.level).step, S.levels[s.level].name);
+      place.textContent = S.levelTitle(levelById(s.level).step, textOf(s.civ).levels[s.level].name);
+      funds.title = textOf(s.civ).currency;
+      if (civShown !== s.civ) {
+        civShown = s.civ;
+        for (const [t, node] of toolNames) node.textContent = textOf(s.civ).tools[t as keyof CivText['tools']];
+      }
       if (levelShown !== s.level) {
         levelShown = s.level;
         for (const c of CATEGORIES) {

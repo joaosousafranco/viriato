@@ -199,9 +199,9 @@ export const S = {
     startCost: (n: number) => `${n} denarii`,
     noFunds: (n: number) => `Short of denarii: this stage costs ${n}.`,
     time: 'Work done',
-    missing: (short: { good: Good; n: number }[]) => `Waiting for ${short.map((x) => `${x.n} ${S.goods[x.good].toLowerCase()}`).join(', ')}. Fill a warehouse with it, or trade for it.`,
-    goodsList: (goods: [Good, number][]) => goods.map(([g, n]) => `${S.goods[g]} ${n}`).join(', '),
-    terms: (money: number, goods: [Good, number][]) => `${S.works.paid(money)}. ${S.works.goodsList(goods)}.`,
+    missing: (short: { good: Good; n: number }[], names: Record<Good, string>) => `Waiting for ${short.map((x) => `${x.n} ${names[x.good].toLowerCase()}`).join(', ')}. Fill a warehouse with it, or trade for it.`,
+    goodsList: (goods: [Good, number][], names: Record<Good, string>) => goods.map(([g, n]) => `${names[g]} ${n}`).join(', '),
+    terms: (money: number, goods: [Good, number][], names: Record<Good, string>) => `${S.works.paid(money)}. ${S.works.goodsList(goods, names)}.`,
     startLabel: (n: number, money: number) => `${S.works.start(n)} · ${S.works.startCost(money)}`,
     ratio: (have: number, need: number) => `${have} / ${need}`,
     percent: (n: number) => `${n}%`,
@@ -756,7 +756,7 @@ export const S = {
   },
   council: {
     tabs: { town: 'Town', viriato: 'Viriato' },
-    favour: "Viriato's favour",
+    favour: (patron: string) => `${patron}'s favour`,
     of100: (n: number) => `${n} of 100`,
     how: 'It rises when you send what he asks, and slips a little each year until your town has won.',
     low: (at: number) => `He is displeased. At ${at} or less his warriors set out against you.`,
@@ -882,10 +882,14 @@ export interface CivText {
   levels: typeof S.levels;
   places: typeof S.world.places;
   ranks: typeof S.ranks;
+  /** The money word, as the top bar's label names it. */
+  currency: string;
+  /** The patron whose requests and favour the council tab is about. */
+  patron: string;
 }
 
 const TEXT: Record<CivId, CivText> = {
-  rome: { tools: S.tools, goods: S.goods, levels: S.levels, places: S.world.places, ranks: S.ranks },
+  rome: { tools: S.tools, goods: S.goods, levels: S.levels, places: S.world.places, ranks: S.ranks, currency: S.funds, patron: 'Viriato' },
 };
 
 export const textOf = (civ: CivId): CivText => TEXT[civ] ?? TEXT.rome;

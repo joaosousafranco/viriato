@@ -200,7 +200,7 @@ export const S = {
     noFunds: (n: number) => `Short of denarii: this stage costs ${n}.`,
     time: 'Work done',
     missing: (list: string) => `Waiting for ${list}. Fill a warehouse with it, or trade for it.`,
-    noCrew: 'No builders: the stage waits for workers.',
+    noCrew: (goodsToCome: boolean) => (goodsToCome ? 'No builders yet: the stage waits for workers. Porters are already bringing its goods.' : 'No builders yet: the stage waits for workers.'),
     idleHint: 'Between stages: nothing is being built. Start the next stage.',
     allIn: 'All the goods are here; the builders finish the time.',
     goodLine: (name: string, have: number, need: number) => `${name} ${have} / ${need}`,

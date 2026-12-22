@@ -43,7 +43,7 @@ export function workCard(s: GameState, b: Building, refresh: () => void): HTMLEl
     }
     if (short.length) out.push(el('p', 'warn', T.missing(short.map((x) => `${x.need - x.have} ${S.goods[x.good].toLowerCase()}`).join(', '))));
     else out.push(el('p', 'note', T.allIn));
-    if (!b.staffed) out.push(el('p', 'warn', T.noCrew));
+    if (!b.staffed) out.push(el('p', 'warn', T.noCrew(short.length > 0)));
   } else {
     out.push(el('p', 'note', T.idleHint));
     out.push(el('p', 'note', `${T.paid(stage.money)}. ${goodsLine(b, n)}.`));

@@ -8,7 +8,7 @@ import { PARTNERS } from './partners';
 import { stageNeeds, stillToFetch } from './works';
 import { POST_CAP, TRADE_YEAR, exportable } from './trade';
 import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, WAREHOUSE_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
-import { Building, CONSUMES, GOODS, GameState, Good, HOUSE_GOODS, KINDS, Kind, LOSE_FUNDS, PASSIVE, PRODUCES, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKER_SHARES, WalkerRole, News, Ruin, hash, idx } from './types';
+import { Building, CONSUMES, GOODS, GameState, Good, HOUSE_GOODS, KINDS, Kind, LOSE_FUNDS, PASSIVE, PRODUCES, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKER_SHARES, WalkerRole, News, Ruin, hash, idx, isWorkKind } from './types';
 
 export const FARM_GROW_TICKS = 200;
 export const TAX_PER_PERSON_MONTH = 0.9;
@@ -55,8 +55,16 @@ export function population(s: GameState): number {
   return p;
 }
 
-/** Order in which kinds get workers: the food chain first, then taxes, safety, religion and comforts. */
-const STAFF_ORDER: Building['kind'][] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market', 'forum', 'prefecture', 'engineer', 'cryptoporticus', 'greattheatre', 'shrine', 'baths', 'clinic', 'school', 'theatre', 'temple', 'barber', 'library', 'amphitheatre', 'claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'tower', 'fort', 'curia', 'circus'];
+/** A place in the staffing queue: a kind, or the great works at one of their two stages of life. */
+type Slot = Building['kind'] | 'workBuilding' | 'workFinished';
+
+/**
+ * Order in which kinds get workers: the food chain first, then taxes, safety, religion and comforts.
+ * A great work under way comes after the yards that feed it (clay, timber, ore), so it can never
+ * starve its own suppliers of crew; a finished one, whose crew only gives plays and culture, comes
+ * after the comforts that houses need.
+ */
+const STAFF_ORDER: Slot[] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market', 'forum', 'prefecture', 'engineer', 'shrine', 'baths', 'clinic', 'school', 'workFinished', 'theatre', 'temple', 'barber', 'library', 'amphitheatre', 'claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'workBuilding', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'tower', 'fort', 'curia', 'circus'];
 
 export type Sector = 'food' | 'industry' | 'city' | 'trade' | 'defence';
 const FOOD: Building['kind'][] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market'];
@@ -95,7 +103,7 @@ export const workerShare = (s: GameState): number => WORKER_SHARES[s.wages];
  */
 export function stepStaffing(s: GameState): void {
   let free = Math.floor(population(s) * workerShare(s));
-  const idle = (kind: Building['kind']): boolean => s.idled.includes(PRODUCES[kind] as Good);
+  const idle = (kind: Slot): boolean => s.idled.includes(PRODUCES[kind as Building['kind']] as Good);
   for (const b of s.buildings)
     if (idle(b.kind)) {
       b.workers = 0;
@@ -107,7 +115,10 @@ export function stepStaffing(s: GameState): void {
       b.workers = 0;
       b.staffed = false;
     }
-  const queues = STAFF_ORDER.map((kind) => (idle(kind) ? [] : s.buildings.filter((b) => b.kind === kind && !(b.build && !b.build.started))));
+  // a work between stages is left out: it has no builders to pay
+  const inSlot = (b: Building, slot: Slot): boolean =>
+    slot === 'workBuilding' ? isWorkKind(b.kind) && !!b.build?.started : slot === 'workFinished' ? isWorkKind(b.kind) && !b.build : b.kind === slot;
+  const queues = STAFF_ORDER.map((slot) => (idle(slot) ? [] : s.buildings.filter((b) => inSlot(b, slot))));
   for (let round = 0; queues.some((q) => round < q.length); round++) {
     for (const q of queues) {
       const b = q[round];
@@ -244,7 +255,8 @@ export function stepServices(s: GameState): void {
       if (b.level >= 1) b.tax = Math.min(b.tax + (b.pop * taxRate) / TICKS_PER_MONTH, b.pop * taxRate * TAX_CAP_MONTHS);
       continue;
     }
-    if (!b.staffed) continue;
+    // a stage under way fetches its goods even while builders are still being found
+    if (!b.staffed && !b.build?.started) continue;
     const made = PRODUCES[b.kind];
     if (made && !isBlighted(s, b)) grow(b, made);
     if (b.cooldown > 0) {

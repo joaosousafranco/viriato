@@ -57,10 +57,10 @@ describe('slice 2 (a): the Fjord build menu', () => {
 });
 
 describe('slice 2 (b): nobody Roman reaches a Norse town', () => {
-  it('every Norse level has only Norse raiders, and no Roman partner', () => {
+  it('every Norse level has only Norse or al-Andalus raiders, and no Roman partner', () => {
     expect(norseLevels.length).toBeGreaterThan(0);
     for (const l of norseLevels) {
-      expect(raidersOf(l), l.id).toEqual(['norse']);
+      expect(raidersOf(l), l.id).toEqual(l.raiders?.includes('andalus') ? ['andalus'] : ['norse']);
       for (const id of l.partners) expect(PARTNERS.find((p) => p.id === id)?.civ, `${l.id} partner ${id}`).not.toBe('rome');
     }
   });

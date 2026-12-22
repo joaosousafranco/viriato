@@ -4,6 +4,7 @@ import { sickCounts } from '../sim/sickness';
 import { report } from '../sim/step';
 import { GameState, TICKS_PER_MONTH } from '../sim/types';
 import { council, councilKey } from './council';
+import { raidTip, raidWarning } from './raidwarn';
 import { S, howGoal, patronTab, textOf } from './strings';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
@@ -77,8 +78,10 @@ function townTab(s: GameState, body: HTMLElement): void {
   const tip = (n: number, text: string): void => {
     if (n > 0) tips.append(el('li', '', `${n} ${text}`));
   };
-  if (s.raiders.length) tips.append(el('li', 'bad', S.advisorLines.raidNow));
-  else if (r.pop >= 120 && s.nextRaid - s.tick < TICKS_PER_MONTH * 2) tips.append(el('li', 'bad', S.advisorLines.raidSoon));
+  const raidLine = raidTip(s, r.pop >= 120 && s.nextRaid - s.tick < TICKS_PER_MONTH * 2);
+  if (raidLine) tips.append(el('li', 'bad', raidLine));
+  const standing = raidWarning(s);
+  if (standing && !s.raiders.length) tips.append(el('li', 'bad', standing));
   if (r.hungry) tips.append(el('li', 'bad', S.advisorLines.tipHungry));
   tip(r.needs.road, S.advisorLines.tipRoad);
   tip(r.needs.water, S.advisorLines.tipWater);

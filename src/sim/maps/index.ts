@@ -10,3 +10,5 @@ export { aeminiumTiles } from './aeminium';
 export { bracaraTiles } from './bracara';
 export { emeritaRiver, emeritaTiles } from './emerita';
 export { fjordTiles } from './fjord';
+export { qabtilTiles } from './qabtil';
+export { tagusTiles } from './tagus';

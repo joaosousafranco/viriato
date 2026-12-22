@@ -156,9 +156,7 @@ describe('ships of the existing sea towns sail on the same rhythm with Ostia in 
     expect(s.ships.length, partner).toBeGreaterThan(0);
     return s.tick % SHIP_INTERVAL;
   }
-  // KNOWN BUG (found at 62c48dd): ships.ts spreads departures over every sea partner in PARTNERS, so adding
-  // Ostia moves gades from a third of an interval to a quarter, and portuscale from two thirds to a half,
-  // in levels that never list Ostia. it.fails keeps the suite green and flips red once the rhythm is restored.
+  // ships.ts gives each sea town its own slot, so adding Ostia moved no older town's sailings.
   it('olisipo, gades and portuscale are spread a third of an interval apart, as before Ostia', () => {
     const base = firstShip('olisipo');
     expect((firstShip('gades') - base + SHIP_INTERVAL) % SHIP_INTERVAL).toBe(Math.floor(SHIP_INTERVAL / 3));

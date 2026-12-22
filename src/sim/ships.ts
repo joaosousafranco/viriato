@@ -11,12 +11,18 @@ export const BERTH_TICKS = 160;
 /** Ticks between one sea town's ships. */
 export const SHIP_INTERVAL = CARAVAN_INTERVAL;
 
+/**
+ * Where in the interval each sea town's ship leaves, as a share of it. The first three keep the thirds they
+ * always had, so adding a town never moves another's sailings; a new sea town takes a slot of its own here.
+ */
+const SLOT: Record<string, number> = { olisipo: 0, gades: 1 / 3, portuscale: 2 / 3, ostia: 1 / 6 };
 const SEA = PARTNERS.filter((p) => p.sea);
+const departure = (id: string): number => Math.floor((SLOT[id] ?? 0) * SHIP_INTERVAL);
 
 /** Every other month each town with an open sea route sends a ship to a working dock it can reach. */
 function sendShips(s: GameState): void {
-  for (const [i, p] of SEA.entries()) {
-    if (s.tick % SHIP_INTERVAL !== Math.floor((i * SHIP_INTERVAL) / SEA.length) || !s.routes.includes(p.id)) continue;
+  for (const p of SEA) {
+    if (s.tick % SHIP_INTERVAL !== departure(p.id) || !s.routes.includes(p.id)) continue;
     if (s.ships.some((o) => o.partner === p.id)) continue;
     const docks = s.buildings.filter((b) => b.kind === 'dock' && b.staffed);
     // the quietest quay first

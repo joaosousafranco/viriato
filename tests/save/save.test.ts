@@ -312,3 +312,18 @@ describe('a town saved before there were civilizations', () => {
     }
   });
 });
+
+describe('the levels keep their ids when their shown names change', () => {
+  it('keeps the wins and loads the mountain slot of a player who had won three levels', () => {
+    const store = memory();
+    for (const id of ['valley', 'estuary', 'plain'] as const) recordWin(id, store);
+    const mountain = createLevel('mountain');
+    saveGame(mountain, store);
+    expect(store.data['viriato.save.v1.mountain']).toBeTruthy();
+    expect(loadWins(store)).toEqual(['valley', 'estuary', 'plain']);
+    const r = loadGame('mountain', store);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.state.level).toBe('mountain');
+    expect(['valley', 'estuary', 'plain', 'mountain'].map((id) => createLevel(id as 'valley').level)).toEqual(['valley', 'estuary', 'plain', 'mountain']);
+  });
+});

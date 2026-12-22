@@ -363,9 +363,9 @@ export const S = {
       wonText: 'Your settlement has reached 150 people and keeps them fed. Viriato would be proud.',
     },
     estuary: {
-      name: 'The Estuary',
-      line: 'A river widening to the sea. Little to plough, plenty to fish and to sell. No olives, vines or iron.',
-      heading: 'Found a harbour town on the estuary',
+      name: 'Salacia',
+      line: 'A harbour town where the Sado widens towards the sea. Little to plough, plenty to fish and to sell. No olives, vines or iron.',
+      heading: 'Found a harbour town at Salacia',
       steps: [
         'Farmland is scarce. Put fishing wharves on the bank, with a granary and a market.',
         'Dig clay, shape it in a pottery and store the pots in a warehouse.',
@@ -377,9 +377,9 @@ export const S = {
       wonText: 'Your town is full and the caravans carry its goods far and wide.',
     },
     plain: {
-      name: 'The Dry Plain',
-      line: 'Peaceful work: broad fields under a hot sun, with water far off. No woods or iron.',
-      heading: 'Raise a city on the plain',
+      name: 'Pax Julia',
+      line: 'Peaceful work: a city of the southern plain, with broad fields under a hot sun and water far off. No woods or iron.',
+      heading: 'Raise a city at Pax Julia',
       steps: [
         'Wells will water the first huts. Farm the broad fields for food.',
         'Stand a reservoir beside a spring and run an aqueduct to a second one by the town.',
@@ -390,9 +390,9 @@ export const S = {
       wonText: 'Water runs into your town and fine houses stand where there was dust.',
     },
     mountain: {
-      name: 'The Mountain Hold',
-      line: 'War: high ground that legend gives to Viriato. Narrow passes and early raiders. No olives or vines.',
-      heading: 'Hold the mountain',
+      name: 'Mons Herminius',
+      line: 'War: the high ground of the Herminius range, that legend gives to Viriato. Narrow passes and early raiders. No olives or vines.',
+      heading: 'Hold Mons Herminius',
       steps: [
         'Two ridges shut the town in. Raiders can only come through the passes.',
         'Wall the passes and stand watchtowers behind the walls.',

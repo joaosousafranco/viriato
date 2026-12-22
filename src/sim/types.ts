@@ -429,6 +429,8 @@ export interface GodState {
   /** Months in a row the mood has been 15 or less. */
   low: number;
   /** Tick of the last blessing, 0 if none. */
+  /** Neglect is counted from this tick when there was no festival: 0 is the founding, an old save sets the day it was loaded. */
+  since: number;
   lastBlessing: number;
   /** Until this tick the god's wrath is on the town (Bandua: gates break faster). */
   until: number;

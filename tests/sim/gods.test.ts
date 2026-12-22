@@ -215,17 +215,25 @@ describe('an angry god warns, and then falls on the town (G-2)', () => {
     expect(s.news).toEqual([]);
   });
 
-  it('after the grace, a god that has been at the bottom all along falls at once', () => {
+  it('after the grace, a god that has been at the bottom all along warns in the first pressed month and strikes no sooner than WRATH_MONTHS later', () => {
     const s = pressed();
     s.grace = s.tick + TICKS_PER_MONTH * 2;
     const f = farm(s);
     f.food = CART_LOAD;
-    for (let m = 0; m < 5; m++) {
-      hold(s, 'ataegina', 0, 5);
+    const months: string[][] = [];
+    for (let m = 0; m < 6; m++) {
+      hold(s, 'ataegina', 0, m === 0 ? 5 : s.gods.ataegina.low);
       s.tick += TICKS_PER_MONTH;
+      const before = s.news.length;
       stepGods(s);
+      months.push(s.news.slice(before));
     }
-    expect(f.blight).toBeGreaterThan(0);
+    const warnedAt = months.findIndex((n) => n.includes('angry:ataegina'));
+    const struckAt = months.findIndex((n) => n.includes('smitten:ataegina'));
+    expect(warnedAt).toBeGreaterThanOrEqual(0);
+    expect(struckAt - warnedAt).toBeGreaterThanOrEqual(WRATH_MONTHS - 1);
+    expect(struckAt).toBeGreaterThan(warnedAt);
+    expect(months[warnedAt]).not.toContain('smitten:ataegina');
   });
 
   it('wrath does not fall again the next month: three more months must pass', () => {

@@ -165,6 +165,7 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
     for (const k of Object.keys(fresh) as (keyof GodState)[]) god[k] = typeof fresh[k] === 'boolean' ? have[k] === true : isNum(have[k]) ? have[k] : fresh[k];
     gods[g] = god;
   }
+    if (!hadGods) god.since = data.tick; // neglect counts from the day an old town is loaded
   data.gods = gods as unknown as GameState['gods'];
   if (!GODS.includes(data.lastGod)) data.lastGod = GODS[0];
   for (const b of data.buildings)

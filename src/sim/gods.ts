@@ -34,7 +34,7 @@ export const GATE_CURSE_TICKS = YEAR;
 /** How much faster raiders break a gate while Bandua is angry. */
 export const GATE_CURSE_SPEED = 2;
 
-export const freshGod = (): GodState => ({ mood: GOD_START, lastFestival: 0, low: 0, lastBlessing: 0, until: 0, glow: 0, warned: false, ward: false });
+export const freshGod = (): GodState => ({ mood: GOD_START, lastFestival: 0, since: 0, low: 0, lastBlessing: 0, until: 0, glow: 0, warned: false, ward: false });
 
 export const freshGods = (): Record<God, GodState> => ({ ataegina: freshGod(), nabia: freshGod(), bandua: freshGod(), endovelicus: freshGod() });
 
@@ -88,8 +88,8 @@ export const holyPlaces = (s: GameState, g: God): { shrines: number; temples: nu
   return { shrines, temples };
 };
 
-/** Whole years since the last festival to this god, or since the founding if there never was one. */
-export const yearsWithout = (s: GameState, g: God): number => Math.floor((s.tick - s.gods[g].lastFestival) / YEAR);
+/** Whole years since the last festival to this god, or since the founding (or, for an old save, the day it was loaded) if there never was one. */
+export const yearsWithout = (s: GameState, g: God): number => Math.floor((s.tick - Math.max(s.gods[g].lastFestival, s.gods[g].since)) / YEAR);
 
 /** Where the god's mood is heading: how well the town worships, what the last festival still adds, less a little for each year of neglect. */
 export function targetMood(s: GameState, g: God): number {
@@ -222,14 +222,19 @@ export function stepGods(s: GameState): void {
     const target = targetMood(s, g);
     god.mood = god.mood < target ? Math.min(target, god.mood + GOD_STEP) : Math.max(target, god.mood - GOD_STEP);
     god.glow = god.glow * GLOW_KEEP < 1 ? 0 : god.glow * GLOW_KEEP;
-    god.low = god.mood <= WRATH_AT ? god.low + 1 : 0;
     if (god.mood > ANGRY_AT) god.warned = false;
-    if (!pressed) continue;
+    // months of low mood count only once the god may trouble the town, and only after the town has been told
+    if (!pressed) {
+      god.low = Math.min(god.low, 0);
+      continue;
+    }
+    const toldBefore = god.warned;
+    god.low = god.mood <= WRATH_AT ? god.low + 1 : 0;
     if (god.mood <= ANGRY_AT && !god.warned) {
       god.warned = true;
       tell(s, `angry:${g}`);
     }
-    if (god.low >= WRATH_MONTHS && WRATH[g](s)) {
+    if (toldBefore && god.low >= WRATH_MONTHS && WRATH[g](s)) {
       god.low = -WRATH_COOLDOWN;
       tell(s, `smitten:${g}`);
     }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SAVE_KEY, Store, clearSave, loadDifficulty, loadGame, loadSavings, loadWins, recordWin, saveDifficulty, saveGame, saveSavings, savedGames, slotKey } from '../../src/save/save';
 import { place } from '../../src/sim/build';
 import { createLevel } from '../../src/sim/levels';
+import { stepGods } from '../../src/sim/gods';
 import { PEACE_GAIN } from '../../src/sim/ratings';
 import { TICKS_PER_MONTH } from '../../src/sim/types';
 import { beside, houses, run, settled, town } from '../sim/helpers';
@@ -362,6 +363,25 @@ describe('a save from before the gods (G-7)', () => {
     old.grace = 1;
     old.tick = TICKS_PER_MONTH * 30;
     expect(load(old).grace).toBe(TICKS_PER_MONTH * 30 + TICKS_PER_MONTH * 12);
+  });
+
+  it('an old town of more than ten years is warned before any god strikes', () => {
+    const { old } = oldTown();
+    old.tick = TICKS_PER_MONTH * 12 * 11;
+    old.grace = 1;
+    const s = load(old);
+    s.grace = s.tick; // the year of grace is over
+    for (const b of s.buildings.filter((b) => b.kind === 'house')) b.pop = 20;
+    const told: string[] = [];
+    for (let m = 0; m < 40; m++) {
+      s.tick += TICKS_PER_MONTH;
+      const before = s.news.length;
+      stepGods(s);
+      const now = s.news.slice(before);
+      if (now.some((n) => n.startsWith('smitten'))) break;
+      told.push(...now);
+    }
+    expect(told.some((n) => n.startsWith('angry'))).toBe(true);
   });
 
   it('keeps the grace and the gods of a save that already has them', () => {

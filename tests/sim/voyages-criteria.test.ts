@@ -351,10 +351,8 @@ describe('(d) a raid shuts the route for exactly 24 months', () => {
     }
     expect(after).toBeGreaterThan(0);
   });
-  // FOUND: a caravan sets out when tick % CARAVAN_INTERVAL (320) equals index * CARAVAN_STAGGER (40), so a land town
-  // listed ninth or later in PARTNERS (index >= 8: hispalis, kaupang_p, qurtuba) can never match and never sends one.
-  // `it.fails` passes while that is so and turns red when it is fixed: then make it a plain `it`.
-  it.fails('BUG: Kaupang, the Fjord\'s land partner, sends a caravan once its route is open', () => {
+  // Once a caravan never set out for a land town listed ninth or later in PARTNERS; slots now wrap round the interval.
+  it('Kaupang, the Fjord\'s land partner, sends a caravan once its route is open', () => {
     const { s } = harbour(6);
     beside(s, 'tradepost', 7);
     stepStaffing(s);

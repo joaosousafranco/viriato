@@ -48,8 +48,13 @@ export const TOWNS: Record<PartnerId, [number, number]> = {
   gades: [-6.28, 36.52],
   portuscale: [-8.62, 41.15],
   hispalis: [-5.99, 37.39],
-  ostia: [-4.6, 38.9],
+  ostia: [-4.3, 36.3],
 };
+
+/** Up the Anas from the sea off its mouth, past the capes to the south coast. */
+const UP_THE_ANAS: [number, number][] = [[-6.9, 36.75], [-7.4, 37.05], [-7.4, 37.18], [-7.47, 37.5], [-7.66, 37.64], [-7.48, 37.9], [-7.25, 38.2], [-7.06, 38.65], [-6.97, 38.88]];
+/** From the sea off Ostia, the east edge, round the strait and along the south coast. */
+const FROM_OSTIA: [number, number][] = [[-4.3, 36.3], [-5.4, 35.95], [-6.0, 36.08], [-6.5, 36.4]];
 
 /** Round the southern capes and up the west coast to the mouth of the Tagus. */
 const FROM_GADES: [number, number][] = [[-6.28, 36.52], [-6.9, 36.75], [-7.9, 36.6], [-9.2, 36.75], [-9.3, 37.8], [-9.7, 38.55], [-9.35, 38.68], [-9.1, 38.71]];
@@ -59,6 +64,9 @@ const SEAWAYS: Partial<Record<LevelId, Partial<Record<PartnerId, [number, number
   valley: { olisipo: [[-9.14, 38.72], ...UP_THE_TAGUS], gades: [...FROM_GADES, ...UP_THE_TAGUS] },
   mirobriga: { olisipo: [[-9.14, 38.72], [-9.4, 38.45], [-9.2, 38.1]], gades: [...FROM_GADES.slice(0, 5), [-9.3, 38.1]] },
   balsa: { olisipo: [[-9.14, 38.72], [-9.45, 38.3], [-9.3, 37.0], [-8.5, 36.9]], gades: [[-6.28, 36.52], [-6.9, 36.75], [-7.65, 36.85]] },
+  aeminium: { olisipo: [[-9.14, 38.72], [-9.5, 39.3], [-9.25, 40.0], [-8.88, 40.15]], portuscale: [[-8.62, 41.15], [-9.0, 40.6], [-8.88, 40.15]] },
+  bracara: { portuscale: [[-8.62, 41.15], [-8.85, 41.3], [-8.79, 41.53]] },
+  emerita: { gades: [[-6.28, 36.52], ...UP_THE_ANAS], ostia: [...FROM_OSTIA, ...UP_THE_ANAS], olisipo: [[-9.14, 38.72], [-9.4, 38.0], [-9.2, 37.1], [-8.6, 36.8], ...UP_THE_ANAS] },
   estuary: { gades: FROM_GADES, portuscale: [[-8.62, 41.15], [-9.1, 40.9], [-9.35, 40.1], [-9.7, 39.2], [-9.65, 38.75], [-9.35, 38.68], [-9.1, 38.71]] },
 };
 export const SITES: Record<LevelId, [number, number]> = {
@@ -69,6 +77,9 @@ export const SITES: Record<LevelId, [number, number]> = {
   mirobriga: [-8.69, 38.02],
   balsa: [-7.64, 37.15],
   vipasca: [-8.16, 37.88],
+  aeminium: [-8.43, 40.2],
+  bracara: [-8.43, 41.55],
+  emerita: [-6.34, 38.92],
 };
 
 const SVG = 'http://www.w3.org/2000/svg';

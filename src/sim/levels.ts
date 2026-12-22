@@ -1,5 +1,5 @@
 import { CivId, civById } from './civs';
-import { BALSA_ENTRY, MIROBRIGA_ENTRY, balsaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
+import { BALSA_ENTRY, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
 import { PartnerId, partnerById } from './partners';
 import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
 
@@ -244,6 +244,74 @@ export const LEVELS: Level[] = [
     lacks: ['olivegrove', 'vineyard'],
     land: { river: null, hills: 1.5, dryness: 0.8, crags: true },
     tiles: vipascaTiles,
+  },
+  {
+    id: 'aeminium',
+    civ: 'rome',
+    step: 6,
+    // the Mondego runs along the south: raiders come down the east and north edges, on the town's own side of it
+    raidFrom: ['east', 'north'],
+    partners: ['conimbriga', 'scallabis', 'olisipo', 'portuscale'],
+    funds: 6000,
+    // provisional (D3): the Cryptoporticus joins these goals when great works exist
+    goal: { people: 650, culture: 70, prosperity: 65, peace: 45, favour: 60 },
+    firstRaid: months(36),
+    raidEvery: months(20),
+    requests: { first: 18, every: 18 },
+    market: [
+      { month: 14, good: 'furniture', price: 2 },
+      { month: 28, partner: 'portuscale', good: 'pots', quota: 128 },
+      { month: 44, good: 'oil', price: 2 },
+      { month: 60, partner: 'olisipo', good: 'furniture', quota: 72 },
+      { month: 84, good: 'wine', price: -1 },
+    ],
+    land: { river: null, hills: 1.1, dryness: 0.3 },
+    tiles: aeminiumTiles,
+  },
+  {
+    id: 'bracara',
+    civ: 'rome',
+    step: 6,
+    war: true,
+    raidFrom: ['north', 'east'],
+    partners: ['portuscale', 'conimbriga', 'scallabis'],
+    funds: 6000,
+    goal: { people: 600, culture: 50, prosperity: 50, peace: 60, favour: 45, years: 12 },
+    firstRaid: months(18),
+    raidEvery: months(12),
+    requests: { first: 20, every: 20 },
+    market: [
+      { month: 12, good: 'arms', price: 2 },
+      { month: 26, partner: 'portuscale', good: 'wine', quota: 96 },
+      { month: 40, good: 'timber', price: -1 },
+      { month: 58, partner: 'conimbriga', good: 'oil', quota: 72 },
+      { month: 76, good: 'arms', price: 2 },
+    ],
+    lacks: ['olivegrove'],
+    land: { river: null, hills: 1.3, dryness: 0.05, crags: false },
+    tiles: bracaraTiles,
+  },
+  {
+    id: 'emerita',
+    civ: 'rome',
+    step: 7,
+    partners: ['corduba', 'hispalis', 'ebora', 'myrtilis', 'olisipo', 'gades', 'ostia'],
+    funds: 8000,
+    // provisional (D3): the gods' moods and the Great Theatre join these goals when those exist
+    goal: { people: 900, culture: 75, prosperity: 70, peace: 60, favour: 60 },
+    limit: 25,
+    firstRaid: months(30),
+    raidEvery: months(15),
+    requests: { first: 20, every: 18 },
+    market: [
+      { month: 16, good: 'wine', price: 2 },
+      { month: 30, partner: 'hispalis', good: 'furniture', quota: 96 },
+      { month: 48, good: 'arms', price: 2 },
+      { month: 66, partner: 'ostia', good: 'oil', quota: 96 },
+      { month: 90, good: 'pots', price: -1 },
+    ],
+    land: { river: emeritaRiver, hills: 0.7, dryness: 0.4 },
+    tiles: emeritaTiles,
   },
 ];
 

@@ -36,6 +36,9 @@ describe('the campaign', () => {
       ['mirobriga', 4, false],
       ['balsa', 5, false],
       ['vipasca', 5, true],
+      ['aeminium', 6, false],
+      ['bracara', 6, true],
+      ['emerita', 7, false],
     ]);
   });
 
@@ -100,7 +103,11 @@ describe('the campaign', () => {
     expect(nextLevels('plain').map((l) => l.id)).toEqual(['mirobriga']);
     expect(nextLevels('mountain').map((l) => l.id)).toEqual(['mirobriga']);
     expect(nextLevels('mirobriga').map((l) => l.id)).toEqual(['balsa', 'vipasca']);
-    expect(nextLevels('balsa')).toEqual([]);
+    expect(nextLevels('balsa').map((l) => l.id)).toEqual(['aeminium', 'bracara']);
+    expect(nextLevels('vipasca').map((l) => l.id)).toEqual(['aeminium', 'bracara']);
+    expect(nextLevels('aeminium').map((l) => l.id)).toEqual(['emerita']);
+    expect(nextLevels('bracara').map((l) => l.id)).toEqual(['emerita']);
+    expect(nextLevels('emerita')).toEqual([]);
   });
 });
 
@@ -122,6 +129,10 @@ describe('what each land can produce', () => {
     expect(missing('balsa')).toEqual(['lumberyard', 'mine']);
     // Vipasca is inland, with no town to reach by water, and no olives or vines
     expect(missing('vipasca')).toEqual(['dock', 'olivegrove', 'vineyard']);
+    // Aeminium and Emerita are on rivers that ships can climb and have everything; Bracara has no olives
+    expect(missing('aeminium')).toEqual([]);
+    expect(missing('bracara')).toEqual(['olivegrove']);
+    expect(missing('emerita')).toEqual([]);
   });
 
   it('will not let a building be placed where the land cannot support it', () => {

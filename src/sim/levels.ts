@@ -1,6 +1,6 @@
 import { canPlace, place } from './build';
 import { CivId, civById } from './civs';
-import { BALSA_ENTRY, fjordTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
+import { BALSA_ENTRY, DYFLIN_RUBBLE, birkaTiles, dyflinTiles, fjordTiles, hedebyTiles, jorvikRiver, jorvikTiles, kaupangTiles, ribeRiver, ribeTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles, qabtilTiles, tagusTiles } from './maps';
 import { PartnerId, partnerById } from './partners';
 import { freshGods } from './gods';
 import { newBooks } from './ledger';
@@ -48,6 +48,8 @@ export interface Entry {
 }
 /** The highest rung of the ladder: the Rome campaign climbs seven. Pay and rank names exist for every rung. */
 export const TOP_RANK = 7;
+/** The highest rung a civilization's campaign climbs: Rome's seven, and the Norse six (the coast levels are the sixth). */
+export const topRank = (civ: CivId): number => (civ === 'norse' ? 6 : TOP_RANK);
 export const DEFAULT_ENTRY: Entry = { x: 0, y: 30, side: 'west' };
 /** Raiders arrive from the north and south edges unless a level says otherwise. */
 export const DEFAULT_RAID_FROM: readonly Side[] = ['south', 'north']; // order matters: the first half of the hash picks the first edge, as it always has
@@ -79,6 +81,8 @@ export interface Level {
   /** Tick the first raiders set out, and how long between bands after that. */
   firstRaid: number;
   raidEvery: number;
+  /** Raiders added to every band here, on top of the usual size (0 when absent): a land of larger war bands. */
+  bandBonus?: number;
   /** Months before Viriato first asks for something, and between one request and the next. */
   requests: { first: number; every: number };
   /** What this land cannot produce: those raw materials have to be bought. */
@@ -89,6 +93,8 @@ export interface Level {
   enslaved?: { people: number; kinds: Kind[] };
   /** A granary stands by the entry road at the start, holding this much food, paid for by no one. */
   granary?: number;
+  /** Rubble the town begins with: an older town under it. Building over it clears it. */
+  rubble?: readonly (readonly [number, number])[];
   /** The towns a trade route can be opened to from here. */
   partners: PartnerId[];
   /** How the markets change as the years pass, in date order. */
@@ -355,6 +361,201 @@ export const LEVELS: Level[] = [
     land: { river: null, hills: 1.5, dryness: 0, crags: true, coast: 'east' },
     tiles: fjordTiles,
   },
+  {
+    // Rung 2 for the Norse: a market on a marsh. Little rock, so iron is bought from Kaupang; fevers rise off the marsh.
+    id: 'ribe',
+    civ: 'norse',
+    step: 2,
+    partners: ['kaupang_p', 'hedeby_p', 'dyflin_p', 'birka_p'],
+    funds: 3500,
+    goal: { people: 250, culture: 35, prosperity: 45, peace: 20, favour: 40 },
+    firstRaid: months(36),
+    raidEvery: months(24),
+    // the river shuts the east off: raiders come down the west bank, and along the road from the west
+    raidFrom: ['north', 'west'],
+    requests: { first: 18, every: 18 },
+    market: [
+      { month: 18, good: 'silver', price: -1 },
+      { month: 30, partner: 'kaupang_p', good: 'ore', quota: 80 },
+      { month: 44, good: 'mead', price: 2 },
+      { month: 58, partner: 'hedeby_p', good: 'cloth', quota: 64 },
+      { month: 72, good: 'furs', price: 1 },
+    ],
+    lacks: ['mine'],
+    fever: 1.4, // marsh fevers
+    land: { river: ribeRiver, hills: 0.4, dryness: 0, coast: 'south' },
+    tiles: ribeTiles,
+  },
+  {
+    // Rung 3, peace: a market on a bay with soapstone in the hills. It lacks nothing, and asks more of culture instead.
+    id: 'kaupang',
+    civ: 'norse',
+    step: 3,
+    partners: ['ribe_p', 'hedeby_p', 'dyflin_p', 'birka_p'],
+    funds: 4500,
+    goal: { people: 300, culture: 55, prosperity: 55, peace: 35, favour: 55 },
+    limit: 15,
+    firstRaid: months(30),
+    raidEvery: months(18),
+    requests: { first: 12, every: 18 },
+    market: [
+      { month: 16, good: 'ware', price: 1 },
+      { month: 28, partner: 'ribe_p', good: 'mead', quota: 64 },
+      { month: 40, good: 'timber', price: 1 },
+      { month: 54, partner: 'hedeby_p', good: 'brooches', quota: 48 },
+      { month: 70, good: 'silver', price: -1 },
+    ],
+    land: { river: null, hills: 1.3, dryness: 0, crags: true, coast: 'east' },
+    tiles: kaupangTiles,
+  },
+  {
+    // Rung 3, war: flat land behind a rampart, with raiders through its gaps from the south and the east.
+    id: 'hedeby',
+    civ: 'norse',
+    step: 3,
+    war: true,
+    raidFrom: ['south', 'east'],
+    partners: ['ribe_p', 'kaupang_p', 'dyflin_p', 'birka_p'],
+    funds: 4000,
+    goal: { people: 300, culture: 40, prosperity: 45, peace: 60, favour: 45, years: 8 },
+    firstRaid: months(12),
+    raidEvery: months(12),
+    bandBonus: 5,
+    requests: { first: 20, every: 20 },
+    market: [
+      { month: 14, good: 'arms', price: 3 },
+      { month: 26, partner: 'kaupang_p', good: 'ore', quota: 96 },
+      { month: 40, good: 'mead', price: 2 },
+      { month: 56, partner: 'dyflin_p', good: 'arms', quota: 48 },
+      { month: 72, good: 'arms', price: -2 },
+    ],
+    lacks: ['mine'],
+    land: { river: null, hills: 0.3, dryness: 0, coast: 'north' },
+    tiles: hedebyTiles,
+  },
+  {
+    // Rung 4: a trading island in a lake. Ships leave by the river to the north, so the town has a dock but no sea edge.
+    id: 'birka',
+    civ: 'norse',
+    step: 4,
+    raidFrom: ['north', 'south'],
+    partners: ['hedeby_p', 'kaupang_p', 'ribe_p', 'dyflin_p'],
+    funds: 5000,
+    goal: { people: 450, culture: 60, prosperity: 55, peace: 40, favour: 55, gods: 50 },
+    limit: 18,
+    firstRaid: months(30),
+    raidEvery: months(18),
+    requests: { first: 14, every: 16 },
+    market: [
+      { month: 18, good: 'furs', price: 2 },
+      { month: 30, partner: 'kaupang_p', good: 'furs', quota: 96 },
+      { month: 44, good: 'arms', price: 2 },
+      { month: 60, partner: 'hedeby_p', good: 'silver', quota: 64 },
+      { month: 76, good: 'amber', price: -1 },
+    ],
+    lacks: ['mine'],
+    land: { river: null, hills: 0.5, dryness: 0 },
+    tiles: birkaTiles,
+  },
+  {
+    // Rung 5, peace: a longphort over an older town. It raises the Jarl's Hall.
+    id: 'dyflin',
+    civ: 'norse',
+    step: 5,
+    raidFrom: ['north', 'south'],
+    partners: ['ribe_p', 'hedeby_p', 'kaupang_p', 'birka_p'],
+    funds: 6000,
+    goal: { people: 650, culture: 70, prosperity: 60, peace: 45, favour: 60, work: 'jarlshall' },
+    firstRaid: months(36),
+    raidEvery: months(20),
+    requests: { first: 18, every: 18 },
+    market: [
+      { month: 14, good: 'cloth', price: 2 },
+      { month: 28, partner: 'hedeby_p', good: 'brooches', quota: 64 },
+      { month: 44, good: 'mead', price: 2 },
+      { month: 60, partner: 'ribe_p', good: 'mead', quota: 64 },
+      { month: 84, good: 'timber', price: -1 },
+    ],
+    rubble: DYFLIN_RUBBLE,
+    land: { river: null, hills: 0.7, dryness: 0, coast: 'east' },
+    tiles: dyflinTiles,
+  },
+  {
+    // Rung 5, war: a fortified town on the Ouse, with rival bands coming from the north and the south.
+    id: 'jorvik',
+    civ: 'norse',
+    step: 5,
+    war: true,
+    raidFrom: ['north', 'south'],
+    partners: ['dyflin_p', 'hedeby_p', 'kaupang_p', 'birka_p'],
+    funds: 6000,
+    goal: { people: 600, culture: 50, prosperity: 50, peace: 60, favour: 45, years: 12 },
+    firstRaid: months(18),
+    raidEvery: months(12),
+    bandBonus: 13,
+    requests: { first: 20, every: 20 },
+    market: [
+      { month: 12, good: 'arms', price: 2 },
+      { month: 26, partner: 'dyflin_p', good: 'arms', quota: 64 },
+      { month: 40, good: 'ore', price: -1 },
+      { month: 58, partner: 'kaupang_p', good: 'ore', quota: 80 },
+      { month: 76, good: 'arms', price: 2 },
+    ],
+    lacks: ['mine'],
+    land: { river: jorvikRiver, hills: 0.3, dryness: 0 },
+    tiles: jorvikTiles,
+  },
+  {
+    // The 844 camp at the mouth of the Tagus: the Norse trade with al-Andalus and raid it from here. Winning a rung 5 level opens it.
+    id: 'tagus',
+    civ: 'norse',
+    region: 'lusitania',
+    step: 6,
+    // the sea is to the south: only the land edges are open to raiders
+    raidFrom: ['north', 'east'],
+    partners: ['ushbuna', 'ishbiliya', 'qadis', 'qurtuba'],
+    funds: 6000,
+    goal: { people: 500, culture: 50, prosperity: 50, peace: 40, favour: 50 },
+    firstRaid: months(36),
+    raidEvery: months(24),
+    requests: { first: 18, every: 18 },
+    market: [
+      { month: 14, good: 'furs', price: 2 },
+      { month: 28, partner: 'ushbuna', good: 'timber', quota: 96 },
+      { month: 44, good: 'silver', price: -1 },
+      { month: 60, partner: 'ishbiliya', good: 'amber', quota: 48 },
+      { month: 84, good: 'arms', price: 2 },
+    ],
+    land: { river: null, hills: 0.6, dryness: 0.3, coast: 'south' },
+    tiles: tagusTiles,
+  },
+  {
+    // The winter camp on the Guadalquivir, where the riders of al-Andalus came down on the camp. Raiders come only from al-Andalus.
+    id: 'qabtil',
+    civ: 'norse',
+    region: 'lusitania',
+    step: 6,
+    war: true,
+    raiders: ['andalus'],
+    raidFrom: ['north', 'east', 'west'], // the land edges all open: the Guadalquivir has no back to turn
+    partners: ['qadis', 'ishbiliya', 'ushbuna', 'qurtuba'],
+    funds: 6000,
+    goal: { people: 400, culture: 35, prosperity: 40, peace: 60, favour: 45, years: 10 },
+    firstRaid: months(15),
+    raidEvery: months(10),
+    bandBonus: 2, // larger bands than the Valley's: the war level of its rung
+    requests: { first: 20, every: 20 },
+    market: [
+      { month: 12, good: 'arms', price: 2 },
+      { month: 26, partner: 'qadis', good: 'amber', quota: 48 },
+      { month: 40, good: 'timber', price: -1 },
+      { month: 58, partner: 'qurtuba', good: 'furs', quota: 72 },
+      { month: 76, good: 'arms', price: 2 },
+    ],
+    fever: 1.3, // the marsh
+    land: { river: null, hills: 0.4, dryness: 0.5, coast: 'south' },
+    tiles: qabtilTiles,
+  },
 ];
 
 export const DIFFICULTIES: Record<Difficulty, { funds: number; raiders: number; ask: number }> = {
@@ -474,6 +675,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     lastGod: 'ataegina',
     enslaved: { ...freshEnslaved(), ...(level.enslaved ? { people: level.enslaved.people, kinds: [...level.enslaved.kinds] } : {}) },
   };
+  for (const [x, y] of level.rubble ?? []) s.rubble.push(idx(x, y));
   if (level.granary) standGranary(s, level.granary, inward);
   return s;
 }

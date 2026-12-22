@@ -175,7 +175,7 @@ export function stepDefence(s: GameState): void {
   if (s.tick >= s.nextRaid) {
     if (population(s) >= RAID_MIN_POP) {
       // a town that has raided others is raided back: a band bigger for each point of feud
-      const band = Math.max(1, Math.round(Math.min(10, 3 + s.raids) * DIFFICULTIES[s.difficulty].raiders)) + s.feud;
+      const band = Math.max(1, Math.round(Math.min(10, 3 + s.raids) * DIFFICULTIES[s.difficulty].raiders)) + s.feud + (levelOf(s).bandBonus ?? 0);
       // Bandua's blessing: the next band, and only that one, comes at half strength
       spawnRaid(s, s.gods.bandua.ward ? Math.max(1, Math.round(band / 2)) : band);
       s.gods.bandua.ward = false;

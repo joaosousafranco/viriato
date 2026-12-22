@@ -287,6 +287,39 @@ describe('an angry god warns, and then falls on the town (G-2)', () => {
     expect(breachTicks(s)).toBe(BREACH_TICKS);
   });
 
+  it('Endovelicus\'s wrath strikes only houses that can fall sick', () => {
+    const s = pressed();
+    const hs = s.buildings.filter((b) => b.kind === 'house');
+    for (const h of hs) {
+      h.health = SHRINE_TICKS;
+      h.level = 2;
+    }
+    hs[3].level = 3;
+    for (let m = 0; m < WRATH_MONTHS; m++) {
+      hold(s, 'endovelicus', 0, m);
+      s.tick += TICKS_PER_MONTH;
+      stepGods(s);
+    }
+    expect(hs.filter((h) => h.health === 0)).toEqual([hs[3]]);
+    expect(hs[3].sick?.risk).toBe(100);
+    expect(hs.filter((h) => h !== hs[3] && h.sick)).toEqual([]);
+  });
+
+  it('Endovelicus\'s wrath is spent on nothing when no house is grand enough', () => {
+    const s = pressed();
+    const hs = s.buildings.filter((b) => b.kind === 'house');
+    for (const h of hs) {
+      h.health = SHRINE_TICKS;
+      h.level = 2;
+    }
+    for (let m = 0; m < WRATH_MONTHS; m++) {
+      hold(s, 'endovelicus', 0, m);
+      s.tick += TICKS_PER_MONTH;
+      stepGods(s);
+    }
+    expect(hs.every((h) => h.health === SHRINE_TICKS && !h.sick)).toBe(true);
+  });
+
   it('Endovelicus\'s wrath takes the healing from one house', () => {
     const s = pressed();
     const hs = s.buildings.filter((b) => b.kind === 'house');

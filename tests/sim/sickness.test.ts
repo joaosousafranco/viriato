@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadGame, Store } from '../../src/save/save';
 import { createLevel } from '../../src/sim/levels';
 import { CROWD_FULL, SICK_FROM_LEVEL, SICK_PER_TICK, SICK_TICKS, houseRisk, onVisit, sickCounts, sickNow, stepSickness } from '../../src/sim/sickness';
+import { atRiskHomes } from '../../src/render/godsShow';
 import { WRATH_MONTHS, stepGods } from '../../src/sim/gods';
 import { PRESSURE_MIN_POP, T, TICKS_PER_MONTH, GameState, Building } from '../../src/sim/types';
 import { population } from '../../src/sim/economy';
@@ -194,5 +195,17 @@ describe('what the advisor counts', () => {
     hs[1].sick = { risk: 20, until: 0 };
     hs[2].sick = { risk: 0, until: s.tick + 100 };
     expect(sickCounts(s)).toEqual({ atRisk: 1, sick: 1 });
+  });
+});
+
+describe('houses too small to fall sick are never counted or marked', () => {
+  it('sickCounts and atRiskHomes ignore a house below the sickness level, even one at 100 risk', () => {
+    const { s, hs } = ailing(3);
+    for (const h of hs) h.sick = { risk: 100, until: 0 };
+    hs[0].level = SICK_FROM_LEVEL - 1;
+    hs[1].sick = { risk: 100, until: s.tick + 100 };
+    hs[1].level = SICK_FROM_LEVEL - 1;
+    expect(sickCounts(s)).toEqual({ atRisk: 1, sick: 0 });
+    expect(atRiskHomes(s).map((h) => h.id).sort()).toEqual([hs[2].id]);
   });
 });

@@ -63,7 +63,7 @@ export function sickCounts(s: GameState): { atRisk: number; sick: number } {
   let atRisk = 0;
   let sick = 0;
   for (const b of s.buildings) {
-    if (b.kind !== 'house') continue;
+    if (b.kind !== 'house' || b.level < SICK_FROM_LEVEL) continue;
     if (sickNow(s, b)) sick++;
     else if ((b.sick?.risk ?? 0) >= SICK_WARN) atRisk++;
   }

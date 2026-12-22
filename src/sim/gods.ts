@@ -5,6 +5,7 @@ import { townStock } from './trade';
 import { CROP_KINDS, cropStage } from './crops';
 import { turnRound } from './ships';
 import { CART_LOAD, GOODS_LOAD, SHRINE_TICKS } from './walkers';
+import { SICK_FROM_LEVEL } from './sickness';
 import { Building, GODS, God, GameState, GodState, PRESSURE_MIN_POP, PRODUCES, TICKS_PER_MONTH, hash } from './types';
 
 /** How far a god's mood may move towards its target in a month. */
@@ -202,7 +203,7 @@ const WRATH: Record<God, (s: GameState) => boolean> = {
     return true;
   },
   endovelicus: (s) => {
-    const h = pick(lived(s).filter((o) => o.health > 0), s, 11);
+    const h = pick(lived(s).filter((o) => o.health > 0 && o.level >= SICK_FROM_LEVEL), s, 11);
     if (!h) return false;
     h.health = 0;
     h.sick = { risk: 100, until: h.sick?.until ?? 0 };

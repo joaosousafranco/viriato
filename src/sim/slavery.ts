@@ -277,7 +277,11 @@ export function free(s: GameState, n: number): number {
 /** A band is over: if a cohort beat it, a third of those who got away are taken. */
 function resolveBand(s: GameState): void {
   const e = s.enslaved;
-  if (s.raiders.length || (!e.fled && !e.fell)) return;
+  if (s.raiders.length) return;
+  if (!e.fled && !e.fell) {
+    e.cohortKills = 0;
+    return;
+  }
   const beaten = e.fell > 0 && e.cohortKills > 0;
   const taken = beaten ? Math.floor(e.fled / CAPTIVE_SHARE) : 0;
   e.fled = 0;

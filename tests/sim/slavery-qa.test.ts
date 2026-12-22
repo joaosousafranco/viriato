@@ -531,6 +531,18 @@ describe('(f) captives after a band is beaten', () => {
     stepSlavery(noCohort);
     expect(noCohort.enslaved.people).toBe(0);
   });
+  it('a cohort kill in a raid where nobody fled or fell does not carry over to the next raid', () => {
+    const s = withCohort();
+    s.enslaved.fell = 0;
+    s.enslaved.fled = 0;
+    stepSlavery(s);
+    expect(s.enslaved.cohortKills).toBe(0);
+    s.enslaved.fell = 2;
+    s.enslaved.fled = 9;
+    stepSlavery(s);
+    expect(s.enslaved.people).toBe(0);
+    expect(s.news).not.toContain('captives');
+  });
   it('waits while raiders are still in the town', () => {
     const s = withCohort();
     s.raiders.push({} as never);

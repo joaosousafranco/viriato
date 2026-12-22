@@ -139,6 +139,7 @@ export function labour(s: GameState, changed: () => void): HTMLElement {
   }
   root.append(acts);
   if (e.people > 0 && room <= 0) root.append(el('p', 'note', T.noRoom));
+  if (s.tick < saidAt) said = '';
   if (said && s.tick - saidAt < TICKS_PER_MONTH) root.append(el('p', 'note result', said));
   root.append(...trade(s, changed));
   return root;

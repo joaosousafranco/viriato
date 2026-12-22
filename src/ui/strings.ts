@@ -667,7 +667,7 @@ export const S = {
     risk: 'Revolt risk',
     /** The sentence under the risk line: what eases it, naming the buildings even before they are built. */
     remedy: (t: CivText) => `Fewer enslaved workers, full ${storehouses(t)}, ${t.posts.prefecture} within reach of their workplaces, or free some.`,
-    remedyHigh: (t: CivText) => `Close to rising: ${t.posts.prefecture} within reach, full ${storehouses(t)} and fewer enslaved workers will hold it. Freeing some eases it for six months. With most of their workplaces unguarded they will set one alight and flee.`,
+    remedyHigh: (t: CivText) => `Close to rising: ${t.posts.prefecture} within reach, full ${storehouses(t)} and fewer enslaved workers will hold it. Freeing some eases it for six months. If most of their workplaces stand unguarded, they will set one alight and flee.`,
     guards: (pct: number) => `${pct} in every hundred of their workplaces are within reach of a guard.`,
     hungry: 'The granaries are short of food for them.',
     none: 'There are no enslaved people in the town.',

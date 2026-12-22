@@ -8,8 +8,8 @@ import { WALK_SPEED } from '../sim/walkers';
 import { facing, loadModel } from './models';
 import { applyDetail } from './textures';
 
-type Figure = WalkerRole | 'raider' | 'peasant' | 'leaver';
-const ROLES: Figure[] = ['peasant', 'raider', 'charioteer', 'engineer', 'soldier', 'porter', 'caravan', 'settler', 'homeless', 'leaver', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
+type Figure = WalkerRole | 'raider' | 'peasant' | 'leaver' | 'enslaved';
+const ROLES: Figure[] = ['peasant', 'raider', 'charioteer', 'engineer', 'soldier', 'porter', 'caravan', 'settler', 'homeless', 'leaver', 'enslaved', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
 const CAPACITY = 256;
 /** Models are built 0.27 tall; a tile is about ten metres, so a person stands about 0.165. */
 const SCALE = 0.62;
@@ -51,7 +51,7 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models'): Pro
       const alive = new Set<number>();
       const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number; foe?: { x: number; y: number } }[] = [];
       // a convoy to Viriato is drawn as a cart
-      for (const w of s.walkers) people.push({ id: w.id, role: w.role === 'envoy' ? 'cart' : w.role === 'homeless' && w.leaving ? 'leaver' : w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: WALK_SPEED, free: false, work: w.work, site: w.site });
+      for (const w of s.walkers) people.push({ id: w.id, role: w.role === 'envoy' ? 'cart' : w.role === 'bought' || w.role === 'fleeing' ? 'enslaved' : w.role === 'homeless' && w.leaving ? 'leaver' : w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: WALK_SPEED, free: false, work: w.work, site: w.site });
       // the priests of a festival, walking in file; ids below zero cannot clash with any walker's
       GODS.forEach((g, gi) => procession(s, g, s.speed ? alpha : 0).forEach((pr, k) => people.push({ id: -1 - gi * 8 - k, role: 'priest', x: pr.x - 0.5, y: pr.z - 0.5, path: [pr.ahead], speed: 0, free: false })));
       for (const r of s.raiders) people.push({ id: r.id, role: 'raider', x: r.x, y: r.y, path: r.work < 0 ? [] : r.path, speed: RAIDER_SPEED, free: true });

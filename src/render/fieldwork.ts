@@ -11,7 +11,7 @@ export interface Hand {
   lean: number; // how far bent over the work, in radians
 }
 
-export type HandRole = WalkerRole | 'peasant';
+export type HandRole = WalkerRole | 'peasant' | 'enslaved';
 
 /** Who is seen at work outside each kind of building. Anything not listed gets a peasant. */
 const TRADE: Partial<Record<Kind, HandRole>> = {
@@ -103,6 +103,8 @@ export function fieldWorkers(s: GameState, t: number, turnsOf: (b: Building) => 
     const a = (turnsOf(b) * Math.PI) / 2;
     const cos = Math.cos(a);
     const sin = Math.sin(a);
+    // the enslaved among them are drawn in their own plain cloth, in the same share as in the crew
+    const bonded = b.enslaved ? Math.max(1, Math.min(count, Math.round((count * b.enslaved) / b.workers))) : 0;
     for (let n = 0; n < count; n++) {
       // a pace forward, then stay bent over the spot
       const u = (t + hash(b.id, n, 41) * BOUT) / BOUT + (n * length) / (count * PACE);
@@ -121,7 +123,7 @@ export function fieldWorkers(s: GameState, t: number, turnsOf: (b: Building) => 
       const hz = -at.dy * dir;
       out.push({
         id: b.id * 8 + n,
-        role: handRole(b),
+        role: n < bonded ? 'enslaved' : handRole(b),
         x: b.x + def.size / 2 + lx * cos + lz * sin,
         z: b.y + def.size / 2 - lx * sin + lz * cos,
         angle: Math.atan2(hx * cos + hz * sin, -hx * sin + hz * cos),

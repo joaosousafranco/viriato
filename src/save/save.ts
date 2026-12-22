@@ -121,6 +121,7 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   }
   for (const k of ['pipes', 'gates'] as const) if (!numbers(data[k])) data[k] = [];
   if (!Array.isArray(data.raiders)) data.raiders = [];
+  if (!Array.isArray(data.troops)) data.troops = [];
   if (!Array.isArray(data.ships)) data.ships = [];
   if (!Array.isArray(data.news)) data.news = [];
   if (typeof data.trade !== 'object' || data.trade === null) data.trade = {};

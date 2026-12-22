@@ -392,6 +392,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     pipes: [],
     gates: [],
     raiders: [],
+    troops: [],
     nextRaid: level.firstRaid,
     raids: 0,
     raidersSlain: 0,

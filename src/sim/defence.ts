@@ -5,9 +5,10 @@ import { WARBAND_BEATEN, shiftFavour } from './favour';
 import { population, ruin, tell } from './economy';
 import { breachTicksIn } from './gods';
 import { DEFAULT_RAID_FROM, DIFFICULTIES, Level, levelOf } from './levels';
+import { passable, seek } from './ground';
 import { distanceTo, neighbours } from './paths';
 import { PEACE_LOSS_BREACH, PEACE_LOSS_SACKED, breakPeace } from './ratings';
-import { GameState, MAP_SIZE, PASSIVE, PIPE, ROAD, Raider, T, TICKS_PER_MONTH, WALL, hash, idx } from './types';
+import { GameState, MAP_SIZE, PASSIVE, Raider, TICKS_PER_MONTH, WALL, hash, idx } from './types';
 
 /** Raiders leave small settlements alone. */
 export const RAID_MIN_POP = 120;
@@ -26,46 +27,13 @@ export const VOLLEY_TICKS = 10;
 /** Ticks to break down a wall or gate now: Bandua's wrath makes it quicker. */
 export const breachTicks = (s: GameState): number => breachTicksIn(s, BREACH_TICKS);
 
-const N = MAP_SIZE * MAP_SIZE;
-const prev = new Int32Array(N);
-const queue = new Int32Array(N);
-
-/** Can a raider walk here? Open ground and roads, not water, rock, walls, gates or buildings. */
-export function passable(s: GameState, i: number): boolean {
-  const o = s.occ[i];
-  if (o === ROAD) return !s.gates.includes(i);
-  if (o !== 0 && o !== PIPE) return false;
-  return s.tiles[i] !== T.water && s.tiles[i] !== T.rock;
-}
+export { passable };
 
 const onEdge = (i: number): boolean => {
   const x = i % MAP_SIZE;
   const y = (i - x) / MAP_SIZE;
   return x === 0 || y === 0 || x === MAP_SIZE - 1 || y === MAP_SIZE - 1;
 };
-
-/** Breadth-first over open ground from `from` until `found` accepts a tile; the way there, without `from`. */
-function seek(s: GameState, from: number, found: (i: number) => boolean): number[] | null {
-  prev.fill(-1);
-  let head = 0;
-  let tail = 0;
-  queue[tail++] = from;
-  prev[from] = from;
-  while (head < tail) {
-    const cur = queue[head++];
-    if (found(cur)) {
-      const path: number[] = [];
-      for (let c = cur; c !== from; c = prev[c]) path.push(c);
-      return path.reverse();
-    }
-    for (const n of neighbours(cur)) {
-      if (prev[n] !== -1 || !passable(s, n)) continue;
-      prev[n] = cur;
-      queue[tail++] = n;
-    }
-  }
-  return null;
-}
 
 /** Something worth robbing: raiders do not bother with wells, gardens and monuments. */
 const isBuilding = (s: GameState, i: number): boolean => {

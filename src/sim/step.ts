@@ -4,6 +4,7 @@ import { LEVEL_NEEDS, Service, wellFed, houseCapacity, needs, stepHouses, stepIm
 const GOODS_NEEDED: Service[] = ['pots', 'oil', 'furniture', 'wine'];
 import { rollLedger } from './ledger';
 import { stepDefence } from './defence';
+import { stepTroops } from './troops';
 import { stepFavour } from './favour';
 import { stepMarket } from './market';
 import { stepGods } from './gods';
@@ -29,6 +30,7 @@ export function step(s: GameState): void {
   stepWalkers(s);
   stepShips(s);
   stepDefence(s);
+  stepTroops(s);
   stepHouses(s);
   stepFire(s);
   stepSickness(s);

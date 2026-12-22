@@ -361,6 +361,23 @@ export interface Ship {
   returning: boolean;
 }
 
+/** One soldier of a fort's cohort. Not a walker, and not part of the population. */
+export interface Soldier {
+  x: number;
+  y: number;
+  hp: number;
+  path: number[];
+  /** At the fort, out on the march or at camp, or walking home hurt. */
+  state: 'home' | 'out' | 'wounded';
+}
+
+/** A fort's cohort and where its standard stands (a tile), null while it is at home. */
+export interface Troop {
+  fort: number; // building id
+  men: Soldier[];
+  standard: number | null;
+}
+
 export interface GameState {
   version: 1;
   level: LevelId;
@@ -382,6 +399,7 @@ export interface GameState {
   pipes: number[]; // aqueduct tiles
   gates: number[]; // road tiles closed to raiders
   raiders: Raider[];
+  troops: Troop[]; // one cohort per fort
   nextRaid: number; // tick the next band sets out
   raids: number;
   raidersSlain: number;

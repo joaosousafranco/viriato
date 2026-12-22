@@ -2,6 +2,7 @@ import { byId } from './build';
 import { tell } from './economy';
 import { passableToFriends, seek } from './ground';
 import { distanceTo } from './paths';
+import { hasSlavery } from './slavery';
 import { Building, GameState, MAP_SIZE, Soldier, T, TICKS_PER_MONTH, Troop, idx } from './types';
 
 /** A cohort is its fort's crew and one man more for each four arms in store, but never more than this. */
@@ -175,7 +176,9 @@ function fight(s: GameState, t: Troop): void {
       }
     }
     if (!mark) continue;
+    const was = mark.hp;
     mark.hp -= MELEE_HIT;
+    if (was > 0 && mark.hp <= 0 && hasSlavery(s)) s.enslaved.cohortKills++;
     m.hp -= RAIDER_BLOW; // the raider strikes back
   }
 }

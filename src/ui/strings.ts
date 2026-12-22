@@ -9,6 +9,8 @@ const S_year = (y: number): string => (y < 0 ? `${-y} BC` : `AD ${y}`);
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** A patron's name at the start of a sentence: "Viriato", "The Jarl". */
 const cap = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+/** The plural of the town's granary, in a sentence: "granaries", "storehouses". */
+const storehouses = (t: CivText): string => t.tools.granary.toLowerCase().replace(/y$/, 'ie') + 's';
 /** The money word inside a sentence: "denarii", "silver". */
 const coin = (t: CivText): string => t.currency.toLowerCase();
 /** What the patron's advisor tab is called: "Viriato", "Jarl". */
@@ -432,6 +434,10 @@ export const S = {
     standardLost: 'The standard has been built over. The cohort is coming home.',
     cohortUnstaffed: 'A fort has no crew, so its cohort is coming home. Find workers for the fort.',
     stageDone: 'A stage of the great work is finished. Start the next from its card.',
+    enslavedWarn: (t: CivText) => `The enslaved are restless. Fewer enslaved workers, full granaries, ${t.posts.prefecture} within reach, or freeing some will ease it.`,
+    captives: 'Captives were taken after the fighting.',
+    revolt: 'The enslaved have risen, with most of their workplaces unguarded. One is alight and some have fled.',
+    flight: 'Some of the enslaved have fled the town.',
     workDone: 'The great work is finished!',
     leaving: 'The people are sullen and families are leaving town. Ease the taxes, pay better, or feed and employ them.',
     loadFailed: 'The game could not load its models. Check your connection and try again.',
@@ -651,6 +657,47 @@ export const S = {
     },
     always: 'All at the same time, with half the town fed and no debts.',
     of: (have: number, need: number) => `${Math.floor(have)} of ${need}`,
+  },
+  slavery: {
+    tab: 'Labour',
+    head: 'Enslaved people',
+    note: 'They live apart from the houses and are not counted among the people of the town. They eat from the granaries, draw no wage, and work only where you allow it.',
+    people: 'In the town',
+    atWork: 'At work',
+    idle: 'Without work',
+    risk: 'Revolt risk',
+    /** The sentence under the risk line: what eases it, naming the buildings even before they are built. */
+    remedy: (t: CivText) => `Fewer enslaved workers, full ${storehouses(t)}, ${t.posts.prefecture} within reach of their workplaces, or free some.`,
+    remedyHigh: (t: CivText) => `Close to rising: ${t.posts.prefecture} within reach, full ${storehouses(t)} and fewer enslaved workers will hold it. Freeing some eases it for six months. If most of their workplaces stand unguarded, they will set one alight and flee.`,
+    guards: (pct: number) => `${pct} in every hundred of their workplaces are within reach of a guard.`,
+    hungry: 'The granaries are short of food for them.',
+    none: 'There are no enslaved people in the town.',
+    workHead: 'Where they work',
+    workNote: 'Choose the work they are set to. Free workers fill the rest of each crew.',
+    allowed: 'Enslaved workers allowed',
+    here: 'Enslaved workers here',
+    yes: 'Allowed',
+    no: 'Not allowed',
+    freeHead: 'Freeing',
+    freeNote: 'Freed people walk to houses with room and are counted among the people of the town. It costs nothing, and eases the risk for six months.',
+    free5: 'Free 5',
+    freeAll: 'Free all',
+    noRoom: 'No house has room for them yet.',
+    someRoom: (n: number) => `${n} could not be freed: no house had room.`,
+    bought: (n: number) => `${n} bought.`,
+    sold: (n: number) => `${n} sold.`,
+    limitReached: 'This year\'s limit with this town is reached.',
+    shortFunds: 'The treasury cannot pay for one.',
+    nobody: 'There is no one to sell.',
+    freed: (n: number) => `${n} freed.`,
+    tradeHead: 'Buying and selling',
+    tradeNote: 'Only towns whose routes you have opened deal in people. Each sells and buys a few every year.',
+    buy: (n: number) => `Buy ${n}`,
+    sell: (n: number) => `Sell ${n}`,
+    buyAt: (town: string, left: number, price: number, coin: string) => `${town}: sells ${left} this year, ${price} ${coin} each`,
+    sellAt: (town: string, left: number, price: number, coin: string) => `${town}: buys ${left} this year, ${price} ${coin} each`,
+    noRoutes: 'No open route deals in people.',
+    cardCrew: (n: number, of: number) => `${n} of ${of} are enslaved`,
   },
   treasury: {
     tab: 'Treasury',

@@ -18,18 +18,20 @@ export interface Partner {
   /** Units of each good a year the town can buy from them, and that they will take from it. */
   sells: Stock;
   buys: Stock;
+  /** People they sell to the town and buy from it each year, and the price of one. Only where the civilization has slavery. */
+  slaves?: { sells: number; buys: number; price: number };
 }
 
 export const PARTNERS: Partner[] = [
   { id: 'scallabis', civ: 'rome', fee: 150, sells: { olives: 64, grapes: 64 }, buys: { pots: 64, timber: 48 } },
   { id: 'conimbriga', civ: 'rome', fee: 200, sells: { timber: 80, furniture: 32 }, buys: { pots: 48, oil: 48 } },
   { id: 'ebora', civ: 'rome', fee: 150, sells: { pots: 32, clay: 64 }, buys: { olives: 48, grapes: 48, furniture: 32 } },
-  { id: 'myrtilis', civ: 'rome', fee: 250, sells: { ore: 64, arms: 24 }, buys: { pots: 48, wine: 48, clay: 48 } },
-  { id: 'corduba', civ: 'rome', fee: 400, sells: { oil: 48, wine: 48 }, buys: { ore: 64, arms: 48, furniture: 48 } },
+  { id: 'myrtilis', civ: 'rome', fee: 250, sells: { ore: 64, arms: 24 }, buys: { pots: 48, wine: 48, clay: 48 }, slaves: { sells: 16, buys: 0, price: 110 } },
+  { id: 'corduba', civ: 'rome', fee: 400, sells: { oil: 48, wine: 48 }, buys: { ore: 64, arms: 48, furniture: 48 }, slaves: { sells: 12, buys: 12, price: 120 } },
   { id: 'olisipo', civ: 'rome', sea: true, fee: 300, sells: { timber: 96, oil: 48 }, buys: { pots: 96, furniture: 48 } },
   { id: 'gades', civ: 'rome', sea: true, fee: 400, sells: { wine: 72, ore: 48 }, buys: { oil: 72, arms: 48, pots: 48 } },
   { id: 'portuscale', civ: 'rome', sea: true, fee: 300, sells: { timber: 96, ore: 64 }, buys: { wine: 72, pots: 72 } },
-  { id: 'hispalis', civ: 'rome', fee: 250, sells: { oil: 48, furniture: 48 }, buys: { pots: 64, timber: 48 } },
+  { id: 'hispalis', civ: 'rome', fee: 250, sells: { oil: 48, furniture: 48 }, buys: { pots: 64, timber: 48 }, slaves: { sells: 12, buys: 8, price: 115 } },
   // Rome's own harbour, across the sea: it takes the longest voyage and the dearest fee.
   { id: 'ostia', civ: 'rome', sea: true, fee: 600, sells: { furniture: 48, wine: 72 }, buys: { oil: 72, wine: 48, arms: 48 } },
   // The Norse trading towns. Silver, glass beads, furs, amber and walrus ivory come only from them (import only on purpose); stockfish goes to Kaupang and Dyflin; numbers are first guesses, set by the ten-year Fjord run.

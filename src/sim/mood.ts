@@ -29,7 +29,7 @@ export type SettlerBand = 'eager' | 'normal' | 'few' | 'none';
 function jobless(s: GameState): boolean {
   const hands = Math.floor(population(s) * workerShare(s));
   if (hands <= 0) return false;
-  const employed = s.buildings.reduce((n, b) => n + (b.workers ?? 0), 0);
+  const employed = s.buildings.reduce((n, b) => n + (b.workers ?? 0) - (b.enslaved ?? 0), 0);
   return (hands - employed) / hands > IDLE_LIMIT;
 }
 

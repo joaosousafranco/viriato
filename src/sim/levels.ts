@@ -1,9 +1,10 @@
+import { canPlace, place } from './build';
 import { CivId, civById } from './civs';
 import { BALSA_ENTRY, fjordTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
 import { PartnerId, partnerById } from './partners';
 import { freshGods } from './gods';
 import { newBooks } from './ledger';
-import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, WorkKind, idx } from './types';
+import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, WorkKind, freshEnslaved, idx } from './types';
 
 /** On a date, a good's price moves by so much, or a town deals in a different amount of it each year. */
 export type MarketEvent = { month: number; good: Good; price: number } | { month: number; good: Good; partner: PartnerId; quota: number };
@@ -84,6 +85,10 @@ export interface Level {
   lacks?: Kind[];
   /** How much faster sickness builds here than in a dry, healthy land (1 when absent): marsh fevers, a wet climate. */
   fever?: number;
+  /** Enslaved people the town begins with, and the work they are set to: the miners of a mining town. */
+  enslaved?: { people: number; kinds: Kind[] };
+  /** A granary stands by the entry road at the start, holding this much food, paid for by no one. */
+  granary?: number;
   /** The towns a trade route can be opened to from here. */
   partners: PartnerId[];
   /** How the markets change as the years pass, in date order. */
@@ -252,6 +257,10 @@ export const LEVELS: Level[] = [
       { month: 70, good: 'arms', price: 3 },
     ],
     lacks: ['olivegrove', 'vineyard'],
+    // the mines of Vipasca were worked by enslaved miners, as history had them
+    enslaved: { people: 16, kinds: ['mine'] },
+    // and the camp has a store of grain for them, so the first risk the card shows is not hunger
+    granary: 600,
     land: { river: null, hills: 1.5, dryness: 0.8, crags: true },
     tiles: vipascaTiles,
   },
@@ -400,7 +409,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
   const inward = { west: [1, 0], east: [-1, 0], north: [0, 1], south: [0, -1] }[at.side];
   for (let i = 0; i < 6; i++) occ[idx(at.x + inward[0] * i, at.y + inward[1] * i)] = ROAD;
 
-  return {
+  const s: GameState = {
     version: 1,
     level: level.id,
     civ: level.civ,
@@ -463,7 +472,30 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     sickFrom: 0,
     gods: freshGods(),
     lastGod: 'ataegina',
+    enslaved: { ...freshEnslaved(), ...(level.enslaved ? { people: level.enslaved.people, kinds: [...level.enslaved.kinds] } : {}) },
   };
+  if (level.granary) standGranary(s, level.granary, inward);
+  return s;
+}
+
+/** Put a stocked granary beside the entry road, at no cost and out of the books. */
+function standGranary(s: GameState, food: number, inward: number[]): void {
+  const size = KINDS.granary.size;
+  const funds = s.funds;
+  for (let i = 1; i < 6; i++)
+    for (const side of [1, -1]) {
+      const rx = s.entry.x + inward[0] * i;
+      const ry = s.entry.y + inward[1] * i;
+      // beside the road, on either side of it
+      const x = inward[0] ? rx : side > 0 ? rx + 1 : rx - size;
+      const y = inward[0] ? (side > 0 ? ry + 1 : ry - size) : ry;
+      if (canPlace(s, 'granary', x, y) === null && place(s, 'granary', x, y)) {
+        s.buildings[s.buildings.length - 1].food = food;
+        s.funds = funds;
+        s.ledger = newBooks(0);
+        return;
+      }
+    }
 }
 
 /** A new town in the Valley, the first level. */

@@ -5,7 +5,7 @@ import { berthOf } from './sea';
 import { evict } from './walkers';
 import { Building, God, GameState, KINDS, Kind, MAP_SIZE, PIPE, PassGroup, ROAD, Ruin, SITE, T, WALL, idx, inMap } from './types';
 
-export type PlaceError = 'locked' | 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock' | 'needsSea';
+export type PlaceError = 'locked' | 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock' | 'needsSea' | 'standard';
 
 export const CLEAR_COST = 2;
 
@@ -90,8 +90,23 @@ export function canPlace(s: GameState, kind: Kind, x: number, y: number): PlaceE
   if (!offers(s.level, kind)) return 'locked';
   const err = siteError(s, kind, x, y);
   if (err) return err;
+  if (!WALKABLE_OVER.includes(kind) && coversStandard(s, kind, x, y)) return 'standard';
   if (s.funds < KINDS[kind].cost) return 'funds';
   return null;
+}
+
+/** What may be put on a tile with a standard, because the soldiers can still walk there. */
+const WALKABLE_OVER: Kind[] = ['road', 'roadblock', 'gate', 'aqueduct', 'bridge'];
+
+/** Would the footprint of this kind cover the tile where a cohort's standard stands? */
+function coversStandard(s: GameState, kind: Kind, x: number, y: number): boolean {
+  const size = KINDS[kind].size;
+  return s.troops.some((t) => {
+    if (t.standard === null) return false;
+    const sx = t.standard % MAP_SIZE;
+    const sy = Math.floor(t.standard / MAP_SIZE);
+    return sx >= x && sx < x + size && sy >= y && sy < y + size;
+  });
 }
 
 /** Which god a shrine or temple is dedicated to when it goes up. */

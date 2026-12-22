@@ -1,4 +1,5 @@
 import { byId } from './build';
+import { tell } from './economy';
 import { passableToFriends, seek } from './ground';
 import { distanceTo } from './paths';
 import { Building, GameState, MAP_SIZE, Soldier, T, TICKS_PER_MONTH, Troop, idx } from './types';
@@ -166,6 +167,13 @@ export function stepTroops(s: GameState): void {
   if (s.tick % 10 === 0) muster(s);
   if (!s.troops.length) return;
   s.troops = s.troops.filter((t) => byId(s, t.fort));
+  for (const t of s.troops) {
+    // a standard built over or walled in has nowhere to stand: bring the men home and say so
+    if (t.standard !== null && !passableToFriends(s, t.standard)) {
+      recall(s, t.fort);
+      tell(s, 'standardLost');
+    }
+  }
   for (const t of s.troops) {
     const fort = byId(s, t.fort)!;
     fight(s, t);

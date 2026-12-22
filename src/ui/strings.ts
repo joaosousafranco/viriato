@@ -177,6 +177,7 @@ export const S = {
     needsForest: 'This must be within two tiles of forest',
     needsRock: 'This must be within two tiles of rock',
     needsSea: 'One whole side must be on water that ships can reach',
+    standard: 'A soldiers’ standard stands here. Recall the cohort first.',
     nothing: 'Nothing to remove here',
   },
   troops: {
@@ -333,6 +334,7 @@ export const S = {
     oneYear: 'One year left! The town is given up if its goals are not met in time.',
     heldOut: 'You have held out. Meet the goals and the town is won.',
     fellSick: 'Sickness! A house has fallen sick and half its people have left. Put a clinic or baths within reach of the houses.',
+    standardLost: 'The standard has been built over. The cohort is coming home.',
     leaving: 'The people are sullen and families are leaving town. Ease the taxes, pay better, or feed and employ them.',
     loadFailed: 'The game could not load its models. Check your connection and try again.',
     crashed: 'Something went wrong. Your city was saved.',

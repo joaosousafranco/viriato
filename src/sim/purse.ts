@@ -3,7 +3,7 @@ import { levelOf } from './levels';
 import { GameState, TICKS_PER_MONTH } from './types';
 
 /** Denarii a month: nothing, then the wage of each rank in turn. */
-export const SALARY = [0, 2, 5, 10, 20];
+export const SALARY = [0, 2, 5, 10, 20, 30, 45, 60, 80];
 /** Gifts closer together than this are worth less each time. */
 export const GIFT_YEAR = TICKS_PER_MONTH * 12;
 /** The three gifts, from the least: each costs a sum and a share of the savings. */

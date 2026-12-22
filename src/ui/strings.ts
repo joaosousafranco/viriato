@@ -346,7 +346,7 @@ export const S = {
   },
   levelTitle: (step: number, name: string) => `Level ${step}: ${name}`,
   /** The player's rank, from before the first level is won to after the last. */
-  ranks: ['Shepherd', 'Headman', 'Chieftain', 'Leader of the Lusitani'],
+  ranks: ['Shepherd', 'Headman', 'Chieftain', 'Leader of the Lusitani', 'Elder of the Council', 'Lord of the Hill Forts', 'Keeper of the Peace', 'Heir of Viriato'],
   levels: {
     valley: {
       name: 'The Valley',

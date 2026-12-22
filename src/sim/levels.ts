@@ -37,6 +37,8 @@ export interface Entry {
   y: number;
   side: Side;
 }
+/** The highest rung of the ladder: the Rome campaign climbs seven. Pay and rank names exist for every rung. */
+export const TOP_RANK = 7;
 export const DEFAULT_ENTRY: Entry = { x: 0, y: 30, side: 'west' };
 /** Raiders arrive from the north and south edges unless a level says otherwise. */
 export const DEFAULT_RAID_FROM: readonly Side[] = ['south', 'north']; // order matters: the first half of the hash picks the first edge, as it always has

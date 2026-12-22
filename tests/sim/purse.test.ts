@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createLevel } from '../../src/sim/levels';
+import { TOP_RANK, createLevel } from '../../src/sim/levels';
 import { GIFT_YEAR, SALARY, donate, giftCost, giftWorth, giveGift, ownPay } from '../../src/sim/purse';
 import { FAVOUR_START, TICKS_PER_MONTH } from '../../src/sim/types';
+import { S } from '../../src/ui/strings';
 import { run, settled, town } from './helpers';
 
 const year = TICKS_PER_MONTH * 12;
@@ -92,5 +93,29 @@ describe('gifts', () => {
     expect([s.savings, s.funds]).toEqual([30, funds + 50]);
     donate(s, 100);
     expect([s.savings, s.funds]).toEqual([0, funds + 80]);
+  });
+});
+
+describe('the seven rungs', () => {
+  it('have a wage and a rank name each, with the first five wages as they were', () => {
+    expect(TOP_RANK).toBe(7);
+    expect(SALARY.length).toBe(TOP_RANK + 2);
+    expect(SALARY.slice(0, 5)).toEqual([0, 2, 5, 10, 20]);
+    expect(SALARY.slice(5)).toEqual([30, 45, 60, 80]);
+    expect(SALARY.every((n, i) => i === 0 || n > SALARY[i - 1])).toBe(true);
+    expect(S.ranks.length).toBe(TOP_RANK + 1);
+    expect(S.ranks.slice(0, 4)).toEqual(['Shepherd', 'Headman', 'Chieftain', 'Leader of the Lusitani']);
+    expect(S.ranks.slice(4)).toEqual(['Elder of the Council', 'Lord of the Hill Forts', 'Keeper of the Peace', 'Heir of Viriato']);
+  });
+
+  it('pay the new wage at the top of the council stepper and no more', () => {
+    const s = town();
+    s.salary = SALARY.length - 1;
+    s.tick = TICKS_PER_MONTH;
+    s.funds = 1000;
+    const funds = s.funds;
+    run(s, TICKS_PER_MONTH);
+    expect(s.savings).toBe(80);
+    expect(s.funds).toBeLessThan(funds);
   });
 });

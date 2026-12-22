@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Level } from '../src/sim/levels';
 import { LEVELS } from '../src/sim/levels';
 import type { CivId } from '../src/sim/civs';
-import { S } from '../src/ui/strings';
+import { CIVS } from '../src/sim/civs';
+import { TOP_RANK } from '../src/sim/levels';
+import { S, textOf } from '../src/ui/strings';
 import { standingLine } from '../src/ui/standing';
 
 describe('the front page standing line', () => {
@@ -24,5 +26,11 @@ describe('the front page standing line', () => {
     expect(b).toContain(S.ranks[2]);
     expect(b).toContain(S.home.purse(40));
     expect(b).toContain(S.home.ladder);
+  });
+
+  it('has a rank name for every rung of every civilization, up to the top', () => {
+    for (const civ of CIVS) for (let r = 0; r <= TOP_RANK; r++) expect(textOf(civ.id).ranks[r], `${civ.id} rung ${r}`).toBeTruthy();
+    const top = LEVELS.filter((l) => l.civ === rome).map((l) => ({ ...l, step: TOP_RANK })) as Level[];
+    expect(standingLine([top[0].id], rome, 0, top)).toContain('Heir of Viriato');
   });
 });

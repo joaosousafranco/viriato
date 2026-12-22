@@ -1,4 +1,4 @@
-import { Building, GameState, KINDS, Kind, WalkerRole, hash } from '../sim/types';
+import { Building, GameState, KINDS, Kind, WalkerRole, hash, isWorkKind } from '../sim/types';
 
 /** Someone drawn at work who is not one of the town's walkers. */
 export interface Hand {
@@ -21,7 +21,12 @@ const TRADE: Partial<Record<Kind, HandRole>> = {
   forum: 'taxman', curia: 'taxman', circus: 'charioteer',
   granary: 'porter', warehouse: 'porter', tradepost: 'porter', dock: 'porter', pottery: 'porter', oilpress: 'porter',
   winery: 'porter', carpenter: 'porter', smithy: 'porter', claypit: 'porter', lumberyard: 'porter', mine: 'porter',
+  // once finished: attendants on the terrace, actors on the stage (while going up, see `handRole`)
+  cryptoporticus: 'attendant', greattheatre: 'actor',
 };
+
+/** Who is drawn at work at a building: the builders of a great work under way carry for the site. */
+const handRole = (b: Building): HandRole => (isWorkKind(b.kind) && b.build ? 'porter' : TRADE[b.kind] ?? 'peasant');
 
 type P = [number, number];
 
@@ -46,6 +51,9 @@ const ROUNDS: Partial<Record<Kind, P[]>> = {
   olivegrove: [[-1.15, -0.76], [1.15, -0.76], [1.15, -0.16], [-1.15, -0.16]],
   // from the storehouse door down to the edge of the quay
   dock: [[0.14, -0.12], [0.02, 0.4], [0.02, 1.24]],
+  // along the front of the site and back across it, inside the footing and clear of the middle
+  cryptoporticus: [[-1.2, -1.15], [1.2, -1.15], [1.2, -0.3], [-1.2, -0.3]],
+  greattheatre: [[-2.2, -2.15], [2.2, -2.15], [2.2, -1.3], [-2.2, -1.3]],
 };
 
 const MAX_HANDS = 3;
@@ -113,13 +121,13 @@ export function fieldWorkers(s: GameState, t: number, turnsOf: (b: Building) => 
       const hz = -at.dy * dir;
       out.push({
         id: b.id * 8 + n,
-        role: TRADE[b.kind] ?? 'peasant',
+        role: handRole(b),
         x: b.x + def.size / 2 + lx * cos + lz * sin,
         z: b.y + def.size / 2 - lx * sin + lz * cos,
         angle: Math.atan2(hx * cos + hz * sin, -hx * sin + hz * cos),
         stride: walking ? (d / STRIDE) * Math.PI * 2 : 0,
         // field work is back-breaking; at a door or a stall people only stoop a little
-        lean: walking ? 0.08 : (0.45 + Math.sin((part - 0.3) * 30 + n) * 0.3) * (TRADE[b.kind] ? 0.35 : 1),
+        lean: walking ? 0.08 : (0.45 + Math.sin((part - 0.3) * 30 + n) * 0.3) * (handRole(b) !== 'peasant' ? 0.35 : 1),
       });
     }
   }

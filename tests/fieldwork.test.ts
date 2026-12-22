@@ -124,3 +124,30 @@ describe('a fort whose cohort is out', () => {
     expect(fieldWorkers(s, 0, () => 0)).toEqual([]);
   });
 });
+
+describe('the crews of the great works', () => {
+  it('builders carry and stoop inside the site while it goes up; a finished work has its own people', () => {
+    for (const [kind, size, finished] of [['cryptoporticus', 3, 'attendant'], ['greattheatre', 5, 'actor']] as const) {
+      const s = createValley();
+      place(s, kind, 20, 20);
+      const w = buildingAt(s, 20, 20)!;
+      w.staffed = true;
+      w.workers = KINDS[kind].workers;
+      w.build!.started = true;
+      for (const turns of [0, 1, 2, 3])
+        for (let t = 0; t < 3000; t += 11) {
+          const hands = fieldWorkers(s, t, () => turns);
+          expect(hands.length).toBe(3);
+          for (const h of hands) {
+            expect(h.role).toBe('porter');
+            expect(h.x).toBeGreaterThan(20);
+            expect(h.x).toBeLessThan(20 + size);
+            expect(h.z).toBeGreaterThan(20);
+            expect(h.z).toBeLessThan(20 + size);
+          }
+        }
+      delete w.build;
+      expect(fieldWorkers(s, 0, () => 0).every((h) => h.role === finished)).toBe(true);
+    }
+  });
+});

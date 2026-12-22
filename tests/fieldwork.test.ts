@@ -98,3 +98,29 @@ describe('porters at a dock', () => {
     expect(nearest).toBeLessThan(20.5);
   });
 });
+
+describe('a fort whose cohort is out', () => {
+  function fortTown() {
+    const s = createValley();
+    place(s, 'fort', 20, 20);
+    const fort = buildingAt(s, 20, 20)!;
+    fort.staffed = true;
+    fort.workers = 10;
+    s.troops.push({ fort: fort.id, standard: 5, men: [{ x: 1, y: 1, hp: 20, path: [], state: 'home' }, { x: 1, y: 1, hp: 20, path: [], state: 'home' }] });
+    return { s, fort };
+  }
+
+  it('shows men in its yard while any are at home', () => {
+    const { s } = fortTown();
+    expect(fieldWorkers(s, 0, () => 0).length).toBeGreaterThan(0);
+    s.troops[0].men[0].state = 'out';
+    expect(fieldWorkers(s, 0, () => 0).length).toBeGreaterThan(0);
+  });
+
+  it('shows an empty yard once every man is out or hurt', () => {
+    const { s } = fortTown();
+    s.troops[0].men[0].state = 'out';
+    s.troops[0].men[1].state = 'wounded';
+    expect(fieldWorkers(s, 0, () => 0)).toEqual([]);
+  });
+});

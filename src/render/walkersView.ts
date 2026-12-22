@@ -3,6 +3,7 @@ import { GODS, GameState, KINDS, MAP_SIZE, WalkerRole } from '../sim/types';
 import { procession } from './godsShow';
 import { fieldWorkers } from './fieldwork';
 import { RAIDER_SPEED } from '../sim/defence';
+import { MELEE_RANGE, SOLDIER_SPEED } from '../sim/troops';
 import { WALK_SPEED } from '../sim/walkers';
 import { facing, loadModel } from './models';
 import { applyDetail } from './textures';
@@ -48,12 +49,20 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models'): Pro
     sync(s, alpha) {
       const counts = new Map<Figure, number>();
       const alive = new Set<number>();
-      const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number }[] = [];
+      const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number; foe?: { x: number; y: number } }[] = [];
       // a convoy to Viriato is drawn as a cart
       for (const w of s.walkers) people.push({ id: w.id, role: w.role === 'envoy' ? 'cart' : w.role === 'homeless' && w.leaving ? 'leaver' : w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: WALK_SPEED, free: false, work: w.work, site: w.site });
       // the priests of a festival, walking in file; ids below zero cannot clash with any walker's
       GODS.forEach((g, gi) => procession(s, g, s.speed ? alpha : 0).forEach((pr, k) => people.push({ id: -1 - gi * 8 - k, role: 'priest', x: pr.x - 0.5, y: pr.z - 0.5, path: [pr.ahead], speed: 0, free: false })));
       for (const r of s.raiders) people.push({ id: r.id, role: 'raider', x: r.x, y: r.y, path: r.work < 0 ? [] : r.path, speed: RAIDER_SPEED, free: true });
+      // the cohorts in the field: those at home are inside their fort
+      for (const tr of s.troops)
+        tr.men.forEach((m, k) => {
+          if (m.state === 'home') return;
+          let foe: { x: number; y: number } | undefined;
+          if (m.state === 'out') foe = s.raiders.find((r) => r.hp > 0 && Math.max(Math.abs(r.x - m.x), Math.abs(r.y - m.y)) <= MELEE_RANGE);
+          people.push({ id: -100000 - tr.fort * 16 - k, role: 'soldier', x: m.x, y: m.y, path: m.path, speed: SOLDIER_SPEED, free: false, foe });
+        });
       for (const w of people) {
         const mesh = meshes.get(w.role);
         if (!mesh) continue;
@@ -84,12 +93,17 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models'): Pro
           a = Math.atan2(site.x + half - 0.5 - x, site.y + half - 0.5 - z);
           heading.set(w.id, a);
         }
-        const side = site ? 0 : w.free ? (w.id % 5) * 0.07 - 0.14 : 0.16;
+        // a soldier in a clash turns on his foe and strikes
+        if (w.foe) {
+          a = Math.atan2(w.foe.x - x, w.foe.y - z);
+          heading.set(w.id, a);
+        }
+        const side = site || w.foe ? 0 : w.free ? (w.id % 5) * 0.07 - 0.14 : 0.16;
         p.set(x + 0.5 + Math.cos(a) * side, 0.013, z + 0.5 - Math.sin(a) * side);
         // One full stride every STRIDE tiles, so the feet keep pace with the ground at any game speed.
         phases.get(w.role)!.setX(i, moving ? ((x + z) / STRIDE) * Math.PI * 2 + w.id : 0);
         q.setFromAxisAngle(up, a);
-        if (site) q.multiply(bend.setFromAxisAngle(across, 0.22 + Math.sin((s.tick + alpha) * 0.9 + w.id) * 0.2));
+        if (site || w.foe) q.multiply(bend.setFromAxisAngle(across, 0.22 + Math.sin((s.tick + alpha) * 0.9 + w.id) * 0.2));
         m.compose(p, q, size);
         mesh.setMatrixAt(i, m);
         counts.set(w.role, i + 1);

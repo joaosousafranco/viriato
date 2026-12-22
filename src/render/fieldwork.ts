@@ -79,6 +79,11 @@ export function fieldWorkers(s: GameState, t: number, turnsOf: (b: Building) => 
   for (const b of s.buildings) {
     const def = KINDS[b.kind];
     if (!def.workers || !b.staffed || b.workers <= 0 || b.burn > 0) continue;
+    // a fort whose cohort has marched out stands with an empty yard
+    if (b.kind === 'fort') {
+      const men = s.troops.find((t) => t.fort === b.id)?.men ?? [];
+      if (men.length && men.every((m) => m.state !== 'home')) continue;
+    }
     // in the fields where there are fields; otherwise to and fro along the front of the building
     const half = def.size / 2;
     const reach = def.size === 1 ? 0.2 : half - 0.3;

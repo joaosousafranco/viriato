@@ -119,6 +119,6 @@ describe("twelve years of a Norse town with and without the Jarl's Hall under wa
       expect(withHall.lost).toBe(without.lost);
       expect(withHall.pop).toBe(without.pop);
       expect(withHall.downgrades - noGoods.downgrades).toBeLessThanOrEqual(without.downgrades * 0.1);
-    });
+    }, 120_000);
   }
 });

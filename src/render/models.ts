@@ -15,7 +15,10 @@ export interface BuildingLayer {
   setGhost(kind: Kind | 'clear' | 'demolish' | null, tiles: { x: number; y: number; ok: boolean }[], turns?: number): void;
 }
 
-const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'house7', 'house8', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'rubble', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort'];
+/** A great work is drawn by how many of its four stages are built: `<kind>_stage1` for none, `_stage4` for three, the plain kind when finished. */
+const WORK_MODELS = (['cryptoporticus'] as const).flatMap((k) => [k, ...[1, 2, 3, 4].map((n) => `${k}_stage${n}`)]);
+
+const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'house7', 'house8', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'rubble', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort', ...WORK_MODELS];
 
 /** The crop on a farm is its own model, one for each stage, drawn over the farm. */
 const CROP_MODELS = CROP_KINDS.flatMap((k) => [0, 1, 2, 3].map((n) => `${k}_crop${n}`));
@@ -340,7 +343,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     flowTime.value = seconds % 1000;
     let sig = `${s.nextId}:${s.buildings.length}:${s.rubble.length}:`;
     let levels = 0;
-    for (const b of s.buildings) levels += (b.level + (cropStage(b) ?? 0) * 11 + (b.staffed ? 0 : 5) + (sickNow(s, b) ? 3 : 0)) * (b.id % 97);
+    for (const b of s.buildings) levels += (b.level + (b.build ? 1 + b.build.stage : 0) * 7 + (cropStage(b) ?? 0) * 11 + (b.staffed ? 0 : 5) + (sickNow(s, b) ? 3 : 0)) * (b.id % 97);
     let roads = 0;
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === ROAD) roads += i;
     let walls = 0;
@@ -371,7 +374,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
       const size = KINDS[b.kind].size;
       const turns = facing(s, b);
       const dull = KINDS[b.kind].workers > 0 && !b.staffed && !(b.build && !b.build.started);
-      push(b.kind === 'house' ? `house${b.level}` : b.kind, b.x + size / 2, b.y + size / 2, turns, 0, dull, b.kind === 'house' && sickNow(s, b));
+      push(b.kind === 'house' ? `house${b.level}` : b.build ? `${b.kind}_stage${b.build.stage + 1}` : b.kind, b.x + size / 2, b.y + size / 2, turns, 0, dull, b.kind === 'house' && sickNow(s, b));
       const stage = cropStage(b);
       if (stage !== null) push(`${b.kind}_crop${stage}`, b.x + size / 2, b.y + size / 2, turns, 0, dull);
     }

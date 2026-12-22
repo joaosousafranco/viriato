@@ -6,7 +6,7 @@ import { stepStaffing } from '../../src/sim/economy';
 import { DEFAULT_ENTRY, DEFAULT_RAID_FROM, LEVELS, createLevel, levelById } from '../../src/sim/levels';
 import { VIPASCA_PASSES } from '../../src/sim/maps';
 import { neighbours } from '../../src/sim/paths';
-import { partnerById } from '../../src/sim/partners';
+import { PartnerId, partnerById } from '../../src/sim/partners';
 import { berthOf } from '../../src/sim/sea';
 import { SHIP_INTERVAL } from '../../src/sim/ships';
 import { step } from '../../src/sim/step';
@@ -14,7 +14,7 @@ import { openRoute } from '../../src/sim/trade';
 import { Building, GameState, LevelId, MAP_SIZE, ROAD, T, idx } from '../../src/sim/types';
 import { run } from './helpers';
 
-const NEW = ['mirobriga', 'balsa', 'vipasca'] as const;
+const NEW = ['mirobriga', 'balsa', 'vipasca', 'aeminium', 'bracara', 'emerita'] as const;
 const INWARD = { west: [1, 0], east: [-1, 0], north: [0, 1], south: [0, -1] } as const;
 
 const entryOf = (id: LevelId) => levelById(id).entry ?? DEFAULT_ENTRY;
@@ -133,7 +133,7 @@ describe.each(NEW)('%s starts a playable town', (id) => {
 });
 
 /** A town on `id` with a staffed dock at a real berth, a road to it from the entry, and settled houses. */
-function harbourTown(id: LevelId): { s: GameState; dock: Building } {
+function harbourTown(id: LevelId, partner: PartnerId = 'olisipo'): { s: GameState; dock: Building } {
   const s = createLevel(id);
   s.funds = 1e6;
   s.wonOnce = true;
@@ -173,24 +173,33 @@ function harbourTown(id: LevelId): { s: GameState; dock: Building } {
   }
   expect(homes).toBeGreaterThanOrEqual(6);
   s.routes = [];
-  expect(openRoute(s, 'olisipo')).toBe(true);
+  expect(openRoute(s, partner)).toBe(true);
   stepStaffing(s);
   expect(dock.staffed).toBe(true);
   return { s, dock };
 }
 
-describe.each(['mirobriga', 'balsa'] as const)('a dock on %s', (id) => {
+describe.each([
+  ['mirobriga', 'olisipo'],
+  ['balsa', 'olisipo'],
+  ['aeminium', 'olisipo'],
+  ['aeminium', 'portuscale'],
+  ['bracara', 'portuscale'],
+  ['emerita', 'gades'],
+  ['emerita', 'ostia'],
+  ['emerita', 'olisipo'],
+] as const)('a dock on %s trading with %s', (id, partner) => {
   it('can be placed at a berth, and the level offers it', () => {
-    const { s, dock } = harbourTown(id);
+    const { s, dock } = harbourTown(id, partner);
     expect(berthOf(s, dock)).not.toBeNull();
   });
 
   it('is reached end to end: a ship sails in from the map edge, lies at the quay and sails away', () => {
-    const { s, dock } = harbourTown(id);
+    const { s, dock } = harbourTown(id, partner);
     run(s, SHIP_INTERVAL * 3, () => s.ships.length > 0);
     expect(s.ships).toHaveLength(1);
     const ship = s.ships[0];
-    expect(ship.partner).toBe('olisipo');
+    expect(ship.partner).toBe(partner);
     expect(ship.dock).toBe(dock.id);
     expect([ship.x, ship.y].some((v) => Math.round(v) === 0 || Math.round(v) === MAP_SIZE - 1)).toBe(true);
     run(s, 5000, () => ship.wait > 0);
@@ -320,5 +329,55 @@ describe.each(NEW)('saving %s', (id) => {
     const store = memory();
     saveGame(createLevel(id), store);
     for (const other of ['valley', 'estuary', 'plain', 'mountain'] as const) expect(loadGame(other, store)).toEqual({ ok: false, reason: 'none' });
+  });
+});
+
+describe('Emerita Augusta: the far bank', () => {
+  const end = roadEnd('emerita');
+  const land = (s: GameState, x: number, y: number) => s.tiles[idx(x, y)] !== T.water;
+  /** Fertile tiles on the east bank, the river lying between. */
+  const farBank = (s: GameState) => {
+    const out: number[] = [];
+    for (let y = 0; y < MAP_SIZE; y++) {
+      const wet = [];
+      for (let x = 0; x < MAP_SIZE; x++) if (s.tiles[idx(x, y)] === T.water) wet.push(x);
+      if (wet.length) for (let x = Math.max(...wet) + 1; x < MAP_SIZE; x++) if (s.tiles[idx(x, y)] === T.fertile) out.push(idx(x, y));
+    }
+    return out;
+  };
+
+  it('cannot be reached on foot from the entry road before a bridge is built', () => {
+    const s = createLevel('emerita');
+    const reached = walk(s, idx(end.x, end.y));
+    const far = farBank(s);
+    expect(far.length).toBeGreaterThan(50);
+    expect(far.filter((i) => reached.has(i))).toHaveLength(0);
+  });
+
+  it('can be reached once a bridge crosses the river along the road, and farmland there then takes a building', () => {
+    const s = createLevel('emerita');
+    s.funds = 1e6;
+    const y = 30;
+    // road from the entry road's end eastwards, bridging every water tile
+    let x = end.x;
+    for (; x < MAP_SIZE - 1; x++) {
+      if (x > end.x + 0 && land(s, x, y) && s.tiles[idx(x, y)] === T.fertile && x > 40) break;
+      if (s.occ[idx(x, y)] === ROAD) continue;
+      const kind = s.tiles[idx(x, y)] === T.water ? 'bridge' : 'road';
+      expect(place(s, kind, x, y), `${kind} at ${x},${y}`).toBe(true);
+    }
+    const reached = walk(s, idx(end.x, end.y));
+    const far = farBank(s).filter((i) => reached.has(i));
+    expect(far.length).toBeGreaterThan(5);
+    const spot = far.map(xy).find((p) => canPlace(s, 'house', p.x, p.y) === null);
+    expect(spot).toBeDefined();
+    expect(place(s, 'house', spot!.x, spot!.y)).toBe(true);
+  });
+
+  it('lets the town run for years with a bridge built, without errors', () => {
+    const s = createLevel('emerita');
+    s.funds = 1e6;
+    for (let x = end.x; x < 45; x++) if (s.occ[idx(x, 30)] !== ROAD) place(s, s.tiles[idx(x, 30)] === T.water ? 'bridge' : 'road', x, 30);
+    expect(() => run(s, 800)).not.toThrow();
   });
 });

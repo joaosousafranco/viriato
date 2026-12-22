@@ -1,5 +1,5 @@
 import { canStartStage, stageNeeds, stageOf, startStage } from '../sim/works';
-import { GameState, Building, Good, TICKS_PER_MONTH, WORKS, isWorkKind } from '../sim/types';
+import { GameState, Building, Good, TICKS_PER_MONTH, WORKS, WorkKind, isWorkKind } from '../sim/types';
 import { S, textOf } from './strings';
 
 const T = S.works;
@@ -11,7 +11,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
   return e;
 }
 
-const goodsOf = (b: Building, stage: number): [Good, number][] => Object.entries(WORKS[b.kind as 'cryptoporticus'][stage].goods) as [Good, number][];
+const goodsOf = (b: Building, stage: number): [Good, number][] => Object.entries(WORKS[b.kind as WorkKind][stage].goods) as [Good, number][];
 
 /** What the card of a great work shows: the stages, what has come and what is missing, and the button to begin the next. */
 export function workCard(s: GameState, b: Building, refresh: () => void): HTMLElement[] {
@@ -68,7 +68,7 @@ export function workCard(s: GameState, b: Building, refresh: () => void): HTMLEl
   names.forEach((name, i) => {
     const state = i < n ? T.done : i === n ? (b.build!.started ? T.building : T.waiting) : '';
     const r = el('div', i < n ? 'row stage-done' : i === n ? 'row stage-now' : 'row');
-    r.append(el('span', '', `${i + 1}. ${name}`), el('b', '', state || T.startCost(textOf(s.civ), WORKS[b.kind as 'cryptoporticus'][i].money)));
+    r.append(el('span', '', `${i + 1}. ${name}`), el('b', '', state || T.startCost(textOf(s.civ), WORKS[b.kind as WorkKind][i].money)));
     list.append(r);
     if (i >= n) list.append(el('p', 'note small', T.goodsList(goodsOf(b, i), textOf(s.civ).goods)));
   });

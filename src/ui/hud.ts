@@ -17,6 +17,7 @@ import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
 import { Advisor, createAdvisor, monthsToDeadline } from './advisor';
 import './treasury';
+import './coverage';
 import { dedication, godCard } from './gods';
 import { godOf } from '../sim/gods';
 import { noteFor } from './council';

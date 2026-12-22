@@ -1,4 +1,7 @@
 import { population, tell } from './economy';
+import { shiftFavour } from './favour';
+import { book } from './ledger';
+import { townStock } from './trade';
 import { CROP_KINDS, cropStage } from './crops';
 import { turnRound } from './ships';
 import { CART_LOAD, GOODS_LOAD, SHRINE_TICKS } from './walkers';
@@ -92,6 +95,61 @@ export const yearsWithout = (s: GameState, g: God): number => Math.floor((s.tick
 export function targetMood(s: GameState, g: God): number {
   const t = coverage(s, g) * 100 + s.gods[g].glow - NO_FESTIVAL_PER_YEAR * yearsWithout(s, g);
   return Math.max(0, Math.min(100, t));
+}
+
+export type FestivalSize = 'small' | 'medium' | 'grand';
+export const FESTIVAL_SIZES: FestivalSize[] = ['small', 'medium', 'grand'];
+/** What a festival costs in denarii and wine, how far it lifts the god's mood at once, and what it earns with Viriato. */
+export const FESTIVALS: Record<FestivalSize, { cost: number; wine: number; mood: number; favour: number }> = {
+  small: { cost: 60, wine: 0, mood: 15, favour: 1 },
+  medium: { cost: 150, wine: 0, mood: 30, favour: 2 },
+  grand: { cost: 300, wine: 20, mood: 50, favour: 3 },
+};
+/** How long the streets stay hung with garlands after a festival, and how long its procession walks. */
+export const GARLAND_TICKS = TICKS_PER_MONTH;
+export const PROCESSION_TICKS = TICKS_PER_MONTH / 4;
+
+export type FestivalWhy = 'temple' | 'year' | 'money' | 'wine';
+
+/** May a festival of this size be held to this god now, and if not, the first thing in the way. */
+export function canHoldFestival(s: GameState, g: God, size: FestivalSize): { ok: true } | { ok: false; why: FestivalWhy } {
+  const f = FESTIVALS[size];
+  if (!s.buildings.some((b) => isHolyPlace(b) && godOf(b) === g)) return { ok: false, why: 'temple' };
+  const last = s.gods[g].lastFestival;
+  if (last > 0 && s.tick - last < YEAR) return { ok: false, why: 'year' };
+  if (s.funds < f.cost) return { ok: false, why: 'money' };
+  if (townStock(s, 'wine') < f.wine) return { ok: false, why: 'wine' };
+  return { ok: true };
+}
+
+/** Hold the festival: pay for it, lift the god, and please Viriato a little. False, and nothing paid, if it may not be held. */
+export function holdFestival(s: GameState, g: God, size: FestivalSize): boolean {
+  if (s.status !== 'playing' || !canHoldFestival(s, g, size).ok) return false;
+  const f = FESTIVALS[size];
+  s.funds -= f.cost;
+  book(s, 'festivals', f.cost);
+  let wine = f.wine;
+  for (const b of s.buildings) {
+    if (wine <= 0) break;
+    if (b.kind !== 'warehouse' && b.kind !== 'tradepost' && b.kind !== 'dock') continue;
+    const take = Math.min(wine, b.goods.wine ?? 0);
+    if (take <= 0) continue;
+    b.goods.wine = (b.goods.wine ?? 0) - take;
+    wine -= take;
+  }
+  const god = s.gods[g];
+  god.mood = Math.min(100, god.mood + f.mood);
+  god.glow = f.mood;
+  god.lastFestival = s.tick;
+  shiftFavour(s, f.favour);
+  tell(s, `festival:${g}`);
+  return true;
+}
+
+/** Is the god's festival still fresh: the procession walking, or the garlands up? Returns the ticks since it began, or null. */
+export function festivalAge(s: GameState, g: God): number | null {
+  const last = s.gods[g].lastFestival;
+  return last > 0 && s.tick >= last ? s.tick - last : null;
 }
 
 /** The share a month's glow keeps in the next. */

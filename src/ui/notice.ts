@@ -4,11 +4,13 @@ import { partnerById } from '../sim/partners';
 import { God, GameState, News } from '../sim/types';
 import { S } from './strings';
 
+type GodNews = keyof typeof S.gods.news;
+
 /** The sentence a piece of news is told in. */
 export function noticeText(s: GameState, news: News): string {
-  const god = /^(angry|smitten|blessed):(.+)$/.exec(news);
-  if (god) return S.gods.news[god[1] as 'angry' | 'smitten' | 'blessed'](god[2] as God);
-  if (!news.startsWith('market:')) return S.notices[news as Exclude<News, `market:${number}` | `${'angry' | 'smitten' | 'blessed'}:${God}`>];
+  const god = /^(angry|smitten|blessed|festival):(.+)$/.exec(news);
+  if (god) return S.gods.news[god[1] as GodNews](god[2] as God);
+  if (!news.startsWith('market:')) return S.notices[news as Exclude<News, `market:${number}` | `${GodNews}:${God}`>];
   const e = levelOf(s).market[Number(news.slice('market:'.length))];
   if (!e) return '';
   const good = S.goods[e.good].toLowerCase();

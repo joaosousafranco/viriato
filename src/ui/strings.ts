@@ -601,7 +601,7 @@ export const S = {
     /** What each god gives when well pleased, and takes when angry. */
     blessing: {
       ataegina: 'Every crop grows a stage.',
-      nabia: 'Every fishery and dock fills a load.',
+      nabia: "Every fishery's nets come up full.",
       bandua: 'The next band of raiders is halved.',
       endovelicus: 'Every house is made well again.',
     } as Record<God, string>,
@@ -615,6 +615,7 @@ export const S = {
       angry: (g: God) => `${S.gods.names[g]} is angry. Dedicate a shrine to ${S.gods.names[g]}, or hold a festival.`,
       smitten: (g: God) => `${S.gods.names[g]}'s wrath has fallen on the town.`,
       blessed: (g: God) => `${S.gods.names[g]} is pleased with the town. ${S.gods.blessing[g]}`,
+      festival: (g: God) => `A festival to ${S.gods.names[g]} fills the streets.`,
     },
     dedicated: (g: God) => `Dedicated to ${S.gods.names[g]}`,
     chooseGod: 'Dedicate it to',
@@ -638,7 +639,6 @@ export const S = {
     lastFestival: (months: number) => (months === 0 ? 'Last festival: this month.' : `Last festival: ${plural(months, 'month')} ago.`),
     neverFestival: 'No festival yet.',
     held: (g: God, size: string) => `${size} festival held to ${S.gods.names[g]}.`,
-    heldNews: (g: God) => `A festival to ${S.gods.names[g]} fills the streets.`,
     goalName: 'Every god at ease',
     howGoal: 'Raise the lowest god by dedicating shrines and temples to each, and by holding festivals.',
   },

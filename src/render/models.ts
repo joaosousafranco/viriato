@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CROP_KINDS, cropStage } from '../sim/crops';
 import { berthOf, quaysides } from '../sim/sea';
+import { sickNow } from '../sim/sickness';
 import { waterworks } from '../sim/water';
 import { roadNear, roadNextTo } from '../sim/paths';
 import { LAYER, applyDetail, detailFor, setDetail } from './textures';
@@ -339,7 +340,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     flowTime.value = seconds % 1000;
     let sig = `${s.nextId}:${s.buildings.length}:${s.rubble.length}:`;
     let levels = 0;
-    for (const b of s.buildings) levels += (b.level + (cropStage(b) ?? 0) * 11 + (b.staffed ? 0 : 5)) * (b.id % 97);
+    for (const b of s.buildings) levels += (b.level + (cropStage(b) ?? 0) * 11 + (b.staffed ? 0 : 5) + (sickNow(s, b) ? 3 : 0)) * (b.id % 97);
     let roads = 0;
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === ROAD) roads += i;
     let walls = 0;
@@ -353,19 +354,22 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     const lists = new Map<string, THREE.Matrix4[]>();
     // buildings standing idle for want of workers are drawn dull and dark
     const idle = new Set<THREE.Matrix4>();
-    const push = (name: string, x: number, z: number, turns: number, y = 0, dull = false): void => {
+    // houses that have fallen sick are drawn pale and sickly
+    const sickly = new Set<THREE.Matrix4>();
+    const push = (name: string, x: number, z: number, turns: number, y = 0, dull = false, sick = false): void => {
       q.setFromAxisAngle(up, (turns * Math.PI) / 2);
       p.set(x, y, z);
       if (!lists.has(name)) lists.set(name, []);
       const mm = new THREE.Matrix4().compose(p, q, one);
       if (dull) idle.add(mm);
+      if (sick) sickly.add(mm);
       lists.get(name)!.push(mm);
     };
     for (const b of s.buildings) {
       const size = KINDS[b.kind].size;
       const turns = facing(s, b);
       const dull = KINDS[b.kind].workers > 0 && !b.staffed;
-      push(b.kind === 'house' ? `house${b.level}` : b.kind, b.x + size / 2, b.y + size / 2, turns, 0, dull);
+      push(b.kind === 'house' ? `house${b.level}` : b.kind, b.x + size / 2, b.y + size / 2, turns, 0, dull, b.kind === 'house' && sickNow(s, b));
       const stage = cropStage(b);
       if (stage !== null) push(`${b.kind}_crop${stage}`, b.x + size / 2, b.y + size / 2, turns, 0, dull);
     }
@@ -457,7 +461,8 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
           const e = mm.elements;
           const v = 0.93 + hash(Math.round(e[12] * 2), Math.round(e[14] * 2), 71) * 0.12;
           const warm = (hash(Math.round(e[12] * 2), Math.round(e[14] * 2), 72) - 0.5) * 0.06;
-          if (idle.has(mm)) mesh.setColorAt(i, tint.setRGB(v * 0.5, v * 0.5, v * 0.54));
+          if (sickly.has(mm)) mesh.setColorAt(i, tint.setRGB(v * 0.62, v * 0.74, v * 0.56));
+          else if (idle.has(mm)) mesh.setColorAt(i, tint.setRGB(v * 0.5, v * 0.5, v * 0.54));
           else mesh.setColorAt(i, tint.setRGB(v + warm, v, v - warm));
         }
       });

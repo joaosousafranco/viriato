@@ -1,5 +1,6 @@
 import { goalLines } from '../sim/levels';
 import { ratingGaps } from '../sim/ratings';
+import { sickCounts } from '../sim/sickness';
 import { report } from '../sim/step';
 import { GameState, TICKS_PER_MONTH } from '../sim/types';
 import { council, councilKey } from './council';
@@ -81,6 +82,9 @@ function townTab(s: GameState, body: HTMLElement): void {
   tip(r.needs.shrine, S.advisorLines.tipShrine);
   tip(r.needs.comforts, S.advisorLines.tipComforts);
   tip(r.needs.goods, S.advisorLines.tipGoods);
+  const sick = sickCounts(s);
+  tip(sick.sick, S.advisorLines.tipSickNow);
+  tip(sick.atRisk, S.advisorLines.tipSick);
   if (r.workers < r.jobs) tips.append(el('li', '', S.advisorLines.tipWorkers));
   if (r.pop > 20 && !s.buildings.some((b) => b.kind === 'forum')) tips.append(el('li', '', S.advisorLines.tipForum));
   if (!tips.children.length) tips.append(el('li', 'good', S.advisorLines.allGood));

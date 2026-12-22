@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { berthOf } from '../sim/sea';
+import { sickNow } from '../sim/sickness';
+import { facing } from './models';
 import { GameState, KINDS, hash } from '../sim/types';
 
 const FLAMES = 256;
 const PUFFS = 256;
 const DROPS = 128;
 const FRAMES = 32;
+const CLOTHS = 128;
 
 /** A set of floating signs: a red disc with a picture, struck through. */
 function signs(scene: THREE.Scene, capacity: number, picture: (g: CanvasRenderingContext2D) => void) {
@@ -82,6 +85,8 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
   }
   const frames = make(merged, new THREE.MeshStandardMaterial({ color: '#8a6238', roughness: 0.9 }), FRAMES, true);
 
+  // a pale cloth hung over the door of every sick house
+  const cloth = make(new THREE.PlaneGeometry(0.15, 0.2).translate(0, -0.1, 0), new THREE.MeshLambertMaterial({ color: '#e9e4cf', side: THREE.DoubleSide }), CLOTHS);
   // a sign floating over every building that stands idle: for want of workers, or a dock no ship can reach
   const IDLE = 256;
   const noWorkers = signs(scene, IDLE, (g) => {
@@ -197,6 +202,22 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
         if (cut.has(b.id) && na < 8) noShips.pos.setXYZ(na++, b.x + def.size / 2, y, b.y + def.size / 2);
         else if (def.workers && !b.staffed && ni < IDLE) noWorkers.pos.setXYZ(ni++, b.x + def.size / 2, y, b.y + def.size / 2);
       }
+      let nc = 0;
+      for (const b of s.buildings) {
+        if (b.kind !== 'house' || nc >= CLOTHS || !sickNow(s, b)) continue;
+        // on the door side, hanging from a lintel and stirring a little
+        const turns = facing(s, b);
+        q.setFromAxisAngle(up, (turns * Math.PI) / 2);
+        const flap = Math.sin(seconds * 2.4 + b.id) * 0.18;
+        const side = new THREE.Quaternion().setFromAxisAngle(up, flap);
+        q.multiply(side);
+        const reach = b.level <= 3 ? 0.17 : 0.3; // the door stands further out on the grander houses
+        const ox = [0, reach, 0, -reach][turns];
+        const oz = [reach, 0, -reach, 0][turns];
+        cloth.setMatrixAt(nc++, m.compose(p.set(b.x + 0.5 + ox, 0.26, b.y + 0.5 + oz), q, sc.set(1, 1, 1)));
+      }
+      cloth.count = nc;
+      cloth.instanceMatrix.needsUpdate = true;
       noWorkers.show(ni);
       noShips.show(na);
       void alpha;

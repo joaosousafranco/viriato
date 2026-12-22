@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, Store } from '../../src/save/save';
 import { createLevel } from '../../src/sim/levels';
-import { CROWD_FULL, SICK_FROM_LEVEL, SICK_PER_TICK, SICK_TICKS, houseRisk, onVisit, sickNow, stepSickness } from '../../src/sim/sickness';
+import { CROWD_FULL, SICK_FROM_LEVEL, SICK_PER_TICK, SICK_TICKS, houseRisk, onVisit, sickCounts, sickNow, stepSickness } from '../../src/sim/sickness';
 import { WRATH_MONTHS, stepGods } from '../../src/sim/gods';
 import { PRESSURE_MIN_POP, T, TICKS_PER_MONTH, GameState, Building } from '../../src/sim/types';
 import { population } from '../../src/sim/economy';
@@ -184,5 +184,15 @@ describe('old saves', () => {
 
   it('a new game has no grace of its own', () => {
     expect(createLevel('valley').sickFrom).toBe(0);
+  });
+});
+
+describe('what the advisor counts', () => {
+  it('houses near 70% risk and houses sick now, apart', () => {
+    const { s, hs } = ailing();
+    hs[0].sick = { risk: 75, until: 0 };
+    hs[1].sick = { risk: 20, until: 0 };
+    hs[2].sick = { risk: 0, until: s.tick + 100 };
+    expect(sickCounts(s)).toEqual({ atRisk: 1, sick: 1 });
   });
 });

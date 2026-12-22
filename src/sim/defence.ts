@@ -3,6 +3,7 @@ import { byId } from './build';
 import { CivId, civById, relation } from './civs';
 import { WARBAND_BEATEN, shiftFavour } from './favour';
 import { population, ruin, tell } from './economy';
+import { breachTicksIn } from './gods';
 import { DEFAULT_RAID_FROM, DIFFICULTIES, Level, levelOf } from './levels';
 import { distanceTo, neighbours } from './paths';
 import { PEACE_LOSS_BREACH, PEACE_LOSS_SACKED, breakPeace } from './ratings';
@@ -21,6 +22,9 @@ export const FORT_RANGE = 7;
 export const TOWER_HIT = 3;
 export const FORT_HIT = 3;
 export const VOLLEY_TICKS = 10;
+
+/** Ticks to break down a wall or gate now: Bandua's wrath makes it quicker. */
+export const breachTicks = (s: GameState): number => breachTicksIn(s, BREACH_TICKS);
 
 const N = MAP_SIZE * MAP_SIZE;
 const prev = new Int32Array(N);
@@ -200,7 +204,10 @@ function sack(s: GameState, r: Raider, cur: number): void {
 export function stepDefence(s: GameState): void {
   if (s.tick >= s.nextRaid) {
     if (population(s) >= RAID_MIN_POP) {
-      spawnRaid(s, Math.max(1, Math.round(Math.min(10, 3 + s.raids) * DIFFICULTIES[s.difficulty].raiders)));
+      const band = Math.max(1, Math.round(Math.min(10, 3 + s.raids) * DIFFICULTIES[s.difficulty].raiders));
+      // Bandua's blessing: the next band, and only that one, comes at half strength
+      spawnRaid(s, s.gods.bandua.ward ? Math.max(1, Math.round(band / 2)) : band);
+      s.gods.bandua.ward = false;
       s.raids++;
       s.nextRaid = s.tick + levelOf(s).raidEvery;
     } else s.nextRaid = s.tick + TICKS_PER_MONTH;
@@ -240,7 +247,7 @@ export function stepDefence(s: GameState): void {
     } else if (r.fleeing) continue; // back over the hills
     else if (r.prey >= 0 && (isBuilding(s, r.prey) || isBarrier(s, r.prey))) {
       r.work++;
-      if (r.work >= (isBuilding(s, r.prey) ? SACK_TICKS : BREACH_TICKS)) sack(s, r, cur);
+      if (r.work >= (isBuilding(s, r.prey) ? SACK_TICKS : breachTicks(s))) sack(s, r, cur);
     } else if (!hunt(s, r, cur)) flee(s, r, cur);
     keep.push(r);
   }

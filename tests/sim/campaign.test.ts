@@ -4,7 +4,7 @@ import { sendRequest } from '../../src/sim/favour';
 import { createLevel, goalLines } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
 import { openRoute, setTrade } from '../../src/sim/trade';
-import { Building, KINDS, Kind, LevelId, ROAD, T, TICKS_PER_MONTH, idx, inMap } from '../../src/sim/types';
+import { Building, GODS, KINDS, Kind, LevelId, ROAD, T, TICKS_PER_MONTH, idx, inMap } from '../../src/sim/types';
 
 type At = [number, number];
 
@@ -41,7 +41,8 @@ function player(level: LevelId) {
         for (let dx = -r; dx <= r; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
           if (canPlace(s, kind, x + dx, y + dy) !== null || !onRoad(x + dx, y + dy, KINDS[kind].size)) continue;
-          place(s, kind, x + dx, y + dy);
+          // a careful governor spreads the shrines over the four gods, so none is left to sulk
+          place(s, kind, x + dx, y + dy, { god: GODS[s.buildings.filter((b) => b.kind === 'shrine' || b.kind === 'temple').length % GODS.length] });
           return buildingAt(s, x + dx, y + dy)!;
         }
     throw new Error(`no room for a ${kind} near ${x},${y} (funds ${s.funds})`);

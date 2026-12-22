@@ -40,7 +40,7 @@ function sendShips(s: GameState): void {
 const under = (o: Ship): number => idx(Math.round(o.x), Math.round(o.y));
 
 /** Head back to the edge of the map; false if there is no way left. */
-function turnRound(s: GameState, o: Ship): boolean {
+export function turnRound(s: GameState, o: Ship): boolean {
   const way = wayFromSea(s, under(o));
   if (!way) return false;
   o.returning = true;

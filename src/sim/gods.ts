@@ -1,4 +1,8 @@
-import { Building, GODS, God, GameState, GodState, TICKS_PER_MONTH } from './types';
+import { population, tell } from './economy';
+import { CROP_KINDS, cropStage } from './crops';
+import { turnRound } from './ships';
+import { CART_LOAD, GOODS_LOAD, SHRINE_TICKS } from './walkers';
+import { Building, GODS, God, GameState, GodState, PRESSURE_MIN_POP, PRODUCES, TICKS_PER_MONTH, hash } from './types';
 
 /** How far a god's mood may move towards its target in a month. */
 export const GOD_STEP = 4;
@@ -11,6 +15,21 @@ export const SHRINE_WEIGHT = 1;
 export const TEMPLE_WEIGHT = 3;
 
 const YEAR = TICKS_PER_MONTH * 12;
+/** A god this displeased is named in the news, once for each time the mood goes down to it. */
+export const ANGRY_AT = 30;
+/** At this mood or less for `WRATH_MONTHS` in a row the god's wrath falls. */
+export const WRATH_AT = 15;
+export const WRATH_MONTHS = 3;
+/** After a wrath, this many months more of it must be earned before the next. */
+export const WRATH_COOLDOWN = 3;
+/** At this mood or more a god may bless the town, once a year at most. */
+export const BLESS_AT = 80;
+export const BLESSING_GAP = YEAR;
+/** How long a farm or fishery lies idle under a god's curse, and how long Bandua's gates stay weak. */
+export const BLIGHT_TICKS = TICKS_PER_MONTH * 3;
+export const GATE_CURSE_TICKS = YEAR;
+/** How much faster raiders break a gate while Bandua is angry. */
+export const GATE_CURSE_SPEED = 2;
 
 export const freshGod = (): GodState => ({ mood: GOD_START, lastFestival: 0, low: 0, lastBlessing: 0, until: 0, glow: 0, warned: false, ward: false });
 
@@ -75,13 +94,92 @@ export function targetMood(s: GameState, g: God): number {
   return Math.max(0, Math.min(100, t));
 }
 
-/** Once a month: the moods move towards their targets, and the visits of the last month are written into the house's three-month memory. */
+/** The share a month's glow keeps in the next. */
+const GLOW_KEEP = 0.75;
+const STAGE_AT = [0.12, 0.45, 0.8];
+
+const pick = <T>(list: T[], s: GameState, salt: number): T | undefined => list[Math.floor(hash(s.tick, salt) * list.length)];
+
+export const isBlighted = (s: GameState, b: Building): boolean => (b.blight ?? 0) > s.tick;
+
+/** Bring a crop on to the next stage. */
+function advance(b: Building): void {
+  const stage = cropStage(b);
+  if (stage === null || stage >= 3) return;
+  const load = PRODUCES[b.kind] === 'food' ? CART_LOAD : GOODS_LOAD;
+  b.food = Math.max(b.food, Math.ceil(STAGE_AT[stage] * load - 1e-9));
+}
+
+const lived = (s: GameState): Building[] => s.buildings.filter((b) => b.kind === 'house' && b.level >= 1);
+
+/** What each god gives a town it is pleased with. */
+const BLESS: Record<God, (s: GameState) => void> = {
+  ataegina: (s) => void s.buildings.filter((b) => CROP_KINDS.includes(b.kind) && !isBlighted(s, b)).forEach(advance),
+  nabia: (s) => void s.buildings.filter((b) => b.kind === 'fishery' && !isBlighted(s, b)).forEach((b) => (b.food = CART_LOAD)),
+  bandua: (s) => void (s.gods.bandua.ward = true),
+  endovelicus: (s) => void lived(s).forEach((b) => (b.health = SHRINE_TICKS)),
+};
+
+/** What each god takes from a town it is angry with. False if there was nothing of the town's to take. */
+const WRATH: Record<God, (s: GameState) => boolean> = {
+  ataegina: (s) => {
+    const b = pick(s.buildings.filter((o) => CROP_KINDS.includes(o.kind) && o.staffed && !isBlighted(s, o)), s, 3);
+    if (!b) return false;
+    b.food = 0;
+    b.blight = s.tick + BLIGHT_TICKS;
+    return true;
+  },
+  nabia: (s) => {
+    // a ship still on its way in is turned back; failing that a fishery stops
+    const o = pick(s.ships.filter((o) => !o.returning && o.wait === 0), s, 5);
+    if (o && turnRound(s, o)) return true;
+    const b = pick(s.buildings.filter((f) => f.kind === 'fishery' && f.staffed && !isBlighted(s, f)), s, 7);
+    if (!b) return false;
+    b.food = 0;
+    b.blight = s.tick + BLIGHT_TICKS;
+    return true;
+  },
+  bandua: (s) => {
+    s.gods.bandua.until = s.tick + GATE_CURSE_TICKS;
+    return true;
+  },
+  endovelicus: (s) => {
+    const h = pick(lived(s).filter((o) => o.health > 0), s, 11);
+    if (!h) return false;
+    h.health = 0;
+    return true;
+  },
+};
+
+/** Ticks raiders take to break a gate or wall: Bandua's wrath halves it for a year. */
+export const breachTicksIn = (s: GameState, base: number): number => (s.tick < s.gods.bandua.until ? Math.round(base / GATE_CURSE_SPEED) : base);
+
+/** Once a month: the moods move towards their targets, angry gods warn and strike, pleased ones bless, and the visits of the last month are written into each house's three-month memory. */
 export function stepGods(s: GameState): void {
   if (s.tick % TICKS_PER_MONTH !== 0) return;
+  // no god troubles a small town, nor any town in its first year on these rules
+  const pressed = population(s) > PRESSURE_MIN_POP && s.tick >= s.grace;
   for (const g of GODS) {
     const god = s.gods[g];
     const target = targetMood(s, g);
     god.mood = god.mood < target ? Math.min(target, god.mood + GOD_STEP) : Math.max(target, god.mood - GOD_STEP);
+    god.glow = god.glow * GLOW_KEEP < 1 ? 0 : god.glow * GLOW_KEEP;
+    god.low = god.mood <= WRATH_AT ? god.low + 1 : 0;
+    if (god.mood > ANGRY_AT) god.warned = false;
+    if (!pressed) continue;
+    if (god.mood <= ANGRY_AT && !god.warned) {
+      god.warned = true;
+      tell(s, `angry:${g}`);
+    }
+    if (god.low >= WRATH_MONTHS && WRATH[g](s)) {
+      god.low = -WRATH_COOLDOWN;
+      tell(s, `smitten:${g}`);
+    }
+    if (god.mood >= BLESS_AT && (god.lastBlessing === 0 || s.tick - god.lastBlessing >= BLESSING_GAP)) {
+      god.lastBlessing = s.tick;
+      BLESS[g](s);
+      tell(s, `blessed:${g}`);
+    }
   }
   for (const b of s.buildings) if (b.faith) b.faith = (b.faith << 8) & KEPT;
 }

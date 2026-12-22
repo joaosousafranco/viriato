@@ -1,5 +1,6 @@
 import { book } from './ledger';
 import { removeBuilding } from './build';
+import { isBlighted } from './gods';
 import { wellFed } from './houses';
 import { levelOf, goalsMet } from './levels';
 import { roadNear, roadNextTo, roadPath } from './paths';
@@ -226,7 +227,7 @@ export function stepServices(s: GameState): void {
     }
     if (!b.staffed) continue;
     const made = PRODUCES[b.kind];
-    if (made) grow(b, made);
+    if (made && !isBlighted(s, b)) grow(b, made);
     if (b.cooldown > 0) {
       b.cooldown--;
       continue;

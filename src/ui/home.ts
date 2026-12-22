@@ -4,6 +4,7 @@ import { CIVS, CivId, civById } from '../sim/civs';
 import { LEVELS, createLevel, levelById, rankOf, unlocked } from '../sim/levels';
 import { Difficulty, GameState, LevelId } from '../sim/types';
 import { drawPlan, townLine } from './plan';
+import { standingLine } from './standing';
 import { S } from './strings';
 
 export interface HomeHandlers {
@@ -125,7 +126,7 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
 
   function campaign(taken: Set<LevelId>, won: LevelId[], savings: number): HTMLElement {
     const section = el('section');
-    const standing = [S.home.rank(S.ranks[rankOf(won, civ)]), savings ? S.home.purse(savings) : '', S.home.ladder].filter(Boolean).join(' ');
+    const standing = el('p', 'standing', standingLine(won, civ, savings));
     function levels(): HTMLElement {
       const list = el('ul', 'places');
       // the level to press next stands out from those already won
@@ -176,8 +177,9 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
       const next = levels();
       list.replaceWith(next);
       list = next;
+      standing.textContent = standingLine(won, civ, savings);
     });
-    section.append(el('h2', '', S.home.campaign), el('p', 'standing', standing), choose, difficultyChoice(), list);
+    section.append(el('h2', '', S.home.campaign), standing, choose, difficultyChoice(), list);
     return section;
   }
 

@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import type { Level } from '../src/sim/levels';
+import { LEVELS } from '../src/sim/levels';
+import type { CivId } from '../src/sim/civs';
+import { S } from '../src/ui/strings';
+import { standingLine } from '../src/ui/standing';
+
+describe('the front page standing line', () => {
+  const rome = LEVELS[0].civ;
+  const other = 'other' as CivId;
+  const first = LEVELS.find((l) => l.civ === rome && l.step === 1)!;
+  const roster = [...LEVELS, { ...first, id: 'other-1' as Level['id'], civ: other, step: 1 }, { ...first, id: 'other-2' as Level['id'], civ: other, step: 2 }] as Level[];
+  const won = [first.id, 'other-1', 'other-2'] as Level['id'][];
+
+  it('is unchanged for Rome: rank, purse and ladder', () => {
+    expect(standingLine([], rome, 0)).toBe(`${S.home.rank(S.ranks[0])} ${S.home.ladder}`);
+    expect(standingLine([first.id], rome, 40)).toBe(`${S.home.rank(S.ranks[1])} ${S.home.purse(40)} ${S.home.ladder}`);
+  });
+
+  it('takes the rank from the chosen civilization, keeping purse and ladder', () => {
+    const a = standingLine(won, rome, 40, roster);
+    const b = standingLine(won, other, 40, roster);
+    expect(a).toContain(S.ranks[1]);
+    expect(b).toContain(S.ranks[2]);
+    expect(b).toContain(S.home.purse(40));
+    expect(b).toContain(S.home.ladder);
+  });
+});

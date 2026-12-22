@@ -9,6 +9,8 @@ const S_year = (y: number): string => (y < 0 ? `${-y} BC` : `AD ${y}`);
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** A patron's name at the start of a sentence: "Viriato", "The Jarl". */
 const cap = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+/** The plural of the town's granary, in a sentence: "granaries", "storehouses". */
+const storehouses = (t: CivText): string => t.tools.granary.toLowerCase().replace(/y$/, 'ie') + 's';
 /** The money word inside a sentence: "denarii", "silver". */
 const coin = (t: CivText): string => t.currency.toLowerCase();
 /** What the patron's advisor tab is called: "Viriato", "Jarl". */
@@ -616,8 +618,8 @@ export const S = {
     idle: 'Without work',
     risk: 'Revolt risk',
     /** The sentence under the risk line: what eases it, naming the buildings even before they are built. */
-    remedy: (t: CivText) => `Fewer enslaved workers, full ${t.tools.granary.toLowerCase()}s, ${t.posts.prefecture} within reach of their workplaces, or free some.`,
-    remedyHigh: (t: CivText) => `Close to rising: ${t.posts.prefecture} within reach, full ${t.tools.granary.toLowerCase()}s and fewer enslaved workers will hold it. Freeing some eases it for six months.`,
+    remedy: (t: CivText) => `Fewer enslaved workers, full ${storehouses(t)}, ${t.posts.prefecture} within reach of their workplaces, or free some.`,
+    remedyHigh: (t: CivText) => `Close to rising: ${t.posts.prefecture} within reach, full ${storehouses(t)} and fewer enslaved workers will hold it. Freeing some eases it for six months.`,
     guards: (pct: number) => `${pct} in every hundred of their workplaces are within reach of a guard.`,
     hungry: 'The granaries are short of food for them.',
     none: 'There are no enslaved people in the town.',

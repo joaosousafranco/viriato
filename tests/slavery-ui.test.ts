@@ -15,7 +15,8 @@ describe('what the town is told of the enslaved', () => {
   const rome = textOf('rome');
   it('names the remedy, the prefecture and the granary, in the risk line', () => {
     expect(S.slavery.remedy(rome)).toContain(rome.posts.prefecture);
-    expect(S.slavery.remedy(rome)).toContain(rome.tools.granary.toLowerCase());
+    expect(S.slavery.remedy(rome)).toContain('granaries');
+    expect(S.slavery.remedyHigh(rome)).not.toContain('granarys');
     expect(S.slavery.remedy(rome)).toMatch(/free some/);
     expect(S.slavery.remedyHigh(rome)).toContain(rome.posts.prefecture);
   });

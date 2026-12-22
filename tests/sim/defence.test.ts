@@ -3,7 +3,7 @@ import { CIVS, civById } from '../../src/sim/civs';
 import { levelById } from '../../src/sim/levels';
 import { canPlace, demolish, place } from '../../src/sim/build';
 import { RAID_MIN_POP, raidersOf, spawnRaid } from '../../src/sim/defence';
-import { ROAD, WALL, idx } from '../../src/sim/types';
+import { MAP_SIZE, ROAD, WALL, hash, idx } from '../../src/sim/types';
 import { ROAD_Y, beside, houses, run, settled, town } from './helpers';
 
 describe('walls and gates', () => {
@@ -138,6 +138,18 @@ describe('raiders and civilizations', () => {
       expect(raidersOf(level)).toEqual(['other']);
     } finally {
       CIVS.pop();
+    }
+  });
+});
+
+describe('raid edge', () => {
+  it('keeps the edge the old rule chose: south when the hash is under a half, else north', () => {
+    for (let raids = 0; raids < 40; raids++) {
+      const s = town();
+      s.raids = raids;
+      expect(spawnRaid(s, 1)).toBe(1);
+      const south = hash(raids, 31) < 0.5;
+      expect(s.raiders[0].y, `raids ${raids}`).toBe(south ? MAP_SIZE - 1 : 0);
     }
   });
 });

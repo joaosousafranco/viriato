@@ -39,7 +39,7 @@ export interface Entry {
 }
 export const DEFAULT_ENTRY: Entry = { x: 0, y: 30, side: 'west' };
 /** Raiders arrive from the north and south edges unless a level says otherwise. */
-export const DEFAULT_RAID_FROM: readonly Side[] = ['north', 'south'];
+export const DEFAULT_RAID_FROM: readonly Side[] = ['south', 'north']; // order matters: the first half of the hash picks the first edge, as it always has
 
 /**
  * Level ids are save keys (each level has its own save slot and its own win record): never rename or remove

@@ -73,22 +73,20 @@ export function appealScan(s: GameState, b: Building): number {
   return a;
 }
 
-/** What the buildings that change appeal look like, worked out once a tick: a house's appeal is reused while it is the same. */
-const layouts = new WeakMap<GameState, { tick: number; count: number; sig: number }>();
+/** What the buildings that change appeal look like, worked out once for a whole house step. Only set while `stepHouses` runs, when nothing is built or lost. */
+let stepLayout: { s: GameState; sig: number } | null = null;
 const cached = new WeakMap<Building, { sig: number; value: number }>();
 
 function layout(s: GameState): number {
-  const seen = layouts.get(s);
-  if (seen && seen.tick === s.tick && seen.count === s.buildings.length) return seen.sig;
   let sig = s.buildings.length;
   for (const g of s.buildings) if (APPEAL[g.kind]) sig = (Math.imul(sig, 31) + g.id * 7 + g.x * 3 + g.y) | 0;
-  layouts.set(s, { tick: s.tick, count: s.buildings.length, sig });
   return sig;
 }
 
-/** Appeal of a spot, rescanned only when a building that adds or takes it has come or gone. */
+/** Appeal of a spot. During a house step it is rescanned only when a building that adds or takes it has come or gone; anywhere else it is always scanned fresh. */
 export function appeal(s: GameState, b: Building): number {
-  const sig = layout(s);
+  if (!stepLayout || stepLayout.s !== s) return appealScan(s, b);
+  const sig = stepLayout.sig;
   const c = cached.get(b);
   if (c && c.sig === sig) return c.value;
   const value = appealScan(s, b);
@@ -126,6 +124,15 @@ function meets(n: Needs, level: number): boolean {
 
 export function stepHouses(s: GameState): void {
   if (s.tick % 8 === 0) stepWater(s);
+  stepLayout = { s, sig: layout(s) };
+  try {
+    stepHouseList(s);
+  } finally {
+    stepLayout = null;
+  }
+}
+
+function stepHouseList(s: GameState): void {
   for (const h of s.buildings) {
     if (h.kind !== 'house') continue;
     if (h.water > 0) h.water--;

@@ -30,6 +30,8 @@ export interface AdvisorTab {
   label: string;
   /** The label for the town in play, where it differs by civilization. */
   title?: (s: GameState) => string;
+  /** Whether the tab is on offer for this town (all of them by default). */
+  shown?(s: GameState): boolean;
   /** Fill the body for this state. */
   render(s: GameState, body: HTMLElement, update: () => void): void;
   /** When given, the body is only rebuilt when this changes (for tabs holding buttons the player is pressing). */
@@ -147,7 +149,9 @@ export function createAdvisor(start: string, update: () => void): Advisor {
       last = { s, body };
       for (const b of tabs.querySelectorAll<HTMLElement>('button')) {
         b.setAttribute('aria-selected', String(b.dataset.tab === current));
-        const named = TABS.find((t) => t.id === b.dataset.tab)?.title?.(s);
+        const tabOf = TABS.find((t) => t.id === b.dataset.tab);
+        b.hidden = tabOf?.shown ? !tabOf.shown(s) : false;
+        const named = tabOf?.title?.(s);
         if (named && b.textContent !== named) b.textContent = b.title = named;
       }
       const tab = TABS.find((t) => t.id === current) ?? TABS[0];

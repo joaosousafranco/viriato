@@ -5,6 +5,7 @@ import { createLevel } from '../../src/sim/levels';
 import { stepGods } from '../../src/sim/gods';
 import { PEACE_GAIN } from '../../src/sim/ratings';
 import { Building, TICKS_PER_MONTH } from '../../src/sim/types';
+import oldSave from '../fixtures/save-before-groundwork.json';
 import { beside, houses, run, settled, town } from '../sim/helpers';
 
 function memory(): Store & { data: Record<string, string> } {
@@ -437,5 +438,58 @@ describe('a save from before the gods (G-7)', () => {
     expect(back.gods.bandua.mood).toBe(9);
     expect(back.gods.ataegina.mood).toBe(50);
     expect(back.gods.bandua.warned).toBe(false);
+  });
+});
+
+describe('saving enslaved people', () => {
+  it('round-trips the pool, the choices, the crews and the walkers', () => {
+    const s = town();
+    settled(s, 8);
+    beside(s, 'farm', 20);
+    s.level = 'valley';
+    s.enslaved.people = 7;
+    s.enslaved.kinds = ['farm'];
+    s.enslaved.unrest = 35;
+    run(s, 30);
+    const store = memory();
+    expect(saveGame(s, store)).toBe(true);
+    const r = loadGame('valley', store);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.state.enslaved).toEqual(s.enslaved);
+      expect(r.state.buildings.find((b) => b.kind === 'farm')!.enslaved).toBe(7);
+      expect(r.state).toEqual(s);
+    }
+  });
+  it('gives a save from before enslaved people an empty pool', () => {
+    const s = town();
+    const store = memory();
+    saveGame(s, store);
+    const raw = JSON.parse(store.data[SAVE_KEY]);
+    delete raw.enslaved;
+    store.data[SAVE_KEY] = JSON.stringify(raw);
+    const r = loadGame('valley', store);
+    expect(r.ok && r.state.enslaved).toEqual({ people: 0, unrest: 0, kinds: [], warned: false, high: 0, freedAt: 0, relief: 0, fled: 0, fell: 0, cohortKills: 0 });
+  });
+  it('mends a pool with bad numbers or unknown kinds', () => {
+    const s = town();
+    const store = memory();
+    saveGame(s, store);
+    const raw = JSON.parse(store.data[SAVE_KEY]);
+    raw.enslaved = { people: -4.5, unrest: 900, kinds: ['mine', 'mine', 'nonsense', 3], warned: 'yes' };
+    store.data[SAVE_KEY] = JSON.stringify(raw);
+    const r = loadGame('valley', store);
+    expect(r.ok && r.state.enslaved).toEqual({ people: 0, unrest: 100, kinds: ['mine'], warned: false, high: 0, freedAt: 0, relief: 0, fled: 0, fell: 0, cohortKills: 0 });
+  });
+  it('loads the old fixture with an empty pool and no enslaved crews', () => {
+    const store = memory();
+    store.data[SAVE_KEY] = JSON.stringify(oldSave);
+    const r = loadGame('valley', store);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.state.enslaved.people).toBe(0);
+      expect(r.state.buildings.every((b) => b.enslaved === undefined)).toBe(true);
+      run(r.state, 50);
+    }
   });
 });

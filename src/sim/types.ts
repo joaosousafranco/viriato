@@ -332,11 +332,13 @@ export interface Building {
    * and on every ordinary building.
    */
   build?: { stage: number; got: Stock; worked: number; started: boolean };
+  /** How many of `workers` are enslaved people from the town's pool. Absent means none. */
+  enslaved?: number;
   /** A boat shed: the longships lying at its berths, what has come for the next one and the ticks of work done on it. Absent means none. */
   fleet?: { ships: number; got: Stock; worked: number };
 }
 
-export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor' | 'gladiator' | 'librarian' | 'barber' | 'charioteer' | 'engineer' | 'soldier' | 'porter' | 'caravan' | 'envoy';
+export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor' | 'gladiator' | 'librarian' | 'barber' | 'charioteer' | 'engineer' | 'soldier' | 'porter' | 'caravan' | 'envoy' | 'bought' | 'fleeing';
 
 export interface Walker {
   id: number;
@@ -383,7 +385,7 @@ export type News =
   | 'shipsBlocked' | 'sailed' | 'voyageHome' | 'voyageLost' | 'shipLostAtHome' | 'raidedRoute'
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
-  | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick' | 'standardLost' | 'cohortScattered' | 'cohortUnstaffed' | 'stageDone' | 'workDone'
+  | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick' | 'standardLost' | 'cohortScattered' | 'cohortUnstaffed' | 'stageDone' | 'workDone' | 'enslavedWarn' | 'captives' | 'revolt' | 'flight'
   | `angry:${God}` | `smitten:${God}` | `blessed:${God}` | `festival:${God}`
   | `market:${number}`; // a price or a demand changed: its place in the level's list
 
@@ -545,6 +547,29 @@ export interface GameState {
   gods: Record<God, GodState>;
   /** The god a shrine or temple is dedicated to unless the player picks another. */
   lastGod: God;
+  /** Enslaved people, a pool of the town and not part of its houses. */
+  enslaved: Enslaved;
+}
+
+/** The town's enslaved people: how many, how restless, and where they may be set to work. */
+export interface Enslaved {
+  people: number;
+  /** Revolt risk, 0..100. */
+  unrest: number;
+  /** The kinds of workplace where they are set to work. */
+  kinds: Kind[];
+  /** The town has been told the risk passed the warning line, and the risk has not fallen back since. */
+  warned: boolean;
+  /** Months in a row the risk has stood at 100. */
+  high: number;
+  /** Tick people were last freed, 0 if never. */
+  freedAt: number;
+  /** The share of the pool the last freeing set free, 0..1: how much of the relief it earns. */
+  relief: number;
+  /** Of the raid band in the field: how many have fled and how many have fallen, and how many a cohort struck down. */
+  fled: number;
+  fell: number;
+  cohortKills: number;
 }
 
 /** How one god stands with the town. */
@@ -568,6 +593,9 @@ export interface GodState {
   /** A blessing waiting to be used (Bandua: the next raid band is halved). */
   ward: boolean;
 }
+
+/** A town with no enslaved people. */
+export const freshEnslaved = (): Enslaved => ({ people: 0, unrest: 0, kinds: [], warned: false, high: 0, freedAt: 0, relief: 0, fled: 0, fell: 0, cohortKills: 0 });
 
 export const idx = (x: number, y: number): number => y * MAP_SIZE + x;
 export const inMap = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE;

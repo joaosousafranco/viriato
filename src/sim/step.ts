@@ -12,6 +12,7 @@ import { stepLeaving } from './mood';
 import { stepPurse } from './purse';
 import { stepRatings } from './ratings';
 import { stepSickness } from './sickness';
+import { stepSlavery } from './slavery';
 import { stepShips } from './ships';
 import { stepVoyages } from './voyages';
 import { stepWalkers } from './walkers';
@@ -37,6 +38,7 @@ export function step(s: GameState): void {
   stepTroops(s);
   stepHouses(s);
   stepFire(s);
+  stepSlavery(s);
   stepSickness(s);
   stepRatings(s);
   stepFavour(s);

@@ -8,6 +8,7 @@ import { createLevel } from '../../src/sim/levels';
 import { createSandbox } from '../../src/sim/sandbox';
 import { openRoute, partnersOf, setTrade } from '../../src/sim/trade';
 import { GOODS, KINDS, TICKS_PER_MONTH } from '../../src/sim/types';
+import { step } from '../../src/sim/step';
 import { beside, run, settled, town } from './helpers';
 
 const year = TICKS_PER_MONTH * 12;
@@ -107,5 +108,18 @@ describe('the yearly ledger', () => {
     run(s, year);
     const sum = (set: readonly LedgerLine[]): number => set.reduce((m, k) => m + s.ledger.now[k] + s.ledger.last[k], 0);
     expect(sum(INCOME) - sum(SPENDING)).toBeCloseTo(s.funds - start, 6);
+  });
+});
+
+describe('the ledger at the year boundary', () => {
+  it('the pay of the first month of a new year goes in the new year, not the old', () => {
+    const s = town();
+    s.salary = 2; // pays 5 a month
+    s.funds = 1000;
+    s.tick = year - 1;
+    step(s);
+    expect(s.ledger.year).toBe(1);
+    expect(s.ledger.now.salary).toBe(5);
+    expect(s.ledger.last.salary).toBe(0);
   });
 });

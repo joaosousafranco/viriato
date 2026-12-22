@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CIVS, FOREIGN_ROUTE_FAVOUR, civById } from '../../src/sim/civs';
 import { LEVELS, createLevel } from '../../src/sim/levels';
 import { PARTNERS, partnerById } from '../../src/sim/partners';
 import { CARAVAN_LOAD, callAt, left, openRoute, partnersOf, setTrade, townStock } from '../../src/sim/trade';
@@ -239,5 +240,50 @@ describe('a good held in store', () => {
     s.stockpiled = ['pots'];
     callAt(s, post, 'scallabis');
     expect(post.goods.pots).toBe(16);
+  });
+});
+
+describe('civilizations and trade', () => {
+  it('leave every level reaching the same towns as before', () => {
+    expect(LEVELS.map((l) => [l.id, partnersOf(createLevel(l.id)).map((p) => p.id)])).toEqual(
+      LEVELS.map((l) => [l.id, PARTNERS.filter((p) => l.partners.includes(p.id)).map((p) => p.id)]),
+    );
+  });
+
+  it('leave favour where it was when a route to a Roman town is opened', () => {
+    const s = town();
+    const before = s.favour;
+    expect(openRoute(s, 'scallabis')).toBe(true);
+    expect(s.favour).toBe(before);
+  });
+
+  it('cost favour when the town belongs to another civilization that lived at the same time', () => {
+    const s = town();
+    const p = partnerById('scallabis');
+    const other = { ...civById('rome'), id: 'other' as never, from: 100, to: 700 };
+    CIVS.push(other);
+    (p as { civ: string }).civ = 'other';
+    try {
+      const before = s.favour;
+      expect(openRoute(s, 'scallabis')).toBe(true);
+      expect(s.favour).toBe(before + FOREIGN_ROUTE_FAVOUR);
+    } finally {
+      CIVS.pop();
+      p.civ = 'rome';
+    }
+  });
+
+  it('keep a town out of reach when its civilization never lived at the same time', () => {
+    const s = town();
+    const p = partnerById('scallabis');
+    CIVS.push({ ...civById('rome'), id: 'early' as never, from: -900, to: -300 });
+    (p as { civ: string }).civ = 'early';
+    try {
+      expect(partnersOf(s).map((x) => x.id)).not.toContain('scallabis');
+      expect(openRoute(s, 'scallabis')).toBe(false);
+    } finally {
+      CIVS.pop();
+      p.civ = 'rome';
+    }
   });
 });

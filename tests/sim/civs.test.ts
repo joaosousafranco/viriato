@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { CIVS, Civ, civById, contemporaries, isCivId, overlaps, relation } from '../../src/sim/civs';
+import { LEVELS } from '../../src/sim/levels';
+import { PARTNERS } from '../../src/sim/partners';
+import { GOODS, KINDS, Kind } from '../../src/sim/types';
+import { S, textOf } from '../../src/ui/strings';
+
+const rome = civById('rome');
+/** A made-up civilization, to prove the rules before there is a real second one. */
+const made = (id: string, from: number, to: number): Civ => ({ ...rome, id: id as Civ['id'], from, to });
+
+describe('time spans', () => {
+  it('overlap when they touch, nest or cross, and not when they are apart', () => {
+    expect(overlaps({ from: 1, to: 5 }, { from: 5, to: 9 })).toBe(true);
+    expect(overlaps({ from: 1, to: 9 }, { from: 3, to: 4 })).toBe(true);
+    expect(overlaps({ from: 1, to: 5 }, { from: 3, to: 9 })).toBe(true);
+    expect(overlaps({ from: 1, to: 4 }, { from: 5, to: 9 })).toBe(false);
+  });
+
+  it('lists the other civilizations alive in the same years, never the civilization itself', () => {
+    const early = made('early', -900, -300);
+    const during = made('during', 100, 200);
+    const late = made('late', 500, 900);
+    expect(contemporaries(rome, [rome, early, during, late]).map((c) => c.id)).toEqual(['during']);
+  });
+
+  it('gives Rome a span that runs forwards', () => {
+    expect(rome.from).toBeLessThan(rome.to);
+  });
+});
+
+describe('how two civilizations deal with each other', () => {
+  it('trade peacefully within one civilization, with no favour moved and no raids', () => {
+    expect(relation(rome, rome)).toEqual({ trade: true, raids: false, favourPerRoute: 0 });
+  });
+
+  it('trade, raid and cost favour when they overlap', () => {
+    const r = relation(rome, made('during', 100, 200))!;
+    expect(r.trade).toBe(true);
+    expect(r.raids).toBe(true);
+    expect(r.favourPerRoute).toBeLessThan(0);
+  });
+
+  it('are strangers when they never lived at the same time', () => {
+    expect(relation(rome, made('early', -900, -300))).toBeNull();
+  });
+});
+
+describe('every civilization is complete', () => {
+  it('has someone who builds each kind, and someone who makes each good', () => {
+    for (const k of Object.keys(KINDS) as Kind[]) expect(CIVS.some((c) => c.kinds.includes(k)), k).toBe(true);
+    for (const g of GOODS) expect(CIVS.some((c) => c.goods.includes(g)), g).toBe(true);
+  });
+
+  it('owns every level and every trade partner', () => {
+    for (const l of LEVELS) expect(isCivId(l.civ), l.id).toBe(true);
+    for (const p of PARTNERS) expect(isCivId(p.civ), p.id).toBe(true);
+  });
+
+  it('only offers a level partners it can trade with, and raiders it can be raided by', () => {
+    for (const l of LEVELS) {
+      const own = civById(l.civ);
+      for (const id of l.partners) expect(relation(own, civById(PARTNERS.find((p) => p.id === id)!.civ))?.trade, `${l.id}:${id}`).toBe(true);
+      for (const id of l.raiders ?? []) expect(id === own.id || relation(own, civById(id))?.raids, `${l.id}:${id}`).toBeTruthy();
+    }
+  });
+
+  it('starts at a first level on step 1 that is its own', () => {
+    for (const c of CIVS) {
+      const first = LEVELS.find((l) => l.id === c.first)!;
+      expect(first.step).toBe(1);
+      expect(first.civ).toBe(c.id);
+    }
+  });
+
+  it('has its name, its words and a name for each kind, good, level and partner', () => {
+    for (const c of CIVS) {
+      expect(S.civs[c.id].name).toBeTruthy();
+      const t = textOf(c.id);
+      for (const k of c.kinds) expect(t.tools[k], k).toBeTruthy();
+      for (const g of c.goods) expect(t.goods[g], g).toBeTruthy();
+      for (const l of LEVELS.filter((x) => x.civ === c.id)) expect(t.levels[l.id], l.id).toBeTruthy();
+      for (const p of PARTNERS.filter((x) => x.civ === c.id)) expect(t.places[p.id], p.id).toBeTruthy();
+    }
+  });
+
+  it('falls back to Rome for an unknown civilization', () => {
+    expect(isCivId('atlantis')).toBe(false);
+    expect(civById('atlantis' as never).id).toBe('rome');
+  });
+});

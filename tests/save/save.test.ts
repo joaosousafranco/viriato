@@ -297,3 +297,18 @@ describe('a town saved before there were docks', () => {
     expect(() => run(r.state, TICKS_PER_MONTH * 3)).not.toThrow();
   });
 });
+
+describe('a town saved before there were civilizations', () => {
+  it('loads as Roman, and so does one that names a civilization nobody knows', () => {
+    for (const civ of [undefined, 'atlantis']) {
+      const store = memory();
+      const old = JSON.parse(JSON.stringify(town())) as Record<string, unknown>;
+      if (civ) old.civ = civ;
+      else delete old.civ;
+      store.setItem(SAVE_KEY, JSON.stringify(old));
+      const r = loadGame('valley', store);
+      if (!r.ok) throw new Error('not loaded');
+      expect(r.state.civ).toBe('rome');
+    }
+  });
+});

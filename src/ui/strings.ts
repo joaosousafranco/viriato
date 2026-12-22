@@ -1,12 +1,19 @@
 import { Good, Kind, LevelId } from '../sim/types';
 import type { Goal } from '../sim/levels';
 import type { PartnerId } from '../sim/partners';
+import type { CivId } from '../sim/civs';
 
 /** All player-facing text. */
+const S_year = (y: number): string => (y < 0 ? `${-y} BC` : `AD ${y}`);
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export const S = {
   title: 'Viriato',
+  civs: {
+    rome: { name: 'Rome', adjective: 'Roman', line: 'Lusitania under Rome: roads, aqueducts, baths and a town that grows.' },
+  } as Record<CivId, { name: string; adjective: string; line: string }>,
+  /** A span of years, negative ones being before Christ. */
+  civSpan: (from: number, to: number): string => `${S_year(from)} – ${S_year(to)}`,
   months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   year: 'Year',
   funds: 'Denarii',
@@ -323,6 +330,8 @@ export const S = {
     aim: (g: Goal, limit?: number): string =>
       `Goal: ${[`${g.people} people`, g.culture && `culture ${g.culture}`, g.prosperity && `prosperity ${g.prosperity}`, g.peace && `peace ${g.peace}`, g.favour && `favour ${g.favour}`, g.years && `hold out ${g.years} years`].filter(Boolean).join(', ')}${limit ? `, all within ${limit} years` : ''}.`,
     campaign: 'Campaign',
+    civ: 'Civilization',
+    civNote: (line: string, span: string) => `${line} ${span}.`,
     ladder: 'A new game starts in the Valley. Winning a level opens the next.',
     rank: (name: string) => `Your rank: ${name}.`,
     purse: (n: number) => `Your savings: ${n} denarii.`,
@@ -456,6 +465,7 @@ export const S = {
     title: 'World map',
     tabs: { map: 'Trade routes', goods: 'Goods' },
     yourTown: 'Your town',
+    ofCiv: (adjective: string) => `A ${adjective} town.`,
     places: {
       scallabis: { name: 'Scallabis', line: 'A town above the Tagus, rich in olive trees and vines.' },
       conimbriga: { name: 'Conimbriga', line: 'A northern hill town among deep woods.' },
@@ -528,3 +538,18 @@ export const S = {
     home: 'Main menu',
   },
 };
+
+/** The words one civilization uses for its own things. */
+export interface CivText {
+  tools: typeof S.tools;
+  goods: typeof S.goods;
+  levels: typeof S.levels;
+  places: typeof S.world.places;
+  ranks: typeof S.ranks;
+}
+
+const TEXT: Record<CivId, CivText> = {
+  rome: { tools: S.tools, goods: S.goods, levels: S.levels, places: S.world.places, ranks: S.ranks },
+};
+
+export const textOf = (civ: CivId): CivText => TEXT[civ] ?? TEXT.rome;

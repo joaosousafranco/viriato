@@ -1,5 +1,6 @@
 import './home.css';
 import type { SavedGame } from '../save/save';
+import { CIVS, CivId, civById } from '../sim/civs';
 import { LEVELS, createLevel, levelById, rankOf, unlocked } from '../sim/levels';
 import { Difficulty, GameState, LevelId } from '../sim/types';
 import { drawPlan, townLine } from './plan';
@@ -45,6 +46,8 @@ function plan(name: string, s: GameState): HTMLCanvasElement {
 export function createHome(root: HTMLElement, h: HomeHandlers): Home {
   let open = false;
   let difficulty: Difficulty = 'normal';
+  /** The civilization to start a new town in. Rome is the only choice so far. */
+  let civ: CivId = CIVS[0].id;
   /** Takes back a "replace saved town" that was asked for but not pressed again. */
   let disarm: (() => void) | null = null;
   window.addEventListener('keydown', (e) => e.key === 'Escape' && disarm?.());
@@ -78,6 +81,28 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
     return section;
   }
 
+  function civChoice(onPick: () => void): HTMLElement {
+    const box = el('div', 'difficulty civs');
+    const choice = el('div', 'choice');
+    choice.setAttribute('role', 'group');
+    choice.setAttribute('aria-label', S.home.civ);
+    const noteOf = (id: CivId): string => S.home.civNote(S.civs[id].line, S.civSpan(civById(id).from, civById(id).to));
+    const note = el('p', 'empty', noteOf(civ));
+    const buttons = CIVS.map((c) => {
+      const b = button('', S.civs[c.id].name, () => {
+        civ = c.id;
+        for (const [other, node] of buttons) node.setAttribute('aria-pressed', String(other === c.id));
+        note.textContent = noteOf(c.id);
+        onPick();
+      });
+      b.setAttribute('aria-pressed', String(c.id === civ));
+      choice.append(b);
+      return [c.id, b] as const;
+    });
+    box.append(el('b', '', S.home.civ), choice, note);
+    return box;
+  }
+
   function difficultyChoice(): HTMLElement {
     const box = el('div', 'difficulty');
     const choice = el('div', 'choice');
@@ -101,11 +126,21 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
   function campaign(taken: Set<LevelId>, won: LevelId[], savings: number): HTMLElement {
     const section = el('section');
     const standing = [S.home.rank(S.ranks[rankOf(won)]), savings ? S.home.purse(savings) : '', S.home.ladder].filter(Boolean).join(' ');
-    section.append(el('h2', '', S.home.campaign), el('p', 'standing', standing), difficultyChoice());
+    // the levels shown are those of the chosen civilization
+    let list = levels();
+    const choose = civChoice(() => {
+      const next = levels();
+      list.replaceWith(next);
+      list = next;
+    });
+    section.append(el('h2', '', S.home.campaign), el('p', 'standing', standing), choose, difficultyChoice(), list);
+    return section;
+
+    function levels(): HTMLElement {
     const list = el('ul', 'places');
     // the level to press next stands out from those already won
     const ahead = rankOf(won) + 1;
-    for (const level of LEVELS) {
+    for (const level of LEVELS.filter((l) => l.civ === civ)) {
       const text = S.levels[level.id];
       const title = S.levelTitle(level.step, text.name);
       const free = unlocked(level, won);
@@ -142,8 +177,8 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
       item.append(go);
       list.append(item);
     }
-    section.append(list);
-    return section;
+    return list;
+    }
   }
 
   return {

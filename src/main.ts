@@ -3,6 +3,7 @@ import { Gesture, Tool, attachPointer, createGestures, lineTiles, rectTiles } fr
 import { ticksFor } from './loop';
 import { CamMode, createRig, leaveStreet, nextCamera } from './render/cameras';
 import { createInteriors } from './render/interiors';
+import { civById } from './sim/civs';
 import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createActivityLayer } from './render/activity';
@@ -456,8 +457,9 @@ const activity = createActivityLayer(view.scene);
 let layer: Awaited<ReturnType<typeof createBuildingLayer>> | null = null;
 let walkers: Awaited<ReturnType<typeof createWalkersView>>;
 let ships: Awaited<ReturnType<typeof createShipsView>>;
+const art = civById(state.civ).art;
 try {
-  [layer, walkers, ships] = await Promise.all([createBuildingLayer(view.scene, view.occupancy), createWalkersView(view.scene), createShipsView(view.scene)]);
+  [layer, walkers, ships] = await Promise.all([createBuildingLayer(view.scene, view.occupancy, art), createWalkersView(view.scene, art), createShipsView(view.scene, art)]);
 } catch (err) {
   console.error(err);
   home.hide();

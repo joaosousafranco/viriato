@@ -1,3 +1,4 @@
+import type { CivId } from './civs';
 import type { PartnerId } from './partners';
 
 export const MAP_SIZE = 60;
@@ -311,6 +312,7 @@ export interface Raider {
   work: number; // ticks spent breaking in
   fleeing: boolean;
   sent?: boolean; // one of Viriato's warriors, come because favour ran out
+  civ?: CivId; // sent by another civilization; missing means the town's own
 }
 
 /** How the town is judged besides its head count, each 0..100. */
@@ -338,6 +340,8 @@ export interface Ship {
 export interface GameState {
   version: 1;
   level: LevelId;
+  /** The civilization of the town, from its level. */
+  civ: CivId;
   difficulty: Difficulty;
   tick: number;
   funds: number;

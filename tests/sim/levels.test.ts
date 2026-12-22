@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildingAt, canPlace, paint, place } from '../../src/sim/build';
 import { stepDefence } from '../../src/sim/defence';
 import { stepMoney } from '../../src/sim/economy';
+import { civById } from '../../src/sim/civs';
 import { LEVELS, createLevel, goalLines, goalsMet, levelById, levelOf, nextLevels, offers, rankOf, unlocked } from '../../src/sim/levels';
 import { Building, GameState, KINDS, Kind, LevelId, TICKS_PER_MONTH } from '../../src/sim/types';
 
@@ -184,5 +185,20 @@ describe('goals', () => {
       expect(s.nextRaid).toBe(s.tick + level.raidEvery);
     }
     expect(levelById('valley').raidEvery).toBe(TICKS_PER_MONTH * 18);
+  });
+});
+
+describe('civilizations in the campaign', () => {
+  it('makes every level a Roman town', () => {
+    for (const l of LEVELS) expect(createLevel(l.id).civ, l.id).toBe('rome');
+  });
+
+  it('opens only its civilization’s named first level to a newcomer', () => {
+    const open = LEVELS.filter((l) => unlocked(l, [])).map((l) => l.id);
+    expect(open).toEqual(['valley']);
+    // a made-up first rung that is not the civilization's first stays shut
+    const stray = { ...levelById('valley'), id: 'estuary' as LevelId, step: 1 };
+    expect(stray.id).not.toBe(civById(stray.civ).first);
+    expect(unlocked(stray, [])).toBe(false);
   });
 });

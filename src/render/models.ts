@@ -1,3 +1,4 @@
+import { modelUrl } from './modelUrl';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -24,16 +25,17 @@ const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true
 const cache = new Map<string, Promise<THREE.BufferGeometry>>();
 
 /** Load a model (once) and flatten it into one geometry with baked vertex colours. */
-export function loadModel(name: string): Promise<THREE.BufferGeometry> {
-  if (!cache.has(name)) cache.set(name, fetchModel(name));
-  return cache.get(name)!;
+export function loadModel(name: string, art = 'models'): Promise<THREE.BufferGeometry> {
+  const key = `${art}/${name}`;
+  if (!cache.has(key)) cache.set(key, fetchModel(name, art));
+  return cache.get(key)!;
 }
 
 /** A farm with its crop ripe, as one piece: for menu pictures and the placement preview. */
-async function loadWhole(name: string): Promise<THREE.BufferGeometry> {
-  const base = await loadModel(name);
+async function loadWhole(name: string, art: string): Promise<THREE.BufferGeometry> {
+  const base = await loadModel(name, art);
   if (!CROP_KINDS.includes(name as Kind)) return base;
-  const crop = await loadModel(`${name}_crop3`).catch(() => null);
+  const crop = await loadModel(`${name}_crop3`, art).catch(() => null);
   return crop ? mergeGeometries([base, crop]) : base;
 }
 
@@ -52,7 +54,7 @@ export async function renderThumbnails(names: string[]): Promise<Record<string, 
   const mesh = new THREE.Mesh<THREE.BufferGeometry>(new THREE.BufferGeometry(), material);
   scene.add(mesh);
   for (const name of names) {
-    const geo = await loadWhole(name).catch(() => null);
+    const geo = await loadWhole(name, 'models').catch(() => null);
     if (!geo) continue;
     mesh.geometry = geo;
     mesh.geometry.computeBoundingSphere();
@@ -73,8 +75,8 @@ export async function renderThumbnails(names: string[]): Promise<Record<string, 
   return out;
 }
 
-async function fetchModel(name: string): Promise<THREE.BufferGeometry> {
-  const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`);
+async function fetchModel(name: string, art: string): Promise<THREE.BufferGeometry> {
+  const gltf = await loader.loadAsync(modelUrl(import.meta.env.BASE_URL, art, name));
   const parts: THREE.BufferGeometry[] = [];
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((o) => {
@@ -139,16 +141,16 @@ export function facing(s: GameState, b: Building): number {
   return rx > 0 ? 1 : 3;
 }
 
-export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.Texture): Promise<BuildingLayer> {
+export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.Texture, art = 'models'): Promise<BuildingLayer> {
   const geos = new Map<string, THREE.BufferGeometry>();
   // A model that fails to load must not take the whole town down with it: show rubble in its place.
-  const rubble = await loadModel('rubble');
-  await Promise.all(BUILDING_MODELS.map(async (n) => geos.set(n, await loadModel(n).catch(() => rubble))));
+  const rubble = await loadModel('rubble', art);
+  await Promise.all(BUILDING_MODELS.map(async (n) => geos.set(n, await loadModel(n, art).catch(() => rubble))));
   // a crop that fails to load just leaves its field bare
   const none = new THREE.BufferGeometry();
-  await Promise.all(CROP_MODELS.map(async (n) => geos.set(n, await loadModel(n).catch(() => none))));
+  await Promise.all(CROP_MODELS.map(async (n) => geos.set(n, await loadModel(n, art).catch(() => none))));
   const whole = new Map<string, THREE.BufferGeometry>();
-  await Promise.all(CROP_KINDS.map(async (k) => whole.set(k, await loadWhole(k).catch(() => geos.get(k)!))));
+  await Promise.all(CROP_KINDS.map(async (k) => whole.set(k, await loadWhole(k, art).catch(() => geos.get(k)!))));
 
   const group = new THREE.Group();
   scene.add(group);

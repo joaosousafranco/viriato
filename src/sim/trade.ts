@@ -1,3 +1,5 @@
+import { civById, relation } from './civs';
+import { shiftFavour } from './favour';
 import { levelOf } from './levels';
 import { priceOf, quotaOf } from './market';
 import { PARTNERS, Partner, PartnerId, partnerById } from './partners';
@@ -16,13 +18,17 @@ export const LIMIT_STEP = 8;
 export const LIMIT_MAX = 160;
 
 /** The towns this level can reach. */
-export const partnersOf = (s: GameState): Partner[] => PARTNERS.filter((p) => levelOf(s).partners.includes(p.id));
+export const partnersOf = (s: GameState): Partner[] =>
+  PARTNERS.filter((p) => levelOf(s).partners.includes(p.id) && relation(civById(s.civ), civById(p.civ))?.trade);
 
 export function openRoute(s: GameState, id: PartnerId): boolean {
   const p = partnersOf(s).find((o) => o.id === id);
   if (!p || s.routes.includes(id) || s.funds < p.fee) return false;
   s.funds -= p.fee;
   s.routes.push(id);
+  // dealing with another civilization moves favour; with one's own it does not
+  const by = relation(civById(s.civ), civById(p.civ))?.favourPerRoute ?? 0;
+  if (by) shiftFavour(s, by);
   return true;
 }
 

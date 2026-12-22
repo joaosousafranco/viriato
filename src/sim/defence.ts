@@ -1,7 +1,8 @@
 import { byId } from './build';
+import { CivId, civById, relation } from './civs';
 import { WARBAND_BEATEN, shiftFavour } from './favour';
 import { population, ruin, tell } from './economy';
-import { DIFFICULTIES, levelOf } from './levels';
+import { DIFFICULTIES, Level, levelOf } from './levels';
 import { distanceTo, neighbours } from './paths';
 import { PEACE_LOSS_BREACH, PEACE_LOSS_SACKED, breakPeace } from './ratings';
 import { GameState, MAP_SIZE, PASSIVE, PIPE, ROAD, Raider, T, TICKS_PER_MONTH, WALL, hash, idx } from './types';
@@ -104,6 +105,13 @@ function flee(s: GameState, r: Raider, cur: number): void {
 }
 
 /** Bring a band of `n` raiders onto the map at its north or south edge. Returns how many came. */
+/** The civilizations that may raid this level: its own, and those named that can raid it. */
+export function raidersOf(level: Level): CivId[] {
+  const own = civById(level.civ);
+  const named = (level.raiders ?? [level.civ]).filter((id) => id === own.id || relation(own, civById(id))?.raids);
+  return named.length ? named : [own.id];
+}
+
 export function spawnRaid(s: GameState, n: number, sent = false): number {
   const south = hash(s.raids, 31) < 0.5;
   const start = 4 + Math.floor(hash(s.raids, 37) * 22);
@@ -114,8 +122,22 @@ export function spawnRaid(s: GameState, n: number, sent = false): number {
     if (passable(s, idx(x, y))) at = idx(x, y);
   }
   if (at < 0) return 0;
+  // Viriato's warbands are the town's own; a raid may come from another civilization, and says so
+  const senders = raidersOf(levelOf(s));
+  const from = sent ? s.civ : senders[Math.min(senders.length - 1, Math.floor(hash(s.raids, 41) * senders.length))];
   for (let k = 0; k < n; k++)
-    s.raiders.push({ id: s.nextId++, x: at % MAP_SIZE, y: Math.floor(at / MAP_SIZE), path: [], hp: RAIDER_HP, prey: -1, work: -k * 12, fleeing: false, ...(sent ? { sent } : {}) });
+    s.raiders.push({
+      id: s.nextId++,
+      x: at % MAP_SIZE,
+      y: Math.floor(at / MAP_SIZE),
+      path: [],
+      hp: RAIDER_HP,
+      prey: -1,
+      work: -k * 12,
+      fleeing: false,
+      ...(sent ? { sent } : {}),
+      ...(from !== s.civ ? { civ: from } : {}),
+    });
   tell(s, sent ? 'warband' : 'raid');
   return n;
 }

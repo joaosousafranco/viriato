@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { CIVS, civById } from '../../src/sim/civs';
+import { levelById } from '../../src/sim/levels';
 import { canPlace, demolish, place } from '../../src/sim/build';
-import { RAID_MIN_POP, spawnRaid } from '../../src/sim/defence';
+import { RAID_MIN_POP, raidersOf, spawnRaid } from '../../src/sim/defence';
 import { ROAD, WALL, idx } from '../../src/sim/types';
 import { ROAD_Y, beside, houses, run, settled, town } from './helpers';
 
@@ -113,5 +115,29 @@ describe('raiders', () => {
     run(s, 3000, () => s.raiders.length === 0);
     expect(s.raidersSlain).toBe(1);
     expect(fort.goods.arms).toBeLessThan(8);
+  });
+});
+
+describe('raiders and civilizations', () => {
+  it('carry no civilization in a Roman level, as before', () => {
+    const s = town();
+    expect(spawnRaid(s, 3)).toBe(3);
+    expect(s.raiders.every((r) => !('civ' in r))).toBe(true);
+  });
+
+  it('come from the level’s own civilization unless others are named and may raid', () => {
+    expect(raidersOf(levelById('valley'))).toEqual(['rome']);
+    expect(raidersOf({ ...levelById('valley'), raiders: ['nobody' as never] })).toEqual(['rome']);
+  });
+
+  it('say who sent them when another civilization that overlaps raids', () => {
+    const other = { ...civById('rome'), id: 'other' as never, from: 100, to: 700 };
+    CIVS.push(other);
+    try {
+      const level = { ...levelById('valley'), raiders: ['other' as never] };
+      expect(raidersOf(level)).toEqual(['other']);
+    } finally {
+      CIVS.pop();
+    }
   });
 });

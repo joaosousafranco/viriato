@@ -1,3 +1,4 @@
+import { CivId, civById } from './civs';
 import { River, estuaryRiver, estuaryTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
 import { PartnerId, partnerById } from './partners';
 import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
@@ -29,6 +30,10 @@ export interface Land {
 
 export interface Level {
   id: LevelId;
+  /** The civilization whose land this is. */
+  civ: CivId;
+  /** Civilizations that may raid here besides its own. */
+  raiders?: CivId[];
   /** Rung of the campaign, from 1. */
   step: number;
   /** The warlike one of two levels on the same rung. */
@@ -58,6 +63,7 @@ const months = (n: number): number => TICKS_PER_MONTH * n;
 export const LEVELS: Level[] = [
   {
     id: 'valley',
+    civ: 'rome',
     step: 1,
     partners: ['scallabis', 'conimbriga', 'ebora', 'myrtilis', 'corduba', 'olisipo', 'gades'],
     funds: 3000,
@@ -76,6 +82,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'estuary',
+    civ: 'rome',
     step: 2,
     partners: ['scallabis', 'conimbriga', 'ebora', 'myrtilis', 'gades', 'portuscale'],
     funds: 3500,
@@ -95,6 +102,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'plain',
+    civ: 'rome',
     step: 3,
     partners: ['conimbriga', 'ebora', 'myrtilis', 'corduba'],
     funds: 4500,
@@ -116,6 +124,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'mountain',
+    civ: 'rome',
     step: 3,
     war: true,
     partners: ['scallabis', 'conimbriga', 'corduba'],
@@ -153,6 +162,7 @@ export function levelOf(s: GameState): Level {
 
 export function offers(id: LevelId, kind: Kind): boolean {
   const level = levelById(id);
+  if (!civById(level.civ).kinds.includes(kind)) return false;
   // a dock is no use where no town can be reached by water
   if (kind === 'dock') return level.partners.some((p) => partnerById(p).sea);
   return !level.lacks?.includes(kind);
@@ -160,7 +170,7 @@ export function offers(id: LevelId, kind: Kind): boolean {
 
 /** May this level be started, having won those? */
 export function unlocked(level: Level, won: LevelId[]): boolean {
-  return level.step === 1 || LEVELS.some((l) => l.step === level.step - 1 && won.includes(l.id));
+  return (level.step === 1 && level.id === civById(level.civ).first) || LEVELS.some((l) => l.step === level.step - 1 && won.includes(l.id));
 }
 
 /** The highest rung of the campaign won so far: 0 before the first. */
@@ -184,6 +194,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
   return {
     version: 1,
     level: level.id,
+    civ: level.civ,
     difficulty,
     tick: 0,
     funds: Math.round(level.funds * DIFFICULTIES[difficulty].funds),

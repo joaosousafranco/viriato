@@ -1,4 +1,5 @@
 import './worldmap.css';
+import { civById, CivId } from '../sim/civs';
 import { levelById, offers } from '../sim/levels';
 import { priceOf, quotaOf } from '../sim/market';
 import { PartnerId } from '../sim/partners';
@@ -173,6 +174,9 @@ export function worldMap(o: WorldOptions): HTMLElement {
     return [el('h4', '', heading), list];
   }
 
+  /** "Rome · 218 BC – AD 409": whose land a town is in. */
+  const civLine = (id: CivId): HTMLElement => el('p', 'civ-note', `${S.civs[id].name} · ${S.civSpan(civById(id).from, civById(id).to)}`);
+
   function townPanel(): HTMLElement {
     const panel = el('div', 'panel');
     if (o.choose) {
@@ -180,6 +184,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
       const level = levelById(site);
       const go = site;
       panel.append(
+        civLine(level.civ),
         el('h3', '', S.levelTitle(level.step, S.levels[site].name)),
         el('p', '', S.levels[site].line),
         el('p', 'aim', S.home.aim(level.goal, level.limit)),
@@ -190,7 +195,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
     const p = partnersOf(s).find((x) => x.id === town);
     if (!p) return panel;
     const text = S.world.places[p.id];
-    panel.append(el('h3', '', text.name), el('p', '', text.line), ...(p.sea ? [el('p', 'sea-note', S.world.bySea)] : []), ...goodsList(p.id, 'sells', S.world.youBuy), ...goodsList(p.id, 'buys', S.world.theyBuy));
+    panel.append(civLine(s.civ), el('h3', '', text.name), el('p', 'civ-note', S.world.ofCiv(S.civs[p.civ].adjective)), el('p', '', text.line), ...(p.sea ? [el('p', 'sea-note', S.world.bySea)] : []), ...goodsList(p.id, 'sells', S.world.youBuy), ...goodsList(p.id, 'buys', S.world.theyBuy));
     if (s.routes.includes(p.id)) {
       panel.append(el('p', 'fine', p.sea ? S.world.openedSea : S.world.opened));
       if (!s.buildings.some((b) => b.kind === (p.sea ? 'dock' : 'tradepost'))) panel.append(el('p', 'warn', p.sea ? S.world.needDock : S.world.needPost));

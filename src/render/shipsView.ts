@@ -10,8 +10,8 @@ const STAND_OFF = 0.34;
 const AWAY = [[0, -1], [-1, 0], [0, 1], [1, 0]];
 
 /** The merchant ships on the water. */
-export async function createShipsView(scene: THREE.Scene): Promise<{ sync(s: GameState, alpha: number): void }> {
-  const mesh = new THREE.InstancedMesh(await loadModel('ship'), modelMaterial(), CAPACITY);
+export async function createShipsView(scene: THREE.Scene, art = 'models'): Promise<{ sync(s: GameState, alpha: number): void }> {
+  const mesh = new THREE.InstancedMesh(await loadModel('ship', art), modelMaterial(), CAPACITY);
   mesh.count = 0;
   mesh.castShadow = true;
   mesh.frustumCulled = false;

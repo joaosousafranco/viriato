@@ -14,14 +14,14 @@ const SCALE = 0.62;
 /** Ground covered by one full stride (two steps): matches the leg swing so feet do not slide. */
 const STRIDE = 0.15;
 
-export async function createWalkersView(scene: THREE.Scene): Promise<{ sync(s: GameState, alpha: number): void }> {
+export async function createWalkersView(scene: THREE.Scene, art = 'models'): Promise<{ sync(s: GameState, alpha: number): void }> {
   const meshes = new Map<Figure, THREE.InstancedMesh>();
   const phases = new Map<Figure, THREE.InstancedBufferAttribute>();
   const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { sway: 0, grime: 0, bump: 0, walk: true, plain: true });
   await Promise.all(
     ROLES.map(async (role) => {
       // Each role owns its geometry so it can carry a per-walker stride phase.
-      const geo = (await loadModel(`walker_${role}`)).clone();
+      const geo = (await loadModel(`walker_${role}`, art)).clone();
       const phase = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY), 1);
       phase.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('walk', phase);

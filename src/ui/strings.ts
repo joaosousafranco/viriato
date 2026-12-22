@@ -795,10 +795,10 @@ export const S = {
     festival: 'Hold a festival',
     festivalTo: (g: God, t: GodText = ROME_GODS) => `Hold a festival to ${t.names[g]}`,
     sizes: { small: 'Small', medium: 'Medium', grand: 'Grand' },
-    cost: (t: CivText, money: number, wine: number) => (wine ? `${money} ${coin(t)} and ${wine} ${t.goods.wine.toLowerCase()}` : `${money} ${coin(t)}`),
+    cost: (t: CivText, money: number, drink: number, good: Good = 'wine') => (drink ? `${money} ${coin(t)} and ${drink} ${t.goods[good].toLowerCase()}` : `${money} ${coin(t)}`),
     why: {
       money: (t: CivText) => `Not enough ${coin(t)}.`,
-      wine: 'Not enough wine in the warehouses.',
+      drink: (t: CivText, good: Good = 'wine') => `Not enough ${t.goods[good].toLowerCase()} in the warehouses.`,
       year: 'A festival was held less than a year ago.',
       temple: (t: CivText) => `There is no ${t.gods.place.shrines} or ${t.gods.place.temples} to this god.`,
     },
@@ -1139,7 +1139,7 @@ const NORSE_GODS: GodText = {
   },
   blessing: {
     ataegina: 'Every field, fold and hive grows a stage.',
-    nabia: "Every fishing hut's nets come up full, and the next longship sails safer.",
+    nabia: "Every fishing hut's nets come up full, and the next longship to sail within the year is safer.",
     bandua: 'The next band of raiders is halved.',
     endovelicus: 'Every house is made well again.',
   },

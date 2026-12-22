@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { loadGame, saveGame, Store } from '../../src/save/save';
 import { stepStaffing } from '../../src/sim/economy';
-import { stepGods, BLESS_AT } from '../../src/sim/gods';
+import { stepGods, BLESS_AT, WARD_TICKS } from '../../src/sim/gods';
 import { createLevel, offers } from '../../src/sim/levels';
 import { openRoute } from '../../src/sim/trade';
 import { GODS, GameState, TICKS_PER_MONTH } from '../../src/sim/types';
-import { NJORD_WARD, canSail, sail, voyageRisk } from '../../src/sim/voyages';
+import { NJORD_WARD, RISK_MIN, canSail, sail, voyageRisk, wardCut } from '../../src/sim/voyages';
 import { noticeText } from '../../src/ui/notice';
 import { S, textOf } from '../../src/ui/strings';
 import { harbour, stock } from './voyage-helpers';
@@ -94,7 +95,8 @@ describe('Njord’s blessing lowers the risk of the next voyage', () => {
     s.gods.nabia.mood = 90;
     const before = voyageRisk(s, 'trade', 'ribe_p');
     s.gods.nabia.ward = true;
-    expect(voyageRisk(s, 'trade', 'ribe_p')).toBeCloseTo(Math.max(0.05, before - NJORD_WARD), 5);
+    s.gods.nabia.until = s.tick + WARD_TICKS;
+    expect(voyageRisk(s, 'trade', 'ribe_p')).toBeCloseTo(Math.max(RISK_MIN, before - NJORD_WARD), 5);
     expect(NJORD_WARD).toBe(0.05);
   });
   it('the blessing in the monthly step sets it, in the Fjord only', () => {
@@ -110,6 +112,7 @@ describe('Njord’s blessing lowers the risk of the next voyage', () => {
     s.tick = TICKS_PER_MONTH * 2;
     const full = voyageRisk(s, 'trade', 'ribe_p');
     s.gods.nabia.ward = true;
+    s.gods.nabia.until = s.tick + WARD_TICKS;
     const warded = voyageRisk(s, 'trade', 'ribe_p');
     expect(warded).toBeLessThan(full);
     expect(canSail(s, shed, 'trade', 'ribe_p')).toBeNull();
@@ -124,5 +127,103 @@ describe('Njord’s blessing lowers the risk of the next voyage', () => {
     bless(a);
     bless(b);
     expect(JSON.stringify(a.gods)).toBe(JSON.stringify(b.gods));
+  });
+});
+
+describe('Njord’s ward is spent only where it helps, and runs out after a year', () => {
+  const ship = () => {
+    const h = harbour(12);
+    stock(h.store, { timber: 200, ore: 60, cloth: 80, arms: 0 });
+    h.shed.fleet = { ships: 2, got: {}, worked: 0 };
+    stepStaffing(h.s);
+    openRoute(h.s, 'ribe_p');
+    h.s.tick = TICKS_PER_MONTH * 2;
+    return h;
+  };
+  const warded = (s: GameState): void => {
+    s.gods.nabia.ward = true;
+    s.gods.nabia.until = s.tick + WARD_TICKS;
+  };
+  it('the card’s cut is the real difference between the risk with the ward and without it', () => {
+    const { s } = ship();
+    const full = voyageRisk(s, 'trade', 'ribe_p');
+    expect(wardCut(s, 'trade', 'ribe_p')).toBe(0);
+    warded(s);
+    expect(wardCut(s, 'trade', 'ribe_p')).toBeCloseTo(full - voyageRisk(s, 'trade', 'ribe_p'), 5);
+    expect(wardCut(s, 'trade', 'ribe_p')).toBeGreaterThan(0);
+    expect(wardCut(s, 'trade', 'ribe_p')).toBeLessThanOrEqual(NJORD_WARD);
+  });
+  it('when the voyage is already at the floor, the ward cuts nothing and sailing keeps it', () => {
+    const h = ship();
+    const { s, shed } = h;
+    // arms bring the risk down: load enough to reach the floor
+    stock(h.store, { arms: 400 });
+    expect(voyageRisk(s, 'trade', 'ribe_p')).toBe(RISK_MIN);
+    warded(s);
+    expect(wardCut(s, 'trade', 'ribe_p')).toBe(0);
+    expect(canSail(s, shed, 'trade', 'ribe_p')).toBeNull();
+    sail(s, shed, 'trade', 'ribe_p');
+    expect(s.gods.nabia.ward).toBe(true);
+  });
+  it('a ward that cuts something is used up by sailing', () => {
+    const { s, shed } = ship();
+    warded(s);
+    sail(s, shed, 'trade', 'ribe_p');
+    expect(s.gods.nabia.ward).toBe(false);
+  });
+  it('the blessing sets the ward for a year, and no more', () => {
+    const { s } = ship();
+    s.gods.nabia.mood = BLESS_AT + 10;
+    s.gods.nabia.lastBlessing = 0;
+    s.tick = TICKS_PER_MONTH * 14;
+    stepGods(s);
+    expect(s.gods.nabia.ward).toBe(true);
+    expect(s.gods.nabia.until).toBe(s.tick + WARD_TICKS);
+    expect(WARD_TICKS).toBe(TICKS_PER_MONTH * 12);
+    const full = voyageRisk({ ...s, gods: { ...s.gods, nabia: { ...s.gods.nabia, ward: false } } }, 'trade', 'ribe_p');
+    expect(voyageRisk(s, 'trade', 'ribe_p')).toBeLessThan(full);
+    s.tick = s.gods.nabia.until;
+    expect(voyageRisk(s, 'trade', 'ribe_p')).toBe(full);
+    expect(wardCut(s, 'trade', 'ribe_p')).toBe(0);
+  });
+  it('the monthly step clears an expired ward', () => {
+    const { s } = ship();
+    warded(s);
+    s.tick = Math.ceil((s.gods.nabia.until + 1) / TICKS_PER_MONTH) * TICKS_PER_MONTH;
+    stepGods(s);
+    expect(s.gods.nabia.ward).toBe(false);
+  });
+});
+
+describe('a saved town with a ward from before wards ran out', () => {
+  const memory = (): Store => {
+    const data: Record<string, string> = {};
+    return { getItem: (k) => data[k] ?? null, setItem: (k, v) => void (data[k] = v), removeItem: (k) => void delete data[k] };
+  };
+  const reload = (s: GameState): GameState => {
+    const store = memory();
+    expect(saveGame(s, store)).toBe(true);
+    const r = loadGame(s.level, store);
+    if (!r.ok) throw new Error('did not load');
+    return r.state;
+  };
+  it('is given a year from the day it is loaded', () => {
+    const s = createLevel('fjord');
+    s.tick = TICKS_PER_MONTH * 30;
+    s.gods.nabia.ward = true;
+    s.gods.nabia.until = 0;
+    const back = reload(s);
+    expect(back.gods.nabia.ward).toBe(true);
+    expect(back.gods.nabia.until).toBe(s.tick + WARD_TICKS);
+  });
+  it('keeps the end it already has, and an unwarded town gets none', () => {
+    const s = createLevel('fjord');
+    s.tick = TICKS_PER_MONTH * 30;
+    s.gods.nabia.ward = true;
+    s.gods.nabia.until = s.tick + 123;
+    expect(reload(s).gods.nabia.until).toBe(s.tick + 123);
+    s.gods.nabia.ward = false;
+    s.gods.nabia.until = 0;
+    expect(reload(s).gods.nabia.until).toBe(0);
   });
 });

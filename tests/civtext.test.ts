@@ -2,6 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { civById } from '../src/sim/civs';
 import { S, errorText, needLabel, patronTab, textOf } from '../src/ui/strings';
 
+/** Lines that read a civilization-owned gods table through a name that stands for S.gods (an alias, a re-alias, or a destructuring), or by a bracket. */
+function aliasReads(src: string, owned: string): string[] {
+  const names = new Set<string>();
+  const out: string[] = [];
+  const lines = src.split('\n');
+  // a name bound to S.gods, or to a name already bound to it
+  for (let pass = 0; pass < 3; pass++)
+    for (const line of lines) {
+      const m = /\b(?:const|let|var)\s+(\w+)\s*=\s*(S\.gods|\w+)\s*[;,]?\s*$/.exec(line);
+      if (m && (m[2] === 'S.gods' || names.has(m[2]))) names.add(m[1]);
+      const d = /\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*S\s*[;,]?\s*$/.exec(line);
+      if (d && /\bgods\b/.test(d[1])) names.add('gods');
+    }
+  const dot = names.size ? new RegExp(`\\b(?:${[...names].join('|')})\\.(?:${owned})\\b`) : null;
+  const destructured = new RegExp(`\\{[^}]*\\b(?:${owned})\\b[^}]*\\}\\s*=\\s*S\\.gods\\b`);
+  const bracket = new RegExp(`\\bS\\.gods\\s*\\[`);
+  for (const line of lines) if ((dot && dot.test(line)) || destructured.test(line) || bracket.test(line)) out.push(line.trim());
+  return out;
+}
+
 describe('the words a civilization owns', () => {
   it("Rome's are exactly the game's own tables, with its money word and patron", () => {
     const t = textOf('rome');
@@ -41,6 +61,28 @@ describe('nothing reads a civilization-owned name except through textOf', () => 
       });
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('nothing outside strings.ts reaches the gods tables through an alias or a destructuring of S.gods', () => {
+    const owned = 'names|domains|blessing|wrath|taken|intro';
+    const offenders: string[] = [];
+    for (const file of walk()) {
+      if (file.endsWith('/ui/strings.ts')) continue;
+      const src = sources[file];
+      offenders.push(...aliasReads(src, owned).map((l) => `${file}: ${l}`));
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('the alias guard itself recognises an alias, a destructuring, a bracket read and a re-alias', () => {
+    const owned = 'names|domains|blessing|wrath|taken|intro';
+    expect(aliasReads('const T = S.gods;\nT.names[g]', owned)).toHaveLength(1);
+    expect(aliasReads('const T = S.gods;\nconst U = T;\nU.blessing[g]', owned)).toHaveLength(1);
+    expect(aliasReads('const { names } = S.gods;', owned)).toHaveLength(1);
+    expect(aliasReads("const { gods } = S;\ngods.wrath.bandua", owned)).toHaveLength(2);
+    expect(aliasReads("S.gods['names'][g]", owned)).toHaveLength(1);
+    expect(aliasReads('const T = S.gods;\nT.why.money(t)\nT.sizes[size]', owned)).toEqual([]);
+    expect(aliasReads('const g = textOf(c).gods;\ng.names[x]', owned)).toEqual([]);
   });
 
   it('the guard itself recognises each banned read', () => {

@@ -1,4 +1,4 @@
-import { civById, makesIn } from './civs';
+import { CivId, civById, makesIn } from './civs';
 import { population, tell } from './economy';
 import { shiftFavour } from './favour';
 import { book } from './ledger';
@@ -7,7 +7,7 @@ import { CROP_KINDS, cropStage } from './crops';
 import { turnRound } from './ships';
 import { CART_LOAD, GOODS_LOAD, SHRINE_TICKS } from './walkers';
 import { SICK_FROM_LEVEL } from './sickness';
-import { Building, GODS, God, GameState, GodState, PRESSURE_MIN_POP, TICKS_PER_MONTH, hash } from './types';
+import { Building, GODS, Good, God, GameState, GodState, PRESSURE_MIN_POP, TICKS_PER_MONTH, hash } from './types';
 
 /** How far a god's mood may move towards its target in a month. */
 export const GOD_STEP = 4;
@@ -20,6 +20,11 @@ export const SHRINE_WEIGHT = 1;
 export const TEMPLE_WEIGHT = 3;
 
 const YEAR = TICKS_PER_MONTH * 12;
+/** How long Njord's ward waits for a ship: a year from the blessing, as a wrath lasts a year. */
+export const WARD_TICKS = YEAR;
+
+/** Is Njord's ward on and not yet run out? (Nabia's `until` is the ward's end: the Norse never feel her wrath as a curse.) */
+export const wardActive = (s: GameState): boolean => s.gods.nabia.ward && s.tick < s.gods.nabia.until;
 /** A god this displeased is named in the news, once for each time the mood goes down to it. */
 export const ANGRY_AT = 30;
 /** At this mood or less for `WRATH_MONTHS` in a row the god's wrath falls. */
@@ -111,10 +116,17 @@ export const FESTIVALS: Record<FestivalSize, { cost: number; wine: number; mood:
 export const GARLAND_TICKS = TICKS_PER_MONTH;
 export const PROCESSION_TICKS = TICKS_PER_MONTH / 2;
 
-/** The wine a festival takes: only a civilization that has wine to give is asked for it. */
-export const festivalWine = (s: GameState, size: FestivalSize): number => (civById(s.civ).goods.includes('wine') ? FESTIVALS[size].wine : 0);
+/** The drink a grand festival asks for: wine in Rome, mead among the Norse. A civilization with neither is asked for nothing. */
+const DRINKS: Partial<Record<CivId, Good>> = { rome: 'wine', norse: 'mead' };
+export const festivalDrink = (civ: CivId): Good | undefined => DRINKS[civ];
 
-export type FestivalWhy = 'temple' | 'year' | 'money' | 'wine';
+/** What a festival takes besides money: the same amount of the civilization's own drink. */
+export function festivalNeed(s: GameState, size: FestivalSize): { good: Good | undefined; n: number } {
+  const good = festivalDrink(s.civ);
+  return { good, n: good && civById(s.civ).goods.includes(good) ? FESTIVALS[size].wine : 0 };
+}
+
+export type FestivalWhy = 'temple' | 'year' | 'money' | 'drink';
 
 /** May a festival of this size be held to this god now, and if not, the first thing in the way. */
 export function canHoldFestival(s: GameState, g: God, size: FestivalSize): { ok: true } | { ok: false; why: FestivalWhy } {
@@ -123,7 +135,8 @@ export function canHoldFestival(s: GameState, g: God, size: FestivalSize): { ok:
   const last = s.gods[g].lastFestival;
   if (last > 0 && s.tick - last < YEAR) return { ok: false, why: 'year' };
   if (s.funds < f.cost) return { ok: false, why: 'money' };
-  if (townStock(s, 'wine') < festivalWine(s, size)) return { ok: false, why: 'wine' };
+  const need = festivalNeed(s, size);
+  if (need.good && townStock(s, need.good) < need.n) return { ok: false, why: 'drink' };
   return { ok: true };
 }
 
@@ -133,13 +146,14 @@ export function holdFestival(s: GameState, g: God, size: FestivalSize): boolean 
   const f = FESTIVALS[size];
   s.funds -= f.cost;
   book(s, 'festivals', f.cost);
-  let wine = festivalWine(s, size);
+  const need = festivalNeed(s, size);
+  let wine = need.n;
   for (const b of s.buildings) {
     if (wine <= 0) break;
     if (b.kind !== 'warehouse' && b.kind !== 'tradepost' && b.kind !== 'dock') continue;
-    const take = Math.min(wine, b.goods.wine ?? 0);
+    const take = Math.min(wine, b.goods[need.good!] ?? 0);
     if (take <= 0) continue;
-    b.goods.wine = (b.goods.wine ?? 0) - take;
+    b.goods[need.good!] = (b.goods[need.good!] ?? 0) - take;
     wine -= take;
   }
   const god = s.gods[g];
@@ -181,7 +195,10 @@ const BLESS: Record<God, (s: GameState) => void> = {
   nabia: (s) => {
     s.buildings.filter((b) => b.kind === 'fishery' && !isBlighted(s, b)).forEach((b) => (b.food = CART_LOAD));
     // the Norse sail: Njord's blessing also lowers the risk of the next voyage (see `voyageRisk`)
-    if (s.civ === 'norse') s.gods.nabia.ward = true;
+    if (s.civ === 'norse') {
+      s.gods.nabia.ward = true;
+      s.gods.nabia.until = s.tick + WARD_TICKS;
+    }
   },
   bandua: (s) => void (s.gods.bandua.ward = true),
   endovelicus: (s) => void lived(s).forEach((b) => (b.health = SHRINE_TICKS)),
@@ -225,6 +242,7 @@ export const breachTicksIn = (s: GameState, base: number): number => (s.tick < s
 /** Once a month: the moods move towards their targets, angry gods warn and strike, pleased ones bless, and the visits of the last month are written into each house's three-month memory. */
 export function stepGods(s: GameState): void {
   if (s.tick % TICKS_PER_MONTH !== 0) return;
+  if (s.gods.nabia.ward && !wardActive(s)) s.gods.nabia.ward = false;
   // no god troubles a small town, nor any town in its first year on these rules
   const pressed = population(s) > PRESSURE_MIN_POP && s.tick >= s.grace;
   for (const g of GODS) {

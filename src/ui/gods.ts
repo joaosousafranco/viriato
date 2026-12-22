@@ -1,5 +1,5 @@
-import { ANGRY_AT, FESTIVALS, FESTIVAL_SIZES, FestivalSize, canHoldFestival, coverage, festivalWine, holdFestival, holyPlaces, festivalAge } from '../sim/gods';
-import { GODS, God, GameState, TICKS_PER_MONTH } from '../sim/types';
+import { ANGRY_AT, FESTIVALS, FESTIVAL_SIZES, FestivalSize, canHoldFestival, coverage, festivalNeed, holdFestival, holyPlaces, festivalAge } from '../sim/gods';
+import { GODS, God, GameState, Good, TICKS_PER_MONTH } from '../sim/types';
 import { godCss } from '../render/godColours';
 import { addAdvisorTab } from './advisor';
 import { S, textOf, type CivText, type GodText } from './strings';
@@ -25,7 +25,7 @@ export function moodMeter(mood: number): HTMLElement {
 }
 
 /** In a sentence: how the god feels. */
-export const moodNote = (mood: number, g: GodText = textOf('rome').gods): string => (mood <= ANGRY_AT ? g.angry : mood >= 80 ? T.moodNote.pleased : T.moodNote.calm);
+export const moodNote = (mood: number, g: GodText): string => (mood <= ANGRY_AT ? g.angry : mood >= 80 ? T.moodNote.pleased : T.moodNote.calm);
 
 /** What a god's wrath or blessing is still doing to the town, in sentences: only Bandua's last. */
 export function godEffects(s: GameState, g: God): string[] {
@@ -92,12 +92,12 @@ function festivalButtons(s: GameState, g: God, changed: () => void): HTMLElement
     b.type = 'button';
     b.disabled = !can.ok;
     b.setAttribute('aria-label', `${T.festivalTo(g, gt(s))}: ${T.sizes[size]}`);
-    b.append(el('b', '', T.sizes[size]), el('span', '', T.cost(textOf(s.civ), f.cost, festivalWine(s, size))));
+    b.append(el('b', '', T.sizes[size]), el('span', '', T.cost(textOf(s.civ), f.cost, festivalNeed(s, size).n, festivalNeed(s, size).good)));
     b.addEventListener('click', () => {
       if (holdFestival(s, g, size)) changed();
     });
     grid.append(b);
-    if (!can.ok && !why) why = typeof T.why[can.why] === 'function' ? (T.why[can.why] as (t: CivText) => string)(textOf(s.civ)) : (T.why[can.why] as string);
+    if (!can.ok && !why) why = typeof T.why[can.why] === 'function' ? (T.why[can.why] as (t: CivText, good?: Good) => string)(textOf(s.civ), festivalNeed(s, size).good) : (T.why[can.why] as string);
   }
   return [grid, ...(why ? [el('p', 'note', why)] : [])];
 }

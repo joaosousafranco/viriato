@@ -2,11 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { stepStaffing } from '../src/sim/economy';
 import { createLevel } from '../src/sim/levels';
 import { openRoute } from '../src/sim/trade';
-import { GODS } from '../src/sim/types';
+import { GODS, TICKS_PER_MONTH } from '../src/sim/types';
 import { dedication, godCard, gods, godsKey } from '../src/ui/gods';
 import { voyageCard } from '../src/ui/voyage';
 import { S, textOf } from '../src/ui/strings';
+import { FESTIVALS } from '../src/sim/gods';
 import { harbour, stock } from './sim/voyage-helpers';
+import { beside, houses, town as baseTown } from './sim/helpers';
 
 /** Just enough of an element for the gods' screens to be built without a browser. */
 class Fake {
@@ -57,6 +59,27 @@ describe('the Gods tab in a Fjord town', () => {
     s.gods.ataegina.mood = 90;
     expect(godsKey(s)).not.toBe(k);
   });
+  it('a Norse grand festival says mead, on the button and in the reason it is shut, and Rome still says wine', () => {
+    const tab = (civ: 'norse' | 'rome', drink: number): Fake => {
+      const s = baseTown();
+      s.civ = civ;
+      houses(s, 12, 7);
+      beside(s, 'shrine', 7).temple = { god: 'ataegina' };
+      const store = beside(s, 'warehouse', 20);
+      s.funds = 5000;
+      s.tick = TICKS_PER_MONTH * 24;
+      store.goods[civ === 'norse' ? 'mead' : 'wine'] = drink;
+      return gods(s, () => {}) as unknown as Fake;
+    };
+    const none = tab('norse', 0).text().join('\n');
+    expect(none).toContain(`${FESTIVALS.grand.cost} silver and ${FESTIVALS.grand.wine} mead`);
+    expect(none).toContain('Not enough mead in the warehouses.');
+    expect(none).not.toMatch(/wine/i);
+    expect(tab('norse', 30).text().join('\n')).not.toContain('Not enough');
+    const rome = tab('rome', 0).text().join('\n');
+    expect(rome).toContain(`${FESTIVALS.grand.wine} wine`);
+    expect(rome).toContain('Not enough wine in the warehouses.');
+  });
   it("Rome's tab still says shrine and temple, and still names Ataegina", () => {
     const text = (gods(createLevel('valley'), () => {}) as unknown as Fake).text().join('\n');
     expect(text).toContain('Ataegina');
@@ -65,18 +88,24 @@ describe('the Gods tab in a Fjord town', () => {
 });
 
 describe("Njord's ward on the boat shed card", () => {
-  const card = (ward: boolean): string => {
+  const card = (ward: boolean, arms = 0): string => {
     const h = harbour(12);
-    stock(h.store, { timber: 200, ore: 60, cloth: 80, arms: 0 });
+    stock(h.store, { timber: 200, ore: 60, cloth: 80, arms });
     h.shed.fleet = { ships: 1, got: {}, worked: 0 };
     stepStaffing(h.s);
     openRoute(h.s, 'ribe_p');
     h.s.gods.nabia.ward = ward;
+    h.s.gods.nabia.until = h.s.tick + 1000;
     return (voyageCard(h.s, h.shed, () => {}) as unknown as Fake[]).flatMap((c) => c.text()).join('\n');
   };
   it('is told before the ship sails, and only while it is on', () => {
-    expect(card(true)).toContain(S.voyage.ward('Njord', 5));
+    // the card tells the real cut: this voyage is at 9%, and the floor is 5%, so the ward takes off 4 points
+    expect(card(true)).toContain(S.voyage.ward('Njord', 4));
     expect(card(false)).not.toContain('Njord');
     expect(card(true)).not.toMatch(LUSITANIAN);
+  });
+  it('says nothing of the ward for a voyage already at the floor, where it would change nothing', () => {
+    expect(card(true, 400)).not.toContain('Njord');
+    expect(card(true, 400)).not.toContain('blessing is on');
   });
 });

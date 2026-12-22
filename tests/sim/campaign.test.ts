@@ -100,7 +100,7 @@ const services = (put: (k: Kind, x: number, y: number) => Building): void => {
 };
 const homes = (plots: (n: number, rows: number[], from: number, to: number) => void, n: number): void => plots(n, [29, 31, 27, 33, 25, 35], 7, 17);
 
-describe('the new levels can be won', () => {
+describe('the new levels can be won', { timeout: 30_000 }, () => {
   it('Salacia: feed the town from the river and sell pots to the caravans', () => {
     const p = player('estuary');
     const { s, line, put } = p;

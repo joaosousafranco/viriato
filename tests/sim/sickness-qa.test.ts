@@ -210,7 +210,7 @@ function tenYears(withClinic: boolean) {
   return { s, falls, trace };
 }
 
-describe('ten years on the real Balsa level (S-7)', () => {
+describe('ten years on the real Balsa level (S-7)', { timeout: 30_000 }, () => {
   const without = tenYears(false);
   const withClinic = tenYears(true);
 

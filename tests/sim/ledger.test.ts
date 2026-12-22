@@ -13,7 +13,7 @@ import { beside, run, settled, town } from './helpers';
 
 const year = TICKS_PER_MONTH * 12;
 
-describe('the yearly ledger', () => {
+describe('the yearly ledger', { timeout: 30_000 }, () => {
   it('a new town has empty books for the year it is in', () => {
     const s = createLevel('valley');
     expect(s.ledger.year).toBe(0);

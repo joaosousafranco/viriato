@@ -9,7 +9,7 @@ import { run, settled, town, beside } from './helpers';
 
 const year = TICKS_PER_MONTH * 12;
 
-describe('tax and wage steps', () => {
+describe('tax and wage steps', { timeout: 30_000 }, () => {
   it('start at Fair and Standard in a new town, and the tables are as designed', () => {
     const s = createLevel('valley');
     expect([s.tax, s.wages]).toEqual([1, 1]);

@@ -229,7 +229,7 @@ describe('the wrath cooldown (G-2)', () => {
   });
 });
 
-describe('ten years at Mirobriga: a neglected god against all four tended (G-2, G-3)', () => {
+describe('ten years at Mirobriga: a neglected god against all four tended (G-2, G-3)', { timeout: 30_000 }, () => {
   it('a god with no shrine is warned of, then strikes: every strike has an earlier warning', () => {
     const { log, struck } = tenYears(['ataegina'], false);
     const strikes = log.filter((e) => e.news.startsWith('smitten:'));

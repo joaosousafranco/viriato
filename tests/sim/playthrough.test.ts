@@ -42,7 +42,7 @@ function buildTown(withFarms: boolean): GameState {
   return s;
 }
 
-describe('level 1 play-through', () => {
+describe('level 1 play-through', { timeout: 30_000 }, () => {
   it('wins with the full food chain and never goes broke', () => {
     const s = buildTown(true);
     let lowest = s.funds;

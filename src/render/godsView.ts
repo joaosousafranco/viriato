@@ -5,6 +5,8 @@ import { banners, blighted, cursedTiles, garlands, atRiskHomes } from './godsSho
 import { facing, loadModel, modelMaterial } from './models';
 
 const CAPACITY = 128;
+/** Marks that can stand one to a tile (cursed gates and walls, sick houses): the tile count of the map, so none is dropped. */
+const PER_TILE = MAP_SIZE * MAP_SIZE;
 /** The banner is drawn this large for a shrine and for a temple. */
 const SCALE = { shrine: 0.95, temple: 1.35 };
 /** Where the flame stands in the banner's own frame: the bowl at the side of the plinth (see `art/gods.py`). */
@@ -32,8 +34,8 @@ export async function createGodsView(scene: THREE.Scene, art = 'models'): Promis
   const cloths = make(cloth, mat, CAPACITY, true);
   const garlandMesh = make(wreath, mat, CAPACITY);
   const blightMesh = make(dead, mat, 64);
-  const curseMesh = make(crack, mat, 512, true);
-  const sickMesh = make(pennant, mat, 128, true);
+  const curseMesh = make(crack, mat, PER_TILE, true);
+  const sickMesh = make(pennant, mat, PER_TILE, true);
   const flames = make(new THREE.SphereGeometry(1, 7, 5).scale(0.55, 1.3, 0.55).translate(0, 1, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }), CAPACITY);
 
   const m = new THREE.Matrix4();
@@ -101,13 +103,13 @@ export async function createGodsView(scene: THREE.Scene, art = 'models'): Promis
         blightMesh.instanceMatrix.needsUpdate = true;
       }
       if (curseMesh) {
-        const tiles = cursedTiles(s).slice(0, 512);
+        const tiles = cursedTiles(s).slice(0, PER_TILE);
         tiles.forEach((i, k) => curseMesh.setMatrixAt(k, m.compose(p.set((i % MAP_SIZE) + 0.5, 0, Math.floor(i / MAP_SIZE) + 0.5), none, sc.set(1, 1, 1))));
         curseMesh.count = tiles.length;
         curseMesh.instanceMatrix.needsUpdate = true;
       }
       if (sickMesh) {
-        const homes = atRiskHomes(s).slice(0, 128);
+        const homes = atRiskHomes(s).slice(0, PER_TILE);
         homes.forEach((b, k) => {
           const size = KINDS[b.kind].size;
           sickMesh.setMatrixAt(k, m.compose(p.set(b.x + size - 0.15, 0, b.y + 0.15), none, sc.set(1, 1, 1)));

@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { berthOf } from '../sim/sea';
 import { sickNow } from '../sim/sickness';
 import { facing } from './models';
-import { GameState, KINDS, hash } from '../sim/types';
+import { GameState, KINDS, MAP_SIZE, hash } from '../sim/types';
 
 const FLAMES = 256;
 const PUFFS = 256;
 const DROPS = 128;
 const FRAMES = 32;
-const CLOTHS = 128;
+/** A cloth for every sick house: no house is smaller than a tile, so the map's tile count is a bound that cannot be passed. */
+const CLOTHS = MAP_SIZE * MAP_SIZE;
 
 /** A set of floating signs: a red disc with a picture, struck through. */
 function signs(scene: THREE.Scene, capacity: number, picture: (g: CanvasRenderingContext2D) => void) {

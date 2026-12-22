@@ -181,7 +181,7 @@ describe('the four existing maps, beyond the hash', () => {
     }
   });
   it('keep their entry road, and every tile is a known terrain', () => {
-    const known = new Set(Object.values(T));
+    const known = new Set<number>(Object.values(T));
     for (const id of OLD) {
       const tiles = createLevel(id).tiles;
       expect(tiles.length).toBe(MAP_SIZE * MAP_SIZE);

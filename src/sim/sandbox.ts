@@ -4,6 +4,8 @@ import { GameState, KINDS, Kind, MAP_SIZE, TILE_KINDS, T, idx } from './types';
 
 /** Kinds laid along a line or on top of a road rather than set down as a building. */
 const NOT_BUILDINGS: Kind[] = ['house', ...TILE_KINDS];
+/** The great works go up last, on whatever ground is left, so the rest of the town lies as it always has. */
+const WORK_KINDS: Kind[] = ['cryptoporticus', 'greattheatre'];
 
 /**
  * A ready-made town with one of every building and enough people to crew them all.
@@ -33,7 +35,7 @@ export function createSandbox(): GameState {
   };
   // the choosy ones first, while their ground is still free
   const choosy: Kind[] = ['fishery', 'lumberyard', 'mine'];
-  const kinds = (Object.keys(KINDS) as Kind[]).filter((k) => !NOT_BUILDINGS.includes(k) && !choosy.includes(k)).sort((a, b) => KINDS[b].size - KINDS[a].size);
+  const kinds = (Object.keys(KINDS) as Kind[]).filter((k) => !NOT_BUILDINGS.includes(k) && !choosy.includes(k) && !WORK_KINDS.includes(k)).sort((a, b) => KINDS[b].size - KINDS[a].size);
   // two reservoirs joined by an aqueduct, a bridge over the pond, and a wall with a gate along the south
   place(s, 'reservoir', 24, 35);
   place(s, 'reservoir', 10, 35);
@@ -71,6 +73,15 @@ export function createSandbox(): GameState {
   }
   // a well on every block so the houses keep their level
   for (const y of rows.slice(3)) for (let x = 6; x < 30; x += 6) for (const dy of [-2, 2]) if (canPlace(s, 'well', x, y + dy) === null) place(s, 'well', x, y + dy);
+  // each work is a site at stage 0: the card starts its stages
+  for (const kind of WORK_KINDS) {
+    const size = KINDS[kind].size;
+    const at = spot(kind, [14, 22, 30, 38, 46, 54]) ?? (() => {
+      for (let y = 8; y <= MAP_SIZE - size - 1; y++) for (let x = 4; x <= 30 - size; x++) if (canPlace(s, kind, x, y) === null) return { x, y };
+      return null;
+    })();
+    if (at) place(s, kind, at.x, at.y);
+  }
   s.routes = [...levelById('valley').partners]; // caravans to look at
   s.nextRaid = 600; // raiders call early, to be looked at
   s.funds = 50000;

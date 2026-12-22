@@ -84,7 +84,9 @@ export type Kind =
   | 'wall'
   | 'gate'
   | 'tower'
-  | 'fort';
+  | 'fort'
+  | 'cryptoporticus'
+  | 'greattheatre';
 
 /** Things made, stored and traded. Food is counted apart, in the granaries. */
 export type Good = 'clay' | 'pots' | 'olives' | 'oil' | 'grapes' | 'wine' | 'timber' | 'furniture' | 'ore' | 'arms';
@@ -157,7 +159,42 @@ export const KINDS: Record<Kind, KindDef> = {
   gate: { size: 1, cost: 60, workers: 0, wage: 0 },
   tower: { size: 2, cost: 120, workers: 4, wage: 6 },
   fort: { size: 3, cost: 300, workers: 10, wage: 12 },
+  // Great works: the price here is only the site; each stage is paid for in `WORKS`.
+  cryptoporticus: { size: 3, cost: 150, workers: 8, wage: 8 },
+  greattheatre: { size: 5, cost: 300, workers: 14, wage: 12 },
 };
+
+/** The two monuments built in stages, one of each to a town. */
+export type WorkKind = 'cryptoporticus' | 'greattheatre';
+
+/** One stage of a great work: paid for when it starts, then goods carried from the warehouses and time with a crew. */
+export interface Stage {
+  money: number;
+  goods: Stock;
+  /** Months of work by a full crew. */
+  months: number;
+  /** Workers for full speed; fewer slow it down. */
+  crew: number;
+}
+
+/** What each work takes, stage by stage: foundations, walls, vaults or seating, and the finish. */
+export const WORKS: Record<WorkKind, Stage[]> = {
+  // Aeminium's vaulted terrace under the forum
+  cryptoporticus: [
+    { money: 100, goods: { timber: 16, clay: 16 }, months: 3, crew: 6 },
+    { money: 150, goods: { clay: 32, timber: 16 }, months: 4, crew: 8 },
+    { money: 200, goods: { clay: 32, timber: 24, ore: 8 }, months: 5, crew: 8 },
+    { money: 150, goods: { clay: 16, timber: 16, ore: 8 }, months: 3, crew: 8 },
+  ],
+  // Emerita's theatre, the largest in the province
+  greattheatre: [
+    { money: 300, goods: { timber: 32, clay: 32 }, months: 5, crew: 10 },
+    { money: 450, goods: { clay: 64, timber: 32 }, months: 7, crew: 12 },
+    { money: 600, goods: { clay: 64, timber: 48, ore: 16 }, months: 8, crew: 14 },
+    { money: 450, goods: { clay: 32, timber: 32, ore: 16 }, months: 5, crew: 14 },
+  ],
+};
+export const isWorkKind = (k: Kind): k is WorkKind => k in WORKS;
 
 /** Kinds that leave no building behind: tiles of road, pipe or wall, and markers set on a road. */
 export const TILE_KINDS: Kind[] = ['road', 'roadblock', 'aqueduct', 'bridge', 'wall', 'gate'];
@@ -216,6 +253,9 @@ export const APPEAL: Partial<Record<Kind, { value: number; radius: number }>> = 
   pigfarm: { value: -2, radius: 3 },
   lumberyard: { value: -1, radius: 2 },
   fort: { value: -2, radius: 2 },
+  // the monuments lift the whole quarter once they are finished
+  cryptoporticus: { value: 4, radius: 6 },
+  greattheatre: { value: 5, radius: 8 },
 };
 
 /** Value stored in `occ` for a road tile. Building ids are positive. */
@@ -260,6 +300,12 @@ export interface Building {
   blight?: number;
   /** Houses: sickness risk, 0..100, and the tick until which a house that fell sick cannot evolve, and the tick its risk first reached the warning (it cannot fall sick for three months after). Absent while there is nothing to record. */
   sick?: { risk: number; until: number; warnAt?: number };
+  /**
+   * A great work still being built. `stage` counts the stages finished, `started` says the next one is under way,
+   * `got` is what has been delivered for it and `worked` the ticks of work done on it. Absent once finished,
+   * and on every ordinary building.
+   */
+  build?: { stage: number; got: Stock; worked: number; started: boolean };
 }
 
 export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor' | 'gladiator' | 'librarian' | 'barber' | 'charioteer' | 'engineer' | 'soldier' | 'porter' | 'caravan' | 'envoy';

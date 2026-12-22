@@ -70,7 +70,7 @@ export function appealScan(s: GameState, b: Building): number {
   let a = 0;
   for (const g of s.buildings) {
     const v = APPEAL[g.kind];
-    if (v && distanceTo(g, b.x, b.y) <= v.radius) a += v.value;
+    if (v && !g.build && distanceTo(g, b.x, b.y) <= v.radius) a += v.value;
   }
   return a;
 }
@@ -81,7 +81,7 @@ const cached = new WeakMap<Building, { sig: number; value: number }>();
 
 function layout(s: GameState): number {
   let sig = s.buildings.length;
-  for (const g of s.buildings) if (APPEAL[g.kind]) sig = (Math.imul(sig, 31) + g.id * 7 + g.x * 3 + g.y) | 0;
+  for (const g of s.buildings) if (APPEAL[g.kind]) sig = (Math.imul(sig, 31) + g.id * 7 + g.x * 3 + g.y + (g.build ? 1000003 : 0)) | 0;
   return sig;
 }
 

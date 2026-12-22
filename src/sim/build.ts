@@ -3,9 +3,9 @@ import { offers } from './levels';
 import { roadNear } from './paths';
 import { berthOf } from './sea';
 import { evict } from './walkers';
-import { Building, God, GameState, KINDS, Kind, MAP_SIZE, PIPE, PassGroup, ROAD, Ruin, SITE, T, WALL, idx, inMap } from './types';
+import { Building, God, GameState, KINDS, Kind, MAP_SIZE, PIPE, PassGroup, ROAD, Ruin, SITE, T, WALL, idx, inMap, isWorkKind } from './types';
 
-export type PlaceError = 'locked' | 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock' | 'needsSea' | 'standard';
+export type PlaceError = 'locked' | 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock' | 'needsSea' | 'standard' | 'once';
 
 export const CLEAR_COST = 2;
 
@@ -91,6 +91,8 @@ export function canPlace(s: GameState, kind: Kind, x: number, y: number): PlaceE
   const err = siteError(s, kind, x, y);
   if (err) return err;
   if (!WALKABLE_OVER.includes(kind) && coversStandard(s, kind, x, y)) return 'standard';
+  // a town has one of each great work, finished or not
+  if (isWorkKind(kind) && s.buildings.some((b) => b.kind === kind)) return 'once';
   if (s.funds < KINDS[kind].cost) return 'funds';
   return null;
 }
@@ -177,6 +179,7 @@ export function place(s: GameState, kind: Kind, x: number, y: number, opts: Plac
       progress: 0,
       incoming: 0,
       tax: 0,
+      ...(isWorkKind(kind) ? { build: { stage: 0, got: {}, worked: 0, started: false } } : {}),
     });
     if (kind === 'shrine' || kind === 'temple') {
       // the god asked for, or the one chosen last; either way the next one starts from this choice

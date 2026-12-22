@@ -34,6 +34,8 @@ const STYLES: Record<string, InteriorStyle> = {
   market: 'market',
   house: 'house',
   granary: 'store',
+  cryptoporticus: 'store',
+  greattheatre: 'theatre',
   warehouse: 'store',
   forum: 'office',
   curia: 'office',

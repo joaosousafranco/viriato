@@ -359,6 +359,8 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     const push = (name: string, x: number, z: number, turns: number, y = 0, dull = false, sick = false): void => {
       q.setFromAxisAngle(up, (turns * Math.PI) / 2);
       p.set(x, y, z);
+      // a model that is not there stands as rubble
+      if (!geos.has(name)) name = 'rubble';
       if (!lists.has(name)) lists.set(name, []);
       const mm = new THREE.Matrix4().compose(p, q, one);
       if (dull) idle.add(mm);

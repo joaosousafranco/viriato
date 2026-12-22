@@ -55,7 +55,7 @@ export function population(s: GameState): number {
 }
 
 /** Order in which kinds get workers: the food chain first, then taxes, safety, religion and comforts. */
-const STAFF_ORDER: Building['kind'][] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market', 'forum', 'prefecture', 'engineer', 'shrine', 'baths', 'clinic', 'school', 'theatre', 'temple', 'barber', 'library', 'amphitheatre', 'claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'tower', 'fort', 'curia', 'circus'];
+const STAFF_ORDER: Building['kind'][] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market', 'forum', 'prefecture', 'engineer', 'cryptoporticus', 'greattheatre', 'shrine', 'baths', 'clinic', 'school', 'theatre', 'temple', 'barber', 'library', 'amphitheatre', 'claypit', 'olivegrove', 'vineyard', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'tower', 'fort', 'curia', 'circus'];
 
 export type Sector = 'food' | 'industry' | 'city' | 'trade' | 'defence';
 const FOOD: Building['kind'][] = ['farm', 'orchard', 'pigfarm', 'fishery', 'granary', 'market'];
@@ -100,7 +100,13 @@ export function stepStaffing(s: GameState): void {
       b.workers = 0;
       b.staffed = false;
     }
-  const queues = STAFF_ORDER.map((kind) => (idle(kind) ? [] : s.buildings.filter((b) => b.kind === kind)));
+  // a great work between stages has no builders to pay
+  for (const b of s.buildings)
+    if (b.build && !b.build.started) {
+      b.workers = 0;
+      b.staffed = false;
+    }
+  const queues = STAFF_ORDER.map((kind) => (idle(kind) ? [] : s.buildings.filter((b) => b.kind === kind && !(b.build && !b.build.started))));
   for (let round = 0; queues.some((q) => round < q.length); round++) {
     for (const q of queues) {
       const b = q[round];
@@ -306,7 +312,8 @@ function callPrefect(s: GameState, b: Building): void {
 
 export function stepFire(s: GameState): void {
   for (const b of s.buildings.slice()) {
-    if (PASSIVE.includes(b.kind) || (b.kind === 'house' && b.level < 1)) continue;
+    // a great work still going up neither burns nor wears
+    if (PASSIVE.includes(b.kind) || (b.kind === 'house' && b.level < 1) || b.build) continue;
     if (b.burn > 0) {
       if (--b.burn <= 0) {
         ruin(s, b, 'fire');

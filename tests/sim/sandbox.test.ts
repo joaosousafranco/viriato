@@ -11,7 +11,8 @@ describe('sandbox town', () => {
     for (const kind of (Object.keys(KINDS) as Kind[]).filter((k) => !skip.includes(k))) {
       const b = s.buildings.find((o) => o.kind === kind);
       expect(b, kind).toBeDefined();
-      if (KINDS[kind].workers) expect(b!.staffed, kind).toBe(true);
+      // a great work stands as a site until a stage is begun
+      if (KINDS[kind].workers && !b!.build) expect(b!.staffed, kind).toBe(true);
     }
   });
 });

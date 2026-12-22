@@ -9,7 +9,7 @@ import { facing, loadModel } from './models';
 import { applyDetail } from './textures';
 
 type Figure = WalkerRole | 'raider' | 'peasant' | 'leaver' | 'enslaved';
-const ROLES: Figure[] = ['peasant', 'raider', 'charioteer', 'engineer', 'soldier', 'porter', 'caravan', 'settler', 'homeless', 'leaver', 'enslaved', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
+export const ROLES: Figure[] = ['peasant', 'raider', 'charioteer', 'engineer', 'soldier', 'porter', 'caravan', 'settler', 'homeless', 'leaver', 'enslaved', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
 const CAPACITY = 256;
 /** Models are built 0.27 tall; a tile is about ten metres, so a person stands about 0.165. */
 const SCALE = 0.62;

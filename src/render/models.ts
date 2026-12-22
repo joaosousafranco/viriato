@@ -23,12 +23,12 @@ const WORK_MODELS = (['cryptoporticus', 'greattheatre'] as const).flatMap((k) =>
 const NORSE_MODELS = ['boatshed', 'boatshed_stocks', 'fishrack', 'fishrack_bare'];
 
 /** What stands in for a Norse model that is not there, so a missing file never leaves a hole in the town. */
-const STAND_IN: Record<string, string> = { boatshed: 'dock', boatshed_stocks: 'dock', fishrack: 'fishery', fishrack_bare: 'fishery' };
+const STAND_IN: Record<string, string> = { boatshed: 'dock', fishrack: 'fishery', fishrack_bare: 'fishery' };
 
 const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'house7', 'house8', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'rubble', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort', ...NORSE_MODELS, ...WORK_MODELS];
 
 /** The kind a model belongs to: `house3` is a house, `farm_crop2` a farm, `greattheatre_stage1` a great theatre. */
-const kindOfModel = (name: string): string => name.replace(/_(crop|stage)\d$/, '').replace(/_(stocks|bare)$/, '').replace(/^house\d$/, 'house');
+export const kindOfModel = (name: string): string => name.replace(/_(crop|stage)\d$/, '').replace(/_(stocks|bare)$/, '').replace(/^house\d$/, 'house');
 
 /** The models a civilization has use for: only those of the kinds it can build, so no model is asked for that it will never have. */
 export const modelsFor = (art: string, names: readonly string[]): string[] => {
@@ -194,12 +194,10 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   const geos = new Map<string, THREE.BufferGeometry>();
   // A model that fails to load must not take the whole town down with it: show rubble in its place.
   const rubble = await loadModel('rubble', art);
-  await Promise.all(modelsFor(art, BUILDING_MODELS).map(async (n) => geos.set(n, await loadModel(n, art).catch(() => (n in STAND_IN ? null : rubble)) as THREE.BufferGeometry)));
+  await Promise.all(modelsFor(art, BUILDING_MODELS).map(async (n) => geos.set(n, await loadModel(n, art).catch(() => (n in STAND_IN || n === 'boatshed_stocks' ? null : rubble)) as THREE.BufferGeometry)));
   // a Norse model that is not there stands as the Roman building it was drawn as before; the stocks are only a hull beside the shed
-  for (const [n, as] of Object.entries(STAND_IN)) {
-    if (geos.get(n)) continue;
-    geos.set(n, n === 'boatshed_stocks' ? new THREE.BufferGeometry() : (geos.get(as) ?? rubble));
-  }
+  for (const [n, as] of Object.entries(STAND_IN)) if (!geos.get(n)) geos.set(n, geos.get(as) ?? rubble);
+  if (!geos.get('boatshed_stocks')) geos.set('boatshed_stocks', new THREE.BufferGeometry());
   // a crop that fails to load just leaves its field bare
   const none = new THREE.BufferGeometry();
   await Promise.all(modelsFor(art, CROP_MODELS).map(async (n) => geos.set(n, await loadModel(n, art).catch(() => none))));
@@ -396,7 +394,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     flowTime.value = seconds % 1000;
     let sig = `${s.nextId}:${s.buildings.length}:${s.rubble.length}:`;
     let levels = 0;
-    for (const b of s.buildings) levels += (b.level + (b.build ? 1 + b.build.stage : 0) * 7 + (cropStage(b, s.civ) ?? 0) * 11 + (b.staffed ? 0 : 5) + (sickNow(s, b) ? 3 : 0) + (b.kind === 'fishrack' && racked(b) ? 13 : 0) + (b.kind === 'boatshed' && hullOnStocks(b) ? 17 : 0)) * (b.id % 97);
+    for (const b of s.buildings) levels += (b.level + (b.build ? 1 + b.build.stage : 0) * 7 + (cropStage(b, s.civ) ?? 0) * 11 + (b.staffed ? 0 : 5) + (sickNow(s, b) ? 3 : 0) + (b.kind === 'fishrack' && racked(b) ? 1009 : 0) + (b.kind === 'boatshed' && hullOnStocks(b) ? 2003 : 0)) * (b.id % 97);
     let roads = 0;
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === ROAD) roads += i;
     let walls = 0;

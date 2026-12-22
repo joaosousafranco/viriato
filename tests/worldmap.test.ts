@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PARTNERS } from '../src/sim/partners';
 import { S } from '../src/ui/strings';
 import { LEVELS, createLevel } from '../src/sim/levels';
-import { Box, MAP_H, MAP_W, OFF_MAP, PinSpec, TOWNS, pinsOf, placeLabels } from '../src/ui/worldmap';
+import { Box, FINGER_PX, MAP_H, MAP_W, OFF_MAP, PinSpec, TOWNS, at, pinAt, pinsOf, placeLabels } from '../src/ui/worldmap';
 
 describe('the world map', () => {
   it('places and names every town it can trade with', () => {
@@ -22,7 +22,7 @@ describe('the world map', () => {
 describe('the pins of the world map', () => {
   const cross = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
   const mark = (p: PinSpec): Box => {
-    const [x, y] = [(p.at[0] + 9.9) * 19.5, (41.6 - p.at[1]) * 25];
+    const [x, y] = at(...p.at);
     return { x0: x - 3.4, x1: x + 3.4, y0: y - 3.4, y1: y + 3.4 };
   };
   const sets: [string, PinSpec[]][] = [
@@ -47,7 +47,29 @@ describe('the pins of the world map', () => {
       });
     });
   });
-  it.each(sets)('on %s every pin has a tap circle a finger can find', (_, pins) => {
-    for (const a of placeLabels(pins).values()) expect(a.hit).toBeGreaterThanOrEqual(4.5);
+  // the narrowest the map is drawn is a phone's width less the card's padding; a finger's reach in map units follows
+  it.each([300, 360, 600])('on every map at %ipx wide a finger within 44px of a pin chooses it, and the nearest pin wins', (px) => {
+    const reach = FINGER_PX / (px / MAP_W);
+    for (const [name, pins] of sets) {
+      const spots = pins.map((p) => at(...p.at));
+      pins.forEach((p, i) => {
+        const [x, y] = spots[i];
+        expect(pinAt(pins, x, y, reach), `${name}: ${p.id} on its mark`).toBe(p.id);
+        // a tap a little under the finger's reach, in each direction, goes to this pin unless a neighbour is nearer
+        for (let a = 0; a < 8; a++) {
+          const [tx, ty] = [x + Math.cos((a * Math.PI) / 4) * reach * 0.9, y + Math.sin((a * Math.PI) / 4) * reach * 0.9];
+          const nearest = pins.reduce((b, q, j) => (Math.hypot(spots[j][0] - tx, spots[j][1] - ty) < Math.hypot(spots[b][0] - tx, spots[b][1] - ty) ? j : b), 0);
+          expect(pinAt(pins, tx, ty, reach), `${name}: tap ${a} by ${p.id}`).toBe(Math.hypot(spots[nearest][0] - tx, spots[nearest][1] - ty) <= reach ? pins[nearest].id : null);
+        }
+      });
+    }
+  });
+  it('lets a tap beyond a finger of every pin choose nothing', () => {
+    const pins = pinsOf(createLevel('valley'));
+    expect(pinAt(pins, 0, 0, 5)).toBeNull();
+  });
+  it.each(sets)('on %s no two marks sit on top of each other', (_, pins) => {
+    const spots = pins.map((p) => at(...p.at));
+    spots.forEach((a, i) => spots.forEach((b, j) => j > i && expect(Math.hypot(a[0] - b[0], a[1] - b[1]), `${pins[i].id} and ${pins[j].id}`).toBeGreaterThanOrEqual(5)));
   });
 });

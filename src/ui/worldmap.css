@@ -23,7 +23,6 @@
 .country .route.sea.open { stroke: #7e2a20; stroke-dasharray: 4 1.6; }
 .country text { font: 650 4.4px var(--display); fill: var(--ink); paint-order: stroke; stroke: #f6ecd0; stroke-width: 1.2px; stroke-linejoin: round; pointer-events: none; }
 .country .pin { cursor: pointer; outline: none; }
-.country .pin .hit { fill: transparent; }
 .country .mine { pointer-events: none; }
 .country .pin .ring { fill: none; stroke: none; }
 .country .pin.picked .ring { stroke: var(--ink); stroke-width: 0.8; }

@@ -22,7 +22,7 @@ describe('the Fjord level', () => {
   it('is the Norse first level, on rung 1, with Norse partners', () => {
     expect(fjord.civ).toBe('norse');
     expect(fjord.step).toBe(1);
-    expect(fjord.partners).toEqual(['kaupang_p', 'ribe_p', 'hedeby_p']);
+    expect(fjord.partners).toEqual(['kaupang_p', 'ribe_p', 'hedeby_p', 'birka_p']);
     expect(createLevel('fjord').civ).toBe('norse');
   });
   it('is startable with no wins, beside the Valley and nothing else', () => {

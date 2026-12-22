@@ -1254,6 +1254,7 @@ const NORSE_TEXT: CivText = {
 const NORSE_SLAVERY: typeof S.slavery = {
   ...S.slavery,
   head: 'Thralls',
+  people: 'In the steading',
   note: 'They live apart from the longhouses and are not counted among the people of the steading. They eat from the storehouses, draw no wage, and work only where you allow it.',
   none: 'There are no thralls in the steading.',
   remedy: (t: CivText) => `Fewer thralls at work, full ${storehouses(t)}, ${t.posts.prefecture} within reach of their workplaces, or free some.`,

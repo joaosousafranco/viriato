@@ -334,11 +334,11 @@ export const LEVELS: Level[] = [
     tiles: emeritaTiles,
   },
   {
-    // The first Norse level: it trades with Kaupang by road and with Ribe and Hedeby by sea.
+    // The first Norse level: it trades with Kaupang by road and with Ribe, Hedeby and Birka by sea; Birka buys thralls.
     id: 'fjord',
     civ: 'norse',
     step: 1,
-    partners: ['kaupang_p', 'ribe_p', 'hedeby_p'],
+    partners: ['kaupang_p', 'ribe_p', 'hedeby_p', 'birka_p'],
     funds: 3000,
     goal: { people: 150 },
     firstRaid: FIRST_RAID,

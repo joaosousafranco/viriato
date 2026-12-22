@@ -16,7 +16,7 @@ export interface BuildingLayer {
 }
 
 /** A great work is drawn by how many of its four stages are built: `<kind>_stage1` for none, `_stage4` for three, the plain kind when finished. */
-const WORK_MODELS = (['cryptoporticus'] as const).flatMap((k) => [k, ...[1, 2, 3, 4].map((n) => `${k}_stage${n}`)]);
+const WORK_MODELS = (['cryptoporticus', 'greattheatre'] as const).flatMap((k) => [k, ...[1, 2, 3, 4].map((n) => `${k}_stage${n}`)]);
 
 const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'house7', 'house8', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'rubble', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort', ...WORK_MODELS];
 

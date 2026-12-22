@@ -168,8 +168,150 @@ def cryptoporticus():
     return m
 
 
+# ---------------------------------------------------------------- the Great Theatre
+# Emerita's theatre: a half-round bank of seats with an arcaded outer wall, a paved orchestra in the middle and the
+# stage building across the back. The seats open towards the front (-Y), the stage building stands at the back.
+
+TC = (0.0, 0.85)            # the centre of the half circle
+R_OUT, R_IN = 2.3, 0.78     # outer wall and orchestra edge
+TIERS, STEP = 7, 0.2
+SCENE_Y, SCENE_W, SCENE_D = 2.0, 4.3, 0.34
+T_WALL = 0.64
+
+
+def on_arc(r, a):
+    """A point on the half circle (a from 0 to pi goes round the front) and the turn of a box lying along it."""
+    return (TC[0] + r * math.cos(a), TC[1] - r * math.sin(a)), math.atan2(-math.cos(a), -math.sin(a))
+
+
+def arc_boxes(m, r, n, sy, h, mat, z0=Z, gap=1.07):
+    """A curved wall or step made of n straight blocks."""
+    chord = 2 * r * math.sin(PI / (2 * n)) * gap
+    for i in range(n):
+        (x, y), rot = on_arc(r, PI * (i + 0.5) / n)
+        m.plain_box(x, y, z0, chord, sy, h, mat, rot=rot)
+
+
+def theatre_yard(m):
+    slab(m, 4.9, 4.9, Z, "soil_light")
+
+
+def theatre_arcade(m, bays, mat="stone_light", n=14):
+    """Arched bays round the outer wall for the listed positions, a plain wall for the rest."""
+    for i in range(n):
+        (x, y), rot = on_arc(R_OUT, PI * (i + 0.5) / n)
+        if i in bays:
+            arch_wall(m, x, y, Z, 0.34, 0.42, T_WALL, 0.22, mat, rot=rot, side=0.09, n=8)
+        else:
+            m.plain_box(x, y, Z, 2 * R_OUT * math.sin(PI / (2 * n)) * 1.07, 0.22, T_WALL, "stone", rot=rot)
+
+
+def theatre_spokes(m, h):
+    """Radial walls under the seating, carrying the tiers."""
+    for k in range(1, 6):
+        a = PI * k / 6
+        (x0, y0), _ = on_arc(R_IN, a)
+        (x1, y1), _ = on_arc(R_OUT, a)
+        m.plain_box((x0 + x1) / 2, (y0 + y1) / 2, Z, math.hypot(x1 - x0, y1 - y0), 0.14, h, "stone", rot=math.atan2(y1 - y0, x1 - x0))
+
+
+def theatre_seats(m, tiers):
+    for k in range(tiers):
+        arc_boxes(m, R_IN + STEP * (k + 0.5), 18 + 2 * k, STEP * 1.05, 0.07 * (k + 1), "marble" if k % 2 else "stone_light")
+
+
+def theatre_scene(m, h, columns=False):
+    P = m.plain_box
+    P(0, SCENE_Y, Z, SCENE_W, SCENE_D, h, "stone")
+    for s in (-1, 1):
+        P(s * (SCENE_W / 2 - 0.2), SCENE_Y - 0.45, Z, 0.4, 0.9, h * 0.8, "stone")
+    if columns:
+        for i in range(9):
+            x = -SCENE_W / 2 + 0.45 + i * (SCENE_W - 0.9) / 8
+            gcol(m, x, SCENE_Y - SCENE_D / 2 - 0.1, Z, h * 0.5, r=0.04)
+            gcol(m, x, SCENE_Y - SCENE_D / 2 - 0.1, Z + h * 0.5 + 0.04, h * 0.4, r=0.034)
+        P(0, SCENE_Y - SCENE_D / 2 - 0.1, Z + h * 0.5, SCENE_W - 0.6, 0.14, 0.04, "marble")
+        P(0, SCENE_Y - SCENE_D / 2 - 0.1, Z + h * 0.94, SCENE_W - 0.6, 0.14, 0.04, "marble")
+        for x in (-0.9, 0, 0.9):
+            P(x, SCENE_Y - SCENE_D / 2 - 0.005, Z + 0.1, 0.34, 0.02, h * 0.34, "stone_dark")
+
+
+def theatre_stage(n):
+    """What the site looks like once n-1 of the four stages are built: marked out, footings, arcaded walls with the
+    stage wall up, the seating laid under a bare stage building."""
+    m = Model("greattheatre_stage%d" % n)
+    theatre_yard(m)
+    P = m.plain_box
+    if n == 1:
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                m.lathe(sx * 2.25, sy * 2.2, [(Z, 0.025), (Z + 0.36, 0.016)], "timber", n=6)
+        for i in range(15):
+            (x, y), _ = on_arc(R_OUT, PI * i / 14)
+            m.lathe(x, y, [(Z, 0.015), (Z + 0.14, 0.01)], "timber_light", n=5)
+        arc_boxes(m, R_OUT, 14, 0.1, 0.006, "soil")
+        P(0, SCENE_Y, Z, SCENE_W, 0.1, 0.006, "soil")
+        stones(m, [(-1.6, -2.1, 0.2), (-1.3, -2.05, -0.2), (1.5, -2.1, 0.3)])
+        woodpile(m, 1.9, -1.9, Z, rot=0.5, n=5)
+        sack(m, 0.2, -2.1, Z)
+    elif n == 2:
+        arc_boxes(m, R_OUT, 14, 0.22, 0.05, "stone_dark")
+        arc_boxes(m, R_IN, 12, 0.18, 0.04, "stone_dark")
+        for k in range(1, 6):
+            (x0, y0), _ = on_arc(R_IN, PI * k / 6)
+            (x1, y1), _ = on_arc(R_OUT, PI * k / 6)
+            P((x0 + x1) / 2, (y0 + y1) / 2, Z, math.hypot(x1 - x0, y1 - y0), 0.14, 0.04, "stone_dark", rot=math.atan2(y1 - y0, x1 - x0))
+        P(0, SCENE_Y, Z, SCENE_W, SCENE_D, 0.05, "stone_dark")
+        stones(m, [(-1.7, -2.1, 0.1), (1.6, -2.05, -0.3)])
+        woodpile(m, 0.4, -2.05, Z, rot=0.1, n=5)
+    elif n == 3:
+        # walls done: the arcade round, the spokes, the stage wall; the arches still on their timber
+        theatre_arcade(m, set())
+        theatre_spokes(m, 0.45)
+        theatre_scene(m, 0.7)
+        for i in range(14):
+            (x, y), rot = on_arc(R_OUT + 0.16, PI * (i + 0.5) / 14)
+            P(x, y, Z, 0.05, 0.05, 0.5, "timber", rot=rot)
+        stones(m, [(1.3, -2.1, 0.2)])
+    else:
+        # seating done: the tiers in place, the stage building still a bare wall
+        theatre_arcade(m, set(range(14)))
+        theatre_seats(m, TIERS)
+        P(0, 0.3, Z, 1.0, 0.7, 0.012, "soil")
+        theatre_scene(m, 0.7)
+        stones(m, [(1.5, 1.3, 0.2), (-1.5, 1.2, -0.2)])
+        woodpile(m, -1.9, 1.6, Z, rot=0.3, n=4)
+    return m
+
+
+def greattheatre():
+    m = Model("greattheatre")
+    theatre_yard(m)
+    P = m.plain_box
+    theatre_arcade(m, set(range(14)))
+    theatre_seats(m, TIERS)
+    # a paved orchestra, and the stage before the stage building
+    for k, r in enumerate((0.15, 0.35, 0.55, 0.7)):
+        arc_boxes(m, r, 10, 0.2, 0.014, "paving", z0=Z)
+    P(TC[0], TC[1] + 0.62, Z, 2.3, 0.6, 0.022, "paving")
+    P(0, SCENE_Y - 0.7, Z, SCENE_W - 0.8, 0.45, 0.1, "timber_light")
+    theatre_scene(m, 1.0, columns=True)
+    # the gallery along the top of the outer wall: columns on the rim with a cornice over them
+    for i in range(15):
+        (x, y), _ = on_arc(R_OUT - 0.04, PI * i / 14)
+        gcol(m, x, y, Z + T_WALL, 0.3, r=0.03)
+    arc_boxes(m, R_OUT - 0.04, 28, 0.14, 0.035, "marble", z0=Z + T_WALL + 0.3)
+    # awning posts on the rim, and potted shrubs at the door ends
+    for s in (-1, 1):
+        potted(m, s * 2.1, TC[1] + 0.15, Z, s=1.8)
+    return m
+
+
 BUILDERS = {"cryptoporticus_stage%d" % n: (lambda n=n: cryptoporticus_stage(n)) for n in (1, 2, 3, 4)}
 BUILDERS["cryptoporticus"] = cryptoporticus
+for _n in (1, 2, 3, 4):
+    BUILDERS["greattheatre_stage%d" % _n] = (lambda n=_n: theatre_stage(n))
+BUILDERS["greattheatre"] = greattheatre
 
 if __name__ == "__main__":
     wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

@@ -3,7 +3,7 @@ import { WORKS } from '../src/sim/types';
 
 /** The works that have their art exported so far: each commit that adds a monument's models adds it here. */
 const FILES = Object.keys(import.meta.glob('../public/models/*.glb', { eager: false }));
-const DRAWN = ['cryptoporticus'];
+const DRAWN = ['cryptoporticus', 'greattheatre'];
 
 describe('great-work models', () => {
   for (const kind of DRAWN) {

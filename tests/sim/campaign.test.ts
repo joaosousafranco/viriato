@@ -100,7 +100,7 @@ const services = (put: (k: Kind, x: number, y: number) => Building): void => {
 const homes = (plots: (n: number, rows: number[], from: number, to: number) => void, n: number): void => plots(n, [29, 31, 27, 33, 25, 35], 7, 17);
 
 describe('the new levels can be won', () => {
-  it('the Estuary: feed the town from the river and sell pots to the caravans', () => {
+  it('Salacia: feed the town from the river and sell pots to the caravans', () => {
     const p = player('estuary');
     const { s, line, put } = p;
     p.village();
@@ -127,7 +127,7 @@ describe('the new levels can be won', () => {
     expect(run.months).toBeGreaterThan(12);
   });
 
-  it('the Dry Plain: bring water by aqueduct and raise mansions with baths, schooling, plays and oil', () => {
+  it('Pax Julia: bring water by aqueduct and raise mansions with baths, schooling, plays and oil', () => {
     const p = player('plain');
     const { s, line, put } = p;
     p.village();
@@ -187,7 +187,7 @@ describe('the new levels can be won', () => {
     return { s, p, run };
   };
 
-  it('the Mountain Hold: wall the passes, set towers behind them and feed the town on pork', () => {
+  it('Mons Herminius: wall the passes, set towers behind them and feed the town on pork', () => {
     const { s, p, run } = mountain(true);
     expect(s.status, p.progress()).toBe('won');
     expect(run.lowest).toBeGreaterThan(-500);
@@ -195,7 +195,7 @@ describe('the new levels can be won', () => {
     expect(run.months).toBeGreaterThanOrEqual(8 * 12);
   });
 
-  it('the Mountain Hold is not won with the passes left open', () => {
+  it('Mons Herminius is not won with the passes left open', () => {
     const { s, p } = mountain(false);
     expect(s.status, p.progress()).not.toBe('won');
   });

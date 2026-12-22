@@ -1,7 +1,7 @@
 import { T } from '../types';
 import { meadow, noise, paintMap, patch } from './kit';
 
-/** Level 3, "The Dry Plain": wide fields, and no water but a few far springs. */
+/** Level 3, "Pax Julia" (id plain): wide fields, and no water but a few far springs. */
 export function plainTiles(): number[] {
   const tiles = paintMap((x, y) => {
     if (patch(x, y, 33, 11, 2.8, 31) || patch(x, y, 46, 49, 3.2, 32) || patch(x, y, 53, 17, 2, 33)) return T.water;

@@ -61,7 +61,7 @@ describe('where a dock can stand', () => {
     expect(offers('mountain', 'dock')).toBe(false);
   });
 
-  it('has somewhere to go on the banks of the Valley and the Estuary as they are drawn', () => {
+  it('has somewhere to go on the banks of the Valley and Salacia as they are drawn', () => {
     for (const id of ['valley', 'estuary'] as const) {
       const s = createLevel(id);
       let spots = 0;

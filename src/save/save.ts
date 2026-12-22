@@ -1,6 +1,7 @@
 import { partnerById } from '../sim/partners';
 import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
+import { SALARY } from '../sim/purse';
 import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, KINDS, LevelId, MAP_SIZE, TICKS_PER_MONTH } from '../sim/types';
 
 /** The Valley's slot. It was the only one before there were levels, so old towns are found there. */
@@ -133,6 +134,8 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   for (const k of ['requests', 'anger', 'warband', 'warbands'] as const) if (!isNum(data[k])) data[k] = 0;
   // A town saved before there were salaries goes on paying none.
   for (const k of ['salary', 'savings', 'gifts', 'lastGift'] as const) if (!isNum(data[k])) data[k] = 0;
+  // A stored wage must be a rung of the table, whole.
+  data.salary = Math.max(0, Math.min(SALARY.length - 1, Math.floor(data.salary)));
   // A town saved before there were time limits is never given one.
   if (!isNum(data.deadline)) data.deadline = 0;
   if (!record(data.ratings, ['culture', 'prosperity', 'peace'])) {

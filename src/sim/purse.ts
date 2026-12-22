@@ -16,6 +16,9 @@ const GIFTS = [
 /** The wage that matches the rank held while governing this level. */
 export const ownPay = (s: GameState): number => levelOf(s).step;
 
+/** The highest pay the council offers here: 20 a month until the rung of the level passes 4, so older towns play as they did. */
+export const maxSalary = (s: GameState): number => Math.min(SALARY.length - 1, Math.max(4, levelOf(s).step));
+
 /** Gifts given in the run the next one would belong to. */
 const given = (s: GameState): number => (s.tick - s.lastGift >= GIFT_YEAR ? 0 : s.gifts);
 

@@ -7,7 +7,7 @@ export const estuaryRiver: River = (y) => ({
   half: 3.2 + 11 * smooth(22, 60, y) + Math.max(0, y - 60) * 0.35,
 });
 
-/** Level 2, "The Estuary": fish and trade, with little ground for the plough. */
+/** Level 2, "Salacia" (id estuary): fish and trade, with little ground for the plough. */
 export function estuaryTiles(): number[] {
   const tiles = paintMap((x, y) => {
     const river = estuaryRiver(y);

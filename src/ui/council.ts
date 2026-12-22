@@ -1,5 +1,5 @@
 import { WRATH_AT, DISPLEASED_AT, canSend, holding, sendRequest } from '../sim/favour';
-import { SALARY, donate, giftCost, giftWorth, giveGift, ownPay } from '../sim/purse';
+import { SALARY, donate, giftCost, giftWorth, giveGift, maxSalary, ownPay } from '../sim/purse';
 import { GameState, TICKS_PER_MONTH, Want } from '../sim/types';
 import { S } from './strings';
 
@@ -64,7 +64,7 @@ function purse(s: GameState, changed: () => void): HTMLElement[] {
     changed();
   });
   more.setAttribute('aria-label', S.council.morePay);
-  more.disabled = s.salary >= SALARY.length - 1;
+  more.disabled = s.salary >= maxSalary(s);
   const rank = el('b', '', s.salary ? S.council.pay(S.ranks[s.salary - 1], SALARY[s.salary]) : S.council.noPay);
   pay.append(less, rank, more);
 

@@ -20,7 +20,7 @@ const empty = (level: LevelId): GameState => {
 };
 
 describe('a time limit', () => {
-  it('is set on the Dry Plain and on no other level', () => {
+  it('is set on Pax Julia and on no other level', () => {
     expect(createLevel('plain').deadline).toBe(15 * year);
     for (const id of ['valley', 'estuary', 'mountain'] as const) expect(createLevel(id).deadline).toBe(0);
   });
@@ -53,7 +53,7 @@ describe('a time limit', () => {
 });
 
 describe('holding out', () => {
-  it('is a goal of the Mountain Hold, counted in years', () => {
+  it('is a goal of Mons Herminius, counted in years', () => {
     const s = empty('mountain');
     expect(levelById('mountain').goal.years).toBe(8);
     s.tick = 3 * year + 5;

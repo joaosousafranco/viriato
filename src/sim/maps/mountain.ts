@@ -10,7 +10,7 @@ const RIDGES = [
   { row: (x: number) => 47 + 1.6 * Math.sin(x / 6.1 + 2), passes: [[15, 18], [33, 35]] },
 ];
 
-/** Level 4, "The Mountain Hold": rock all round, passes to wall, and raiders early. */
+/** Level 4, "Mons Herminius" (id mountain): rock all round, passes to wall, and raiders early. */
 export function mountainTiles(): number[] {
   const tiles = paintMap((x, y) => {
     const river = mountainRiver(y);

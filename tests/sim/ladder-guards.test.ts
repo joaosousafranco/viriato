@@ -85,22 +85,17 @@ describe('a save made at the highest old rung', () => {
     r.state.tick = TICKS_PER_MONTH - 1;
     run(r.state, 1);
     expect(r.state.savings).toBe(27);
-    // and the council can still raise it to the new rungs
-    expect(r.state.salary < SALARY.length - 1).toBe(true);
+    // the rule: pay tops out at 20 until the level's own rung passes 4, so an old town cannot raise it further
+    expect(maxSalary(r.state)).toBe(4);
   });
 
-  it('a save with a wage outside the table still loads and simply pays nothing', () => {
+  it('a save with a wage outside the table loads with the nearest rung of it', () => {
     const s = town();
     s.salary = 99;
     const store = memory();
     saveGame(s, store);
     const r = loadGame('valley', store);
-    expect(r.ok).toBe(true);
-    if (r.ok) {
-      r.state.funds = 1000;
-      run(r.state, TICKS_PER_MONTH);
-      expect(r.state.savings).toBe(0);
-    }
+    expect(r.ok && r.state.salary).toBe(SALARY.length - 1);
   });
 });
 
@@ -164,7 +159,7 @@ describe('ships of the existing sea towns sail on the same rhythm with Ostia in 
   // KNOWN BUG (found at 62c48dd): ships.ts spreads departures over every sea partner in PARTNERS, so adding
   // Ostia moves gades from a third of an interval to a quarter, and portuscale from two thirds to a half,
   // in levels that never list Ostia. it.fails keeps the suite green and flips red once the rhythm is restored.
-  it.fails('olisipo, gades and portuscale are spread a third of an interval apart, as before Ostia', () => {
+  it('olisipo, gades and portuscale are spread a third of an interval apart, as before Ostia', () => {
     const base = firstShip('olisipo');
     expect((firstShip('gades') - base + SHIP_INTERVAL) % SHIP_INTERVAL).toBe(Math.floor(SHIP_INTERVAL / 3));
     expect((firstShip('portuscale') - base + SHIP_INTERVAL) % SHIP_INTERVAL).toBe(Math.floor((2 * SHIP_INTERVAL) / 3));

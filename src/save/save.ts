@@ -2,7 +2,7 @@ import { partnerById } from '../sim/partners';
 import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
 import { SALARY } from '../sim/purse';
-import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, KINDS, LevelId, MAP_SIZE, TICKS_PER_MONTH } from '../sim/types';
+import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GameState, KINDS, LevelId, MAP_SIZE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS } from '../sim/types';
 
 /** The Valley's slot. It was the only one before there were levels, so old towns are found there. */
 export const SAVE_KEY = 'viriato.save.v1';
@@ -136,6 +136,9 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   for (const k of ['salary', 'savings', 'gifts', 'lastGift'] as const) if (!isNum(data[k])) data[k] = 0;
   // A stored wage must be a rung of the table, whole.
   data.salary = Math.max(0, Math.min(SALARY.length - 1, Math.floor(data.salary)));
+  // A town saved before tax and wage steps pays the old rates: Fair and Standard.
+  data.tax = isNum(data.tax) ? Math.max(0, Math.min(TAX_STEPS.length - 1, Math.floor(data.tax))) : DEFAULT_TAX;
+  data.wages = isNum(data.wages) ? Math.max(0, Math.min(WAGE_STEPS.length - 1, Math.floor(data.wages))) : DEFAULT_WAGES;
   // A town saved before there were time limits is never given one.
   if (!isNum(data.deadline)) data.deadline = 0;
   if (!record(data.ratings, ['culture', 'prosperity', 'peace'])) {

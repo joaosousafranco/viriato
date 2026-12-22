@@ -7,9 +7,14 @@ import { step } from '../../src/sim/step';
 import { LevelId } from '../../src/sim/types';
 import oldSave from '../fixtures/save-before-groundwork.json';
 
+/** Fields of the town itself added since the goldens were taken: a setting at its default, or a record of what happened. They do not change play. */
+const BOOKKEEPING = ['tax', 'wages', 'grace', 'ledger'];
+
 /** FNV-1a (32 bit) over the JSON text, as 8 hex digits: pure TypeScript, so no Node typings are needed. */
 const digest = (s: unknown): string => {
-  const text = JSON.stringify(s);
+  const text = JSON.stringify(s, function (this: unknown, k: string, v: unknown) {
+    return this === s && BOOKKEEPING.includes(k) ? undefined : v;
+  });
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(16).padStart(8, '0');

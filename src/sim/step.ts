@@ -10,7 +10,7 @@ import { stepRatings } from './ratings';
 import { stepShips } from './ships';
 import { stepWalkers } from './walkers';
 import { DAYS_PER_MONTH, GameState, KINDS, TICKS_PER_DAY, TICKS_PER_MONTH } from './types';
-import { WORKER_SHARE, wageBill } from './economy';
+import { wageBill, workerShare } from './economy';
 
 export { population };
 
@@ -67,10 +67,10 @@ export function report(s: GameState): Report {
     hungry: !wellFed(s),
     needs: { water: 0, food: 0, shrine: 0, road: 0, comforts: 0, goods: 0 },
   };
-  r.workers = Math.floor(r.pop * WORKER_SHARE);
+  r.workers = Math.floor(r.pop * workerShare(s));
   for (const b of s.buildings) {
     r.jobs += KINDS[b.kind].workers;
-    if (b.staffed) r.wages += wageBill(b);
+    if (b.staffed) r.wages += wageBill(s, b);
     if (b.kind === 'granary' || b.kind === 'market') r.foodStored += b.food;
     if (b.kind !== 'house') continue;
     r.housingFree += houseCapacity(b) - b.pop;

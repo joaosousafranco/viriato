@@ -5,9 +5,8 @@ import { roadNear, roadNextTo, roadPath } from './paths';
 import { PARTNERS } from './partners';
 import { POST_CAP, TRADE_YEAR, exportable } from './trade';
 import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, WAREHOUSE_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
-import { Building, CONSUMES, GOODS, GameState, Good, HOUSE_GOODS, KINDS, Kind, LOSE_FUNDS, PASSIVE, PRODUCES, TICKS_PER_MONTH, WalkerRole, News, Ruin, hash, idx } from './types';
+import { Building, CONSUMES, GOODS, GameState, Good, HOUSE_GOODS, KINDS, Kind, LOSE_FUNDS, PASSIVE, PRODUCES, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKER_SHARES, WalkerRole, News, Ruin, hash, idx } from './types';
 
-export const WORKER_SHARE = 0.45;
 export const FARM_GROW_TICKS = 200;
 export const TAX_PER_PERSON_MONTH = 0.9;
 export const TAX_CAP_MONTHS = 4;
@@ -63,7 +62,10 @@ export function crew(b: Building): number {
 }
 
 /** What a building's crew costs each month. */
-export const wageBill = (b: Building): number => Math.round(KINDS[b.kind].wage * crew(b));
+export const wageBill = (s: GameState, b: Building): number => Math.round(KINDS[b.kind].wage * crew(b) * WAGE_STEPS[s.wages]);
+
+/** The share of the people who are at work: better pay brings more hands. */
+export const workerShare = (s: GameState): number => WORKER_SHARES[s.wages];
 
 /**
  * Hand out workers one building of each kind at a time, so a short-handed town
@@ -71,7 +73,7 @@ export const wageBill = (b: Building): number => Math.round(KINDS[b.kind].wage *
  * building the town runs out on gets a part crew; the rest stand idle.
  */
 export function stepStaffing(s: GameState): void {
-  let free = Math.floor(population(s) * WORKER_SHARE);
+  let free = Math.floor(population(s) * workerShare(s));
   const idle = (kind: Building['kind']): boolean => s.idled.includes(PRODUCES[kind] as Good);
   for (const b of s.buildings)
     if (idle(b.kind)) {
@@ -197,7 +199,7 @@ function stepCaravans(s: GameState): void {
 
 export function stepServices(s: GameState): void {
   stepCaravans(s);
-  const taxRate = (TAX_PER_PERSON_MONTH * (s.buildings.some((b) => b.kind === 'curia' && b.staffed) ? CURIA_TAX_BONUS : 1));
+  const taxRate = (TAX_PER_PERSON_MONTH * TAX_STEPS[s.tax] * (s.buildings.some((b) => b.kind === 'curia' && b.staffed) ? CURIA_TAX_BONUS : 1));
   for (const b of s.buildings.slice()) {
     if (b.kind === 'house') {
       if (b.level >= 1) b.tax = Math.min(b.tax + (b.pop * taxRate) / TICKS_PER_MONTH, b.pop * taxRate * TAX_CAP_MONTHS);
@@ -309,7 +311,7 @@ export function stepFire(s: GameState): void {
 
 export function stepMoney(s: GameState): void {
   if (s.tick % TICKS_PER_MONTH === 0) {
-    for (const b of s.buildings) if (b.staffed) s.funds -= wageBill(b);
+    for (const b of s.buildings) if (b.staffed) s.funds -= wageBill(s, b);
   }
   if (s.funds < LOSE_FUNDS) {
     s.status = 'lost';

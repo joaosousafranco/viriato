@@ -8,6 +8,14 @@ export const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
 export const LOSE_FUNDS = -500;
 /** Viriato's favour in a new town, 0..100. */
 export const FAVOUR_START = 50;
+/** What each tax step multiplies the tax due by: Light, Fair (the default), Heavy, Crushing. */
+export const TAX_STEPS = [0.5, 1, 1.5, 2];
+/** What each wage step multiplies every crew's pay by: Low, Standard (the default), Generous. */
+export const WAGE_STEPS = [0.8, 1, 1.25];
+/** The share of the people who work, by wage step: better pay brings more hands. */
+export const WORKER_SHARES = [0.4, 0.45, 0.5];
+export const DEFAULT_TAX = 1;
+export const DEFAULT_WAGES = 1;
 /** No raiders trouble a town in its first two years. */
 export const FIRST_RAID = TICKS_PER_MONTH * 24;
 export const HOUSE_CAPACITY = [0, 5, 9, 15, 22, 30, 40, 50, 60];
@@ -389,6 +397,8 @@ export interface GameState {
   gifts: number; // given in the present run
   lastGift: number; // tick of the last one
   deadline: number; // tick by which the goals must be met, 0 for no limit
+  tax: number; // step of TAX_STEPS
+  wages: number; // step of WAGE_STEPS
 }
 
 export const idx = (x: number, y: number): number => y * MAP_SIZE + x;

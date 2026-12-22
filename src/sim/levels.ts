@@ -1,7 +1,7 @@
 import { CivId, civById } from './civs';
 import { BALSA_ENTRY, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
 import { PartnerId, partnerById } from './partners';
-import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
+import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
 
 /** On a date, a good's price moves by so much, or a town deals in a different amount of it each year. */
 export type MarketEvent = { month: number; good: Good; price: number } | { month: number; good: Good; partner: PartnerId; quota: number };
@@ -301,6 +301,8 @@ export const LEVELS: Level[] = [
     goal: { people: 900, culture: 75, prosperity: 70, peace: 60, favour: 60 },
     limit: 25,
     firstRaid: months(30),
+    // the north and south edges are both on the town's west bank, never across the river
+    raidFrom: ['north', 'south'],
     raidEvery: months(15),
     requests: { first: 20, every: 18 },
     market: [
@@ -414,6 +416,8 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     gifts: 0,
     lastGift: 0,
     deadline: months((level.limit ?? 0) * 12),
+    tax: DEFAULT_TAX,
+    wages: DEFAULT_WAGES,
   };
 }
 

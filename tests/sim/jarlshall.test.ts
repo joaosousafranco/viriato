@@ -5,8 +5,9 @@ import { ruin, stepFire } from '../../src/sim/economy';
 import { civById } from '../../src/sim/civs';
 import { LEVELS, goalLines, offers } from '../../src/sim/levels';
 import { APPEAL, Building, GameState, Good, KINDS, TICKS_PER_MONTH, WORKS, isWorkKind } from '../../src/sim/types';
+import { distanceTo } from '../../src/sim/paths';
 import { canStartStage, stageNeeds, startStage, stepWorks } from '../../src/sim/works';
-import { S } from '../../src/ui/strings';
+import { S, textOf } from '../../src/ui/strings';
 import { beside, run, settled, town } from './helpers';
 
 const memory = (): Store => {
@@ -202,6 +203,33 @@ describe("a finished Jarl's Hall", () => {
     expect(w.staffed).toBe(true);
     const hs = s.buildings.filter((b) => b.kind === 'house' && b.level >= 1);
     expect(hs.some((h) => h.fun > 0)).toBe(true);
+  });
+
+  it('reaches a house ten tiles away and not one eleven tiles away', () => {
+    const { s, w } = hall();
+    delete w.build;
+    run(s, 200);
+    expect(w.staffed).toBe(true);
+    const [near, far] = s.buildings.filter((b) => b.kind === 'house' && b.level >= 1);
+    // only the positions matter to the feast, so set them straight out east of the hall
+    near.x = w.x + 5 - 1 + 10;
+    near.y = w.y;
+    far.x = w.x + 5 - 1 + 11;
+    far.y = w.y;
+    expect(distanceTo(w, near.x, near.y)).toBe(10);
+    expect(distanceTo(w, far.x, far.y)).toBe(11);
+    near.fun = 0;
+    far.fun = 0;
+    s.tick = 20 * Math.ceil((s.tick + 1) / 20);
+    stepWorks(s);
+    expect(near.fun).toBeGreaterThan(0);
+    expect(far.fun).toBe(0);
+  });
+
+  it('prices a Norse stage in silver', () => {
+    const t = textOf('norse');
+    expect(S.works.terms(t, 260, [['timber', 32]], t.goods)).toMatch(/^260 silver, paid when it starts\./);
+    expect(S.works.startLabel(t, 1, 260)).toBe('Start stage 1 · 260 silver');
   });
 });
 

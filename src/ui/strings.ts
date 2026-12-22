@@ -108,7 +108,7 @@ export const S = {
     fort: 'Fort',
     cryptoporticus: 'Cryptoporticus',
     greattheatre: 'Great Theatre',
-    jarlshall: 'Norse great hall',
+    jarlshall: 'Jarl’s Hall',
     clear: 'Clear land',
     demolish: 'Demolish',
   } as Record<Kind | 'clear' | 'demolish', string>,

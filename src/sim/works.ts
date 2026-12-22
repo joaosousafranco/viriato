@@ -91,7 +91,9 @@ export function stepWorks(s: GameState): void {
     const goodsIn = (Object.entries(stage.goods) as [Good, number][]).every(([good, need]) => (got[good] ?? 0) >= need);
     if (goodsIn && b.build.worked >= stage.months * TICKS_PER_MONTH) {
       const done = complete(b);
-      if (s.news.length < 12) s.news.push(done ? 'workDone' : 'stageDone');
+      // a finished stage is never dropped for want of room: the oldest line makes way
+      while (s.news.length >= 12) s.news.shift();
+      s.news.push(done ? 'workDone' : 'stageDone');
     }
   }
 }

@@ -386,6 +386,7 @@ export type News =
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
   | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick' | 'standardLost' | 'cohortScattered' | 'cohortUnstaffed' | 'stageDone' | 'workDone' | 'enslavedWarn' | 'captives' | 'revolt' | 'flight'
+  | `thralls:${number}` // a raid brought this many people home
   | `angry:${God}` | `smitten:${God}` | `blessed:${God}` | `festival:${God}`
   | `market:${number}`; // a price or a demand changed: its place in the level's list
 

@@ -14,7 +14,8 @@ import { Building, GameState, Kind, TICKS_PER_MONTH, idx } from './types';
  */
 export const ENSLAVED_WORK: Record<CivId, readonly Kind[]> = {
   rome: ['farm', 'olivegrove', 'vineyard', 'pigfarm', 'claypit', 'lumberyard', 'mine'],
-  norse: [],
+  // thralls of the steading: the barley fields, the fish racks, the timber camp, the soapstone quarry and the bog-iron pit
+  norse: ['farm', 'fishrack', 'lumberyard', 'claypit', 'mine'],
   andalus: [],
 };
 
@@ -136,8 +137,8 @@ export function unrestTarget(s: GameState): number {
 export const riskOf = (s: GameState): number => Math.round(s.enslaved.unrest);
 
 /** Walkers of `role` leaving or arriving, one per few people, up to a handful. */
-function show(s: GameState, role: 'bought' | 'fleeing', n: number, near: Building | null): void {
-  const entry = idx(s.entry.x, s.entry.y);
+function show(s: GameState, role: 'bought' | 'fleeing', n: number, near: Building | null, from: Building | null = null): void {
+  const entry = (from ? (roadNextTo(s, from) ?? roadNear(s, from)) : null) ?? idx(s.entry.x, s.entry.y);
   const at = near ? (roadNextTo(s, near) ?? roadNear(s, near)) : entry;
   if (at === null) return;
   const path = roadPath(s, role === 'bought' ? entry : at, role === 'bought' ? (at as number) : entry);
@@ -192,11 +193,14 @@ function trimCrews(s: GameState): void {
   }
 }
 
+/** A count asked for, as a whole number: anything that is not above zero (NaN, a negative) is none. Infinity is kept, for 'as many as possible', and each caller caps it. */
+const wholeCount = (n: number): number => (n > 0 ? Math.floor(n) : 0);
+
 /** Buy people from a town on an open route. Returns how many were bought: limited by the town's yearly allowance and the treasury. */
 export function buyEnslaved(s: GameState, id: PartnerId, n: number): number {
   const p = partnerById(id);
   if (!hasSlavery(s) || !p.slaves || !s.routes.includes(id) || !partnersOf(s).some((o) => o.id === id)) return 0;
-  const count = Math.min(Math.floor(n), canBuy(s, id));
+  const count = Math.min(wholeCount(n), canBuy(s, id));
   if (count <= 0) return 0;
   const cost = count * p.slaves.price;
   s.funds -= cost;
@@ -209,11 +213,21 @@ export function buyEnslaved(s: GameState, id: PartnerId, n: number): number {
   return count;
 }
 
+/** People brought home by force, from a raid: they join the pool at the quay and walk to work from there. Returns how many joined. */
+export function takeCaptives(s: GameState, n: number, from: Building | null): number {
+  const count = Number.isFinite(n) ? wholeCount(n) : 0;
+  if (!hasSlavery(s) || count <= 0) return 0;
+  s.enslaved.people += count;
+  const work = s.buildings.find((b) => worksHere(s, b.kind) && b.staffed) ?? s.buildings.find((b) => worksHere(s, b.kind)) ?? null;
+  if (work) show(s, 'bought', count, work, from);
+  return count;
+}
+
 /** Sell people to a town that buys them, at less than they cost to buy. Returns how many were sold. */
 export function sellEnslaved(s: GameState, id: PartnerId, n: number): number {
   const p = partnerById(id);
   if (!hasSlavery(s) || !p.slaves || !s.routes.includes(id) || !partnersOf(s).some((o) => o.id === id)) return 0;
-  const count = Math.min(Math.floor(n), canSell(s, id));
+  const count = Math.min(wholeCount(n), canSell(s, id));
   if (count <= 0) return 0;
   const gain = Math.floor(count * p.slaves.price * SELL_SHARE);
   s.funds += gain;
@@ -241,7 +255,7 @@ export const roomToFree = (s: GameState): number => rooms(s).reduce((n, r) => n 
  */
 export function free(s: GameState, n: number): number {
   const e = s.enslaved;
-  let want = Math.min(Math.floor(n), e.people);
+  let want = Math.min(wholeCount(n), e.people);
   if (want <= 0) return 0;
   const from = largest(s);
   const start = (from ? (roadNextTo(s, from) ?? roadNear(s, from)) : null) ?? idx(s.entry.x, s.entry.y);

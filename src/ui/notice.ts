@@ -2,7 +2,7 @@ import { levelOf } from '../sim/levels';
 import { priceOf } from '../sim/market';
 import { partnerById } from '../sim/partners';
 import { God, GameState, News } from '../sim/types';
-import { S, placeText, textOf } from './strings';
+import { S, captivesHome, norseNews, placeText, textOf } from './strings';
 
 type GodNews = keyof typeof S.gods.news;
 
@@ -10,8 +10,12 @@ type GodNews = keyof typeof S.gods.news;
 export function noticeText(s: GameState, news: News): string {
   const god = /^(angry|smitten|blessed|festival):(.+)$/.exec(news);
   if (god) return S.gods.news[god[1] as GodNews](god[2] as God, textOf(s.civ).gods);
+  const thralls = /^thralls:(\d+)$/.exec(news);
+  if (thralls) return captivesHome(textOf(s.civ), Number(thralls[1]));
+  const own = s.civ === 'norse' ? norseNews(news) : null;
+  if (own) return typeof own === 'function' ? own(textOf(s.civ)) : own;
   if (!news.startsWith('market:')) {
-    const line = S.notices[news as Exclude<News, `market:${number}` | `${GodNews}:${God}`>];
+    const line = S.notices[news as Exclude<News, `market:${number}` | `thralls:${number}` | `${GodNews}:${God}`>];
     return typeof line === 'function' ? line(textOf(s.civ)) : line;
   }
   const e = levelOf(s).market[Number(news.slice('market:'.length))];

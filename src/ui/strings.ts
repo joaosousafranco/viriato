@@ -1017,6 +1017,8 @@ export interface CivText {
   /** The risk lines that name their remedy. */
   sickHigh: string;
   burning: string;
+  /** What the town calls the people it holds in bondage. */
+  bonded: { one: string; many: string };
   /** The gods of the four slots, and the words around them. */
   gods: GodText;
 }
@@ -1061,6 +1063,7 @@ const ROME_TEXT: CivText = {
   start: 'the Valley',
   mapLabel: 'Map of Lusitania and its neighbours',
   posts: { engineer: "an engineer's post", prefecture: 'a prefecture' },
+  bonded: { one: 'enslaved person', many: 'enslaved people' },
   sickHigh: 'Sickness is near. A clinic or baths within reach, with water and staff, send doctors and attendants round: a doctor clears the risk, baths halve it.',
   burning: 'On fire! A prefect must reach it before it falls.',
   gods: ROME_GODS,
@@ -1241,10 +1244,47 @@ const NORSE_TEXT: CivText = {
   start: 'the Fjord',
   mapLabel: 'Map of the North and its neighbours',
   posts: { engineer: "a wright's post", prefecture: "a watchman's post" },
+  bonded: { one: 'thrall', many: 'thralls' },
   sickHigh: 'Sickness is near. A healer or bathhouse within reach, with staff, send healers and attendants round: a healer clears the risk, a bathhouse halves it.',
   burning: 'On fire! A watchman must reach it before it falls.',
   gods: NORSE_GODS,
 };
+
+/** The Labour tab and its sentences, in the words of the Norse: the same rules, the North's name for them. */
+const NORSE_SLAVERY: typeof S.slavery = {
+  ...S.slavery,
+  head: 'Thralls',
+  people: 'In the steading',
+  note: 'They live apart from the longhouses and are not counted among the people of the steading. They eat from the storehouses, draw no wage, and work only where you allow it.',
+  none: 'There are no thralls in the steading.',
+  remedy: (t: CivText) => `Fewer thralls at work, full ${storehouses(t)}, ${t.posts.prefecture} within reach of their workplaces, or free some.`,
+  remedyHigh: (t: CivText) => `Close to flight: ${t.posts.prefecture} within reach, full ${storehouses(t)} and fewer thralls at work will hold it. Freeing some eases it for six months. If most of their workplaces stand unguarded, they will set one alight and flee.`,
+  hungry: 'The storehouses are short of food for them.',
+  workNote: 'Choose the work thralls are set to. Free workers fill the rest of each crew.',
+  allowed: 'Thralls allowed',
+  here: 'Thralls here',
+  freeNote: 'Freed thralls walk to houses with room and are counted among the people of the steading. It costs nothing, and eases the risk for six months.',
+  tradeNote: 'Only towns whose routes you have opened deal in thralls. Each sells and buys a few every year.',
+  noRoutes: 'No open route deals in thralls.',
+  cardCrew: (n: number, of: number) => `${n} of ${of} are thralls`,
+};
+
+/** What the news says of thralls, for the Norse, in place of the Roman sentences of the same names. */
+const NORSE_NEWS = {
+  enslavedWarn: (t: CivText) => `The thralls are restless. Fewer thralls at work, full ${storehouses(t)}, ${t.posts.prefecture} within reach, or freeing some will ease it.`,
+  captives: 'Thralls were taken after the fighting.',
+  revolt: 'The thralls have risen, with most of their workplaces unguarded. One is alight and some have fled.',
+  flight: 'Some of the thralls have fled the steading.',
+} as const;
+
+/** The words of the Labour tab in the civilization in play. */
+export const slaveryOf = (civ: CivId): typeof S.slavery => (civ === 'norse' ? NORSE_SLAVERY : S.slavery);
+
+/** A news line that is Norse where Rome's would say "the enslaved", or null when Rome's line serves. */
+export const norseNews = (key: string): ((t: CivText) => string) | string | null => (key in NORSE_NEWS ? NORSE_NEWS[key as keyof typeof NORSE_NEWS] : null);
+
+/** The raid's captives, in the news. */
+export const captivesHome = (t: CivText, n: number): string => `The longship brought home ${n} ${n === 1 ? t.bonded.one : t.bonded.many} from the raid.`;
 
 /** Al-Andalus is never played, so it has words only for the rungs and the purse a civilization must have. */
 const ANDALUS_TEXT: CivText = {

@@ -23,13 +23,13 @@ common.PALETTE.update({
     "tunic_cream": "#cdc2a2", "tunic_brown": "#80613f", "tunic_blue": "#35577f", "tunic_green": "#5a7a44",
     "tunic_red": "#a4402c", "tunic_white": "#e3ddcf", "tunic_purple": "#5d4570", "tunic_drab": "#8a7a5e",
     "tunic_paleblue": "#8fb0c4", "tunic_ochre": "#c4962f", "tunic_violet": "#6a4f8c", "tunic_dark": "#3f3733",
-    "tunic_slate": "#566b82", "tunic_racing": "#4b8a52", "tunic_sack": "#a58c62", "tunic_wool": "#4a3f38",
+    "tunic_slate": "#566b82", "tunic_undyed": "#b4a98d", "tunic_racing": "#4b8a52", "tunic_sack": "#a58c62", "tunic_wool": "#4a3f38",
 })
 
 common.PALETTE.setdefault("fur", "#7a5c40")
 
 # who wears a beard: the grown men; women, boys and the young keep a clean chin
-BEARDED = {"settler", "cart", "prefect", "taxman", "homeless", "leaver", "gladiator", "engineer", "porter", "caravan", "peasant", "charioteer"}
+BEARDED = {"settler", "cart", "prefect", "taxman", "homeless", "leaver", "gladiator", "engineer", "porter", "caravan", "peasant", "charioteer", "enslaved"}
 
 
 class NorseFigure(people.Figure):

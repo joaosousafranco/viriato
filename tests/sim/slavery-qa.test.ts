@@ -132,13 +132,14 @@ describe('(a) buying and selling: the numbers', () => {
     expect(sellEnslaved(s, 'myrtilis', 1)).toBe(0);
     expect(s.enslaved.people).toBe(5);
   });
-  it('in the Fjord there is no trade in people at all, even on an open route', () => {
+  it('in the Fjord a Roman town cannot sell people, and Kaupang deals in none', () => {
     const s = createLevel('fjord');
     s.funds = 9999;
     s.routes = ['kaupang_p'];
-    expect(hasSlavery(s)).toBe(false);
+    expect(hasSlavery(s)).toBe(true); // the Norse keep thralls (slice 9b)
     expect(buyEnslaved(s, 'myrtilis', 1)).toBe(0);
-    setAllowed(s, 'farm', true);
+    expect(buyEnslaved(s, 'kaupang_p', 1)).toBe(0);
+    setAllowed(s, 'olivegrove', true); // a kind the Norse do not set thralls to
     expect(s.enslaved.kinds).toEqual([]);
   });
 });

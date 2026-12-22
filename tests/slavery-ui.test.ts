@@ -40,7 +40,7 @@ describe('the Labour tab', () => {
     expect(tab).toBeDefined();
     expect(tab.label).toBe(S.slavery.tab);
     expect(tab.shown!(createValley())).toBe(true);
-    expect(tab.shown!(createLevel('fjord'))).toBe(false);
+    expect(tab.shown!(createLevel('fjord'))).toBe(true); // the Norse keep thralls
   });
 });
 

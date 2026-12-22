@@ -4,9 +4,8 @@ import { ENSLAVED_WORK, UNREST_WARN, atWork, buyEnslaved, canBuy, canSell, free,
 import { partnersOf } from '../sim/trade';
 import { Building, GameState, Kind, TICKS_PER_MONTH } from '../sim/types';
 import { addAdvisorTab } from './advisor';
-import { S, placeText, textOf } from './strings';
+import { S, placeText, slaveryOf, textOf } from './strings';
 
-const T = S.slavery;
 
 /** What the last press said, kept while the tab redraws. */
 let said = '';
@@ -27,6 +26,7 @@ function row(label: string, value: string, cls = 'row'): HTMLElement {
 
 /** The revolt risk as a line that turns red from 70%, with its meter and what would ease it. */
 export function riskLines(s: GameState): HTMLElement[] {
+  const T = slaveryOf(s.civ);
   const risk = Math.round(s.enslaved.unrest);
   const high = risk >= UNREST_WARN;
   const bar = el('div', high ? 'meter low' : 'meter');
@@ -39,6 +39,7 @@ export function riskLines(s: GameState): HTMLElement[] {
 
 /** The switch for one kind of workplace: the same one on the Labour tab and on a workplace's card. */
 export function workSwitch(s: GameState, kind: Kind, label: string, changed: () => void): HTMLButtonElement {
+  const T = slaveryOf(s.civ);
   const on = worksHere(s, kind);
   const sw = el('button', 'switch');
   sw.type = 'button';
@@ -55,6 +56,7 @@ export function workSwitch(s: GameState, kind: Kind, label: string, changed: () 
 
 /** What a workplace's card says about enslaved workers: how many of its crew, the switch, and the risk when there are any. */
 export function workplaceLines(s: GameState, b: Building, changed: () => void): HTMLElement[] {
+  const T = slaveryOf(s.civ);
   if (!hasSlavery(s) || !ENSLAVED_WORK[s.civ].includes(b.kind) || !offers(s.level, b.kind)) return [];
   const out: HTMLElement[] = [];
   const list = el('div', 'switches');
@@ -67,6 +69,7 @@ export function workplaceLines(s: GameState, b: Building, changed: () => void): 
 }
 
 function trade(s: GameState, changed: () => void): HTMLElement[] {
+  const T = slaveryOf(s.civ);
   const coin = textOf(s.civ).currency.toLowerCase();
   const out: HTMLElement[] = [];
   for (const p of partnersOf(s)) {
@@ -108,6 +111,7 @@ function trade(s: GameState, changed: () => void): HTMLElement[] {
 
 /** The Labour tab: who is in the pool, how restless, where they work, and the ways to free, buy and sell. */
 export function labour(s: GameState, changed: () => void): HTMLElement {
+  const T = slaveryOf(s.civ);
   const root = el('div', 'council labour');
   const e = s.enslaved;
   root.append(el('h3', '', T.head), el('p', 'note', T.note), row(T.people, String(e.people)), row(T.atWork, String(atWork(s))), row(T.idle, String(idleCount(s))));
@@ -149,4 +153,4 @@ export function labour(s: GameState, changed: () => void): HTMLElement {
 export const labourKey = (s: GameState): string =>
   [s.enslaved.people, Math.round(s.enslaved.unrest), s.enslaved.kinds.join(','), s.routes.join(','), Math.floor(s.tick / TICKS_PER_MONTH), Math.floor(s.funds / 50), atWork(s)].join('|');
 
-addAdvisorTab({ id: 'labour', label: T.tab, render: (s, body, update) => body.append(labour(s, update)), key: labourKey, shown: hasSlavery });
+addAdvisorTab({ id: 'labour', label: S.slavery.tab, render: (s, body, update) => body.append(labour(s, update)), key: labourKey, shown: hasSlavery });

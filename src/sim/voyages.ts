@@ -5,6 +5,7 @@ import { crew, population, tell, workerShare } from './economy';
 import { shiftFavour } from './favour';
 import { priceOf } from './market';
 import { PartnerId, partnerById } from './partners';
+import { hasSlavery, takeCaptives } from './slavery';
 import { berthOf } from './sea';
 import { nextSpring, sailing } from './seasons';
 import { SHIP_SPEED } from './ships';
@@ -23,6 +24,8 @@ export const VOYAGE_LOAD = 48;
 export const RAID_SILVER = 7;
 /** The most of one of the partner's goods a raid carries home. */
 export const RAID_GOODS = 12;
+/** Captives a raid brings home, for each hand of its crew, on average. */
+export const RAID_CAPTIVES = 0.25;
 /** Favour a raid earns with the Jarl. */
 export const RAID_FAVOUR = 4;
 /** Months the town raided shuts its route. */
@@ -216,6 +219,9 @@ function move(v: Voyage): boolean {
   return !v.path.length;
 }
 
+/** How many people a raid brings home: a few, fixed by hash so the same voyage always brings the same. */
+export const captivesOf = (v: Pick<Voyage, 'id' | 'crew' | 'sailed'>): number => Math.max(1, Math.round(RAID_CAPTIVES * v.crew * (0.6 + 0.8 * hash(v.id, 11, v.sailed))));
+
 /** What the ship brings when it docks: the sale of its cargo and the goods it buys, or the spoils of a raid. */
 function dock(s: GameState, v: Voyage): void {
   const p = partnerById(v.partner);
@@ -252,6 +258,10 @@ function dock(s: GameState, v: Voyage): void {
   s.raidedAt = s.tick;
   // the feud's pull on the next raid on us is made once, where raids are set (defence.ts): a raid never delays one
   tell(s, 'raidedRoute');
+  if (hasSlavery(s)) {
+    const n = takeCaptives(s, captivesOf(v), byId(s, v.shed) ?? null);
+    if (n > 0) tell(s, `thralls:${n}`);
+  }
 }
 
 /** The ticks a ship needs to sail home from the edge of the map, the way it will go. */

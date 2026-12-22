@@ -14,7 +14,8 @@ import { Building, GameState, Kind, TICKS_PER_MONTH, idx } from './types';
  */
 export const ENSLAVED_WORK: Record<CivId, readonly Kind[]> = {
   rome: ['farm', 'olivegrove', 'vineyard', 'pigfarm', 'claypit', 'lumberyard', 'mine'],
-  norse: [],
+  // thralls of the steading: the barley fields, the fish racks, the timber camp, the soapstone quarry and the bog-iron pit
+  norse: ['farm', 'fishrack', 'lumberyard', 'claypit', 'mine'],
   andalus: [],
 };
 
@@ -136,8 +137,8 @@ export function unrestTarget(s: GameState): number {
 export const riskOf = (s: GameState): number => Math.round(s.enslaved.unrest);
 
 /** Walkers of `role` leaving or arriving, one per few people, up to a handful. */
-function show(s: GameState, role: 'bought' | 'fleeing', n: number, near: Building | null): void {
-  const entry = idx(s.entry.x, s.entry.y);
+function show(s: GameState, role: 'bought' | 'fleeing', n: number, near: Building | null, from: Building | null = null): void {
+  const entry = (from ? (roadNextTo(s, from) ?? roadNear(s, from)) : null) ?? idx(s.entry.x, s.entry.y);
   const at = near ? (roadNextTo(s, near) ?? roadNear(s, near)) : entry;
   if (at === null) return;
   const path = roadPath(s, role === 'bought' ? entry : at, role === 'bought' ? (at as number) : entry);
@@ -206,6 +207,16 @@ export function buyEnslaved(s: GameState, id: PartnerId, n: number): number {
   s.enslaved.people += count;
   const work = s.buildings.find((b) => worksHere(s, b.kind) && b.staffed) ?? s.buildings.find((b) => worksHere(s, b.kind)) ?? null;
   if (work) show(s, 'bought', count, work);
+  return count;
+}
+
+/** People brought home by force, from a raid: they join the pool at the quay and walk to work from there. Returns how many joined. */
+export function takeCaptives(s: GameState, n: number, from: Building | null): number {
+  const count = Math.floor(n);
+  if (!hasSlavery(s) || count <= 0) return 0;
+  s.enslaved.people += count;
+  const work = s.buildings.find((b) => worksHere(s, b.kind) && b.staffed) ?? s.buildings.find((b) => worksHere(s, b.kind)) ?? null;
+  if (work) show(s, 'bought', count, work, from);
   return count;
 }
 

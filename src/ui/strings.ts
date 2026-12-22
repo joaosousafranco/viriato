@@ -614,9 +614,16 @@ export const S = {
       bandua: 'Raiders break a gate down faster for a year.',
       endovelicus: 'A house loses its healing.',
     } as Record<God, string>,
+    /** What a wrath took, in the news. */
+    taken: {
+      ataegina: "a farm's crop was taken and the field lies blighted for three months.",
+      nabia: 'a ship was turned back, or a fishery stopped for three months.',
+      bandua: 'raiders will break gates and walls twice as fast for a year.',
+      endovelicus: 'a house has lost its healing.',
+    } as Record<God, string>,
     news: {
       angry: (g: God) => `${S.gods.names[g]} is angry. Dedicate a shrine to ${S.gods.names[g]}, or hold a festival.`,
-      smitten: (g: God) => `${S.gods.names[g]}'s wrath has fallen on the town.`,
+      smitten: (g: God) => `${S.gods.names[g]}'s wrath has fallen: ${S.gods.taken[g]} Hold a festival to ${S.gods.names[g]} to ease the god.`,
       blessed: (g: God) => `${S.gods.names[g]} is pleased with the town. ${S.gods.blessing[g]}`,
       festival: (g: God) => `A festival to ${S.gods.names[g]} fills the streets.`,
     },
@@ -644,8 +651,6 @@ export const S = {
     curse: (months: number) => `Gates and walls break twice as fast for ${months} more ${months === 1 ? 'month' : 'months'}.`,
     warded: 'The next raid will be halved.',
     held: (g: God, size: string) => `${size} festival held to ${S.gods.names[g]}.`,
-    goalName: 'Every god at ease',
-    howGoal: 'Raise the lowest god by dedicating shrines and temples to each, and by holding festivals.',
   },
   council: {
     tabs: { town: 'Town', viriato: 'Viriato' },

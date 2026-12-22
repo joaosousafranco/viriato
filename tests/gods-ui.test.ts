@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { place } from '../src/sim/build';
 import { FESTIVALS } from '../src/sim/gods';
-import { GODS, GameState } from '../src/sim/types';
+import { GODS, GameState, TICKS_PER_MONTH } from '../src/sim/types';
 import { advisorTabs } from '../src/ui/advisor';
 import { dedication, godCard, gods, godsKey } from '../src/ui/gods';
+import { noticeText } from '../src/ui/notice';
 import { S } from '../src/ui/strings';
 import { town as baseTown } from './sim/helpers';
 
@@ -193,5 +194,34 @@ describe("a shrine's card", () => {
     expect(els.some((e) => e.className === 'row danger')).toBe(true);
     expect(els.some((e) => e.className === 'meter low')).toBe(true);
     expect(els.flatMap((e) => e.text())).toContain(G.moodNote.angry);
+  });
+});
+
+describe('what a god has done to the town is told (principle 2)', () => {
+  it("Bandua's curse is read on the card and in the Gods tab, with the months left", () => {
+    const s = town();
+    s.gods.bandua.until = s.tick + TICKS_PER_MONTH * 5 - 1;
+    const card = godCard(s, 'bandua', () => {}).map(asFake).flatMap((e) => e.text());
+    expect(card).toContain(G.curse(5));
+    const tab = asFake(gods(s, () => {})).text();
+    expect(tab).toContain(G.curse(5));
+    s.tick = s.gods.bandua.until + 1;
+    expect(asFake(gods(s, () => {})).text()).not.toContain(G.curse(1));
+  });
+
+  it("Bandua's blessing waiting is read as the next raid being halved", () => {
+    const s = town();
+    s.gods.bandua.ward = true;
+    expect(asFake(gods(s, () => {})).text()).toContain(G.warded);
+    expect(godCard(s, 'bandua', () => {}).map(asFake).flatMap((e) => e.text())).toContain(G.warded);
+  });
+
+  it('the news of a wrath says what was taken and the remedy', () => {
+    const s = town();
+    for (const g of GODS) {
+      const text = noticeText(s, `smitten:${g}`);
+      expect(text).toContain(G.taken[g]);
+      expect(text).toContain(`Hold a festival to ${G.names[g]}`);
+    }
   });
 });

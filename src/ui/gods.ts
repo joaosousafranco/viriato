@@ -25,6 +25,13 @@ export function moodMeter(mood: number): HTMLElement {
 /** In a sentence: how the god feels. */
 export const moodNote = (mood: number): string => (mood <= ANGRY_AT ? T.moodNote.angry : mood >= 80 ? T.moodNote.pleased : T.moodNote.calm);
 
+/** What a god's wrath or blessing is still doing to the town, in sentences: only Bandua's last. */
+export function godEffects(s: GameState, g: God): string[] {
+  if (g !== 'bandua') return [];
+  const left = s.gods.bandua.until - s.tick;
+  return [...(left > 0 ? [T.curse(Math.ceil(left / TICKS_PER_MONTH))] : []), ...(s.gods.bandua.ward ? [T.warded] : [])];
+}
+
 /** What a shrine or temple's card says of its god: whom it is for, how the god feels and a way to the festivals. */
 export function godCard(s: GameState, g: God, openGods: () => void): HTMLElement[] {
   const mood = Math.round(s.gods[g].mood);
@@ -36,6 +43,7 @@ export function godCard(s: GameState, g: God, openGods: () => void): HTMLElement
   dedicated.append(dot, el('span', '', T.dedicated(g)));
   const out: HTMLElement[] = [dedicated, row, moodMeter(mood)];
   if (mood <= ANGRY_AT) out.push(el('p', 'warn', T.moodNote.angry));
+  for (const line of godEffects(s, g)) out.push(el('p', 'warn', line));
   const go = el('button', 'primary enter', T.festival);
   go.type = 'button';
   go.addEventListener('click', openGods);
@@ -108,6 +116,7 @@ function godSection(s: GameState, g: God, changed: () => void): HTMLElement {
     row,
     moodMeter(mood),
     el('p', mood <= ANGRY_AT ? 'bad' : 'note', moodNote(mood)),
+    ...godEffects(s, g).map((line) => el('p', 'bad', line)),
     el('p', 'note', `${T.served(places.shrines, places.temples)}. ${T.reach(Math.round(coverage(s, g) * 100))}`),
     el('p', 'note', last === null ? T.neverFestival : T.lastFestival(last)),
     el('p', 'note', `${T.blessingHead}: ${T.blessing[g]} ${T.wrathHead}: ${T.wrath[g]}`),
@@ -120,6 +129,7 @@ function godSection(s: GameState, g: God, changed: () => void): HTMLElement {
 export const godsKey = (s: GameState): string =>
   [
     Math.floor(s.tick / TICKS_PER_MONTH),
+    godEffects(s, 'bandua').join(),
     ...GODS.map((g) => [Math.round(s.gods[g].mood), ...FESTIVAL_SIZES.map((z: FestivalSize) => { const c = canHoldFestival(s, g, z); return c.ok ? 'y' : c.why; })].join()),
   ].join('|');
 

@@ -40,4 +40,9 @@ describe('Norse building models', () => {
   it('has the boat shed in each state, the fish rack and the Jarl\'s Hall at every stage, for the kinds that will come', () => {
     for (const n of ['boatshed', 'boatshed_berth1', 'boatshed_berth2', 'boatshed_stocks', 'fishrack', 'fishrack_bare', 'jarlshall', ...[1, 2, 3, 4].map((k) => `jarlshall_stage${k}`)]) expect(FILES.has(n), n).toBe(true);
   });
+
+  it('gives al-Andalus its caravan, raider and ship', () => {
+    const andalus = new Set(Object.keys(import.meta.glob('../public/models/andalus/*.glb', { eager: false })).map((f) => f.replace('../public/models/andalus/', '').replace('.glb', '')));
+    for (const n of ['walker_caravan', 'walker_raider', 'ship']) expect(andalus.has(n), n).toBe(true);
+  });
 });

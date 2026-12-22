@@ -39,7 +39,7 @@ export async function createShipsView(scene: THREE.Scene, art = 'models'): Promi
   const hauled = batch(norse ? await own('ship_hauled') : sailGeo);
   // merchants calling at the dock are the partner's own: a knarr for the Norse, a lateen-rigged ship for al-Andalus, Rome's merchantman for Rome
   const merchants: Record<string, THREE.InstancedMesh> = norse ? { norse: batch(await own('knarr')), andalus: batch(await own('ship', 'models/andalus')), rome: batch(await own('ship', ROME_ART)) } : {};
-  const merchantFor = (o: Ship): THREE.InstancedMesh => merchants[partnerById(o.partner).civ] ?? mesh;
+  const merchantFor = (o: Ship): THREE.InstancedMesh => merchants[partnerById(o.partner)?.civ] ?? mesh;
   const batches = [mesh, moored, hauled, ...Object.values(merchants)];
   // a mooring post and a coil of rope, for a berth with no ship in it
   const post = new THREE.BufferGeometry();

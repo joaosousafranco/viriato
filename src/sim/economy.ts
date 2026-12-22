@@ -65,6 +65,14 @@ export function crew(b: Building): number {
 /** What a building's crew costs each month. */
 export const wageBill = (s: GameState, b: Building): number => Math.round(KINDS[b.kind].wage * crew(b) * WAGE_STEPS[s.wages]);
 
+/** Set the tax or the wage step, kept inside its table. */
+export function setTax(s: GameState, step: number): void {
+  s.tax = Math.max(0, Math.min(TAX_STEPS.length - 1, Math.floor(step)));
+}
+export function setWages(s: GameState, step: number): void {
+  s.wages = Math.max(0, Math.min(WAGE_STEPS.length - 1, Math.floor(step)));
+}
+
 /** The share of the people who are at work: better pay brings more hands. */
 export const workerShare = (s: GameState): number => WORKER_SHARES[s.wages];
 

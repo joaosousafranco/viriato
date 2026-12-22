@@ -15,6 +15,7 @@ import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, L
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
 import { Advisor, createAdvisor, monthsToDeadline } from './advisor';
+import './treasury';
 import { noteFor } from './council';
 import { S } from './strings';
 import { WorldOptions, worldMap } from './worldmap';

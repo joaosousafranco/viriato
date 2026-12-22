@@ -495,3 +495,11 @@
 /* ---------- a fort's orders */
 .orders { display: flex; gap: 8px; margin: 8px 0 4px; }
 #hud .orders button { flex: 1 1 0; min-height: 44px; padding: 0 8px; }
+
+/* ---------- a great work's card */
+#hud .start-stage { display: block; width: 100%; min-height: 44px; margin: 8px 0 4px; padding: 0 12px; }
+#hud .start-stage:disabled { opacity: 0.5; }
+.stages { margin-bottom: 6px; }
+.stages .stage-done { opacity: 0.6; }
+.stages .stage-now { font-weight: 600; }
+.stages .small { margin: 0 0 6px; font-size: 12px; }

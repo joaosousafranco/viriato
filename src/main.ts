@@ -19,7 +19,7 @@ import { berthOf } from './sim/sea';
 import { createLevel, levelById, offers, rankOf } from './sim/levels';
 import { createSandbox } from './sim/sandbox';
 import { step } from './sim/step';
-import { Difficulty, GameState, KINDS, Kind, LevelId, MAP_SIZE, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
+import { Difficulty, GameState, KINDS, Kind, LevelId, MAP_SIZE, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap, isWorkKind } from './sim/types';
 import { enterable, nearestOpen } from './ui/enter';
 import type { Building } from './sim/types';
 import { createHome } from './ui/home';
@@ -295,6 +295,9 @@ function commit(): void {
     if (n) view.setTerrain(state);
     else explain('nothing');
   } else if (t === 'demolish') {
+    // a great work cannot be taken back: say so before it goes
+    const work = tiles.map((p) => buildingAt(state, p.x, p.y)).find((b) => b && isWorkKind(b.kind));
+    if (work && !window.confirm(work.build ? S.works.lostWarning : S.works.lostWarningDone)) return;
     let n = 0;
     for (const p of tiles) if (demolish(state, p.x, p.y)) n++;
     if (n) view.setTerrain(state);

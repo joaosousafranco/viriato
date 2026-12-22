@@ -14,6 +14,7 @@ import { stepRatings } from './ratings';
 import { stepSickness } from './sickness';
 import { stepShips } from './ships';
 import { stepWalkers } from './walkers';
+import { stepWorks } from './works';
 import { DAYS_PER_MONTH, GameState, KINDS, TICKS_PER_DAY, TICKS_PER_MONTH } from './types';
 import { Sector, sectorOf, wageBill, workerShare } from './economy';
 
@@ -27,6 +28,7 @@ export function step(s: GameState): void {
   if (s.tick % 10 === 0) stepStaffing(s);
   stepImmigration(s);
   stepServices(s);
+  stepWorks(s);
   stepWalkers(s);
   stepShips(s);
   stepDefence(s);

@@ -370,7 +370,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     for (const b of s.buildings) {
       const size = KINDS[b.kind].size;
       const turns = facing(s, b);
-      const dull = KINDS[b.kind].workers > 0 && !b.staffed;
+      const dull = KINDS[b.kind].workers > 0 && !b.staffed && !(b.build && !b.build.started);
       push(b.kind === 'house' ? `house${b.level}` : b.kind, b.x + size / 2, b.y + size / 2, turns, 0, dull, b.kind === 'house' && sickNow(s, b));
       const stage = cropStage(b);
       if (stage !== null) push(`${b.kind}_crop${stage}`, b.x + size / 2, b.y + size / 2, turns, 0, dull);

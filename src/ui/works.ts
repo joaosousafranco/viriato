@@ -1,0 +1,73 @@
+import { canStartStage, stageNeeds, stageOf, startStage } from '../sim/works';
+import { GameState, Building, Good, TICKS_PER_MONTH, WORKS, isWorkKind } from '../sim/types';
+import { S } from './strings';
+
+const T = S.works;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+
+const goodsLine = (b: Building, stage: number): string =>
+  (Object.entries(WORKS[b.kind as 'cryptoporticus'][stage].goods) as [Good, number][]).map(([g, n]) => `${S.goods[g]} ${n}`).join(', ');
+
+/** What the card of a great work shows: the stages, what has come and what is missing, and the button to begin the next. */
+export function workCard(s: GameState, b: Building, refresh: () => void): HTMLElement[] {
+  if (!isWorkKind(b.kind)) return [];
+  const out: HTMLElement[] = [];
+  const names = T.stageNames[b.kind];
+  if (!b.build) return [el('p', 'fine', T.finished)];
+  const stage = stageOf(b)!;
+  const n = b.build.stage;
+  const head = el('div', 'row');
+  head.append(el('span', '', T.stageOf(n + 1)), el('b', '', names[n]));
+  out.push(head);
+  const needs = stageNeeds(b);
+  const short = needs.filter((x) => x.have < x.need);
+  if (b.build.started) {
+    const total = stage.months * TICKS_PER_MONTH;
+    const bar = el('div', 'meter');
+    const fill = el('i');
+    fill.style.width = `${Math.min(100, Math.round((b.build.worked / total) * 100))}%`;
+    bar.append(fill);
+    const time = el('div', 'row');
+    time.append(el('span', '', T.time), el('b', '', `${Math.min(100, Math.round((b.build.worked / total) * 100))}%`));
+    out.push(time, bar);
+    for (const x of needs) {
+      const r = el('div', x.have < x.need ? 'row danger' : 'row');
+      r.append(el('span', '', S.goods[x.good]), el('b', '', `${x.have} / ${x.need}`));
+      out.push(r);
+    }
+    if (short.length) out.push(el('p', 'warn', T.missing(short.map((x) => `${x.need - x.have} ${S.goods[x.good].toLowerCase()}`).join(', '))));
+    else out.push(el('p', 'note', T.allIn));
+    if (!b.staffed) out.push(el('p', 'warn', T.noCrew));
+  } else {
+    out.push(el('p', 'note', T.idleHint));
+    out.push(el('p', 'note', `${T.paid(stage.money)}. ${goodsLine(b, n)}.`));
+    const why = canStartStage(s, b);
+    if (why === 'funds') out.push(el('p', 'warn', T.noFunds(stage.money)));
+    const go = el('button', 'primary start-stage');
+    go.type = 'button';
+    go.setAttribute('aria-label', T.start(n + 1));
+    go.append(el('span', 'label', `${T.start(n + 1)} · ${T.startCost(stage.money)}`));
+    go.disabled = why !== null;
+    go.addEventListener('click', () => {
+      if (startStage(s, b)) refresh();
+    });
+    out.push(go);
+  }
+  // every stage, done, under way or to come
+  const list = el('div', 'stages');
+  names.forEach((name, i) => {
+    const state = i < n ? T.done : i === n ? (b.build!.started ? T.building : T.waiting) : '';
+    const r = el('div', i < n ? 'row stage-done' : i === n ? 'row stage-now' : 'row');
+    r.append(el('span', '', `${i + 1}. ${name}`), el('b', '', state || `${WORKS[b.kind as 'cryptoporticus'][i].money}`));
+    list.append(r);
+    if (i >= n) list.append(el('p', 'note small', goodsLine(b, i)));
+  });
+  out.push(el('h4', '', T.perStage), list);
+  return out;
+}

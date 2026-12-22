@@ -21,9 +21,13 @@ const residents = (s: GameState, of: (b: Building) => number): { total: number; 
   return { total, pop };
 };
 
+/** What a finished, staffed Cryptoporticus adds to the town's culture. */
+export const CRYPTO_CULTURE = 15;
+
 export function cultureNow(s: GameState): number {
   const { total, pop } = residents(s, (b) => Object.entries(CULTURE).reduce((n, [k, worth]) => (b[k as keyof typeof CULTURE] > 0 ? n + worth : n), 0));
-  return pop ? Math.round(total / pop) : 0;
+  const vaults = s.buildings.some((b) => b.kind === 'cryptoporticus' && !b.build && b.staffed) ? CRYPTO_CULTURE : 0;
+  return pop ? Math.min(100, Math.round(total / pop) + vaults) : 0;
 }
 
 export function prosperityNow(s: GameState): number {

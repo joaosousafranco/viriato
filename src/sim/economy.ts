@@ -5,6 +5,7 @@ import { wellFed } from './houses';
 import { levelOf, goalsMet } from './levels';
 import { roadNear, roadNextTo, roadPath } from './paths';
 import { PARTNERS } from './partners';
+import { stageNeeds, stillToFetch } from './works';
 import { POST_CAP, TRADE_YEAR, exportable } from './trade';
 import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, WAREHOUSE_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
 import { Building, CONSUMES, GOODS, GameState, Good, HOUSE_GOODS, KINDS, Kind, LOSE_FUNDS, PASSIVE, PRODUCES, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKER_SHARES, WalkerRole, News, Ruin, hash, idx } from './types';
@@ -174,6 +175,18 @@ function fetch(s: GameState, b: Building, road: number, good: Good, role: 'porte
   return true;
 }
 
+/** The most porters a work sends at once for its goods. */
+const WORK_PORTERS = 3;
+
+/** A work under way sends porters to the warehouses for whatever its stage still lacks. */
+function sendForGoods(s: GameState, b: Building, road: number): void {
+  let out = s.walkers.filter((w) => w.home === b.id && w.role === 'porter').length;
+  // a good no warehouse holds is passed over, so it never holds up the rest
+  for (const need of stageNeeds(b)) {
+    while (out < WORK_PORTERS && stillToFetch(s, b, need.good) > 0 && fetch(s, b, road, need.good)) out++;
+  }
+}
+
 /** A market will send for food once it has room for this much. */
 export const MARKET_TOP_UP = 50;
 
@@ -240,6 +253,11 @@ export function stepServices(s: GameState): void {
     }
     const road = roadNextTo(s, b);
     if (road === null) continue;
+    if (b.build?.started) {
+      sendForGoods(s, b, road);
+      b.cooldown = 20;
+      continue;
+    }
     // workshops, and a fort that wants arms, send for what the warehouses hold
     const lacks = CONSUMES[b.kind] ?? (b.kind === 'fort' ? 'arms' : undefined);
     if (lacks && (b.goods[lacks] ?? 0) < GOODS_LOAD && !hasWalker(s, b.id, 'porter')) fetch(s, b, road, lacks);

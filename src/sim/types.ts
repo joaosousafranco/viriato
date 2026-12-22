@@ -335,7 +335,7 @@ export interface Ruin {
   kind: Kind;
   x: number;
   y: number;
-  cause: 'fire' | 'collapse' | 'raid';
+  cause: 'fire' | 'collapse' | 'raid' | 'demolished';
   tick: number;
 }
 
@@ -355,7 +355,7 @@ export type News =
   | 'shipsBlocked'
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
-  | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick' | 'standardLost' | 'cohortScattered' | 'cohortUnstaffed'
+  | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick' | 'standardLost' | 'cohortScattered' | 'cohortUnstaffed' | 'stageDone' | 'workDone'
   | `angry:${God}` | `smitten:${God}` | `blessed:${God}` | `festival:${God}`
   | `market:${number}`; // a price or a demand changed: its place in the level's list
 

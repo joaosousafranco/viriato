@@ -7,7 +7,7 @@ import { GameState, KINDS, MAP_SIZE, hash } from '../sim/types';
 const FLAMES = 256;
 const PUFFS = 256;
 const DROPS = 128;
-const FRAMES = 32;
+const FRAMES = 128;
 /** A cloth for every sick house: no house is smaller than a tile, so the map's tile count is a bound that cannot be passed. */
 const CLOTHS = MAP_SIZE * MAP_SIZE;
 
@@ -189,6 +189,23 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
           frames.setMatrixAt(ns++, m.compose(p, q, sc.set(1, 1, 1)));
         }
       }
+      // a great work with a stage under way stands in scaffolding all round, the higher the stage the more of it
+      for (const b of s.buildings) {
+        if (!b.build?.started) continue;
+        const size = KINDS[b.kind].size;
+        const out = 0.1;
+        const per = Math.max(2, Math.floor(size / 0.8));
+        for (let side = 0; side < 4 && ns < FRAMES; side++)
+          for (let k = 0; k < per && ns < FRAMES; k++) {
+            const along = ((k + 0.5) / per) * size;
+            const sideways = side >= 2;
+            const far = side % 2 === 1;
+            const edge = far ? size + out : -out;
+            p.set(b.x + (sideways ? edge : along), 0.012, b.y + (sideways ? along : edge));
+            q.setFromAxisAngle(up, sideways ? Math.PI / 2 : 0);
+            frames.setMatrixAt(ns++, m.compose(p, q, sc.set(size / (per * 0.8), 1 + b.build.stage * 0.35, 1)));
+          }
+      }
       // finding the way to the sea takes a moment, so only look once a second
       if (Math.floor(seconds) !== looked) {
         looked = Math.floor(seconds);
@@ -201,7 +218,7 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
         const def = KINDS[b.kind];
         const y = 0.55 + def.size * 0.3 + Math.sin(seconds * 2 + b.id) * 0.03;
         if (cut.has(b.id) && na < 8) noShips.pos.setXYZ(na++, b.x + def.size / 2, y, b.y + def.size / 2);
-        else if (def.workers && !b.staffed && ni < IDLE) noWorkers.pos.setXYZ(ni++, b.x + def.size / 2, y, b.y + def.size / 2);
+        else if (def.workers && !b.staffed && !(b.build && !b.build.started) && ni < IDLE) noWorkers.pos.setXYZ(ni++, b.x + def.size / 2, y, b.y + def.size / 2);
       }
       let nc = 0;
       for (const b of s.buildings) {

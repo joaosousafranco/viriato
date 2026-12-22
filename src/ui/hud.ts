@@ -12,13 +12,14 @@ import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
 import { goalLines, levelById, nextLevels, offers } from '../sim/levels';
 import { SICK_FROM_LEVEL, SICK_WARN, sickNow } from '../sim/sickness';
 import { date } from '../sim/step';
-import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, LOSE_FUNDS, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRODUCES, TICKS_PER_MONTH } from '../sim/types';
+import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, LOSE_FUNDS, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRODUCES, TICKS_PER_MONTH, isWorkKind } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
 import { Advisor, createAdvisor, monthsToDeadline } from './advisor';
 import './treasury';
 import './coverage';
 import { dedication, godCard } from './gods';
+import { workCard } from './works';
 import { godOf } from '../sim/gods';
 import { noteFor } from './council';
 import { S } from './strings';
@@ -651,11 +652,11 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       const def = KINDS[b.kind];
       if (roadNextTo(s, b) === null && !PASSIVE.includes(b.kind)) info.append(el('p', 'warn', S.info.noRoad));
       else if (def.workers && s.idled.some((g) => g === PRODUCES[b.kind])) info.append(el('p', 'warn', S.info.stoodDown));
-      else if (def.workers) {
+      else if (def.workers && !(b.build && !b.build.started)) {
         const full = b.workers >= def.workers;
         info.append(el('p', full ? 'fine' : 'warn', full ? S.info.staffed : b.workers > 0 ? S.info.shortStaffed : S.info.unstaffed));
       }
-      if (def.workers) info.append(row(S.info.crew, `${b.workers} / ${def.workers}`));
+      if (def.workers && !(b.build && !b.build.started)) info.append(row(S.info.crew, `${b.workers} / ${def.workers}`));
       const made = PRODUCES[b.kind];
       if (made) info.append(row(made === 'food' ? S.info.growth : `${S.info.ready}: ${S.goods[made]}`, `${Math.round((b.food / (made === 'food' ? CART_LOAD : GOODS_LOAD)) * 100)}%`));
       const crop = cropStage(b);
@@ -683,6 +684,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
           info.append(orders);
         }
       }
+      if (isWorkKind(b.kind)) info.append(...workCard(s, b, () => fillInfo(s, b)));
       if (b.kind === 'reservoir') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.full : S.info.dry));
       if (b.kind === 'fountain' || b.kind === 'baths') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.piped : S.info.noPipe));
       if (b.kind === 'tradepost') info.append(el('p', 'note', S.world.onCard(s.routes.filter((id) => !partnerById(id).sea).length)));
@@ -691,7 +693,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       if (b.kind === 'shrine' || b.kind === 'temple') info.append(...godCard(s, godOf(b), () => openAdvisor('gods')));
     }
     if (b.burn > 0) info.append(el('p', 'warn', S.info.burning));
-    if (!PASSIVE.includes(b.kind) && !(b.kind === 'house' && b.level === 0)) {
+    // a work still going up neither burns nor wears
+    if (!PASSIVE.includes(b.kind) && !b.build && !(b.kind === 'house' && b.level === 0)) {
       const risk = (label: string, v: number): HTMLElement => {
         const r = row(label, `${Math.round(v)}%`);
         if (v >= 70) r.classList.add('danger');

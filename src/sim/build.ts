@@ -190,7 +190,7 @@ export function place(s: GameState, kind: Kind, x: number, y: number, opts: Plac
   return true;
 }
 
-const footprint = (r: Ruin): number[] => {
+const footprint = (r: Pick<Ruin, 'kind' | 'x' | 'y'>): number[] => {
   const out: number[] = [];
   const size = KINDS[r.kind].size;
   for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) out.push(idx(r.x + dx, r.y + dy));
@@ -278,6 +278,11 @@ export function demolish(s: GameState, x: number, y: number): boolean {
   const b = byId(s, s.occ[i]);
   // nothing built here: fell the trees or cart off the rubble instead
   if (!b) return clearLand(s, x, y);
+  // a great work pulled down is remembered as a ruin: nothing is given back
+  if (isWorkKind(b.kind)) {
+    s.ruins.push({ kind: b.kind, x: b.x, y: b.y, cause: 'demolished', tick: s.tick });
+    for (const t of footprint({ kind: b.kind, x: b.x, y: b.y })) s.rubble.push(t);
+  }
   removeBuilding(s, b);
   return true;
 }

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildingAt, canPlace, demolish, place } from '../../src/sim/build';
+import { buildingAt, canPlace, demolish, place, rebuild, ruinAt } from '../../src/sim/build';
 import { ruin, stepFire, stepStaffing } from '../../src/sim/economy';
 import { appealScan } from '../../src/sim/houses';
+import { CRYPTO_CULTURE, cultureNow } from '../../src/sim/ratings';
+import { THEATRE_REACH } from '../../src/sim/works';
 import { offers } from '../../src/sim/levels';
-import { GameState, KINDS, WORKS, Kind, WorkKind, isWorkKind } from '../../src/sim/types';
+import { GameState, KINDS, TICKS_PER_MONTH, WORKS, Kind, WorkKind, isWorkKind } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
 
 /** A spot the ground would take the kind on, whatever else forbids it. */
@@ -110,4 +112,89 @@ describe('great works are building kinds (6.1)', () => {
     expect(canPlace(s, 'cryptoporticus', b.x, b.y)).toBeNull();
   });
 
+});
+
+describe('what a finished work gives, and what losing one costs (6.3, W-5)', () => {
+  /** A work finished and crewed, among settled houses. */
+  function finished(kind: WorkKind) {
+    const s = town();
+    s.funds = 1e5;
+    const hs = settled(s, 8, 14);
+    const w = beside(s, kind, 20);
+    delete w.build;
+    run(s, 30);
+    return { s, w, hs };
+  }
+
+  it('a finished Cryptoporticus raises the town’s culture, and an unfinished one does not', () => {
+    const { s, w } = finished('cryptoporticus');
+    expect(w.staffed).toBe(true);
+    const done = cultureNow(s);
+    w.build = { stage: 1, got: {}, worked: 0, started: false };
+    expect(cultureNow(s)).toBeLessThan(done);
+    delete w.build;
+    expect(cultureNow(s)).toBe(done);
+    w.staffed = false; // a vault with no keepers gives nothing
+    expect(cultureNow(s)).toBeLessThan(done);
+  });
+
+  it('culture reaches the ratings once the work is finished', () => {
+    const { s } = finished('cryptoporticus');
+    run(s, TICKS_PER_MONTH * 6);
+    expect(s.ratings.culture).toBeGreaterThanOrEqual(CRYPTO_CULTURE);
+  });
+
+  it('a finished Great Theatre gives fun to the houses within its wide reach, and an unfinished one gives none', () => {
+    const { s, w, hs } = finished('greattheatre');
+    run(s, 40);
+    expect(hs.every((h) => h.fun > 0)).toBe(true);
+    const far = beside(s, 'house', 7);
+    far.level = 3;
+    far.pop = 15;
+    expect(w.x - far.x).toBeGreaterThan(THEATRE_REACH);
+    run(s, 40);
+    expect(far.fun).toBe(0);
+    const t2 = town();
+    t2.funds = 1e5;
+    const h2 = settled(t2, 4, 7);
+    const w2 = beside(t2, 'greattheatre', 20);
+    w2.build = { stage: 3, got: {}, worked: 0, started: true };
+    run(t2, 60);
+    expect(h2.every((h) => h.fun === 0)).toBe(true);
+  });
+
+  it('a finished work can burn or collapse like any large building: engineers and prefects look after it', () => {
+    const { s, w } = finished('greattheatre');
+    stepFire(s);
+    expect(w.fire).toBeGreaterThan(0);
+    expect(w.wear).toBeGreaterThan(0);
+  });
+
+  it('pulling down a part-built work leaves a ruin of its site, with no refund', () => {
+    const s = town();
+    s.funds = 1e5;
+    const w = beside(s, 'greattheatre', 12);
+    w.build = { stage: 2, got: {}, worked: 0, started: false };
+    const funds = s.funds;
+    const tile = w.y * 60 + w.x;
+    expect(demolish(s, w.x, w.y)).toBe(true);
+    expect(s.funds).toBe(funds);
+    expect(s.buildings.some((b) => b.kind === 'greattheatre')).toBe(false);
+    const r = ruinAt(s, tile)!;
+    expect(r.kind).toBe('greattheatre');
+    expect(r.cause).toBe('demolished');
+    expect(s.rubble).toContain(tile);
+  });
+
+  it('a work that burns down leaves the same ruin, and the town may begin it again', () => {
+    const s = town();
+    s.funds = 1e5;
+    const w = beside(s, 'cryptoporticus', 12);
+    w.build = { stage: 3, got: {}, worked: 0, started: false };
+    const [x, y] = [w.x, w.y];
+    ruin(s, w, 'fire');
+    expect(ruinAt(s, y * 60 + x)?.kind).toBe('cryptoporticus');
+    expect(rebuild(s, ruinAt(s, y * 60 + x)!)).toBe(true);
+    expect(buildingAt(s, x, y)!.build).toEqual({ stage: 0, got: {}, worked: 0, started: false });
+  });
 });

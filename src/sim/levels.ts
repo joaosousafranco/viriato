@@ -178,7 +178,7 @@ export const LEVELS: Level[] = [
     partners: ['ebora', 'myrtilis', 'gades', 'olisipo'],
     funds: 5000,
     // provisional (D3): the gods' moods join these goals when gods and festivals exist
-    goal: { people: 400, culture: 55, prosperity: 55, peace: 40, favour: 50 },
+    goal: { people: 400, culture: 55, prosperity: 50, peace: 40, favour: 50 },
     firstRaid: months(30),
     raidEvery: months(18),
     requests: { first: 14, every: 16 },
@@ -230,10 +230,10 @@ export const LEVELS: Level[] = [
     partners: ['myrtilis', 'corduba', 'ebora', 'scallabis'],
     funds: 5000,
     // commanding troops arrives with its system; for now the town holds out ten years
-    goal: { people: 400, culture: 40, prosperity: 45, peace: 65, favour: 50, years: 10 },
+    goal: { people: 400, culture: 40, prosperity: 45, peace: 65, favour: 35, years: 10 },
     firstRaid: months(12),
     raidEvery: months(10),
-    requests: { first: 18, every: 18 },
+    requests: { first: 20, every: 20 },
     market: [
       { month: 10, good: 'arms', price: 2 },
       { month: 24, partner: 'corduba', good: 'ore', quota: 128 },

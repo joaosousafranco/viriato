@@ -3,7 +3,7 @@ import { INCOME, LedgerLine, SPENDING, incomeOf, spendingOf } from '../sim/ledge
 import { moodParts, settlerBand, settlerBandOf, townMood } from '../sim/mood';
 import { GameState, PRESSURE_MIN_POP, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS } from '../sim/types';
 import { addAdvisorTab } from './advisor';
-import { S } from './strings';
+import { S, textOf, type CivText } from './strings';
 
 const T = S.treasury;
 
@@ -49,7 +49,7 @@ function books(s: GameState): HTMLElement {
     root.append(el('h4', '', title));
     for (const k of lines.filter(shown)) {
       const r = el('div', 'cols');
-      r.append(el('span', '', T.lines[k]), el('b', '', sum(now[k])), el('b', '', sum(last[k])));
+      r.append(el('span', '', typeof T.lines[k] === 'function' ? (T.lines[k] as (t: CivText) => string)(textOf(s.civ)) : (T.lines[k] as string)), el('b', '', sum(now[k])), el('b', '', sum(last[k])));
       root.append(r);
     }
     const t = el('div', 'cols total');

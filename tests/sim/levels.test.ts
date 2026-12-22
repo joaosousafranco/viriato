@@ -3,7 +3,7 @@ import { buildingAt, canPlace, paint, place } from '../../src/sim/build';
 import { spawnRaid, stepDefence } from '../../src/sim/defence';
 import { stepMoney } from '../../src/sim/economy';
 import { civById } from '../../src/sim/civs';
-import { LEVELS, createLevel, goalLines, goalsMet, levelById, levelOf, nextLevels, offers, rankOf, unlocked } from '../../src/sim/levels';
+import { LEVELS as EVERY_LEVEL, createLevel, goalLines, goalsMet, levelById, levelOf, nextLevels, offers, rankOf, unlocked } from '../../src/sim/levels';
 import { Building, GameState, KINDS, Kind, LevelId, TICKS_PER_MONTH } from '../../src/sim/types';
 
 /** `n` fed, lived-in houses along the entry road. */
@@ -25,6 +25,9 @@ function people(s: GameState, n: number, pop = 15, level = 3): Building[] {
 }
 
 const kinds = Object.keys(KINDS) as Kind[];
+
+/** Rome's ladder: the Norse have their own, which is tested on its own. */
+const LEVELS = EVERY_LEVEL.filter((l) => l.civ === 'rome');
 
 describe('the campaign', () => {
   it('is a ladder starting in the Valley, with a choice of peace or war on some rungs', () => {
@@ -291,8 +294,8 @@ describe('civilizations in the campaign', () => {
   });
 
   it('opens only its civilization’s named first level to a newcomer', () => {
-    const open = LEVELS.filter((l) => unlocked(l, [])).map((l) => l.id);
-    expect(open).toEqual(['valley']);
+    const open = EVERY_LEVEL.filter((l) => unlocked(l, [])).map((l) => l.id);
+    expect(open).toEqual(['valley', 'fjord']);
     // a made-up first rung that is not the civilization's first stays shut
     const stray = { ...levelById('valley'), id: 'estuary' as LevelId, step: 1 };
     expect(stray.id).not.toBe(civById(stray.civ).first);

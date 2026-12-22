@@ -4,7 +4,7 @@ import { sickCounts } from '../sim/sickness';
 import { report } from '../sim/step';
 import { GameState, TICKS_PER_MONTH } from '../sim/types';
 import { council, councilKey } from './council';
-import { S } from './strings';
+import { S, howGoal, patronTab, textOf } from './strings';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -28,6 +28,8 @@ export function monthsToDeadline(s: GameState): number {
 export interface AdvisorTab {
   id: string;
   label: string;
+  /** The label for the town in play, where it differs by civilization. */
+  title?: (s: GameState) => string;
   /** Fill the body for this state. */
   render(s: GameState, body: HTMLElement, update: () => void): void;
   /** When given, the body is only rebuilt when this changes (for tabs holding buttons the player is pressing). */
@@ -53,7 +55,7 @@ function townTab(s: GameState, body: HTMLElement): void {
     body.append(line);
     if (g.id !== 'people' && g.have < g.need) {
       const held = holdingBack(s, g.id);
-      body.append(el('p', 'note', held ? `${held} ${S.goals.how[g.id]}` : S.goals.how[g.id]));
+      body.append(el('p', 'note', held ? `${held} ${howGoal(g.id, textOf(s.civ))}` : howGoal(g.id, textOf(s.civ))));
     }
   }
   const left = monthsToDeadline(s);
@@ -93,7 +95,7 @@ function townTab(s: GameState, body: HTMLElement): void {
 
 const TABS: AdvisorTab[] = [
   { id: 'town', label: S.council.tabs.town, render: townTab },
-  { id: 'viriato', label: S.council.tabs.viriato, render: (s, body, update) => body.append(council(s, update)), key: councilKey },
+  { id: 'viriato', label: patronTab(textOf('rome')), title: (s) => patronTab(textOf(s.civ)), render: (s, body, update) => body.append(council(s, update)), key: councilKey },
 ];
 
 /** The tabs, in order. */
@@ -143,7 +145,11 @@ export function createAdvisor(start: string, update: () => void): Advisor {
     },
     fill(s, body) {
       last = { s, body };
-      for (const b of tabs.querySelectorAll<HTMLElement>('button')) b.setAttribute('aria-selected', String(b.dataset.tab === current));
+      for (const b of tabs.querySelectorAll<HTMLElement>('button')) {
+        b.setAttribute('aria-selected', String(b.dataset.tab === current));
+        const named = TABS.find((t) => t.id === b.dataset.tab)?.title?.(s);
+        if (named && b.textContent !== named) b.textContent = b.title = named;
+      }
       const tab = TABS.find((t) => t.id === current) ?? TABS[0];
       if (tab.key) {
         const key = `${tab.id}:${tab.key(s)}`;

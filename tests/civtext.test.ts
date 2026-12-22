@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { S, textOf } from '../src/ui/strings';
+import { civById } from '../src/sim/civs';
+import { S, errorText, patronTab, textOf } from '../src/ui/strings';
 
 describe('the words a civilization owns', () => {
   it("Rome's are exactly the game's own tables, with its money word and patron", () => {
@@ -18,7 +19,7 @@ describe('the words a civilization owns', () => {
 });
 
 describe('nothing reads a civilization-owned name except through textOf', () => {
-  const banned = /\bS\.(tools|goods|levels|ranks|funds|world\.places)\b/;
+  const banned = /\bS\.(tools|goods|levels|ranks|funds|toolHelp|houseLevels|world\.places)\b/;
   const sources = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
   const walk = () => Object.keys(sources);
 
@@ -35,7 +36,7 @@ describe('nothing reads a civilization-owned name except through textOf', () => 
       lines.forEach((line: string, i: number) => {
         if (!banned.test(line)) return;
         const inStrings = file.endsWith('/ui/strings.ts');
-        const allowed = inStrings && (/^\s*rome:\s*\{/.test(line) || /typeof S\./.test(line));
+        const allowed = inStrings && (/^\s*rome:\s*\{/.test(line) || /typeof S\./.test(line) || /^\s*(tools|goods|levels|ranks|currency|help|houseLevels|places):\s/.test(line) || /\.\.\.\(?S\./.test(line) || /\bS\.(errors|goals)/.test(line));
         if (!allowed) offenders.push(`${file}:${i + 1}: ${line.trim()}`);
       });
     }
@@ -43,7 +44,7 @@ describe('nothing reads a civilization-owned name except through textOf', () => 
   });
 
   it('the guard itself recognises each banned read', () => {
-    for (const s of ['S.tools[k]', 'S.goods.clay', 'S.levels[id]', 'S.ranks[0]', 'S.funds', 'S.world.places[p]']) expect(banned.test(s), s).toBe(true);
+    for (const s of ['S.tools[k]', 'S.goods.clay', 'S.levels[id]', 'S.ranks[0]', 'S.funds', 'S.world.places[p]', 'S.toolHelp[t]', 'S.houseLevels[1]']) expect(banned.test(s), s).toBe(true);
     for (const s of ['textOf(c).tools', 'S.world.ofCiv', 'S.toolsTitle', 'S.civs.rome']) expect(banned.test(s), s).toBe(false);
   });
 });
@@ -59,12 +60,72 @@ describe('the sentence builders that take names say what they said before', () =
     expect(S.works.goodsList([], names)).toBe('');
   });
   it('works.terms joins the money and the goods as before', () => {
-    expect(S.works.terms(100, [['timber', 16], ['clay', 16]], names)).toBe('100 denarii, paid when it starts. Timber 16, Clay 16.');
-    expect(S.works.terms(0, [['arms', 3]], names)).toBe('0 denarii, paid when it starts. Arms 3.');
+    expect(S.works.terms(textOf('rome'), 100, [['timber', 16], ['clay', 16]], names)).toBe('100 denarii, paid when it starts. Timber 16, Clay 16.');
+    expect(S.works.terms(textOf('rome'), 0, [['arms', 3]], names)).toBe('0 denarii, paid when it starts. Arms 3.');
   });
   it('a builder given another table speaks that table, not Rome', () => {
     const other = { ...names, clay: 'Peat' };
     expect(S.works.goodsList([['clay', 2]], other)).toBe('Peat 2');
     expect(S.works.missing([{ good: 'clay', n: 2 }], other)).toContain('2 peat');
+  });
+});
+
+describe('a Norse town hears nothing Roman', () => {
+  const norse = textOf('norse');
+  const banned = /Viriato|denari|Lusitan|Roman\b|Rome\b/i;
+  /** Every sentence in S, with a Norse town's words given to any builder that asks for them. */
+  function sentences(node: unknown, path: string, out: [string, string][]): void {
+    if (typeof node === 'string') out.push([path, node]);
+    else if (typeof node === 'function') {
+      try {
+        const v = (node as (...a: unknown[]) => unknown)(norse, 3, 'x', 4);
+        if (typeof v === 'string') out.push([path, v]);
+      } catch {
+        // a builder that wants other things is covered where it is used
+      }
+    } else if (Array.isArray(node)) node.forEach((n, i) => sentences(n, `${path}[${i}]`, out));
+    else if (node && typeof node === 'object') for (const [k, v] of Object.entries(node)) sentences(v, `${path}.${k}`, out);
+  }
+  // the tables Rome owns: they are read only through textOf('rome'), and the Norse have their own
+  const romeOwned = /^S\.(tools|toolHelp|goods|levels|ranks|houseLevels|funds|title|civs|works\.(stageNames|gifts)|world\.places|info\.(fire|wear)|gods\.(names|domains|blessing|taken)|goals\.(how\.(work|gods)))/;
+
+  it('has no Roman word in any sentence it can be shown', () => {
+    const all: [string, string][] = [];
+    sentences(S, 'S', all);
+    const offenders = all.filter(([path, text]) => !romeOwned.test(path) && banned.test(text)).map(([p, t]) => `${p}: ${t}`);
+    expect(offenders).toEqual([]);
+  });
+  it('has Norse tool names, help and money', () => {
+    expect(norse.currency).toBe('Silver');
+    expect(norse.patron).toBe('the Jarl');
+    for (const k of Object.keys(norse.tools)) expect(norse.tools[k as keyof typeof norse.tools].length, k).toBeGreaterThan(0);
+    expect(norse.houseLevels).toHaveLength(textOf('rome').houseLevels.length);
+    const all = [...Object.values(norse.help), ...norse.houseLevels];
+    // the Roman-only kinds are never offered, so their help is never shown
+    const shown = (Object.keys(norse.help) as (keyof typeof norse.help)[]).filter((k) => civById('norse').kinds.includes(k as never) || k === 'clear' || k === 'demolish');
+    for (const k of shown) expect(norse.help[k], k).not.toMatch(/denari|prefect|Roman|aqueduct|reservoir|villa|mansion|palace|tent\b|gladiator|charioteer|librarian|forum/i);
+    void all;
+  });
+  it('says Rome’s own sentences as it always did', () => {
+    const rome = textOf('rome');
+    expect(S.notices.request(rome)).toBe('Viriato asks something of you.');
+    expect(S.notices.wrath(rome)).toBe("Viriato's patience is gone: his warriors will come within a year.");
+    expect(S.notices.requestSoon(rome)).toBe('Four months left to send what Viriato asked.');
+    expect(S.home.town(rome, 3, 40, 'May')).toBe('3 people and 40 denarii in May.');
+    expect(S.goals.how.favour(rome)).toBe('Favour rises when you send what Viriato asks: see the Viriato tab.');
+    expect(S.council.noteWrath(rome, 2)).toBe("Viriato's warriors come in 2 months");
+    expect(errorText('funds', rome)).toBe('Not enough denarii');
+    expect(patronTab(rome)).toBe('Viriato');
+  });
+  it('says the Jarl’s sentences in the Jarl’s words', () => {
+    expect(S.notices.request(norse)).toBe('The Jarl asks something of you.');
+    expect(S.notices.requestSoon(norse)).toBe('Four months left to send what the Jarl asked.');
+    expect(S.notices.wrath(norse)).toBe("The Jarl's patience is gone: his warriors will come within a year.");
+    expect(S.home.town(norse, 3, 40, 'May')).toBe('3 people and 40 silver in May.');
+    expect(S.goals.how.favour(norse)).toBe('Favour rises when you send what the Jarl asks: see the Jarl tab.');
+    expect(errorText('funds', norse)).toBe('Not enough silver');
+    expect(S.works.paid(norse, 5)).toBe('5 silver, paid when it starts');
+    expect(S.end.lostText(norse)).toBe('Your debts passed 500 silver and the settlers have left.');
+    expect(patronTab(norse)).toBe('Jarl');
   });
 });

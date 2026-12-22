@@ -22,7 +22,7 @@ import { dedication, godCard } from './gods';
 import { workCard } from './works';
 import { godOf } from '../sim/gods';
 import { noteFor } from './council';
-import { CIVS, type CivId } from '../sim/civs';
+import { CIVS, civById, type CivId } from '../sim/civs';
 import { S, placeText, textOf, type CivText } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
 
@@ -216,6 +216,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   build.setAttribute('aria-label', S.build);
   const toolButtons = new Map<string, HTMLButtonElement>();
   const toolNames = new Map<string, HTMLElement>();
+  const toolHelpers = new Map<string, HTMLElement>();
   const thumbs = new Map<string, HTMLImageElement>();
   const groups = new Map<CategoryId, HTMLElement>();
   const openGroup = (id: CategoryId): void => {
@@ -239,7 +240,6 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     for (const t of c.tools) {
       const b = el('button', 'tool');
       b.type = 'button';
-      b.title = S.toolHelp[t];
       const pic = el('span', 'pic');
       if (ICONS[t]) pic.innerHTML = ICONS[t];
       else {
@@ -251,7 +251,9 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       }
       const cost = t === 'clear' ? 2 : t === 'demolish' ? 0 : KINDS[t as Kind].cost;
       const meta = el('span', 'meta');
-      const nameEl = el('span', 'name', textOf(CIVS[0].id).tools[t]);
+      const nameEl = el('span', 'name');
+      // named for the town's civilization by the first `update`, so no civilization's words are shown first
+      toolHelpers.set(t, b);
       toolNames.set(t, nameEl);
       meta.append(nameEl, el('span', 'cost', cost ? String(cost) : '—'));
       b.append(pic, meta);
@@ -500,7 +502,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       // a town is lost to debt, or to the clock
       const late = !won && !!latest && latest.funds >= LOSE_FUNDS;
       head.append(el('h2', '', won ? level.wonTitle : late ? S.end.late : S.end.lost));
-      body.append(el('p', '', won ? level.wonText : late ? S.end.lateText : S.end.lostText));
+      body.append(el('p', '', won ? level.wonText : late ? S.end.lateText : typeof S.end.lostText === 'function' ? S.end.lostText(civText()) : S.end.lostText));
       if (won) {
         const next = latest ? nextLevels(latest.level) : [];
         body.append(el('p', 'goal', next.length ? S.end.promoted(civText().ranks[rank]) : `${S.end.promoted(civText().ranks[rank])} ${S.end.complete}`));
@@ -564,7 +566,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     info.textContent = '';
     const ruin = ruinAt(s, tile);
     const head = el('header');
-    const name = ruin ? (ruin.kind === 'house' ? S.houseLevels[1] : textOf(s.civ).tools[ruin.kind]) : '';
+    const name = ruin ? (ruin.kind === 'house' ? textOf(s.civ).houseLevels[1] : textOf(s.civ).tools[ruin.kind]) : '';
     head.append(el('h3', '', ruin ? S.info.ruinsOf(name) : S.info.ruins), button('x', S.close, () => api.showInfo(s, null), 'exit'));
     info.append(head);
     const act = (label: string, cost: number, cls: string, run: () => void): HTMLButtonElement => {
@@ -634,7 +636,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   function fillInfo(s: GameState, b: Building): void {
     info.textContent = '';
     const head = el('header');
-    const title = b.kind === 'house' ? S.houseLevels[b.level] : textOf(s.civ).tools[b.kind];
+    const title = b.kind === 'house' ? textOf(s.civ).houseLevels[b.level] : textOf(s.civ).tools[b.kind];
     head.append(el('h3', '', title), button('x', S.close, () => api.showInfo(s, null), 'exit'));
     info.append(head);
     if (b.kind === 'house') {
@@ -652,9 +654,9 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       const wants = b.level < MAX_HOUSE_LEVEL ? LEVEL_NEEDS[upTo].map((k) => S.info[k].toLowerCase()) : [];
       if (b.level < MAX_HOUSE_LEVEL && LEVEL_APPEAL[upTo] > LEVEL_APPEAL[b.level]) wants.push(S.info.finer);
       const next = wants.join(', ');
-      info.append(el('p', 'note', b.level >= MAX_HOUSE_LEVEL ? S.info.top : b.level === 0 ? S.toolHelp.house : `${S.info.wantsNext}: ${next}.`));
+      info.append(el('p', 'note', b.level >= MAX_HOUSE_LEVEL ? S.info.top : b.level === 0 ? textOf(s.civ).help.house : `${S.info.wantsNext}: ${next}.`));
     } else {
-      info.append(el('p', 'note', S.toolHelp[b.kind]));
+      info.append(el('p', 'note', textOf(s.civ).help[b.kind]));
       const def = KINDS[b.kind];
       if (roadNextTo(s, b) === null && !PASSIVE.includes(b.kind)) info.append(el('p', 'warn', S.info.noRoad));
       else if (def.workers && s.idled.some((g) => g === PRODUCES[b.kind])) info.append(el('p', 'warn', S.info.stoodDown));
@@ -692,13 +694,13 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       }
       if (isWorkKind(b.kind)) info.append(...workCard(s, b, () => fillInfo(s, b)));
       if (b.kind === 'reservoir') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.full : S.info.dry));
-      if (b.kind === 'fountain' || b.kind === 'baths') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.piped : S.info.noPipe));
+      if (b.kind === 'fountain' || (b.kind === 'baths' && civById(s.civ).pipedBaths)) info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.piped : S.info.noPipe));
       if (b.kind === 'tradepost') info.append(el('p', 'note', S.world.onCard(s.routes.filter((id) => !partnerById(id).sea).length)));
       if (b.kind === 'dock') info.append(dockLine(s, b));
       if (b.kind === 'tradepost' || b.kind === 'dock') info.append(button('primary enter', S.world.fromCard, () => openWorld({}), undefined, S.world.fromCard));
       if (b.kind === 'shrine' || b.kind === 'temple') info.append(...godCard(s, godOf(b), () => openAdvisor('gods')));
     }
-    if (b.burn > 0) info.append(el('p', 'warn', S.info.burning));
+    if (b.burn > 0) info.append(el('p', 'warn', S.info.burning(textOf(s.civ))));
     // a work still going up neither burns nor wears
     if (!PASSIVE.includes(b.kind) && !b.build && !(b.kind === 'house' && b.level === 0)) {
       const risk = (label: string, v: number): HTMLElement => {
@@ -708,12 +710,12 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       };
       info.append(risk(S.info.fire, b.fire));
       info.append(risk(S.info.wear, b.wear));
-      if (b.wear >= 70) info.append(el('p', 'warn', S.info.wearHigh));
-      if (b.fire >= 70 && !(b.burn > 0)) info.append(el('p', 'warn', S.info.fireHigh));
+      if (b.wear >= 70) info.append(el('p', 'warn', S.info.wearHigh(textOf(s.civ))));
+      if (b.fire >= 70 && !(b.burn > 0)) info.append(el('p', 'warn', S.info.fireHigh(textOf(s.civ))));
       if (b.kind === 'house' && b.level >= SICK_FROM_LEVEL) {
         info.append(risk(S.info.sickness, b.sick?.risk ?? 0));
         if (sickNow(s, b)) info.append(el('p', 'warn', S.info.sickNow(Math.max(1, Math.ceil((b.sick!.until - s.tick) / TICKS_PER_MONTH)))));
-        else if ((b.sick?.risk ?? 0) >= SICK_WARN) info.append(el('p', 'warn', S.info.sickHigh));
+        else if ((b.sick?.risk ?? 0) >= SICK_WARN) info.append(el('p', 'warn', S.info.sickHigh(textOf(s.civ))));
       }
     }
     const way = enterable(b);
@@ -730,9 +732,11 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       latest = s;
       place.textContent = S.levelTitle(levelById(s.level).step, textOf(s.civ).levels[s.level].name);
       funds.title = textOf(s.civ).currency;
+      funds.setAttribute('aria-label', `${textOf(s.civ).currency}: ${Math.floor(s.funds)}`);
       if (civShown !== s.civ) {
         civShown = s.civ;
         for (const [t, node] of toolNames) node.textContent = textOf(s.civ).tools[t as keyof CivText['tools']];
+        for (const [t, node] of toolHelpers) node.title = textOf(s.civ).help[t as keyof CivText['help']];
       }
       if (levelShown !== s.level) {
         levelShown = s.level;
@@ -773,7 +777,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     setTool(t) {
       tool = t;
       for (const [name, b] of toolButtons) b.classList.toggle('on', name === t);
-      hint.textContent = t ? S.toolHelp[t] : '';
+      hint.textContent = t ? civText().help[t] : '';
       hint.classList.toggle('open', !!t);
       showDedicate();
       if (t) openGroup(categoryOf(t));

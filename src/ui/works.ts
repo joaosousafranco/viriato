@@ -50,13 +50,13 @@ export function workCard(s: GameState, b: Building, refresh: () => void): HTMLEl
     if (!b.staffed) out.push(el('p', 'warn', T.noCrew(short.length > 0)));
   } else {
     out.push(el('p', 'note', T.idleHint));
-    out.push(el('p', 'note', T.terms(stage.money, goodsOf(b, n), textOf(s.civ).goods)));
+    out.push(el('p', 'note', T.terms(textOf(s.civ), stage.money, goodsOf(b, n), textOf(s.civ).goods)));
     const why = canStartStage(s, b);
-    if (why === 'funds') out.push(el('p', 'warn', T.noFunds(stage.money)));
+    if (why === 'funds') out.push(el('p', 'warn', T.noFunds(textOf(s.civ), stage.money)));
     const go = el('button', 'primary start-stage');
     go.type = 'button';
     go.setAttribute('aria-label', T.start(n + 1));
-    go.append(el('span', 'label', T.startLabel(n + 1, stage.money)));
+    go.append(el('span', 'label', T.startLabel(textOf(s.civ), n + 1, stage.money)));
     go.disabled = why !== null;
     go.addEventListener('click', () => {
       if (startStage(s, b)) refresh();
@@ -68,7 +68,7 @@ export function workCard(s: GameState, b: Building, refresh: () => void): HTMLEl
   names.forEach((name, i) => {
     const state = i < n ? T.done : i === n ? (b.build!.started ? T.building : T.waiting) : '';
     const r = el('div', i < n ? 'row stage-done' : i === n ? 'row stage-now' : 'row');
-    r.append(el('span', '', `${i + 1}. ${name}`), el('b', '', state || T.startCost(WORKS[b.kind as 'cryptoporticus'][i].money)));
+    r.append(el('span', '', `${i + 1}. ${name}`), el('b', '', state || T.startCost(textOf(s.civ), WORKS[b.kind as 'cryptoporticus'][i].money)));
     list.append(r);
     if (i >= n) list.append(el('p', 'note small', T.goodsList(goodsOf(b, i), textOf(s.civ).goods)));
   });

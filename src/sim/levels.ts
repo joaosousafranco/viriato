@@ -1,5 +1,5 @@
 import { CivId, civById } from './civs';
-import { BALSA_ENTRY, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
+import { BALSA_ENTRY, fjordTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
 import { PartnerId, partnerById } from './partners';
 import { freshGods } from './gods';
 import { newBooks } from './ledger';
@@ -321,6 +321,26 @@ export const LEVELS: Level[] = [
     ],
     land: { river: emeritaRiver, hills: 0.7, dryness: 0.4 },
     tiles: emeritaTiles,
+  },
+  {
+    // The first Norse level. Until the Norse have goods and partners of their own (slice 4) it trades with no one.
+    id: 'fjord',
+    civ: 'norse',
+    step: 1,
+    partners: [],
+    funds: 3000,
+    goal: { people: 150 },
+    firstRaid: FIRST_RAID,
+    raidEvery: months(18),
+    requests: { first: 30, every: 24 },
+    // prices move as years pass; the Norse have no partners to change a quota with until slice 4
+    market: [
+      { month: 20, good: 'timber', price: 1 },
+      { month: 44, good: 'arms', price: 2 },
+      { month: 64, good: 'ore', price: -1 },
+    ],
+    land: { river: null, hills: 1.5, dryness: 0, crags: true, coast: 'east' },
+    tiles: fjordTiles,
   },
 ];
 

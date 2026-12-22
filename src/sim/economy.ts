@@ -1,3 +1,4 @@
+import { civById } from './civs';
 import { book } from './ledger';
 import { removeBuilding } from './build';
 import { isBlighted } from './gods';
@@ -276,7 +277,7 @@ export function stepServices(s: GameState): void {
     const roamer = ROAMER_OF[b.kind];
     if (roamer) {
       // baths with no water in the pipes have nothing to offer
-      if (hasWalker(s, b.id, roamer) || (b.kind === 'baths' && b.water <= 0)) continue;
+      if (hasWalker(s, b.id, roamer) || (b.kind === 'baths' && b.water <= 0 && civById(s.civ).pipedBaths)) continue;
       const call = b.kind === 'engineer' ? callOut(s, road, 'wear') : b.kind === 'prefecture' ? callOut(s, road, 'fire') : null;
       if (call) spawn(s, roamer, b, road, { steps: ROAM_STEPS >> 1, site: call.b.id, path: call.path });
       else spawn(s, roamer, b, road, { steps: ROAM_STEPS });

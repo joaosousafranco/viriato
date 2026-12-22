@@ -1,7 +1,7 @@
 import { GOODS, Good, KINDS, Kind, LevelId } from './types';
 
-/** The civilizations of the game. Rome is the only one so far. */
-export type CivId = 'rome';
+/** The civilizations of the game. Rome and the Norse can be played; al-Andalus only trades and raids. */
+export type CivId = 'rome' | 'norse' | 'andalus';
 
 /** Years as integers, negative before Christ; there is no year 0. */
 export interface Span {
@@ -17,14 +17,44 @@ export interface Civ extends Span {
   goods: readonly Good[];
   /** The folder under public/ that holds its models. */
   art: string;
-  /** The only level a new game of this civilization may start on. */
-  first: LevelId;
+  /** Whether a new game can be started as this civilization (al-Andalus only trades and raids). */
+  playable: boolean;
+  /** The only level a new game of this civilization may start on; null when it cannot be played. */
+  first: LevelId | null;
+  /** Whether baths need water piped from a reservoir (Rome) or heat their own stones (the Norse). */
+  pipedBaths: boolean;
+  /** 0xRRGGBB multiplied into Rome's models while this civilization has no art of its own. Rome is white: unchanged. */
+  tint: number;
 }
+
+/**
+ * The Norse reuse Rome's kinds as roles (docs/scope/adr-vikings-kinds.md). Their names live in `textOf('norse')`:
+ * house 0-8 pit house to hall farmstead, farm barley field, fishery fishing hut, granary storehouse, warehouse store barn,
+ * pigfarm byre, mine bog-iron pit, lumberyard timber camp, smithy smithy, shrine holy grove, temple hof, curia Thing stead,
+ * forum steward's hall, prefecture watchman, engineer wright, clinic healer, baths bathhouse, barber comb-maker,
+ * school rune master, library saga teller, theatre skald's hall, amphitheatre games field, circus horse-fight ground,
+ * garden herb garden, statue rune stone, arch picture stone, plaza paved yard, dock jetty, tradepost trading post,
+ * wall palisade, gate gatehouse, tower watchtower, fort ring fort.
+ * Roles whose product is a Norse good that does not exist yet (clay pit, pottery, oil press, olive grove, vineyard, winery,
+ * carpenter) join in slice 4, with the goods.
+ */
+const NORSE_KINDS: Kind[] = [
+  'road', 'roadblock', 'bridge', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden',
+  'amphitheatre', 'library', 'barber', 'temple', 'statue', 'plaza', 'pigfarm', 'fishery', 'lumberyard', 'mine', 'smithy', 'warehouse', 'tradepost', 'dock',
+  'circus', 'curia', 'engineer', 'arch', 'wall', 'gate', 'tower', 'fort',
+];
 
 export const CIVS: Civ[] = [
   // From the Romans landing in Hispania to the Suebi, Vandals and Alans crossing the Pyrenees.
-  { id: 'rome', from: -218, to: 409, kinds: Object.keys(KINDS) as Kind[], goods: GOODS, art: 'models', first: 'valley' },
+  { id: 'rome', from: -218, to: 409, kinds: Object.keys(KINDS) as Kind[], goods: GOODS, art: 'models', playable: true, first: 'valley', pipedBaths: true, tint: 0xffffff },
+  // From Lindisfarne to Stamford Bridge. Until their own goods arrive they hold only what Rome's land also gives.
+  { id: 'norse', from: 793, to: 1066, kinds: NORSE_KINDS, goods: ['timber', 'ore', 'arms'], art: 'models/norse', playable: true, first: 'fjord', pipedBaths: false, tint: 0xc4cfdc },
+  // Al-Andalus, from the crossing at Gibraltar to the fall of the caliphate: a neighbour to trade with and be raided by, never played.
+  { id: 'andalus', from: 711, to: 1031, kinds: [], goods: [], art: 'models/andalus', playable: false, first: null, pipedBaths: true, tint: 0xffffff },
 ];
+
+/** The civilizations a new game can start as. */
+export const playableCivs = (roster: readonly Civ[] = CIVS): Civ[] => roster.filter((c) => c.playable);
 
 export const civById = (id: CivId): Civ => CIVS.find((c) => c.id === id) ?? CIVS[0];
 export const isCivId = (v: unknown): v is CivId => CIVS.some((c) => c.id === v);

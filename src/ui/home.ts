@@ -1,6 +1,6 @@
 import './home.css';
 import type { SavedGame } from '../save/save';
-import { CIVS, CivId, civById } from '../sim/civs';
+import { CivId, playableCivs } from '../sim/civs';
 import { LEVELS, createLevel, levelById, rankOf, unlocked } from '../sim/levels';
 import { Difficulty, GameState, LevelId } from '../sim/types';
 import { drawPlan, townLine } from './plan';
@@ -35,6 +35,12 @@ function button(cls: string, text: string, onClick: () => void): HTMLButtonEleme
   return b;
 }
 
+/** The emblem of each civilization: a round shield with its sign. Drawn here, in the page's own colours. */
+const EMBLEMS: Partial<Record<CivId, string>> = {
+  rome: "<svg viewBox='0 0 60 60' aria-hidden='true'><circle cx='30' cy='30' r='28' fill='#8a2a20'/><path d='M14 38c4-14 10-20 16-22 6 2 12 8 16 22' stroke='#c99a3b' stroke-width='3' fill='none'/><path d='M18 30l-4-6M22 24l-3-7M42 30l4-6M38 24l3-7' stroke='#c99a3b' stroke-width='3'/><text x='30' y='46' font-size='10' text-anchor='middle' fill='#f3e8cb' font-family='serif'>SPQR</text></svg>",
+  norse: "<svg viewBox='0 0 60 60' aria-hidden='true'><circle cx='30' cy='30' r='28' fill='#2f4a5c'/><path d='M10 36h40l-6 8H16z' fill='#c99a3b'/><path d='M12 36c-3-6 0-12 4-12M48 36c3-6 0-12-4-12' stroke='#c99a3b' stroke-width='3' fill='none'/><path d='M30 12v24' stroke='#f3e8cb' stroke-width='2'/><path d='M30 14l12 6-12 10z' fill='#8a2a20'/></svg>",
+};
+
 function plan(name: string, s: GameState): HTMLCanvasElement {
   const c = el('canvas', 'plan');
   c.setAttribute('role', 'img');
@@ -47,8 +53,10 @@ function plan(name: string, s: GameState): HTMLCanvasElement {
 export function createHome(root: HTMLElement, h: HomeHandlers): Home {
   let open = false;
   let difficulty: Difficulty = 'normal';
-  /** The civilization to start a new town in. Rome is the only choice so far. */
-  let civ: CivId = CIVS[0].id;
+  /** The civilization to start a new town in. Rome is pressed when the page opens. */
+  let civ: CivId = playableCivs()[0].id;
+  /** The line under the title, which follows the civilization chosen. */
+  let tagline: HTMLElement | null = null;
   /** Takes back a "replace saved town" that was asked for but not pressed again. */
   let disarm: (() => void) | null = null;
   window.addEventListener('keydown', (e) => e.key === 'Escape' && disarm?.());
@@ -82,25 +90,31 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
     return section;
   }
 
+  /** One banner card for each civilization that can be played: its emblem, years, a line and three tags. Pressing one picks it. */
   function civChoice(onPick: () => void): HTMLElement {
-    const box = el('div', 'difficulty civs');
-    const choice = el('div', 'choice');
-    choice.setAttribute('role', 'group');
-    choice.setAttribute('aria-label', S.home.civ);
-    const noteOf = (id: CivId): string => S.home.civNote(S.civs[id].line, S.civSpan(civById(id).from, civById(id).to));
-    const note = el('p', 'empty', noteOf(civ));
-    const buttons = CIVS.map((c) => {
-      const b = button('', S.civs[c.id].name, () => {
+    const box = el('div', 'civ-cards');
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', S.home.civ);
+    const cards = playableCivs().map((c) => {
+      const words = S.civs[c.id];
+      const card = button('card', '', () => {
         civ = c.id;
-        for (const [other, node] of buttons) node.setAttribute('aria-pressed', String(other === c.id));
-        note.textContent = noteOf(c.id);
+        for (const [other, node] of cards) node.setAttribute('aria-pressed', String(other === c.id));
         onPick();
       });
-      b.setAttribute('aria-pressed', String(c.id === civ));
-      choice.append(b);
-      return [c.id, b] as const;
+      const emblem = el('span', 'emblem');
+      emblem.setAttribute('role', 'img');
+      emblem.setAttribute('aria-label', words.emblem);
+      emblem.innerHTML = EMBLEMS[c.id] ?? '';
+      const about = el('span', 'about');
+      const tags = el('span', 'tags');
+      for (const tag of words.tags) tags.append(el('span', 'tag', tag));
+      about.append(el('span', 'name', words.name), el('span', 'years', S.civSpan(c.from, c.to)), el('span', 'line', words.line), tags);
+      card.append(emblem, about);
+      card.setAttribute('aria-pressed', String(c.id === civ));
+      box.append(card);
+      return [c.id, card] as const;
     });
-    box.append(el('b', '', S.home.civ), choice, note);
     return box;
   }
 
@@ -178,6 +192,7 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
       list.replaceWith(next);
       list = next;
       standing.textContent = standingLine(won, civ, savings);
+      if (tagline) tagline.textContent = S.civs[civ].tagline;
     });
     section.append(el('h2', '', S.home.campaign), standing, choose, difficultyChoice(), list);
     return section;
@@ -193,7 +208,8 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
       difficulty = chosen;
       const page = el('main', 'home');
       const head = el('header');
-      head.append(el('h1', '', S.title), el('p', '', S.home.tagline));
+      tagline = el('p', '', S.civs[civ].tagline);
+      head.append(el('h1', '', S.title), tagline);
       page.append(head, savedSection(saved), campaign(new Set(saved?.map((g) => g.level)), won, savings));
       root.textContent = '';
       root.append(page);

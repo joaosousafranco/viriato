@@ -1,3 +1,4 @@
+import { civById } from './civs';
 import { population, tell } from './economy';
 import { shiftFavour } from './favour';
 import { book } from './ledger';
@@ -110,6 +111,9 @@ export const FESTIVALS: Record<FestivalSize, { cost: number; wine: number; mood:
 export const GARLAND_TICKS = TICKS_PER_MONTH;
 export const PROCESSION_TICKS = TICKS_PER_MONTH / 2;
 
+/** The wine a festival takes: only a civilization that has wine to give is asked for it. */
+export const festivalWine = (s: GameState, size: FestivalSize): number => (civById(s.civ).goods.includes('wine') ? FESTIVALS[size].wine : 0);
+
 export type FestivalWhy = 'temple' | 'year' | 'money' | 'wine';
 
 /** May a festival of this size be held to this god now, and if not, the first thing in the way. */
@@ -119,7 +123,7 @@ export function canHoldFestival(s: GameState, g: God, size: FestivalSize): { ok:
   const last = s.gods[g].lastFestival;
   if (last > 0 && s.tick - last < YEAR) return { ok: false, why: 'year' };
   if (s.funds < f.cost) return { ok: false, why: 'money' };
-  if (townStock(s, 'wine') < f.wine) return { ok: false, why: 'wine' };
+  if (townStock(s, 'wine') < festivalWine(s, size)) return { ok: false, why: 'wine' };
   return { ok: true };
 }
 
@@ -129,7 +133,7 @@ export function holdFestival(s: GameState, g: God, size: FestivalSize): boolean 
   const f = FESTIVALS[size];
   s.funds -= f.cost;
   book(s, 'festivals', f.cost);
-  let wine = f.wine;
+  let wine = festivalWine(s, size);
   for (const b of s.buildings) {
     if (wine <= 0) break;
     if (b.kind !== 'warehouse' && b.kind !== 'tradepost' && b.kind !== 'dock') continue;

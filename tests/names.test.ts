@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from '../src/sim/levels';
+import { LEVELS as EVERY_LEVEL } from '../src/sim/levels';
+
+const LEVELS = EVERY_LEVEL.filter((l) => l.civ === 'rome');
 import { S } from '../src/ui/strings';
 import { SITES } from '../src/ui/worldmap';
 

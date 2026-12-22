@@ -26,6 +26,8 @@ const COAST: [number, number][] = [
   [-9.04, 38.65], [-9.25, 38.66], [-9.2, 38.42], [-8.9, 38.5], [-8.76, 38.4], [-8.88, 38.0], [-8.8, 37.6], [-8.99, 37.02], [-8.6, 37.11], [-8.2, 37.08], [-7.9, 36.97], [-7.4, 37.18], [-6.95, 37.2], [-6.45, 36.86],
   [-6.4, 36.62], [-6.28, 36.52], [-6.05, 36.19], [-5.6, 36.01], [-5.36, 36.14], [-5.15, 36.42], [-4.7, 36.5], [-4.2, 36.72], [-4.2, 41.6],
 ];
+/** The shore of the plain map shown for a land whose own map is not drawn yet, in map units. */
+const NORTH_SHORE = 'M30 0L36 22L28 44L40 66L32 92L42 118L36 140L111 140L111 0Z';
 const RIVERS: [number, number][][] = [
   [[-8.67, 41.15], [-8.1, 41.08], [-7.4, 41.16], [-6.9, 41.03], [-6.25, 41.48], [-5.3, 41.5], [-4.2, 41.58]],
   [[-8.88, 40.15], [-8.42, 40.21], [-7.9, 40.38], [-7.45, 40.55]],
@@ -80,6 +82,8 @@ export const SITES: Record<LevelId, [number, number]> = {
   aeminium: [-8.2, 40.42],
   bracara: [-8.2, 41.38],
   emerita: [-6.34, 38.92],
+  // The northern map comes with the Norse partners (slice 4): until then the Fjord stands on a plain sea map.
+  fjord: [-6.31, 39.2],
 };
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -224,9 +228,15 @@ const arrow = (): SVGElement => svg('path', { class: 'mark', d: 'M-3.4 -1.1H0.6V
 const home = (): SVGElement => svg('path', { class: 'mark', d: 'M-2.6 2.4V-0.8L0-3.2L2.6-0.8V2.4Z' });
 
 /** The country: sea, land, rivers and hills. */
-function land(): SVGSVGElement {
-  const map = svg('svg', { viewBox: '0 0 111 140', class: 'country', role: 'group', 'aria-label': S.world.mapLabel });
-  map.append(svg('rect', { class: 'sea', width: 111, height: 140 }), svg('path', { class: 'land', d: path(COAST, true) }));
+function land(civ: CivId): SVGSVGElement {
+  const map = svg('svg', { viewBox: '0 0 111 140', class: 'country', role: 'group', 'aria-label': textOf(civ).mapLabel });
+  map.append(svg('rect', { class: 'sea', width: 111, height: 140 }));
+  // a land that is not Lusitania has no coast drawn yet: a plain shore of its own
+  if (civ !== 'rome') {
+    map.append(svg('path', { class: 'land', d: NORTH_SHORE }));
+    return map;
+  }
+  map.append(svg('path', { class: 'land', d: path(COAST, true) }));
   for (const r of RIVERS) map.append(svg('path', { class: 'river', d: path(r) }));
   for (const h of HILLS) {
     const [x, y] = at(...h);
@@ -249,7 +259,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
   };
 
   function map(): SVGSVGElement {
-    const m = land();
+    const m = land(s.civ);
     const from = at(...SITES[s.level]);
     const specs = pinsOf(s, o.choose);
     const labels = placeLabels(specs);
@@ -326,7 +336,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
       const [price, was] = side === 'sells' ? [costOf(s, g), Math.ceil(PRICES[g] * IMPORT_MARKUP)] : [priceOf(s, g), PRICES[g]];
       const amount = (s.routes.includes(id) ? S.world.leftNow(left(s, id, g), n) : S.world.yearly(n)) + (n === usual ? '' : S.market.was(usual));
       const li = el('li');
-      li.append(el('b', '', textOf(s.civ).goods[g]), el('span', '', amount), el('span', '', S.world.each(price) + (price === was ? '' : S.market.was(was))));
+      li.append(el('b', '', textOf(s.civ).goods[g]), el('span', '', amount), el('span', '', S.world.each(textOf(s.civ), price) + (price === was ? '' : S.market.was(was))));
       list.append(li);
     }
     return [el('h4', '', heading), list];
@@ -351,14 +361,17 @@ export function worldMap(o: WorldOptions): HTMLElement {
       return panel;
     }
     const p = partnersOf(s).find((x) => x.id === town);
-    if (!p) return panel;
+    if (!p) {
+      if (!partnersOf(s).length) panel.append(civLine(s.civ), el('p', '', S.world.noPartners));
+      return panel;
+    }
     const text = placeText(p.id);
     panel.append(civLine(s.civ), el('h3', '', text.name), el('p', 'civ-note', S.world.ofCiv(S.civs[p.civ].adjective)), el('p', '', text.line), ...(p.sea ? [el('p', 'sea-note', S.world.bySea)] : []), ...goodsList(p.id, 'sells', S.world.youBuy), ...goodsList(p.id, 'buys', S.world.theyBuy));
     if (s.routes.includes(p.id)) {
       panel.append(el('p', 'fine', p.sea ? S.world.openedSea : S.world.opened));
       if (!s.buildings.some((b) => b.kind === (p.sea ? 'dock' : 'tradepost'))) panel.append(el('p', 'warn', p.sea ? S.world.needDock : S.world.needPost));
     } else {
-      const go = button('go', S.world.open(p.fee), () => {
+      const go = button('go', S.world.open(textOf(s.civ), p.fee), () => {
         if (openRoute(s, p.id)) changed();
       });
       go.disabled = s.funds < p.fee;
@@ -464,7 +477,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
       root.append(view);
     } else {
       const list = el('ul', 'goods');
-      for (const g of GOODS) list.append(goodRow(g));
+      for (const g of GOODS.filter((x) => civById(s.civ).goods.includes(x))) list.append(goodRow(g));
       root.append(list);
       list.scrollTop = scroll;
     }

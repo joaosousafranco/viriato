@@ -6,8 +6,8 @@ import { Building, GameState, MAP_SIZE, PRESSURE_MIN_POP, T, TICKS_PER_MONTH, Wa
 
 /** Houses of this level and above are grand enough to catch sickness: below it, people live too thinly. */
 export const SICK_FROM_LEVEL = 3;
-/** Risk a house with no doctor gains each tick before anything makes it faster or slower: a year and a half to 100. */
-export const SICK_PER_TICK = 100 / (TICKS_PER_MONTH * 18);
+/** Risk a house with no doctor gains each tick before anything makes it faster or slower: two and a half years to 100. */
+export const SICK_PER_TICK = 100 / (TICKS_PER_MONTH * 30);
 /** The tiles round a house that count for its neighbours' crowding and for standing water. */
 export const CROWD_RADIUS = 3;
 /** The people within `CROWD_RADIUS` that make the crowding twice what it would be alone. */

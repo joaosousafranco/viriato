@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Store, loadGame, saveGame } from '../../src/save/save';
+import { Store, loadGame, saveGame, slotKey } from '../../src/save/save';
 import { DIFFICULTIES, createLevel, levelOf } from '../../src/sim/levels';
 import { exportable, openRoute, townStock } from '../../src/sim/trade';
 import { nextSpring, sailing } from '../../src/sim/seasons';
@@ -119,6 +119,19 @@ describe('sending a ship', () => {
     const v = sail(s, shed, 'raid', 'hedeby_p')!;
     expect(v.back).toBe(nextSpring(s.tick + month(voyageMonths('hedeby_p'))));
     expect(sailing(v.back)).toBe(true);
+  });
+  it('a voyage held for spring docks at or after the first tick of spring, not in the last winter month', () => {
+    for (let k = 0; k < 20; k++) {
+      const { s, shed } = withShip();
+      s.tick = month(6) + 5 + k;
+      const v = sail(s, shed, 'raid', 'hedeby_p')!;
+      if (v.lost) continue;
+      const back = v.back;
+      let guard = 0;
+      while (s.voyages.length && guard++ < 5000) run(s, 1);
+      expect(s.tick).toBeGreaterThanOrEqual(back);
+      expect(sailing(s.tick)).toBe(true);
+    }
   });
   it('its crew leave their jobs: staffing hands out that many fewer workers, and they come back with the ship', () => {
     const { s, shed } = withShip();
@@ -295,10 +308,10 @@ describe('old saves', () => {
     delete raw.closed;
     delete raw.feud;
     delete raw.raidedAt;
-    st.setItem('viriato.save.fjord', JSON.stringify(raw));
+    st.setItem(slotKey('fjord'), JSON.stringify(raw));
     expect(shed.fleet).toBeUndefined();
     saveGame(s, st);
-    st.setItem('viriato.save.fjord', JSON.stringify(raw));
+    st.setItem(slotKey('fjord'), JSON.stringify(raw));
     const r = loadGame('fjord', st);
     expect(r.ok).toBe(true);
     if (!r.ok) return;

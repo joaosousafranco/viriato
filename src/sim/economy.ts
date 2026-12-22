@@ -31,6 +31,8 @@ export const FORT_ARMS_CAP = 24;
 export const CARAVAN_INTERVAL = TICKS_PER_MONTH * 2;
 /** Ticks between one town's caravan setting out and the next town's, so they do not arrive in a huddle. */
 export const CARAVAN_STAGGER = 40;
+/** How many staggered start times fit in one interval; partners further down the list share them. */
+export const CARAVAN_SLOTS = CARAVAN_INTERVAL / CARAVAN_STAGGER;
 /** Ticks for a full crew to make one cart load. Anything not listed takes 200. */
 export const GROW_TICKS: Partial<Record<Kind, number>> = { orchard: 240, pigfarm: 240, fishery: 260 };
 
@@ -251,7 +253,7 @@ function runPost(s: GameState, b: Building, road: number): void {
 function stepCaravans(s: GameState): void {
   if (s.tick % TRADE_YEAR === 0) s.traded = {};
   for (const [i, p] of PARTNERS.entries()) {
-    if (p.sea || s.tick % CARAVAN_INTERVAL !== i * CARAVAN_STAGGER || !s.routes.includes(p.id) || routeClosed(s, p.id)) continue;
+    if (p.sea || s.tick % CARAVAN_INTERVAL !== (i % CARAVAN_SLOTS) * CARAVAN_STAGGER || !s.routes.includes(p.id) || routeClosed(s, p.id)) continue;
     if (s.walkers.some((w) => w.role === 'caravan' && w.partner === p.id)) continue;
     const entry = idx(s.entry.x, s.entry.y);
     const post = nearest(s, entry, (o) => o.kind === 'tradepost' && o.staffed);

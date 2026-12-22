@@ -3,7 +3,7 @@ import { CIVS, FOREIGN_ROUTE_FAVOUR, civById } from '../../src/sim/civs';
 import { LEVELS, createLevel } from '../../src/sim/levels';
 import { PARTNERS, partnerById } from '../../src/sim/partners';
 import { CARAVAN_LOAD, callAt, left, openRoute, partnersOf, setTrade, townStock } from '../../src/sim/trade';
-import { stepStaffing } from '../../src/sim/economy';
+import { CARAVAN_INTERVAL, stepStaffing } from '../../src/sim/economy';
 import { ROMAN_GOODS, Good, Kind, PRICES, PRODUCES, TICKS_PER_MONTH } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
 
@@ -102,6 +102,16 @@ describe('trade routes', () => {
       return seen.size === 2;
     });
     expect([...seen].sort()).toEqual(['ebora', 'scallabis']);
+  });
+
+  it('every land partner of every level sends a caravan within one interval', () => {
+    for (const p of PARTNERS.filter((o) => !o.sea)) {
+      const { s } = market();
+      s.routes.push(p.id);
+      let seen = false;
+      run(s, CARAVAN_INTERVAL + 1, () => (seen ||= s.walkers.some((w) => w.role === 'caravan' && w.partner === p.id)));
+      expect(seen, p.id).toBe(true);
+    }
   });
 
   it('send nothing to a town without a working trading post', () => {

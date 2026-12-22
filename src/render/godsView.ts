@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { GameState, KINDS } from '../sim/types';
+import { GameState, KINDS, MAP_SIZE } from '../sim/types';
 import { GOD_COLOURS } from './godColours';
-import { banners, blighted, garlands } from './godsShow';
+import { banners, blighted, cursedTiles, garlands, atRiskHomes } from './godsShow';
 import { facing, loadModel, modelMaterial } from './models';
 
 const CAPACITY = 128;
@@ -17,7 +17,7 @@ const DARK = new THREE.Color('#4a4540');
  * festival's procession are walkers, drawn with the others in `walkersView.ts`.
  */
 export async function createGodsView(scene: THREE.Scene, art = 'models'): Promise<{ sync(s: GameState, seconds: number): void }> {
-  const [pole, cloth, wreath, dead] = await Promise.all(['banner', 'banner_cloth', 'garland', 'blight'].map((n) => loadModel(n, art).catch(() => null)));
+  const [pole, cloth, wreath, dead, crack, pennant] = await Promise.all(['banner', 'banner_cloth', 'garland', 'blight', 'curse', 'sickmark'].map((n) => loadModel(n, art).catch(() => null)));
   const mat = modelMaterial();
   const make = (geo: THREE.BufferGeometry | null, material: THREE.Material, max: number, shadow = false): THREE.InstancedMesh | null => {
     if (!geo) return null;
@@ -32,6 +32,8 @@ export async function createGodsView(scene: THREE.Scene, art = 'models'): Promis
   const cloths = make(cloth, mat, CAPACITY, true);
   const garlandMesh = make(wreath, mat, CAPACITY);
   const blightMesh = make(dead, mat, 64);
+  const curseMesh = make(crack, mat, 512, true);
+  const sickMesh = make(pennant, mat, 128, true);
   const flames = make(new THREE.SphereGeometry(1, 7, 5).scale(0.55, 1.3, 0.55).translate(0, 1, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }), CAPACITY);
 
   const m = new THREE.Matrix4();
@@ -97,6 +99,21 @@ export async function createGodsView(scene: THREE.Scene, art = 'models'): Promis
         });
         blightMesh.count = farms.length;
         blightMesh.instanceMatrix.needsUpdate = true;
+      }
+      if (curseMesh) {
+        const tiles = cursedTiles(s).slice(0, 512);
+        tiles.forEach((i, k) => curseMesh.setMatrixAt(k, m.compose(p.set((i % MAP_SIZE) + 0.5, 0, Math.floor(i / MAP_SIZE) + 0.5), none, sc.set(1, 1, 1))));
+        curseMesh.count = tiles.length;
+        curseMesh.instanceMatrix.needsUpdate = true;
+      }
+      if (sickMesh) {
+        const homes = atRiskHomes(s).slice(0, 128);
+        homes.forEach((b, k) => {
+          const size = KINDS[b.kind].size;
+          sickMesh.setMatrixAt(k, m.compose(p.set(b.x + size - 0.15, 0, b.y + 0.15), none, sc.set(1, 1, 1)));
+        });
+        sickMesh.count = homes.length;
+        sickMesh.instanceMatrix.needsUpdate = true;
       }
     },
   };

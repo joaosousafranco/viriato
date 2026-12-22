@@ -91,7 +91,34 @@ def blight():
     return m
 
 
-BUILDERS = {"banner": banner, "banner_cloth": banner_cloth, "garland": garland, "blight": blight}
+def curse():
+    """What Bandua's wrath leaves on a gate or wall tile: a black fissure across the ground, chips of broken stone and a torn black pennant on a leaning pole at the corner."""
+    m = Model("curse")
+    pts = [(-0.46, -0.30), (-0.22, -0.08), (-0.04, -0.2), (0.12, 0.06), (0.3, -0.02), (0.46, 0.26)]
+    for a, b in zip(pts, pts[1:]):
+        m.beam((a[0], a[1], Z), (b[0], b[1], Z), 0.035, 0.012, "char")
+    rnd = random.Random(31)
+    for _ in range(9):
+        m.box(rnd.uniform(-0.45, 0.45), rnd.uniform(-0.4, 0.4), Z, rnd.uniform(0.03, 0.07), rnd.uniform(0.03, 0.06), rnd.uniform(0.015, 0.04), "stone_dark", rot=rnd.uniform(0, 3.1), bevel=0.005)
+    m.beam((0.4, -0.4, Z), (0.36, -0.4, Z + 0.62), 0.016, 0.016, "timber")
+    sheet(m, (0.36, -0.4, Z + 0.6), (0.14, -0.4, Z + 0.56), (0.2, -0.4, Z + 0.43), (0.12, -0.4, Z + 0.35), "char", t=0.008)
+    return m
+
+
+def sickmark():
+    """A quarantine pennant for a house: a pole with a yellow flag marked with a red cross, set at the house's corner."""
+    m = Model("sickmark")
+    m.box(0, 0, Z, 0.06, 0.06, 0.03, "stone_light", bevel=0.008)
+    m.lathe(0, 0, [(Z + 0.03, 0.016), (Z + 0.8, 0.01)], "timber", n=8)
+    top = Z + 0.78
+    sheet(m, (0.0, 0, top), (0.26, 0, top), (0.26, 0, top - 0.2), (0.0, 0, top - 0.2), "bloom", t=0.008)
+    m.box(0.13, -0.006, top - 0.17, 0.14, 0.01, 0.03, "red")
+    m.box(0.13, -0.006, top - 0.14, 0.03, 0.01, 0.12, "red")
+    m.ball(0, 0, top + 0.03, 0.02, "bronze", seg=6, rings=4)
+    return m
+
+
+BUILDERS = {"banner": banner, "banner_cloth": banner_cloth, "garland": garland, "blight": blight, "curse": curse, "sickmark": sickmark}
 
 if __name__ == "__main__":
     wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(BUILDERS)

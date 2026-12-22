@@ -1,7 +1,7 @@
 import { ANGRY_AT, GARLAND_TICKS, PROCESSION_TICKS, festivalAge, godOf, isBlighted, isHolyPlace } from '../sim/gods';
 import { distanceTo, roadNextTo, roadPath } from '../sim/paths';
 import { WALK_SPEED } from '../sim/walkers';
-import { Building, GODS, God, GameState, KINDS, MAP_SIZE, hash } from '../sim/types';
+import { Building, GODS, God, GameState, KINDS, MAP_SIZE, WALL, hash } from '../sim/types';
 
 /** What the map shows of the gods, worked out from the state alone. */
 
@@ -49,6 +49,20 @@ export function garlands(s: GameState): GarlandShow[] {
 
 /** Farms and fisheries an angry god has stopped. */
 export const blighted = (s: GameState): Building[] => s.buildings.filter((b) => isBlighted(s, b));
+
+/** The tiles of gate and wall that bear Bandua's curse: all of them while it lasts. */
+export function cursedTiles(s: GameState): number[] {
+  if (s.tick >= s.gods.bandua.until) return [];
+  const out = [...s.gates];
+  for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === WALL) out.push(i);
+  return out;
+}
+
+/** A house at this sickness risk or more, and not yet sick, wears the pennant: the warning that comes before the cloth over a sick house's door. */
+export const SICK_MARK_AT = 70;
+
+/** Houses a sickness is about to strike: at the warning mark, as Endovelicus's wrath leaves one. */
+export const atRiskHomes = (s: GameState): Building[] => s.buildings.filter((b) => b.kind === 'house' && (b.sick?.until ?? 0) <= s.tick && (b.sick?.risk ?? 0) >= SICK_MARK_AT);
 
 /** Priests in the line. */
 export const PROCESSION_SIZE = 5;

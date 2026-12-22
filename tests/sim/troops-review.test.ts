@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace, place } from '../../src/sim/build';
 import { passableToFriends } from '../../src/sim/ground';
-import { muster, recall, setStandard, troopOf } from '../../src/sim/troops';
+import { canSetStandard, muster, recall, setStandard, troopOf } from '../../src/sim/troops';
 import { MAP_SIZE, WALL, idx } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
 
@@ -131,5 +131,15 @@ describe('a man’s place in the camp', () => {
     run(s, 300);
     expect(t.men).not.toContain(dead);
     for (const [m, x, y] of stay) expect([m.x, m.y]).toEqual([x, y]);
+  });
+});
+
+describe('an unmanned fort', () => {
+  it('refuses a standard, saying it has no crew', () => {
+    const { s, fort } = withFort();
+    fort.staffed = false;
+    const at = idx(fort.x + 1, fort.y - 8);
+    expect(canSetStandard(s, fort.id, at)).toEqual({ ok: false, why: 'unmanned' });
+    expect(setStandard(s, fort.id, at)).toEqual({ ok: false, why: 'unmanned' });
   });
 });

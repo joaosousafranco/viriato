@@ -195,6 +195,7 @@ export const S = {
       rock: 'The standard cannot stand on rock.',
       blocked: 'Something is in the way: pick open ground.',
       'cut off': 'The soldiers cannot find a way there.',
+      unmanned: 'The fort has no crew, so there are no soldiers to send.',
     },
     camped: 'At the standard',
   },

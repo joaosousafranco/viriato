@@ -24,7 +24,7 @@ const FILE_TICKS = 4;
 /** A man who finds no way home waits this long before he looks again. */
 const RETRY_TICKS = 20;
 
-export type StandardRefusal = 'far' | 'water' | 'rock' | 'blocked' | 'cut off';
+export type StandardRefusal = 'far' | 'water' | 'rock' | 'blocked' | 'cut off' | 'unmanned';
 export type CanSet = { ok: true } | { ok: false; why: StandardRefusal };
 
 export const troopOf = (s: GameState, fort: number): Troop | undefined => s.troops.find((t) => t.fort === fort);
@@ -63,6 +63,7 @@ const wayTo = (s: GameState, from: number, to: number): number[] | null => (from
 export function canSetStandard(s: GameState, fortId: number, tile: number): CanSet {
   const fort = byId(s, fortId);
   if (!fort) return { ok: false, why: 'blocked' };
+  if (!fort.staffed) return { ok: false, why: 'unmanned' };
   const x = tile % MAP_SIZE;
   const y = Math.floor(tile / MAP_SIZE);
   if (x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE) return { ok: false, why: 'far' };

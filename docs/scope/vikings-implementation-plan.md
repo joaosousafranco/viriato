@@ -13,6 +13,8 @@
 
 ## 0. Before anyone starts
 
+> **PO note, 2026-12-22.** Slice 1 merged to `origin/main` in PR #1 (`30fd3f6`). The "5 commits" below were unpublished work on a local `main` (now kept on `origin/backup/local-main-ecd67c3` and `origin/office/katherine-johnson-72fc9e`); they are **not** on `origin/main`. Branch every slice from `origin/main`. The ids in point 2 are **confirmed** as written.
+
 1. **This branch is behind `main`.** `main` has 5 commits this branch lacks: building steps,
    `Level.builds`, `Level.steps`, `GameState.opened`, `archesEarned`, `YARD`, and the "workshop needs
    its raw" rule in `offers()`. Slice 1 (`f3e9675`, the `textOf` reads) was committed here on the old

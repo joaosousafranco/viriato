@@ -1,6 +1,6 @@
 # ADR: the Vikings reuse Rome's building kinds as roles; goods get their own ids
 
-- **Status:** proposed. Leslie Lamport (Product Owner) accepts it for the owner.
+- **Status:** accepted 2026-12-22 by Leslie Lamport (Product Owner) for the owner, with the plan's defaults (Thing stead as the curia role, honey-only mead, bog iron straight to iron, Jarl's Hall as Dyflin's goal, Rome's captives from driven-off raid bands).
 - **Date:** 2026-12-22
 - **Deciders:** Katherine Johnson (Tech lead), Leslie Lamport (Product Owner)
 - **Builds on:** `docs/superpowers/plans/2026-12-22-civilizations-foundation.md`, which put kinds and goods

@@ -1,7 +1,7 @@
 import { paint, place, canPlace, buildingAt } from '../../src/sim/build';
 import { createValley } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
-import { Building, GameState, Kind, KINDS } from '../../src/sim/types';
+import { Building, GameState, HOUSE_GOODS, Kind, KINDS } from '../../src/sim/types';
 
 export const ROAD_Y = 30;
 
@@ -41,8 +41,14 @@ export function run(s: GameState, ticks: number, until?: () => boolean): number 
   return ticks;
 }
 
+/** Fill every service timer and good a house can need, so a need added later never makes it devolve. */
+export function meetAllNeeds(h: Building): void {
+  for (const k of ['water', 'shrine', 'baths', 'health', 'school', 'fun', 'groom', 'books', 'games', 'races'] as const) h[k] = 1e6;
+  for (const g of HOUSE_GOODS) h.goods[g] = 1e6;
+}
+
 /** Houses already lived in, so the town has workers from the first tick. */
-export function settled(s: GameState, n: number, from = 7, level = 3): Building[] {
+export function settled(s: GameState, n: number, from = 7, level = 3, opts: { needs?: 'all' } = {}): Building[] {
   const hs = houses(s, n, from);
   for (const h of hs) {
     h.level = level;
@@ -51,6 +57,7 @@ export function settled(s: GameState, n: number, from = 7, level = 3): Building[
     // enough of the basics that the houses hold their level for the whole test
     h.water = 1e6;
     h.shrine = 1e6;
+    if (opts.needs === 'all') meetAllNeeds(h);
   }
   s.wonOnce = true; // a town this size would win and stop the clock
   return hs;

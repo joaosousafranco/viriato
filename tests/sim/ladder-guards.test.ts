@@ -3,7 +3,7 @@ import { loadGame, saveGame, Store } from '../../src/save/save';
 import { stepStaffing } from '../../src/sim/economy';
 import { LEVELS, TOP_RANK, createLevel } from '../../src/sim/levels';
 import { PARTNERS, PartnerId } from '../../src/sim/partners';
-import { SALARY, ownPay } from '../../src/sim/purse';
+import { SALARY, maxSalary, ownPay } from '../../src/sim/purse';
 import { SHIP_INTERVAL } from '../../src/sim/ships';
 import { openRoute, partnersOf } from '../../src/sim/trade';
 import { FAVOUR_START, GameState, MAP_SIZE, T, TICKS_PER_MONTH, idx } from '../../src/sim/types';

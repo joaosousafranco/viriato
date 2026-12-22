@@ -423,7 +423,7 @@ export const S = {
       heading: 'Raise a city at Balsa',
       steps: [
         'The road comes in from the north. The farmland is a narrow strip: farm it first.',
-        'Fish the lagoon and stock a granary. Wine and oil come only from trade.',
+        'Fish the lagoon and stock a granary. Timber and ore must be bought.',
         'Dock at the lagoon and sell pots, buying the timber you cannot cut here.',
         'Raise baths, doctors and schools: the people here want fine houses.',
         'You have eighteen years. Raiders come rarely, from the east and the west.',

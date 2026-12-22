@@ -63,14 +63,37 @@ export const LEVEL_APPEAL = [0, 0, 0, 0, 0, 0, 2, 5, 9];
 /** Needs kept up by a visiting walker, counted down tick by tick. */
 const VISITED = ['baths', 'health', 'school', 'fun', 'groom', 'books', 'games', 'races'] as const;
 
-/** Sum of what nearby buildings add to or take from a spot's surroundings. */
-export function appeal(s: GameState, b: Building): number {
+/** Sum of what nearby buildings add to or take from a spot's surroundings, by scanning every building. */
+export function appealScan(s: GameState, b: Building): number {
   let a = 0;
   for (const g of s.buildings) {
     const v = APPEAL[g.kind];
     if (v && distanceTo(g, b.x, b.y) <= v.radius) a += v.value;
   }
   return a;
+}
+
+/** What the buildings that change appeal look like, worked out once a tick: a house's appeal is reused while it is the same. */
+const layouts = new WeakMap<GameState, { tick: number; count: number; sig: number }>();
+const cached = new WeakMap<Building, { sig: number; value: number }>();
+
+function layout(s: GameState): number {
+  const seen = layouts.get(s);
+  if (seen && seen.tick === s.tick && seen.count === s.buildings.length) return seen.sig;
+  let sig = s.buildings.length;
+  for (const g of s.buildings) if (APPEAL[g.kind]) sig = (Math.imul(sig, 31) + g.id * 7 + g.x * 3 + g.y) | 0;
+  layouts.set(s, { tick: s.tick, count: s.buildings.length, sig });
+  return sig;
+}
+
+/** Appeal of a spot, rescanned only when a building that adds or takes it has come or gone. */
+export function appeal(s: GameState, b: Building): number {
+  const sig = layout(s);
+  const c = cached.get(b);
+  if (c && c.sig === sig) return c.value;
+  const value = appealScan(s, b);
+  cached.set(b, { sig, value });
+  return value;
 }
 
 /** Which needs a house has met right now. */

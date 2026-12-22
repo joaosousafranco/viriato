@@ -116,7 +116,7 @@ describe('existing maps are unchanged', () => {
   // captured at a1a797c, before the map toolkit refactor: new games on these levels must keep their land tile for tile
   const GOLDEN: Record<string, string> = { valley: '812402ef', estuary: 'b802b5a7', plain: 'c72af7af', mountain: 'a1b3282f' };
   // the later levels, captured when each was added
-  Object.assign(GOLDEN, { mirobriga: '0d4f34e0', balsa: '6d1ce893', vipasca: '58b253e9' });
+  Object.assign(GOLDEN, { mirobriga: '0d4f34e0', balsa: '6d1ce893', vipasca: '403e8609' });
   for (const level of LEVELS.filter((l) => l.id in GOLDEN))
     it(`${level.id} is tile for tile what it was`, () => {
       const tiles = level.tiles();

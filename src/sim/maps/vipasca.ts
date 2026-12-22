@@ -21,5 +21,9 @@ export function vipascaTiles(): number[] {
     if (forest > 0.66) return T.forest;
     return T.grass;
   });
+  // every pass runs on to the east edge: clear the outcrops that would wall one in
+  const size = Math.sqrt(tiles.length);
+  for (const [a, b] of VIPASCA_PASSES)
+    for (let y = a; y <= b; y++) for (let x = Math.ceil(CREST(y)); x < size; x++) if (tiles[y * size + x] === T.rock) tiles[y * size + x] = T.grass;
   return meadow(tiles, 24, 24, 36);
 }

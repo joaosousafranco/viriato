@@ -244,10 +244,7 @@ describe('Vipasca ridge', () => {
     return Array.from({ length: MAP_SIZE }, (_, y) => idx(MAP_SIZE - 1, y)).filter((i) => reached.has(i)).length;
   };
 
-  // BUG (found by these tests, src left alone): the northern pass (rows 10-14) opens onto a pocket walled in by rock
-  // at x >= 51 and rows 8-16, so it leads nowhere: raiders from the east edge cannot use it. Only two of the three
-  // passes really join the two sides. Remove `.fails` once the map is fixed (e.g. open the pocket to the east edge).
-  it.fails('the northern pass (rows 10-14) joins the east edge to the town', () => {
+  it('the northern pass (rows 10-14) joins the east edge to the town', () => {
     expect(throughOnly(VIPASCA_PASSES[0])).toBeGreaterThan(0);
   });
   it('the middle pass (rows 28-32) joins the east edge to the town', () => {

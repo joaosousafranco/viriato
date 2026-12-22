@@ -337,6 +337,7 @@ export const S = {
     fellSick: 'Sickness! A house has fallen sick and half its people have left. Put a clinic or baths within reach of the houses.',
     cohortScattered: 'The cohort of the burnt fort has scattered.',
     standardLost: 'The standard has been built over. The cohort is coming home.',
+    cohortUnstaffed: 'A fort has no crew, so its cohort is coming home. Find workers for the fort.',
     leaving: 'The people are sullen and families are leaving town. Ease the taxes, pay better, or feed and employ them.',
     loadFailed: 'The game could not load its models. Check your connection and try again.',
     crashed: 'Something went wrong. Your city was saved.',

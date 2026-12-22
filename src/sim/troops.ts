@@ -227,6 +227,14 @@ export function stepTroops(s: GameState): void {
     }
   }
   for (const t of s.troops) {
+    // a fort that has lost its crew cannot keep a cohort in the field: bring the men home and say how to mend it
+    const fort0 = byId(s, t.fort)!;
+    if (!fort0.staffed && t.standard !== null) {
+      recall(s, t.fort);
+      tell(s, 'cohortUnstaffed');
+    }
+  }
+  for (const t of s.troops) {
     const fort = byId(s, t.fort)!;
     fight(s, t);
     t.men = t.men.filter((m) => m.hp > 0);

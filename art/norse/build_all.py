@@ -8,11 +8,11 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import civic, crafts, defence, farms, harbour, houses  # noqa: E402
+import civic, crafts, defence, farms, harbour, houses, marks, ships, works  # noqa: E402
 from kit import run  # noqa: E402
 
 ALL = {}
-for mod in (houses, farms, crafts, civic, defence, harbour):
+for mod in (houses, farms, crafts, civic, defence, harbour, marks, ships, works):
     ALL.update(mod.BUILDERS)
 
 if __name__ == "__main__":

@@ -28,4 +28,16 @@ describe('Norse building models', () => {
     const roles = ['peasant', 'raider', 'charioteer', 'engineer', 'soldier', 'porter', 'caravan', 'settler', 'homeless', 'leaver', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
     for (const r of roles) expect(FILES.has(`walker_${r}`), `walker_${r}`).toBe(true);
   });
+
+  it('marks the gods, the sick and the army in its own art', () => {
+    for (const n of ['banner', 'banner_cloth', 'garland', 'blight', 'curse', 'sickmark', 'standard']) expect(FILES.has(n), n).toBe(true);
+  });
+
+  it('has its ships: the longship the game sails, moored, hauled out, and the knarr', () => {
+    for (const n of ['ship', 'ship_moored', 'ship_hauled', 'knarr']) expect(FILES.has(n), n).toBe(true);
+  });
+
+  it('has the boat shed in each state, the fish rack and the Jarl\'s Hall at every stage, for the kinds that will come', () => {
+    for (const n of ['boatshed', 'boatshed_berth1', 'boatshed_berth2', 'boatshed_stocks', 'fishrack', 'fishrack_bare', 'jarlshall', ...[1, 2, 3, 4].map((k) => `jarlshall_stage${k}`)]) expect(FILES.has(n), n).toBe(true);
+  });
 });

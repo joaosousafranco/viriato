@@ -22,7 +22,7 @@ const TRADE: Partial<Record<Kind, HandRole>> = {
   granary: 'porter', warehouse: 'porter', tradepost: 'porter', dock: 'porter', pottery: 'porter', oilpress: 'porter',
   winery: 'porter', carpenter: 'porter', smithy: 'porter', claypit: 'porter', fishrack: 'porter', lumberyard: 'porter', mine: 'porter',
   // once finished: attendants on the terrace, actors on the stage (while going up, see `handRole`)
-  cryptoporticus: 'attendant', greattheatre: 'actor',
+  cryptoporticus: 'attendant', greattheatre: 'actor', jarlshall: 'attendant',
 };
 
 /** Who is drawn at work at a building: the builders of a great work under way carry for the site. */
@@ -54,6 +54,7 @@ const ROUNDS: Partial<Record<Kind, P[]>> = {
   // along the front of the site and back across it, inside the footing and clear of the middle
   cryptoporticus: [[-1.2, -1.15], [1.2, -1.15], [1.2, -0.3], [-1.2, -0.3]],
   greattheatre: [[-2.2, -2.15], [2.2, -2.15], [2.2, -1.3], [-2.2, -1.3]],
+  jarlshall: [[-2.2, -2.15], [2.2, -2.15], [2.2, -1.3], [-2.2, -1.3]],
 };
 
 const MAX_HANDS = 3;

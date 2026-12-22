@@ -108,6 +108,7 @@ export const S = {
     fort: 'Fort',
     cryptoporticus: 'Cryptoporticus',
     greattheatre: 'Great Theatre',
+    jarlshall: 'Jarl’s Hall',
     clear: 'Clear land',
     demolish: 'Demolish',
   } as Record<Kind | 'clear' | 'demolish', string>,
@@ -204,6 +205,7 @@ export const S = {
     stageNames: {
       cryptoporticus: ['Foundations', 'Walls', 'Vaults', 'Terrace and finish'],
       greattheatre: ['Foundations', 'Walls and arches', 'Seating', 'Stage building and finish'],
+      jarlshall: ['Foundations', 'Posts and walls', 'Roof and hangings', 'The opening feast'],
     },
     done: 'Finished',
     building: 'Under way',
@@ -228,6 +230,7 @@ export const S = {
     gifts: {
       cryptoporticus: 'Its terrace lifts the look of the quarter around it, crew or no crew. Its gift of culture counts only while it has a crew.',
       greattheatre: 'Its great front lifts the look of the quarter around it, crew or no crew. Its plays entertain the houses only while it has a crew.',
+      jarlshall: 'Its carved gables lift the look of the quarter around it, crew or no crew. Its feasts entertain the houses only while it has a crew.',
     },
     finishedNoCrew: 'No crew: its culture and plays are lost until workers are found.',
     lostWarning: 'This great work is part built. Pulling it down returns nothing: the money and goods are lost, and it will have to be started again from nothing.',
@@ -629,7 +632,7 @@ export const S = {
   goals: {
     heading: 'Goals',
     names: { people: 'People', culture: 'Culture', prosperity: 'Prosperity', peace: 'Peace', favour: 'Favour', gods: 'Every god at ease', years: 'Years held', work: 'Great work' },
-    workName: (kind: WorkKind) => `Finish the ${kind === 'cryptoporticus' ? 'Cryptoporticus' : 'Great Theatre'}`,
+    workName: (kind: WorkKind) => `Finish the ${kind === 'cryptoporticus' ? 'Cryptoporticus' : kind === 'jarlshall' ? 'Jarl’s Hall' : 'Great Theatre'}`,
     lineName: (g: { id: string; kind?: WorkKind }) => (g.id === 'work' && g.kind ? S.goals.workName(g.kind) : S.goals.names[g.id as keyof typeof S.goals.names]),
     timeName: 'Time left',
     time: (months: number) => (months > 12 ? plural(Math.ceil(months / 12), 'year') : plural(months, 'month')),
@@ -1088,6 +1091,7 @@ const NORSE_TOOLS: Partial<Record<Kind, string>> = {
   claypit: 'Soapstone quarry',
   fishrack: 'Fish-drying rack',
   boatshed: 'Boat shed',
+  jarlshall: 'Jarl’s Hall',
   lumberyard: 'Timber camp',
   mine: 'Bog-iron pit',
   pottery: 'Stone carver',
@@ -1111,6 +1115,7 @@ const NORSE_WORKSHOPS: Partial<Record<Kind, string>> = {
   vineyard: 'Keeps bees for a mead brewery. Hives stand on fertile land.',
   claypit: 'Quarries soapstone for a stone carver.',
   fishrack: 'Dries cod into stockfish beside the water. Kaupang and Dyflin buy it.',
+  jarlshall: 'A great work: the long hall of the jarl, raised in four stages, each paid in silver, with timber, iron, cloth, brooches and mead carried from your storehouses. Once finished its feasts reach every house within ten tiles. One to a town.',
   boatshed: 'Builds longships from timber, iron and cloth, and sends them to trade or raid from spring to autumn. Only on a shore ships can reach.',
   pottery: 'Carves soapstone into ware. Longhouses want ware.',
   oilpress: 'Weaves wool into cloth. Great longhouses want cloth.',

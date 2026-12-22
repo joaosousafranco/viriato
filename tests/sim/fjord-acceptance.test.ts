@@ -24,7 +24,7 @@ describe('slice 2 (a): the Fjord build menu', () => {
   /** Words that only Rome has: a Norse name must never be one of these. */
   const ROMAN_WORDS = /prefect|forum|curia|aqueduct|amphitheat|circus|triumphal|thermae|baths\b|clinic|engineer|granary|wheat|shrine|temple|barber|statue|theatre|library|school|plaza|tradepost|pig farm|wharf|iron mine|timber yard/i;
   /** Kinds whose plain name is the same in both tongues. */
-  const SHARED = ['road', 'roadblock', 'bridge', 'house', 'well', 'market', 'smithy', 'gate', 'wall', 'tradepost', 'tower'];
+  const SHARED = ['road', 'roadblock', 'bridge', 'house', 'well', 'market', 'smithy', 'gate', 'wall', 'tradepost', 'tower', 'jarlshall'];
 
   it('offers something, and nothing that is Roman only', () => {
     expect(offered.length).toBeGreaterThan(25);

@@ -88,6 +88,7 @@ export type Kind =
   | 'fort'
   | 'cryptoporticus'
   | 'greattheatre'
+  | 'jarlshall'
   | 'boatshed';
 
 /** Things made, stored and traded. Food is counted apart, in the granaries. */
@@ -172,12 +173,14 @@ export const KINDS: Record<Kind, KindDef> = {
   // Great works: the price here is only the site; each stage is paid for in `WORKS`.
   cryptoporticus: { size: 3, cost: 150, workers: 8, wage: 8 },
   greattheatre: { size: 5, cost: 300, workers: 14, wage: 12 },
+  // The Norse great work: a long hall for the jarl's feasts, one to a town.
+  jarlshall: { size: 5, cost: 280, workers: 12, wage: 10 },
   // The Norse build longships here: it stands on the shore with a berth for each ship.
   boatshed: { size: 3, cost: 260, workers: 8, wage: 8 },
 };
 
-/** The two monuments built in stages, one of each to a town. */
-export type WorkKind = 'cryptoporticus' | 'greattheatre';
+/** The monuments built in stages, one of each to a town: two Roman and one Norse. */
+export type WorkKind = 'cryptoporticus' | 'greattheatre' | 'jarlshall';
 
 /** One stage of a great work: paid for when it starts, then goods carried from the warehouses and time with a crew. */
 export interface Stage {
@@ -204,6 +207,13 @@ export const WORKS: Record<WorkKind, Stage[]> = {
     { money: 450, goods: { clay: 64, timber: 32 }, months: 7, crew: 12 },
     { money: 600, goods: { clay: 64, timber: 48, ore: 16 }, months: 8, crew: 14 },
     { money: 450, goods: { clay: 32, timber: 32, ore: 16 }, months: 5, crew: 14 },
+  ],
+  // The jarl's hall: foundations, posts and walls, the roof with its hangings, and the feast that opens it
+  jarlshall: [
+    { money: 260, goods: { timber: 32, ore: 8 }, months: 5, crew: 8 },
+    { money: 360, goods: { timber: 64 }, months: 6, crew: 10 },
+    { money: 480, goods: { timber: 48, cloth: 16, ore: 16 }, months: 7, crew: 12 },
+    { money: 360, goods: { brooches: 12, mead: 24 }, months: 4, crew: 12 },
   ],
 };
 export const isWorkKind = (k: Kind): k is WorkKind => k in WORKS;
@@ -271,6 +281,7 @@ export const APPEAL: Partial<Record<Kind, { value: number; radius: number }>> = 
   // so it needs no crew (see `appealScan`); their culture and plays do need one (ratings.ts, works.ts)
   cryptoporticus: { value: 4, radius: 6 },
   greattheatre: { value: 5, radius: 8 },
+  jarlshall: { value: 5, radius: 8 },
 };
 
 /** Value stored in `occ` for a road tile. Building ids are positive. */

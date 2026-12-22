@@ -3,6 +3,7 @@ import { civById, goodsOf, relation } from './civs';
 import { shiftFavour } from './favour';
 import { levelOf } from './levels';
 import { priceOf, quotaOf } from './market';
+import { routeClosed } from './fleet';
 import { PARTNERS, Partner, PartnerId, partnerById } from './partners';
 import { Building, GameState, Good, TICKS_PER_MONTH } from './types';
 
@@ -24,7 +25,7 @@ export const partnersOf = (s: GameState): Partner[] =>
 
 export function openRoute(s: GameState, id: PartnerId): boolean {
   const p = partnersOf(s).find((o) => o.id === id);
-  if (!p || s.routes.includes(id) || s.funds < p.fee) return false;
+  if (!p || s.routes.includes(id) || s.funds < p.fee || routeClosed(s, id)) return false;
   s.funds -= p.fee;
   book(s, 'fees', p.fee);
   s.routes.push(id);

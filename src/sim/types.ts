@@ -87,7 +87,8 @@ export type Kind =
   | 'tower'
   | 'fort'
   | 'cryptoporticus'
-  | 'greattheatre';
+  | 'greattheatre'
+  | 'boatshed';
 
 /** Things made, stored and traded. Food is counted apart, in the granaries. */
 export type Good = 'clay' | 'pots' | 'olives' | 'oil' | 'grapes' | 'wine' | 'timber' | 'furniture' | 'ore' | 'arms' | NorseGood;
@@ -171,6 +172,8 @@ export const KINDS: Record<Kind, KindDef> = {
   // Great works: the price here is only the site; each stage is paid for in `WORKS`.
   cryptoporticus: { size: 3, cost: 150, workers: 8, wage: 8 },
   greattheatre: { size: 5, cost: 300, workers: 14, wage: 12 },
+  // The Norse build longships here: it stands on the shore with a berth for each ship.
+  boatshed: { size: 3, cost: 260, workers: 8, wage: 8 },
 };
 
 /** The two monuments built in stages, one of each to a town. */
@@ -236,6 +239,7 @@ export const SITE: Partial<Record<Kind, 'fertile' | 'water' | 'forest' | 'rock' 
   fishery: 'water',
   fishrack: 'water',
   dock: 'sea',
+  boatshed: 'sea',
   lumberyard: 'forest',
   mine: 'rock',
 };
@@ -317,6 +321,8 @@ export interface Building {
    * and on every ordinary building.
    */
   build?: { stage: number; got: Stock; worked: number; started: boolean };
+  /** A boat shed: the longships lying at its berths, what has come for the next one and the ticks of work done on it. Absent means none. */
+  fleet?: { ships: number; got: Stock; worked: number };
 }
 
 export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor' | 'gladiator' | 'librarian' | 'barber' | 'charioteer' | 'engineer' | 'soldier' | 'porter' | 'caravan' | 'envoy';
@@ -363,7 +369,7 @@ export const PASS_GROUPS = {
 export type PassGroup = keyof typeof PASS_GROUPS;
 
 export type News =
-  | 'shipsBlocked'
+  | 'shipsBlocked' | 'sailed' | 'voyageHome' | 'voyageLost' | 'raidedRoute'
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
   | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick' | 'standardLost' | 'cohortScattered' | 'cohortUnstaffed' | 'stageDone' | 'workDone'
@@ -439,6 +445,30 @@ export interface Troop {
   standard: number | null;
 }
 
+/** A longship's voyage, to trade or to raid. */
+export interface Voyage {
+  id: number;
+  /** The boat shed it sailed from. */
+  shed: number;
+  aim: 'trade' | 'raid';
+  partner: PartnerId;
+  crew: number;
+  /** The tick it left, and the tick it is due home (held until spring if it would land in winter). */
+  sailed: number;
+  back: number;
+  /** Chance of being lost, 0..1, fixed when it sails and shown before. */
+  risk: number;
+  /** Whether the sea takes it: decided by hash when it sails, so the same town sails the same way. */
+  lost: boolean;
+  /** Trade: what it carried out and sells. */
+  cargo: Stock;
+  /** On the map's water going out or coming home, or off the map. */
+  phase: 'out' | 'away' | 'home';
+  x: number;
+  y: number;
+  path: number[];
+}
+
 export interface GameState {
   version: 1;
   level: LevelId;
@@ -453,6 +483,10 @@ export interface GameState {
   buildings: Building[];
   walkers: Walker[];
   ships: Ship[];
+  voyages: Voyage[]; // longships away from their sheds
+  closed: Partial<Record<PartnerId, number>>; // routes shut until this tick, after a raid on the town
+  feud: number; // raids on towns of others that are still remembered: the raids back come sooner and bigger
+  raidedAt: number; // tick a raid of ours last came home, 0 if never
   rubble: number[]; // tile indices
   ruins: Ruin[]; // what the rubble used to be, for as long as any of it lies there
   blocks: number[]; // road tiles patrolling walkers turn back at

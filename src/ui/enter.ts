@@ -56,6 +56,7 @@ const STYLES: Record<string, InteriorStyle> = {
   vineyard: 'barn',
   claypit: 'barn',
   fishrack: 'barn',
+  boatshed: 'barn',
   lumberyard: 'barn',
   mine: 'barn',
   circus: 'barn',

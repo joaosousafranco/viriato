@@ -7,7 +7,7 @@ const NOT_BUILDINGS: Kind[] = ['house', ...TILE_KINDS];
 /** The great works go up last, on whatever ground is left, so the rest of the town lies as it always has. */
 const WORK_KINDS: Kind[] = ['cryptoporticus', 'greattheatre'];
 /** Kinds only a Norse town can build: the sandbox is the Valley, so they are not in it. */
-export const NORSE_ONLY: Kind[] = ['fishrack'];
+export const NORSE_ONLY: Kind[] = ['fishrack', 'boatshed'];
 
 /**
  * A ready-made town with one of every building and enough people to crew them all.

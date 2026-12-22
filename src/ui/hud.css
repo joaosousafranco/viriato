@@ -441,9 +441,9 @@
 /* the treasury's books: a name and two columns of figures, scrolling with the card */
 .treasury .ledger { display: grid; gap: 0; font-variant-numeric: tabular-nums; }
 .treasury .ledger h4 { margin: 10px 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
-.treasury .ledger .cols { display: grid; grid-template-columns: minmax(0, 1fr) 4.5em 4.5em; gap: 8px; padding: 4px 0; border-bottom: 1px dotted rgb(156 123 71 / 0.5); }
+.treasury .ledger .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4.5em, max-content) minmax(4.5em, max-content); gap: 8px; padding: 4px 0; border-bottom: 1px dotted rgb(156 123 71 / 0.5); }
 .treasury .ledger .cols span { overflow-wrap: anywhere; }
-.treasury .ledger .cols b { text-align: right; }
+.treasury .ledger .cols b { text-align: right; white-space: nowrap; }
 .treasury .ledger .cols.total { font-weight: 700; border-bottom-color: var(--line); }
 
 /* a phone on its side: little height, so the heading shares a line with its tabs and Close stays put */

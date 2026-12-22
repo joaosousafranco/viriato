@@ -73,6 +73,7 @@ These came out of building the game with its owner. Hold to them unless told oth
 - **Balance against a long run, not a hunch.** For anything about risk, supply or coverage, run
   the sandbox town for ten or more simulated years in a throwaway test and count what was lost
   and why, before and after.
+- **Level ids are save keys.** Each level has its own save slot and win record, keyed by its id: never rename or remove one (adding is safe). The same comment sits on `Level` in `levels.ts`.
 - **Tile-built things are not buildings.** Road, road blocker, aqueduct, bridge, wall and gate
   live in their own lists (`blocks`, `pipes`, `gates`, `occ` markers), listed in `TILE_KINDS`.
 - **Art is generated, not hand-edited.** Change the Python in `art/` and re-export; do not edit

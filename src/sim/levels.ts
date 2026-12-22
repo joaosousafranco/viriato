@@ -1,6 +1,7 @@
 import { CivId, civById } from './civs';
 import { BALSA_ENTRY, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
 import { PartnerId, partnerById } from './partners';
+import { freshGods } from './gods';
 import { newBooks } from './ledger';
 import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
 
@@ -421,6 +422,8 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     wages: DEFAULT_WAGES,
     ledger: newBooks(0),
     grace: 0,
+    gods: freshGods(),
+    lastGod: 'ataegina',
   };
 }
 

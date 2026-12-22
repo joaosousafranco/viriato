@@ -1,6 +1,7 @@
 import { book } from './ledger';
 import { byId } from './build';
 import { GOOD_LEVEL, goodsCap, houseCapacity, larderCap } from './houses';
+import { visit } from './gods';
 import { callAt } from './trade';
 import { distanceTo, neighbours, roadNear, roadNextTo, roadPath } from './paths';
 import { Building, GameState, HOUSE_GOODS, MAP_SIZE, PASS_GROUPS, ROAD, Walker, WalkerRole, hash, idx } from './types';
@@ -120,7 +121,11 @@ function serve(s: GameState, w: Walker, x: number, y: number): void {
       if (b.wear < REPAIR_AT) b.wear = 0;
       else if (!w.work || b.wear > (byId(s, w.site ?? 0)?.wear ?? 0)) [w.work, w.site] = [REPAIR_TICKS, b.id];
     } else if (b.kind !== 'house' || b.level < 1) continue;
-    else if (VISIT[w.role]) b[VISIT[w.role]!] = SHRINE_TICKS;
+    else if (VISIT[w.role]) {
+      b[VISIT[w.role]!] = SHRINE_TICKS;
+      // any god's priest meets the house's need; which god called is remembered for that god's mood
+      if (w.role === 'priest' && home) visit(b, home);
+    }
     else if (w.role === 'taxman') {
       s.funds += Math.floor(b.tax);
       book(s, 'taxes', Math.floor(b.tax));

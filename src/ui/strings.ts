@@ -1,4 +1,4 @@
-import { Good, Kind, LevelId } from '../sim/types';
+import { God, Good, Kind, LevelId } from '../sim/types';
 import type { Goal } from '../sim/levels';
 import type { PartnerId } from '../sim/partners';
 import type { CivId } from '../sim/civs';
@@ -577,6 +577,59 @@ export const S = {
       requests: "Viriato's requests",
       loot: "Raiders' loot",
     },
+  },
+  gods: {
+    tab: 'Gods',
+    names: { ataegina: 'Ataegina', nabia: 'Nabia', bandua: 'Bandua', endovelicus: 'Endovelicus' } as Record<God, string>,
+    domains: {
+      ataegina: 'Harvest and rebirth',
+      nabia: 'Rivers and the sea',
+      bandua: 'Protection',
+      endovelicus: 'Healing',
+    } as Record<God, string>,
+    /** What each god gives when well pleased, and takes when angry. */
+    blessing: {
+      ataegina: 'Every crop grows a stage.',
+      nabia: 'Every fishery and dock fills a load.',
+      bandua: 'The next band of raiders is halved.',
+      endovelicus: 'Every house is made well again.',
+    } as Record<God, string>,
+    wrath: {
+      ataegina: 'One farm loses its crop.',
+      nabia: 'A ship is turned back, or a fishery stops for three months.',
+      bandua: 'Raiders break a gate down faster for a year.',
+      endovelicus: 'A house loses its healing.',
+    } as Record<God, string>,
+    news: {
+      angry: (g: God) => `${S.gods.names[g]} is angry. Dedicate a shrine to ${S.gods.names[g]}, or hold a festival.`,
+      smitten: (g: God) => `${S.gods.names[g]}'s wrath has fallen on the town.`,
+      blessed: (g: God) => `${S.gods.names[g]} is pleased with the town. ${S.gods.blessing[g]}`,
+    },
+    dedicated: (g: God) => `Dedicated to ${S.gods.names[g]}`,
+    chooseGod: 'Dedicate it to',
+    mood: 'Divine mood',
+    moodOf: (n: number) => `${n} of 100`,
+    moodNote: { angry: 'Angry. Dedicate a shrine, or hold a festival.', calm: 'At ease.', pleased: 'Well pleased.' },
+    served: (shrines: number, temples: number) => (shrines + temples ? `${plural(shrines, 'shrine')}, ${plural(temples, 'temple')}` : 'No shrine or temple'),
+    reach: (pct: number) => `Priests reach ${pct} in every hundred houses.`,
+    blessingHead: 'When pleased',
+    wrathHead: 'When angry',
+    festival: 'Hold a festival',
+    festivalTo: (g: God) => `Hold a festival to ${S.gods.names[g]}`,
+    sizes: { small: 'Small', medium: 'Medium', grand: 'Grand' },
+    cost: (denarii: number, wine: number) => (wine ? `${denarii} denarii and ${wine} wine` : `${denarii} denarii`),
+    why: {
+      money: 'Not enough denarii.',
+      wine: 'Not enough wine in the warehouses.',
+      year: 'A festival was held less than a year ago.',
+      temple: 'There is no shrine or temple to this god.',
+    },
+    lastFestival: (months: number) => (months === 0 ? 'Last festival: this month.' : `Last festival: ${plural(months, 'month')} ago.`),
+    neverFestival: 'No festival yet.',
+    held: (g: God, size: string) => `${size} festival held to ${S.gods.names[g]}.`,
+    heldNews: (g: God) => `A festival to ${S.gods.names[g]} fills the streets.`,
+    goalName: 'Every god at ease',
+    howGoal: 'Raise the lowest god by dedicating shrines and temples to each, and by holding festivals.',
   },
   council: {
     tabs: { town: 'Town', viriato: 'Viriato' },

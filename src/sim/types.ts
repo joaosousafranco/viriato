@@ -17,6 +17,9 @@ export const WAGE_STEPS = [0.8, 1, 1.25];
 export const WORKER_SHARES = [0.4, 0.45, 0.5];
 /** Below this many people no pressure is felt: no one leaves, no god is angry, no sickness spreads. */
 export const PRESSURE_MIN_POP = 150;
+/** The four gods of the Lusitanians, each with a domain. A shrine or temple is dedicated to one. */
+export const GODS = ['ataegina', 'nabia', 'bandua', 'endovelicus'] as const;
+export type God = (typeof GODS)[number];
 export const DEFAULT_TAX = 1;
 export const DEFAULT_WAGES = 1;
 /** No raiders trouble a town in its first two years. */
@@ -249,6 +252,12 @@ export interface Building {
   progress: number; // houses: ticks towards evolving (+) or devolving (-)
   incoming: number; // houses: settlers on their way
   tax: number; // houses: uncollected tax
+  /** Shrines and temples: the god they are dedicated to. */
+  temple?: { god: God };
+  /** Houses: which gods' priests called in the last three months, a byte of bits a month, newest in the low byte. */
+  faith?: number;
+  /** Farms and fisheries: the tick until which an angry god has stopped the work. */
+  blight?: number;
 }
 
 export type WalkerRole = 'settler' | 'homeless' | 'cart' | 'buyer' | 'seller' | 'prefect' | 'priest' | 'taxman' | 'attendant' | 'doctor' | 'teacher' | 'actor' | 'gladiator' | 'librarian' | 'barber' | 'charioteer' | 'engineer' | 'soldier' | 'porter' | 'caravan' | 'envoy';
@@ -299,6 +308,7 @@ export type News =
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
   | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving'
+  | `angry:${God}` | `smitten:${God}` | `blessed:${God}`
   | `market:${number}`; // a price or a demand changed: its place in the level's list
 
 /** What can be asked of a town: a good, food from the granaries, or money. */
@@ -405,6 +415,29 @@ export interface GameState {
   wages: number; // step of WAGE_STEPS
   ledger: Books; // what came in and went out this year and last
   grace: number; // tick before which no wrath or sickness falls, and no one is driven out
+  gods: Record<God, GodState>;
+  /** The god a shrine or temple is dedicated to unless the player picks another. */
+  lastGod: God;
+}
+
+/** How one god stands with the town. */
+export interface GodState {
+  /** 0..100. */
+  mood: number;
+  /** Tick of the last festival held to this god, 0 if none. */
+  lastFestival: number;
+  /** Months in a row the mood has been 15 or less. */
+  low: number;
+  /** Tick of the last blessing, 0 if none. */
+  lastBlessing: number;
+  /** Until this tick the god's wrath is on the town (Bandua: gates break faster). */
+  until: number;
+  /** What the last festival still adds to the target mood. */
+  glow: number;
+  /** The mood has gone to 30 or less and the town has been told. */
+  warned: boolean;
+  /** A blessing waiting to be used (Bandua: the next raid band is halved). */
+  ward: boolean;
 }
 
 export const idx = (x: number, y: number): number => y * MAP_SIZE + x;

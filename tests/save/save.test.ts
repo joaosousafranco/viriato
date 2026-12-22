@@ -327,3 +327,69 @@ describe('the levels keep their ids when their shown names change', () => {
     expect(['valley', 'estuary', 'plain', 'mountain'].map((id) => createLevel(id as 'valley').level)).toEqual(['valley', 'estuary', 'plain', 'mountain']);
   });
 });
+
+describe('a save from before the gods (G-7)', () => {
+  /** A town with three shrines whose ids are 4, 5 and 6 more or less, written as an old game would have: no gods anywhere. */
+  function oldTown() {
+    const s = town();
+    settled(s, 12);
+    s.nextId = 4;
+    const shrines = [0, 1, 2].map(() => beside(s, 'shrine', 7));
+    const old = JSON.parse(JSON.stringify(s));
+    delete old.gods;
+    delete old.lastGod;
+    for (const b of old.buildings) delete b.temple;
+    return { old, shrines };
+  }
+  const load = (old: unknown, store = memory()) => {
+    store.setItem(SAVE_KEY, JSON.stringify(old));
+    const r = loadGame('valley', store);
+    if (!r.ok) throw new Error('did not load');
+    return r.state;
+  };
+
+  it('dedicates each shrine to the god its id picks, and starts every god at 50', () => {
+    const { old, shrines } = oldTown();
+    const s = load(old);
+    for (const b of s.buildings.filter((b) => b.kind === 'shrine')) expect(b.temple?.god).toBe(['ataegina', 'nabia', 'bandua', 'endovelicus'][b.id % 4]);
+    expect(shrines.length).toBe(3);
+    for (const g of Object.values(s.gods)) expect(g).toMatchObject({ mood: 50, lastFestival: 0, low: 0, lastBlessing: 0 });
+    expect(s.lastGod).toBe('ataegina');
+  });
+
+  it('gives a year of grace from the day it is loaded, even when the old grace had run out', () => {
+    const { old } = oldTown();
+    old.grace = 1;
+    old.tick = TICKS_PER_MONTH * 30;
+    expect(load(old).grace).toBe(TICKS_PER_MONTH * 30 + TICKS_PER_MONTH * 12);
+  });
+
+  it('keeps the grace and the gods of a save that already has them', () => {
+    const s = town();
+    s.grace = 77;
+    s.gods.nabia.mood = 12;
+    s.gods.nabia.lastFestival = 99;
+    const back = load(JSON.parse(JSON.stringify(s)));
+    expect(back.grace).toBe(77);
+    expect(back.gods.nabia).toMatchObject({ mood: 12, lastFestival: 99 });
+  });
+
+  it('plays on for years without a god turning on the town', () => {
+    const { old } = oldTown();
+    const s = load(old);
+    run(s, TICKS_PER_MONTH * 11);
+    expect(s.news.filter((n) => n.startsWith('smitten') || n.startsWith('blessed'))).toEqual([]);
+    expect(s.buildings.filter((b) => b.kind === 'house').length).toBe(12);
+  });
+
+  it('repairs a half-written gods record', () => {
+    const s = town();
+    const old = JSON.parse(JSON.stringify(s));
+    old.gods = { nabia: { mood: 'high' }, bandua: { mood: 9 } };
+    const back = load(old);
+    expect(back.gods.nabia.mood).toBe(50);
+    expect(back.gods.bandua.mood).toBe(9);
+    expect(back.gods.ataegina.mood).toBe(50);
+    expect(back.gods.bandua.warned).toBe(false);
+  });
+});

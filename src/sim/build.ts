@@ -3,7 +3,7 @@ import { offers } from './levels';
 import { roadNear } from './paths';
 import { berthOf } from './sea';
 import { evict } from './walkers';
-import { Building, GameState, KINDS, Kind, MAP_SIZE, PIPE, PassGroup, ROAD, Ruin, SITE, T, WALL, idx, inMap } from './types';
+import { Building, God, GameState, KINDS, Kind, MAP_SIZE, PIPE, PassGroup, ROAD, Ruin, SITE, T, WALL, idx, inMap } from './types';
 
 export type PlaceError = 'locked' | 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock' | 'needsSea';
 
@@ -94,7 +94,12 @@ export function canPlace(s: GameState, kind: Kind, x: number, y: number): PlaceE
   return null;
 }
 
-export function place(s: GameState, kind: Kind, x: number, y: number): boolean {
+/** Which god a shrine or temple is dedicated to when it goes up. */
+export interface PlaceOptions {
+  god?: God;
+}
+
+export function place(s: GameState, kind: Kind, x: number, y: number, opts: PlaceOptions = {}): boolean {
   if (canPlace(s, kind, x, y)) return false;
   const def = KINDS[kind];
   s.funds -= def.cost;
@@ -158,6 +163,11 @@ export function place(s: GameState, kind: Kind, x: number, y: number): boolean {
       incoming: 0,
       tax: 0,
     });
+    if (kind === 'shrine' || kind === 'temple') {
+      // the god asked for, or the one chosen last; either way the next one starts from this choice
+      s.lastGod = opts.god ?? s.lastGod;
+      s.buildings[s.buildings.length - 1].temple = { god: s.lastGod };
+    }
   }
   return true;
 }

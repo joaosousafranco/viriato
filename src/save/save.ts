@@ -1,9 +1,10 @@
+import { freshGod } from '../sim/gods';
 import { INCOME, SPENDING, newBooks } from '../sim/ledger';
 import { partnerById } from '../sim/partners';
 import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
 import { SALARY } from '../sim/purse';
-import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GameState, KINDS, LevelId, MAP_SIZE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS } from '../sim/types';
+import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, GodState, KINDS, LevelId, MAP_SIZE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS } from '../sim/types';
 
 /** The Valley's slot. It was the only one before there were levels, so old towns are found there. */
 export const SAVE_KEY = 'viriato.save.v1';
@@ -152,6 +153,22 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   if (!isLedger(data.ledger)) data.ledger = newBooks(data.tick);
   // A town saved before the mood rules gets twelve months before anyone is driven out.
   if (!isNum(data.grace)) data.grace = data.tick + TICKS_PER_MONTH * 12;
+  // A town saved before there were gods: every god at ease, each shrine and temple to the god its id names,
+  // and a year of grace before any god is angry or any blessing falls.
+  const hadGods = typeof data.gods === 'object' && data.gods !== null && !Array.isArray(data.gods);
+  if (!hadGods) data.grace = Math.max(data.grace, data.tick + TICKS_PER_MONTH * 12);
+  const gods: Record<string, Record<string, unknown>> = hadGods ? (data.gods as unknown as Record<string, Record<string, unknown>>) : {};
+  for (const g of GODS) {
+    const have = typeof gods[g] === 'object' && gods[g] !== null ? gods[g] : {};
+    const fresh = freshGod();
+    const god = {} as Record<string, unknown>;
+    for (const k of Object.keys(fresh) as (keyof GodState)[]) god[k] = typeof fresh[k] === 'boolean' ? have[k] === true : isNum(have[k]) ? have[k] : fresh[k];
+    gods[g] = god;
+  }
+  data.gods = gods as unknown as GameState['gods'];
+  if (!GODS.includes(data.lastGod)) data.lastGod = GODS[0];
+  for (const b of data.buildings)
+    if ((b.kind === 'shrine' || b.kind === 'temple') && !(typeof b.temple === 'object' && b.temple !== null && GODS.includes(b.temple.god))) b.temple = { god: GODS[b.id % GODS.length] };
   // A town saved before there were time limits is never given one.
   if (!isNum(data.deadline)) data.deadline = 0;
   if (!record(data.ratings, ['culture', 'prosperity', 'peace'])) {

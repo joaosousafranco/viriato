@@ -4,7 +4,7 @@ import { partnerById } from '../sim/partners';
 import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
 import { SALARY } from '../sim/purse';
-import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, GodState, KINDS, LevelId, MAP_SIZE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS } from '../sim/types';
+import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, GodState, KINDS, LevelId, MAP_SIZE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKS, isWorkKind } from '../sim/types';
 
 /** The Valley's slot. It was the only one before there were levels, so old towns are found there. */
 export const SAVE_KEY = 'viriato.save.v1';
@@ -109,6 +109,24 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   data.civ = levelById(level).civ;
   // Saves from before buildings tracked their crew: count a staffed building as fully crewed.
   for (const b of data.buildings) if (!isNum(b.workers)) b.workers = b.staffed ? KINDS[b.kind]?.workers ?? 0 : 0;
+  // A great work's record of its stage: mend what is damaged, so it can neither crash the sim nor come up finished.
+  for (const b of data.buildings) {
+    if (!isWorkKind(b.kind)) {
+      delete b.build;
+      continue;
+    }
+    if (b.build === undefined) continue; // a finished work
+    const r = (typeof b.build === 'object' && b.build !== null && !Array.isArray(b.build) ? b.build : {}) as Record<string, unknown>;
+    const got: Record<string, number> = {};
+    if (typeof r.got === 'object' && r.got !== null && !Array.isArray(r.got))
+      for (const [g, n] of Object.entries(r.got)) if (isNum(n) && n > 0) got[g] = n;
+    b.build = {
+      stage: isNum(r.stage) ? Math.max(0, Math.min(WORKS[b.kind].length - 1, Math.floor(r.stage))) : 0,
+      got,
+      worked: isNum(r.worked) ? Math.max(0, r.worked) : 0,
+      started: r.started === true,
+    };
+  }
   if (!numbers(data.blocks)) data.blocks = [];
   if (!Array.isArray(data.ruins)) data.ruins = [];
   if (typeof data.passes !== 'object' || data.passes === null || Array.isArray(data.passes)) data.passes = {};

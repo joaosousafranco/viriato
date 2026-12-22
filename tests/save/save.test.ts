@@ -4,7 +4,7 @@ import { place } from '../../src/sim/build';
 import { createLevel } from '../../src/sim/levels';
 import { stepGods } from '../../src/sim/gods';
 import { PEACE_GAIN } from '../../src/sim/ratings';
-import { TICKS_PER_MONTH } from '../../src/sim/types';
+import { Building, TICKS_PER_MONTH } from '../../src/sim/types';
 import { beside, houses, run, settled, town } from '../sim/helpers';
 
 function memory(): Store & { data: Record<string, string> } {
@@ -60,6 +60,32 @@ describe('saving', () => {
       store.data[SAVE_KEY] = JSON.stringify(bad);
       expect(loadGame('valley', store)).toEqual({ ok: false, reason: 'corrupt' });
     }
+  });
+  it('mends a great work whose build record is corrupt, and drops a stray one from a building that has none', () => {
+    const s = town();
+    s.funds = 1e5;
+    const w = beside(s, 'cryptoporticus', 20);
+    const other = beside(s, 'warehouse', 9);
+    const load = (build: unknown, onFarm: unknown = undefined): { w: Building; other: Building } => {
+      const copy = JSON.parse(JSON.stringify(s));
+      copy.buildings.find((b: { id: number }) => b.id === w.id).build = build;
+      copy.buildings.find((b: { id: number }) => b.id === other.id).build = onFarm;
+      const store = memory();
+      store.data[SAVE_KEY] = JSON.stringify(copy);
+      const r = loadGame('valley', store);
+      if (!r.ok) throw new Error('should load');
+      return { w: r.state.buildings.find((b) => b.id === w.id)!, other: r.state.buildings.find((b) => b.id === other.id)! };
+    };
+    // garbage becomes a work not yet begun, never a finished one
+    for (const bad of ['x', 7, [], { stage: 'two' }, {}]) expect(load(bad).w.build).toEqual({ stage: 0, got: {}, worked: 0, started: false });
+    // a stage out of range is clamped to a real one; the rest is defaulted or cleaned
+    expect(load({ stage: 9, got: 'lots', worked: -4, started: 'yes' }).w.build).toEqual({ stage: 3, got: {}, worked: 0, started: false });
+    expect(load({ stage: -2, got: { timber: 5, clay: 'a', ore: -1 }, worked: 12, started: true }).w.build).toEqual({ stage: 0, got: { timber: 5 }, worked: 12, started: true });
+    // a good record is left alone, and a great work with none is a finished one
+    const good = { stage: 2, got: { clay: 10 }, worked: 30, started: true };
+    expect(load(good).w.build).toEqual(good);
+    expect(load(undefined).w.build).toBeUndefined();
+    expect(load(good, { stage: 1, got: {}, worked: 0, started: true }).other.build).toBeUndefined();
   });
   it('rejects saves from another version', () => {
     const store = memory();

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SICK_MARK_AT, cursedTiles, atRiskHomes } from '../../src/render/godsShow';
+import { cursedTiles, atRiskHomes } from '../../src/render/godsShow';
+import { SICK_WARN } from '../../src/sim/sickness';
 import { place } from '../../src/sim/build';
 import { GATE_CURSE_TICKS } from '../../src/sim/gods';
 import { ROAD_Y, settled, town } from './helpers';
@@ -30,7 +31,7 @@ describe("a stricken house wears Endovelicus's pennant", () => {
     const [a, b, c] = s.buildings.filter((h) => h.kind === 'house');
     a.sick = { risk: 100, until: 0 };
     b.sick = { risk: 0, until: s.tick + 100 };
-    c.sick = { risk: SICK_MARK_AT - 1, until: 0 };
+    c.sick = { risk: SICK_WARN - 1, until: 0 };
     expect(atRiskHomes(s).map((h) => h.id).sort()).toEqual([a.id]);
   });
 });

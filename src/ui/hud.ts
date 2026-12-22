@@ -10,7 +10,7 @@ import { berthOf } from '../sim/sea';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
 import { LEVEL_APPEAL, LEVEL_NEEDS, houseCapacity, needs } from '../sim/houses';
 import { goalLines, levelById, nextLevels, offers } from '../sim/levels';
-import { SICK_FROM_LEVEL, sickNow } from '../sim/sickness';
+import { SICK_FROM_LEVEL, SICK_WARN, sickNow } from '../sim/sickness';
 import { date } from '../sim/step';
 import { Building, CONSUMES, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, LOSE_FUNDS, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, PRODUCES, TICKS_PER_MONTH } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
@@ -688,7 +688,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       if (b.kind === 'house' && b.level >= SICK_FROM_LEVEL) {
         info.append(risk(S.info.sickness, b.sick?.risk ?? 0));
         if (sickNow(s, b)) info.append(el('p', 'warn', S.info.sickNow(Math.max(1, Math.ceil((b.sick!.until - s.tick) / TICKS_PER_MONTH)))));
-        else if ((b.sick?.risk ?? 0) >= 70) info.append(el('p', 'warn', S.info.sickHigh));
+        else if ((b.sick?.risk ?? 0) >= SICK_WARN) info.append(el('p', 'warn', S.info.sickHigh));
       }
     }
     const way = enterable(b);

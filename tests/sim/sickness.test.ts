@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, Store } from '../../src/save/save';
 import { createLevel } from '../../src/sim/levels';
-import { CROWD_FULL, SICK_FROM_LEVEL, SICK_PER_TICK, SICK_TICKS, houseRisk, onVisit, sickCounts, sickNow, stepSickness } from '../../src/sim/sickness';
+import { S } from '../../src/ui/strings';
+import { CROWD_FULL, SICK_WARN, SICK_FROM_LEVEL, SICK_PER_TICK, SICK_TICKS, houseRisk, onVisit, sickCounts, sickNow, stepSickness } from '../../src/sim/sickness';
 import { atRiskHomes } from '../../src/render/godsShow';
 import { WRATH_MONTHS, stepGods } from '../../src/sim/gods';
 import { PRESSURE_MIN_POP, T, TICKS_PER_MONTH, GameState, Building } from '../../src/sim/types';
@@ -207,5 +208,11 @@ describe('houses too small to fall sick are never counted or marked', () => {
     hs[1].level = SICK_FROM_LEVEL - 1;
     expect(sickCounts(s)).toEqual({ atRisk: 1, sick: 0 });
     expect(atRiskHomes(s).map((h) => h.id).sort()).toEqual([hs[2].id]);
+  });
+});
+
+describe('the warning mark is written once', () => {
+  it('the advisor line names the same percentage the rules use', () => {
+    expect(S.coverage.atRisk(2, SICK_WARN)).toContain(`${SICK_WARN}%`);
   });
 });

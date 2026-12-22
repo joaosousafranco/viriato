@@ -1,5 +1,5 @@
 import { COVERED, coverageOf } from '../sim/coverage';
-import { sickCounts } from '../sim/sickness';
+import { SICK_WARN, sickCounts } from '../sim/sickness';
 import { GameState } from '../sim/types';
 import { addAdvisorTab } from './advisor';
 import { S } from './strings';
@@ -34,7 +34,7 @@ export function coverage(s: GameState): HTMLElement {
   const sick = sickCounts(s);
   root.append(el('h3', '', T.sickHead));
   if (sick.sick) root.append(el('p', 'warn', T.sickNow(sick.sick)));
-  if (sick.atRisk) root.append(el('p', 'warn', T.atRisk(sick.atRisk)));
+  if (sick.atRisk) root.append(el('p', 'warn', T.atRisk(sick.atRisk, SICK_WARN)));
   if (!sick.sick && !sick.atRisk) root.append(el('p', 'fine', T.fine));
   else root.append(el('p', 'note', T.fix));
   return root;

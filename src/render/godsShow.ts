@@ -2,7 +2,7 @@ import { ANGRY_AT, GARLAND_TICKS, PROCESSION_TICKS, festivalAge, godOf, isBlight
 import { distanceTo, roadNextTo, roadPath } from '../sim/paths';
 import { WALK_SPEED } from '../sim/walkers';
 import { Building, GODS, God, GameState, KINDS, MAP_SIZE, WALL, hash } from '../sim/types';
-import { SICK_FROM_LEVEL } from '../sim/sickness';
+import { SICK_FROM_LEVEL, SICK_WARN } from '../sim/sickness';
 
 /** What the map shows of the gods, worked out from the state alone. */
 
@@ -59,11 +59,8 @@ export function cursedTiles(s: GameState): number[] {
   return out;
 }
 
-/** A house at this sickness risk or more, and not yet sick, wears the pennant: the warning that comes before the cloth over a sick house's door. */
-export const SICK_MARK_AT = 70;
-
 /** Houses a sickness is about to strike: at the warning mark, as Endovelicus's wrath leaves one. */
-export const atRiskHomes = (s: GameState): Building[] => s.buildings.filter((b) => b.kind === 'house' && b.level >= SICK_FROM_LEVEL && (b.sick?.until ?? 0) <= s.tick && (b.sick?.risk ?? 0) >= SICK_MARK_AT);
+export const atRiskHomes = (s: GameState): Building[] => s.buildings.filter((b) => b.kind === 'house' && b.level >= SICK_FROM_LEVEL && (b.sick?.until ?? 0) <= s.tick && (b.sick?.risk ?? 0) >= SICK_WARN);
 
 /** Priests in the line. */
 export const PROCESSION_SIZE = 5;

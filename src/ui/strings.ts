@@ -591,6 +591,7 @@ export const S = {
   },
   gods: {
     tab: 'Gods',
+    intro: 'Each god is pleased by priests who call at your houses, and by festivals. An angry god takes back what that god looks after.',
     names: { ataegina: 'Ataegina', nabia: 'Nabia', bandua: 'Bandua', endovelicus: 'Endovelicus' } as Record<God, string>,
     domains: {
       ataegina: 'Harvest and rebirth',

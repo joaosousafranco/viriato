@@ -1,0 +1,133 @@
+import { ANGRY_AT, FESTIVALS, FESTIVAL_SIZES, FestivalSize, canHoldFestival, coverage, holdFestival, holyPlaces, festivalAge } from '../sim/gods';
+import { GODS, God, GameState, TICKS_PER_MONTH } from '../sim/types';
+import { godCss } from '../render/godColours';
+import { addAdvisorTab } from './advisor';
+import { S } from './strings';
+
+const T = S.gods;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+
+/** The mood meter: a bar that turns red once the god is angry. */
+export function moodMeter(mood: number): HTMLElement {
+  const bar = el('div', mood <= ANGRY_AT ? 'meter low' : 'meter');
+  const fill = el('i');
+  fill.style.width = `${Math.round(mood)}%`;
+  bar.append(fill);
+  return bar;
+}
+
+/** In a sentence: how the god feels. */
+export const moodNote = (mood: number): string => (mood <= ANGRY_AT ? T.moodNote.angry : mood >= 80 ? T.moodNote.pleased : T.moodNote.calm);
+
+/** What a shrine or temple's card says of its god: whom it is for, how the god feels and a way to the festivals. */
+export function godCard(s: GameState, g: God, openGods: () => void): HTMLElement[] {
+  const mood = Math.round(s.gods[g].mood);
+  const row = el('div', mood <= ANGRY_AT ? 'row danger' : 'row');
+  row.append(el('span', '', T.mood), el('b', '', T.moodOf(mood)));
+  const dedicated = el('div', 'row god-row');
+  const dot = el('i', 'god-dot');
+  dot.style.background = godCss(g);
+  dedicated.append(dot, el('span', '', T.dedicated(g)));
+  const out: HTMLElement[] = [dedicated, row, moodMeter(mood)];
+  if (mood <= ANGRY_AT) out.push(el('p', 'warn', T.moodNote.angry));
+  const go = el('button', 'primary enter', T.festival);
+  go.type = 'button';
+  go.addEventListener('click', openGods);
+  out.push(go);
+  return out;
+}
+
+/** The choice of god offered when a shrine or temple is about to be placed: one button each, the chosen one pressed. */
+export function dedication(s: GameState, changed: () => void): HTMLElement {
+  const root = el('div', 'dedicate');
+  root.setAttribute('role', 'group');
+  root.setAttribute('aria-label', T.chooseGod);
+  root.append(el('span', 'label', T.chooseGod));
+  const buttons = el('div', 'choices');
+  for (const g of GODS) {
+    const b = el('button', 'choice', T.names[g]);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(s.lastGod === g));
+    const dot = el('i', 'god-dot');
+    dot.style.background = godCss(g);
+    b.prepend(dot);
+    b.addEventListener('click', () => {
+      s.lastGod = g;
+      changed();
+    });
+    buttons.append(b);
+  }
+  root.append(buttons);
+  return root;
+}
+
+const monthsSince = (s: GameState, g: God): number | null => {
+  const age = festivalAge(s, g);
+  return age === null ? null : Math.floor(age / TICKS_PER_MONTH);
+};
+
+function festivalButtons(s: GameState, g: God, changed: () => void): HTMLElement[] {
+  const grid = el('div', 'festivals');
+  let why = '';
+  for (const size of FESTIVAL_SIZES) {
+    const f = FESTIVALS[size];
+    const can = canHoldFestival(s, g, size);
+    const b = el('button', '', '');
+    b.type = 'button';
+    b.disabled = !can.ok;
+    b.setAttribute('aria-label', `${T.festivalTo(g)}: ${T.sizes[size]}`);
+    b.append(el('b', '', T.sizes[size]), el('span', '', T.cost(f.cost, f.wine)));
+    b.addEventListener('click', () => {
+      if (holdFestival(s, g, size)) changed();
+    });
+    grid.append(b);
+    if (!can.ok && !why) why = T.why[can.why];
+  }
+  return [grid, ...(why ? [el('p', 'note', why)] : [])];
+}
+
+function godSection(s: GameState, g: God, changed: () => void): HTMLElement {
+  const sec = el('section', 'god');
+  const mood = Math.round(s.gods[g].mood);
+  const head = el('h4', '');
+  const dot = el('i', 'god-dot');
+  dot.style.background = godCss(g);
+  head.append(dot, el('span', '', T.names[g]), el('small', '', T.domains[g]));
+  const places = holyPlaces(s, g);
+  const row = el('div', mood <= ANGRY_AT ? 'row danger' : 'row');
+  row.append(el('span', '', T.mood), el('b', '', T.moodOf(mood)));
+  const last = monthsSince(s, g);
+  sec.append(
+    head,
+    row,
+    moodMeter(mood),
+    el('p', mood <= ANGRY_AT ? 'bad' : 'note', moodNote(mood)),
+    el('p', 'note', `${T.served(places.shrines, places.temples)}. ${T.reach(Math.round(coverage(s, g) * 100))}`),
+    el('p', 'note', last === null ? T.neverFestival : T.lastFestival(last)),
+    el('p', 'note', `${T.blessingHead}: ${T.blessing[g]} ${T.wrathHead}: ${T.wrath[g]}`),
+    ...festivalButtons(s, g, changed),
+  );
+  return sec;
+}
+
+/** The tab is redrawn when this changes, so that a festival button can be pressed without the tab being rebuilt under the finger. */
+export const godsKey = (s: GameState): string =>
+  [
+    Math.floor(s.tick / TICKS_PER_MONTH),
+    ...GODS.map((g) => [Math.round(s.gods[g].mood), ...FESTIVAL_SIZES.map((z: FestivalSize) => { const c = canHoldFestival(s, g, z); return c.ok ? 'y' : c.why; })].join()),
+  ].join('|');
+
+export function gods(s: GameState, changed: () => void): HTMLElement {
+  const root = el('div', 'council gods');
+  root.append(el('p', 'note', T.intro));
+  for (const g of GODS) root.append(godSection(s, g, changed));
+  return root;
+}
+
+addAdvisorTab({ id: 'gods', label: T.tab, render: (s, body, update) => body.append(gods(s, update)), key: godsKey });

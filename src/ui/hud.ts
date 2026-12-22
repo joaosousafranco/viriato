@@ -16,6 +16,8 @@ import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
 import { Advisor, createAdvisor, monthsToDeadline } from './advisor';
 import './treasury';
+import { dedication, godCard } from './gods';
+import { godOf } from '../sim/gods';
 import { noteFor } from './council';
 import { S } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
@@ -246,6 +248,14 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   }
   openGroup('homes');
   const hint = el('div', 'hint');
+  // the god a shrine or temple is dedicated to is chosen as it is placed
+  const dedicate = el('div', 'dedicate-bar');
+  function showDedicate(): void {
+    dedicate.textContent = '';
+    const open = !!latest && (tool === 'shrine' || tool === 'temple');
+    dedicate.classList.toggle('open', open);
+    if (open) dedicate.append(dedication(latest!, showDedicate));
+  }
 
   // ---- goals beyond the head count, for the levels that have them
   const goalsEl = button('goals', S.goals.heading, () => openAdvisor('town'));
@@ -381,7 +391,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   stickEl.addEventListener('pointerup', endStick);
   stickEl.addEventListener('pointercancel', endStick);
 
-  root.append(top, build, hint, confirm, board, info, orbitEl, street, toastEl, backdrop);
+  root.append(top, build, hint, dedicate, confirm, board, info, orbitEl, street, toastEl, backdrop);
 
   // ---- sheets
   function row(label: string, value: string): HTMLElement {
@@ -660,6 +670,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       if (b.kind === 'tradepost') info.append(el('p', 'note', S.world.onCard(s.routes.filter((id) => !partnerById(id).sea).length)));
       if (b.kind === 'dock') info.append(dockLine(s, b));
       if (b.kind === 'tradepost' || b.kind === 'dock') info.append(button('primary enter', S.world.fromCard, () => openWorld({}), undefined, S.world.fromCard));
+      if (b.kind === 'shrine' || b.kind === 'temple') info.append(...godCard(s, godOf(b), () => openAdvisor('gods')));
     }
     if (b.burn > 0) info.append(el('p', 'warn', S.info.burning));
     if (!PASSIVE.includes(b.kind) && !(b.kind === 'house' && b.level === 0)) {
@@ -727,6 +738,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       for (const [name, b] of toolButtons) b.classList.toggle('on', name === t);
       hint.textContent = t ? S.toolHelp[t] : '';
       hint.classList.toggle('open', !!t);
+      showDedicate();
       if (t) openGroup(categoryOf(t));
       if (t) toolButtons.get(t)!.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
     },

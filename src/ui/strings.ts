@@ -431,6 +431,20 @@ export const S = {
       wonTitle: 'The lagoon city thrives',
       wonText: 'Salt, fish and pots leave in ships, and fine houses stand where there was marsh.',
     },
+    vipasca: {
+      name: 'Vipasca',
+      line: 'War: the dry mining hills of Metallum Vipascense, rich in ore and open to raiders from the east. No olives or vines.',
+      heading: 'Hold the mines of Vipasca',
+      steps: [
+        'A ridge shuts the town off to the east, and raiders come through its three passes.',
+        'Wall the passes, close the gates and stand watchtowers behind them.',
+        'Mines and a smithy turn the hills into arms, and caravans pay well for them.',
+        'The first raiders come within a year, and every ten months after.',
+        'Peace grows only while raiders do no damage. Hold out ten years.',
+      ],
+      wonTitle: 'The mines are held',
+      wonText: 'The ridge is yours, the forges burn and the raiders have given up the passes.',
+    },
   } as Record<LevelId, { name: string; line: string; heading: string; steps: string[]; wonTitle: string; wonText: string }>,
   goals: {
     heading: 'Goals',

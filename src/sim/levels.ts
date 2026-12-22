@@ -1,5 +1,5 @@
 import { CivId, civById } from './civs';
-import { BALSA_ENTRY, MIROBRIGA_ENTRY, balsaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
+import { BALSA_ENTRY, MIROBRIGA_ENTRY, balsaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles } from './maps';
 import { PartnerId, partnerById } from './partners';
 import { Difficulty, FAVOUR_START, FIRST_RAID, GameState, Good, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from './types';
 
@@ -218,6 +218,32 @@ export const LEVELS: Level[] = [
     lacks: ['lumberyard', 'mine'],
     land: { river: null, hills: 0.5, dryness: 0.6, coast: 'south' },
     tiles: balsaTiles,
+  },
+  {
+    id: 'vipasca',
+    civ: 'rome',
+    step: 5,
+    war: true,
+    // the ridge shuts the town off to the east: raiders come through its passes
+    raidFrom: ['east'],
+    // no sea touches these hills, so Gades is left out; Scallabis sells the olives and grapes the land cannot grow
+    partners: ['myrtilis', 'corduba', 'ebora', 'scallabis'],
+    funds: 5000,
+    // commanding troops arrives with its system; for now the town holds out ten years
+    goal: { people: 400, culture: 40, prosperity: 45, peace: 65, favour: 50, years: 10 },
+    firstRaid: months(12),
+    raidEvery: months(10),
+    requests: { first: 18, every: 18 },
+    market: [
+      { month: 10, good: 'arms', price: 2 },
+      { month: 24, partner: 'corduba', good: 'ore', quota: 128 },
+      { month: 38, good: 'ore', price: -1 },
+      { month: 52, partner: 'myrtilis', good: 'arms', quota: 72 },
+      { month: 70, good: 'arms', price: 3 },
+    ],
+    lacks: ['olivegrove', 'vineyard'],
+    land: { river: null, hills: 1.5, dryness: 0.8, crags: true },
+    tiles: vipascaTiles,
   },
 ];
 

@@ -35,6 +35,7 @@ describe('the campaign', () => {
       ['mountain', 3, true],
       ['mirobriga', 4, false],
       ['balsa', 5, false],
+      ['vipasca', 5, true],
     ]);
   });
 
@@ -60,6 +61,8 @@ describe('the campaign', () => {
     // Balsa opens when Mirobriga is won, and not before
     expect(open(['valley', 'estuary', 'plain'])).not.toContain('balsa');
     expect(open(['valley', 'estuary', 'plain', 'mirobriga'])).toContain('balsa');
+    expect(open(['valley', 'estuary', 'plain', 'mirobriga'])).toContain('vipasca');
+    expect(open(['valley', 'estuary', 'plain', 'mirobriga', 'balsa'])).toContain('vipasca');
   });
 
   it('never moves on from a level of one civilization to a level of another', () => {
@@ -96,7 +99,7 @@ describe('the campaign', () => {
     expect(nextLevels('estuary').map((l) => l.id)).toEqual(['plain', 'mountain']);
     expect(nextLevels('plain').map((l) => l.id)).toEqual(['mirobriga']);
     expect(nextLevels('mountain').map((l) => l.id)).toEqual(['mirobriga']);
-    expect(nextLevels('mirobriga').map((l) => l.id)).toEqual(['balsa']);
+    expect(nextLevels('mirobriga').map((l) => l.id)).toEqual(['balsa', 'vipasca']);
     expect(nextLevels('balsa')).toEqual([]);
   });
 });
@@ -117,6 +120,8 @@ describe('what each land can produce', () => {
     expect(missing('mirobriga')).toEqual(['mine']);
     // Balsa has a harbour on the lagoon, but no timber or iron
     expect(missing('balsa')).toEqual(['lumberyard', 'mine']);
+    // Vipasca is inland, with no town to reach by water, and no olives or vines
+    expect(missing('vipasca')).toEqual(['dock', 'olivegrove', 'vineyard']);
   });
 
   it('will not let a building be placed where the land cannot support it', () => {
@@ -143,6 +148,29 @@ describe('Balsa', () => {
   });
   it('trades with the ports of the south and the west, and can reach Hispalis by road', () => {
     expect(balsa.partners).toEqual(['gades', 'olisipo', 'myrtilis', 'corduba', 'hispalis']);
+  });
+});
+
+describe('Vipasca', () => {
+  const v = levelById('vipasca');
+  it('is the warlike town of rung 5: early raids, often, and a ten year hold', () => {
+    expect(v.step).toBe(5);
+    expect(v.war).toBe(true);
+    expect(v.goal.years).toBe(10);
+    expect(v.goal.peace!).toBeGreaterThan(levelById('mountain').goal.peace!);
+    expect(v.firstRaid).toBe(TICKS_PER_MONTH * 12);
+    expect(v.raidEvery).toBe(TICKS_PER_MONTH * 10);
+    expect(v.raidFrom).toEqual(['east']);
+    expect(v.funds).toBe(5000);
+  });
+  it('sends every band in from the east edge', () => {
+    const s = createLevel('vipasca');
+    for (let i = 0; i < 10; i++) {
+      s.raids = i;
+      s.raiders = [];
+      spawnRaid(s, 2);
+      expect(Math.round(s.raiders[0].x)).toBe(59);
+    }
   });
 });
 

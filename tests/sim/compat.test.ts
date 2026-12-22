@@ -76,6 +76,6 @@ describe('raids and the ladder are unchanged for the real levels', () => {
     // the rungs added after the groundwork: both of rung 3 lead on to Mirobriga
     expect(next('plain')).toEqual(['mirobriga']);
     expect(next('mountain')).toEqual(['mirobriga']);
-    expect(next('mirobriga')).toEqual(['balsa']);
+    expect(next('mirobriga')).toEqual(['balsa', 'vipasca']);
   });
 });

@@ -68,6 +68,7 @@ export const SITES: Record<LevelId, [number, number]> = {
   mountain: [-7.55, 40.3],
   mirobriga: [-8.69, 38.02],
   balsa: [-7.64, 37.15],
+  vipasca: [-8.16, 37.88],
 };
 
 const SVG = 'http://www.w3.org/2000/svg';

@@ -174,3 +174,27 @@ describe('Balsa', () => {
     expect(berths).toBeGreaterThan(10);
   });
 });
+
+describe('Vipasca', () => {
+  const s = createLevel('vipasca');
+
+  it('is dry, rocky hills: little water, a lot of rock for mines, and only patches of farmland', () => {
+    expect(count(s, T.water)).toBeLessThan(count(createLevel('valley'), T.water) * 0.25);
+    expect(count(s, T.rock)).toBeGreaterThan(count(createLevel('valley'), T.rock) * 2);
+    expect(count(s, T.fertile)).toBeGreaterThan(60);
+    expect(spots({ ...s, level: 'valley' } as GameState, 'mine')).toBeGreaterThan(20);
+  });
+
+  it('is shut off to the east by a ridge with three narrow passes a wall can close', () => {
+    // down the column of the crest, the walkable stretches are the passes
+    const open = Array.from({ length: MAP_SIZE }, (_, y) => passable(s, idx(Math.round(43 + 1.8 * Math.sin(y / 6.5)), y)));
+    const passes: [number, number][] = [];
+    open.forEach((ok, y) => {
+      if (!ok) return;
+      if (passes.length && passes[passes.length - 1][1] === y - 1) passes[passes.length - 1][1] = y;
+      else passes.push([y, y]);
+    });
+    expect(passes.length).toBe(3);
+    for (const [a, b] of passes) expect(b - a + 1).toBeLessThan(10);
+  });
+});

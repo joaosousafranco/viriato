@@ -67,3 +67,24 @@ export function meadowAt(tiles: number[], entry: { x: number; y: number; side: k
     }
   return tiles;
 }
+
+/**
+ * A ridge of rock running across the map with gaps in it. `line` gives where its crest lies at each point along it,
+ * `across` is the axis the crest is measured on ('x' for a ridge running north to south), and `passes` the stretches
+ * along it that are left open as meadow. 'rock' is on the ridge, 'pass' in a gap and about it, null elsewhere.
+ */
+export function ridge(
+  x: number,
+  y: number,
+  across: 'x' | 'y',
+  line: (along: number) => number,
+  passes: readonly (readonly [number, number])[],
+  halfWidth: number,
+  seed: number,
+): 'rock' | 'pass' | null {
+  const along = across === 'x' ? y : x;
+  const away = Math.abs((across === 'x' ? x : y) - line(along));
+  if (away > halfWidth + 4) return null;
+  if (passes.some(([a, b]) => along >= a && along <= b) && away < halfWidth + 3) return 'pass';
+  return away < halfWidth + (noise(x, y, 3, seed) - 0.5) * 1.6 ? 'rock' : null;
+}

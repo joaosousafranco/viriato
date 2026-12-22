@@ -117,7 +117,7 @@ describe('a save from before the gods, as a real old save file (G-7)', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(Object.keys(r.state.gods).sort()).toEqual([...GODS].sort());
-    for (const g of GODS) expect(r.state.gods[g]).toEqual({ mood: 50, lastFestival: 0, low: 0, lastBlessing: 0, until: 0, glow: 0, warned: false, ward: false });
+    for (const g of GODS) expect(r.state.gods[g]).toEqual({ mood: 50, lastFestival: 0, since: r.state.tick, low: 0, lastBlessing: 0, until: 0, glow: 0, warned: false, ward: false });
     expect(r.state.lastGod).toBe(GODS[0]);
     expect(r.state.grace).toBe(r.state.tick + YEAR);
   });
@@ -223,8 +223,8 @@ describe('the wrath cooldown (G-2)', () => {
     }
     expect(struck.length).toBeGreaterThan(1);
     for (let i = 1; i < struck.length; i++) expect(struck[i] - struck[i - 1]).toBe(WRATH_COOLDOWN + WRATH_MONTHS);
-    // the first falls after three months at the bottom
-    expect(struck[0]).toBe(WRATH_MONTHS - 1);
+    // the first month at the bottom warns; the blow falls a full WRATH_MONTHS after that warning
+    expect(struck[0]).toBe(WRATH_MONTHS);
   });
 });
 
@@ -244,11 +244,11 @@ describe('ten years at Mirobriga: a neglected god against all four tended (G-2, 
     expect(struck).toBeNull(); // Ataegina was tended, so the farm was never blighted
   });
 
-  it('the warning comes months before the blow, not on the same month', () => {
+  it('the warning comes a full WRATH_MONTHS before the blow, not on the same month', () => {
     const { log } = tenYears(['ataegina'], false);
     const strike = log.find((e) => e.news.startsWith('smitten:'))!;
     const warned = log.find((w) => w.news === `angry:${strike.news.split(':')[1]}`)!;
-    expect(strike.month - warned.month).toBeGreaterThanOrEqual(WRATH_MONTHS - 1);
+    expect(strike.month - warned.month).toBeGreaterThanOrEqual(WRATH_MONTHS);
   });
 
   it('with no priest of Ataegina the farm is blighted, and only after Ataegina was named angry', () => {

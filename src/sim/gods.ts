@@ -230,12 +230,13 @@ export function stepGods(s: GameState): void {
       continue;
     }
     const toldBefore = god.warned;
-    god.low = god.mood <= WRATH_AT ? god.low + 1 : 0;
+    // the months of warning count: the first is the one after the town was told
+    god.low = toldBefore && god.mood <= WRATH_AT ? god.low + 1 : 0;
     if (god.mood <= ANGRY_AT && !god.warned) {
       god.warned = true;
       tell(s, `angry:${g}`);
     }
-    if (toldBefore && god.low >= WRATH_MONTHS && WRATH[g](s)) {
+    if (god.low >= WRATH_MONTHS && WRATH[g](s)) {
       god.low = -WRATH_COOLDOWN;
       tell(s, `smitten:${g}`);
     }

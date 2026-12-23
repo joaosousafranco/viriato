@@ -1,7 +1,7 @@
 import { book } from './ledger';
 import { byId } from './build';
 import { goodsOf } from './civs';
-import { crew, population, tell, workerShare } from './economy';
+import { crew, population, tell, warehouseTakes, workerShare } from './economy';
 import { shiftFavour } from './favour';
 import { wardActive } from './gods';
 import { priceOf } from './market';
@@ -80,7 +80,9 @@ function give(s: GameState, g: Good, n: number): number {
   let put = 0;
   for (const b of s.buildings) {
     if (b.kind !== 'warehouse' || put >= n) continue;
-    const t = Math.min(n - put, WAREHOUSE_CAP - stored(b));
+    let t = Math.min(n - put, WAREHOUSE_CAP - stored(b));
+    // the room kept for house goods and the cap on each raw good hold for imports as for carts
+    while (t > 0 && !warehouseTakes(s, b, g, t)) t = Math.floor(t) - 1;
     if (t <= 0) continue;
     b.goods[g] = (b.goods[g] ?? 0) + t;
     put += t;

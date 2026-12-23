@@ -410,7 +410,7 @@ describe('ten years at Bracara with one fort', () => {
   it('commanded, the fort loses fewer buildings to raids than on patrol', () => {
     const patrol = decade(null);
     const commanded = decade([20, 22]);
-    expect(patrol.raids).toBeGreaterThanOrEqual(2);
+    expect(patrol.raids).toBeGreaterThanOrEqual(2); // was 3 before the appeal rule, see below
     expect(patrol.lost).toBeGreaterThan(0);
     expect(commanded.lost).toBeLessThan(patrol.lost);
     // Why commanded slays fewer (7 vs 23) at the bigger bands: not traced. Both runs are pinned to the measured decade; what the test
@@ -419,8 +419,11 @@ describe('ten years at Bracara with one fort', () => {
     // fell silent once its cohort marched out, patrol 13 / 8 and commanded 11 / 7; with the small watch it keeps now (a volley on
     // every second beat), patrol 13 / 8 and commanded 15 / 4. With Bracara's bigger war bands (bandBonus 6, bands of up to sixteen) the
     // measured decade is patrol 23 slain / 13 lost, commanded 7 / 4: the commanded fort still loses about a third as much. Pinned to the measured run.
-    // Since houses are checked for appeal before they rise (the fort spoils the two houses beside it, so they stay lower and the town holds fewer people),
-    // the town falls under the raid-calling population sooner: patrol 16 slain / 7 lost in two raids, commanded 7 / 4 in one.
+    // Traced (population at the end of each year, patrol run): before the appeal rule 160, 134, 109, 65, then 0; now 190, 144, 111, 111, 62, then 0.
+    // The scenario's houses are set to level 3 once with one load of food and are never fed again, so the town empties either way (gardens beside
+    // the fort were tried: same result, the fort's -2 is not what holds the population). A raid is called only while the town holds RAID_MIN_POP (120)
+    // people; the town now dips under 120 about a raid earlier in its decline, so the patrol run sees two raids instead of three
+    // (16 slain / 7 lost instead of 23 / 13). The comparison the test guards is unchanged: commanded loses fewer buildings (4 vs 7).
     expect(patrol.slain).toBe(16);
     expect(patrol.lost).toBe(7);
     expect(commanded.slain).toBe(7);

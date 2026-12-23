@@ -583,7 +583,7 @@ describe('(h) with an empty pool, every Roman level plays ten years as it did be
   /** FNV-1a over the town's JSON without the slavery bookkeeping, as in compat.test.ts. */
   const digest = (s: GameState): string => {
     const text = JSON.stringify(s, function (this: unknown, k: string, v: unknown) {
-      return this === s && ['enslaved', 'voyages', 'closed', 'feud', 'raidedAt', 'opened', 'archesEarned', 'wallDamage'].includes(k) ? undefined : v;
+      return this === s && ['enslaved', 'voyages', 'closed', 'feud', 'raidedAt', 'opened', 'archesEarned', 'wallDamage', 'lastFine'].includes(k) ? undefined : v;
     });
     let h = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;

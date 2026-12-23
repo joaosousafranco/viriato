@@ -21,7 +21,7 @@ import { canSetStandard, setStandard, troopOf } from '../../src/sim/troops';
 import { openRoute, setTrade, townStock } from '../../src/sim/trade';
 import { fullReservoirs } from '../../src/sim/water';
 import { canStartStage, startStage } from '../../src/sim/works';
-import { Building, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, ROAD, T, TICKS_PER_MONTH, WALL, WORKER_SHARES, idx, inMap } from '../../src/sim/types';
+import { Building, Difficulty, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, ROAD, T, TICKS_PER_MONTH, WALL, WORKER_SHARES, idx, inMap } from '../../src/sim/types';
 
 const N = MAP_SIZE;
 const YEAR = TICKS_PER_MONTH * 12;
@@ -64,6 +64,10 @@ export interface GovOpts {
   plan?: boolean;
   /** With the plan: the funds a town needs before it sets temples and a theatre down early, ahead of its wages (1500 by default). */
   early?: number;
+  /** Difficulty of the new game (normal by default). */
+  difficulty?: Difficulty;
+  /** Months the governor sits idle before it starts building: a player who begins late. */
+  lateMonths?: number;
 }
 
 /** A rectangle of the map, inclusive. */
@@ -86,7 +90,7 @@ const CIVIC_ROWS = [8, 12, 16];
 const COLS = [0, 6, 12, 18];
 
 export function governor(id: LevelId, opts: GovOpts = {}) {
-  const s = createLevel(id);
+  const s = createLevel(id, opts.difficulty ?? 'normal');
   setTax(s, opts.tax ?? 1);
   if (!opts.paySalary) s.salary = 0;
   const civ = civById(s.civ);
@@ -1011,7 +1015,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     let lowest = s.funds;
     const end = YEAR * years;
     while (s.tick < end && s.status === 'playing' && !until()) {
-      if (s.tick % TICKS_PER_MONTH === 0) turn();
+      if (s.tick % TICKS_PER_MONTH === 0 && s.tick >= (opts.lateMonths ?? 0) * TICKS_PER_MONTH) turn();
       if ((s.tick % YEAR === 0 && s.tick > 0)) rows.push(snapshot());
       step(s);
       lowest = Math.min(lowest, s.funds);

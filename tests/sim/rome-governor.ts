@@ -10,7 +10,8 @@ import { setTax, setWages } from '../../src/sim/economy';
 import { sendRequest } from '../../src/sim/favour';
 import { canHoldFestival, holdFestival, targetMood } from '../../src/sim/gods';
 import { LEVEL_APPEAL, houseCapacity, levelNeeds, needs } from '../../src/sim/houses';
-import { createLevel, levelOf, offers } from '../../src/sim/levels';
+import { createLevel, goalLines, levelOf, offers } from '../../src/sim/levels';
+import { quotaOf } from '../../src/sim/market';
 import { partnerById } from '../../src/sim/partners';
 import { step } from '../../src/sim/step';
 import { canSetStandard, setStandard, troopOf } from '../../src/sim/troops';
@@ -54,6 +55,10 @@ export interface GovOpts {
   per?: Partial<Record<Kind, number>>;
   stores?: number;
   storeShare?: number;
+  /** The governor's plan for the late Roman levels: oil bought or grown early, heaps pulled down, house goods never sold, idle producers cleared for hands, temples and gardens wherever they fit. */
+  plan?: boolean;
+  /** With the plan: the funds a town needs before it sets temples and a theatre down early, ahead of its wages (1500 by default). */
+  early?: number;
 }
 
 /** A rectangle of the map, inclusive. */
@@ -387,6 +392,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const hands = (): number => Math.floor(pop() * WORKER_SHARES[s.wages]) + s.enslaved.people;
   const posts = (): number => s.buildings.reduce((n, b) => n + KINDS[b.kind].workers, 0);
   const wageMonth = (): number => s.buildings.reduce((n, b) => n + (b.staffed ? KINDS[b.kind].wage : 0), 0);
+  /** Is the level's great work still going up? */
+  const workGoing = (): boolean => goalLines(s).some((l) => l.id === 'work' && l.have < l.need);
   /** What the town keeps back before it spends: the reserve and two months of wages. */
   const cushion = (): number => reserve + 3 * wageMonth();
 
@@ -400,6 +407,29 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const fail = (kind: Kind, why: string): null => {
     fails[`${kind}:${why}`] = (fails[`${kind}:${why}`] ?? 0) + 1;
     return null;
+  };
+  /** Services that are worth clearing ground for: a temple, a theatre or the like with nowhere to stand. */
+  const ROOMED = new Set<Kind>(['temple', 'theatre', 'library', 'barber', 'school', 'baths']);
+  /** Pull down the idle or surplus yard nearest the place, one a month, so a service can stand there: an unused lumberyard or mine, claypits beyond the potteries, extra pig farms. */
+  let roomMonth = -1;
+  const makeRoom = (kind: Kind, tx: number, ty: number): void => {
+    if (roomMonth === Math.floor(s.tick / TICKS_PER_MONTH)) return;
+    const going = workGoing();
+    const spare = (b: Building): boolean => {
+      if (b.kind === 'lumberyard') return !going && count('lumberyard') > count('carpenter');
+      if (b.kind === 'mine') return !going;
+      if (b.kind === 'claypit') return count('claypit') > count('pottery');
+      if (b.kind === 'pigfarm') return count('pigfarm') > 2;
+      return false;
+    };
+    const pick = s.buildings.filter((b) => spare(b) && KINDS[b.kind].size >= KINDS[kind].size).sort((a, b) => dist(a.x, a.y, tx, ty) - dist(b.x, b.y, tx, ty))[0];
+    if (!pick || dist(pick.x, pick.y, tx, ty) > 16) return;
+    roomMonth = Math.floor(s.tick / TICKS_PER_MONTH);
+    if (demolish(s, pick.x, pick.y)) {
+      const at = wanted.findIndex((w) => w.x === pick.x && w.y === pick.y);
+      if (at >= 0) wanted.splice(at, 1);
+      notes.push(`y${yr()}: cleared a ${pick.kind} for room at (${pick.x},${pick.y})`);
+    }
   };
   const put = (kind: Kind, tx: number, ty: number, zone: Zone = 'civic', needRoad = true, god?: (typeof GODS)[number], eager = false): Building | null => {
     if (!can(kind)) {
@@ -421,7 +451,36 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       const loose = findSpot(kind, tx, ty, zone, false);
       if (loose && connect(perimeter(loose.x, loose.y, KINDS[kind].size), new Set(footprint(loose.x, loose.y, KINDS[kind].size)))) at = canPlace(s, kind, loose.x, loose.y) === null ? loose : null;
     }
-    if (!at) return fail(kind, 'nospot');
+    // with the plan, the streets are followed outwards from the network and the nearest site any of them reaches is taken
+    if (!at && opts.plan && zone === 'out' && needRoad) {
+      const size = KINDS[kind].size;
+      const reach = new Set<number>(net);
+      const q = [...net];
+      for (let h = 0; h < q.length; h++) {
+        const x = q[h] % N;
+        const y = Math.floor(q[h] / N);
+        for (const [dx, dy] of DIRS) {
+          if (!inMap(x + dx, y + dy)) continue;
+          const j = idx(x + dx, y + dy);
+          if (reach.has(j) || !roadable(j) || !insideRing(j % N, Math.floor(j / N), 1, true)) continue;
+          reach.add(j);
+          q.push(j);
+        }
+      }
+      let best: { x: number; y: number; d: number } | null = null;
+      for (let y = 0; y < N; y++)
+        for (let x = 0; x < N; x++) {
+          const d = dist(x, y, tx, ty);
+          if (best && d >= best.d) continue;
+          if (!zoneOk('out', x, y, size) || canPlace(s, kind, x, y) !== null) continue;
+          if (perimeter(x, y, size).some((i) => reach.has(i))) best = { x, y, d };
+        }
+      if (best && connect(perimeter(best.x, best.y, size), new Set(footprint(best.x, best.y, size))) && canPlace(s, kind, best.x, best.y) === null) at = best;
+    }
+    if (!at) {
+      if (opts.plan && ROOMED.has(kind)) makeRoom(kind, tx, ty);
+      return fail(kind, 'nospot');
+    }
     const g = god ?? GODS[godIx % GODS.length];
     if (!place(s, kind, at.x, at.y, { god: g })) return null;
     if ((kind === 'shrine' || kind === 'temple') && !god) godIx++;
@@ -551,7 +610,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       if ((dir === 'buy' ? p.sells[g] : p.buys[g]) === undefined) continue;
       if (s.routes.includes(pid)) return true;
       const post: Kind = p.sea ? 'dock' : 'tradepost';
-      if (!count(post) && !put(post, C.x, C.y, 'out')) continue;
+      // the post stands outside the core when it can; with no room there, among the houses or the civic buildings (Emerita has no free ground outside)
+      if (!count(post) && !put(post, C.x, C.y, 'out') && !(post === 'tradepost' && (put(post, C.x, C.y, 'civic') || put(post, C.x, C.y, 'houses')))) continue;
       if (s.funds - p.fee > reserve && openRoute(s, pid)) {
         notes.push(`y${yr()}: route ${pid} for ${g}`);
         return true;
@@ -559,6 +619,29 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     }
     return false;
   };
+  /** Buy a good in from every town that sells it, up to their whole yearly allowance together. */
+  const buyIn = (g: Good): boolean => {
+    let any = false;
+    let total = 0;
+    for (const pid of level.partners) {
+      if (partnerById(pid).sells[g] === undefined) continue;
+      const post: Kind = partnerById(pid).sea ? 'dock' : 'tradepost';
+      if (!s.routes.includes(pid)) {
+        if (!count(post) && !put(post, C.x, C.y, 'out') && !(post === 'tradepost' && (put(post, C.x, C.y, 'civic') || put(post, C.x, C.y, 'houses')))) continue;
+        if (s.funds - partnerById(pid).fee <= reserve || !openRoute(s, pid)) continue;
+        notes.push(`y${yr()}: route ${pid} for ${g}`);
+      }
+      any = true;
+      total += quotaOf(s, pid, g);
+    }
+    if (!any) return false;
+    if (s.trade[g] !== 'import') setTrade(s, g, 'import');
+    s.tradeLimit[g] = Math.max(s.tradeLimit[g] ?? 0, total);
+    importing.add(g);
+    return true;
+  };
+  /** Olives cannot be bought from any town of this level: the oil is grown for, or bought as oil. */
+  const noOlives = !level.partners.some((pid) => partnerById(pid).sells.olives !== undefined);
   const warehouse = (): void => {
     const stores = s.buildings.filter((b) => b.kind === 'warehouse');
     const full = stores.length > 0 && stores.every((b) => Object.values(b.goods).reduce((n, v) => n + (v ?? 0), 0) > 240);
@@ -589,7 +672,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         // no ground for it (the fields have the fertile land): the raw material is bought in and the workshop stands without it
         if (!opts.spread) return false;
         if (!importing.has(ch.raw)) {
-          if (!openFor(ch.raw, 'buy')) return false;
+          // the raw material can be neither grown nor bought: the good itself is bought in, from every town that sells it
+          if (!openFor(ch.raw, 'buy')) return !!opts.plan && !importing.has(g) && buyIn(g);
           setTrade(s, ch.raw, 'import');
           s.tradeLimit[ch.raw] = 32;
           importing.add(ch.raw);
@@ -775,6 +859,10 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       refreshNet();
       lowLaid = true;
     }
+    // a trading post is set down early where oil can only be bought: the ground near the core fills up and none is left by the time it is wanted
+    if (opts.plan && noOlives && p > 120 && !count('tradepost')) put('tradepost', C.x, C.y, 'out', true, undefined, true);
+    // fertile ground goes to olive groves first (about one to 190 people), before the farms take every site
+    if (opts.plan && noOlives && p > 100 && can('olivegrove') && can('oilpress')) while (count('olivegrove') < Math.min(5, Math.ceil(p / 190)) && put('olivegrove', C.x, C.y, 'out', true, undefined, true));
     // food: granary, a market among the houses, a farm per seventy people
     if (!count('market')) put('market', C.x, TOP.market, 'houses');
     if (!count('granary')) put('granary', C.x, TOP.civic, 'civic');
@@ -818,7 +906,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         continue;
       }
       if (key === 'appeal') {
-        if (put('garden', h.x, h.y, 'houses', false)) built++;
+        if (put('garden', h.x, h.y, 'houses', false) || (opts.plan && put('garden', h.x, h.y, 'civic', false))) built++;
         continue;
       }
       if (GOOD_OF[key]) {
@@ -845,7 +933,9 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     defend(p);
     if (p > 200) warehouse();
     // gods: a temple each once the town is large, and a small festival a year
-    if (p > 250 && (!opts.keep || opts.keep.includes('temple'))) for (const g of GODS) if (!s.buildings.some((b) => b.kind === 'temple' && b.temple?.god === g) && s.funds > 900) put('temple', C.x, C.y, 'civic', true, g);
+    // (with the plan they are set down early, while the ground near the core is free, and a theatre with them)
+    if (p > (opts.plan ? 150 : 250) && (!opts.keep || opts.keep.includes('temple'))) for (const g of GODS) if (!s.buildings.some((b) => b.kind === 'temple' && b.temple?.god === g) && s.funds > (opts.plan ? opts.early ?? 1500 : 900)) put('temple', C.x, C.y, 'civic', true, g, !!opts.plan);
+    if (opts.plan && p > 200 && s.funds > (opts.early ?? 1500) && count('theatre') < Math.min(2, Math.ceil(p / 230))) put('theatre', C.x, C.y, 'civic', true, undefined, true);
     for (const g of GODS) if (s.funds > 600 && targetMood(s, g) < 70 && canHoldFestival(s, g, 'small').ok) holdFestival(s, g, 'small');
     // the great work
     if (level.goal.work && p > 150) {
@@ -855,7 +945,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       if (b) {
         for (const g of ['clay', 'timber', 'ore'] as Good[]) {
           const k = RAW[g]!;
-          if (can(k) && count(k) < (g === 'clay' ? count('pottery') + 1 : g === 'timber' ? 2 + count('carpenter') : 1)) put(k, C.x, C.y, 'out', true, undefined, true);
+          if (can(k) && (!opts.plan || workGoing()) && count(k) < (g === 'clay' ? count('pottery') + 1 : g === 'timber' ? 2 + count('carpenter') : 1)) put(k, C.x, C.y, 'out', true, undefined, true);
           else if (!can(k) && !importing.has(g) && openFor(g, 'buy')) {
             setTrade(s, g, 'import');
             s.tradeLimit[g] = 48;
@@ -868,7 +958,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     }
     // a heap of raw material that nothing uses fills the stores and blocks the goods the houses need: the yard that makes it is pulled down
     if (opts.spread)
-      for (const [kind, good, keepN] of [['mine', 'ore', 0], ['lumberyard', 'timber', 1 + count('carpenter')], ['claypit', 'clay', count('pottery') + 1]] as [Kind, Good, number][]) {
+      for (const [kind, good, keepN] of [['mine', 'ore', 0], ['lumberyard', 'timber', opts.plan ? (workGoing() ? 1 : 0) + count('carpenter') : 1 + count('carpenter')], ['claypit', 'clay', opts.plan ? count('pottery') : count('pottery') + 1]] as [Kind, Good, number][]) {
         const yard = s.buildings.filter((b) => b.kind === kind);
         if (townStock(s, good) > 150 && yard.length > keepN) {
           const b = yard[yard.length - 1];
@@ -879,8 +969,14 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         }
       }
     // sell the surplus
+    const wanting = new Set(lacks().map((l) => l.key));
     for (const g of ['pots', 'oil', 'furniture', 'wine', 'ore', 'arms', 'timber', 'clay'] as Good[]) {
       if (s.trade[g] === 'import') continue;
+      // a house good is never sold while a house is short of it
+      if (opts.plan && Object.entries(GOOD_OF).some(([key, good]) => good === g && wanting.has(key))) {
+        if (s.trade[g] === 'export') setTrade(s, g, undefined);
+        continue;
+      }
       // what the houses burn is sold only from a deep heap, so the markets are never left bare
       const HOUSE_GOOD = g === 'pots' || g === 'oil' || g === 'furniture' || g === 'wine';
       if (townStock(s, g) > (HOUSE_GOOD ? 150 : 60) && s.trade[g] !== 'export' && openFor(g, 'sell')) {
@@ -900,7 +996,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     const top = Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k}:${v}`).join(' ');
     const ruins: Record<string, number> = {};
     for (const r of s.ruins) ruins[`${r.kind}/${r.cause}`] = (ruins[`${r.kind}/${r.cause}`] ?? 0) + 1;
-    return { y: yr(), pop: pop(), pros: s.ratings.prosperity, cult: s.ratings.culture, peace: s.ratings.peace, fav: Math.round(s.favour), gods: Math.floor(Math.min(...GODS.map((g) => s.gods[g].mood))), funds: Math.round(s.funds), lv: lv.join('/'), lack: top, hands: hands(), posts: posts(), owed: Math.round(homes().reduce((n, h) => n + h.tax, 0)), forums: count('forum'), fails: JSON.stringify(Object.fromEntries(Object.entries(fails).filter(([, v]) => v > 4))), led: Object.entries(s.ledger.last).filter(([, v]) => v).map(([k, v]) => `${k}${Math.round(v as number)}`).join(','), ruins };
+    const stock = (['oil', 'pots', 'furniture', 'wine', 'timber', 'clay', 'olives'] as Good[]).map((g) => `${g}${Math.round(townStock(s, g))}`).join(',');
+    return { y: yr(), stock, pop: pop(), pros: s.ratings.prosperity, cult: s.ratings.culture, peace: s.ratings.peace, fav: Math.round(s.favour), gods: Math.floor(Math.min(...GODS.map((g) => s.gods[g].mood))), funds: Math.round(s.funds), lv: lv.join('/'), lack: top, hands: hands(), posts: posts(), owed: Math.round(homes().reduce((n, h) => n + h.tax, 0)), forums: count('forum'), fails: JSON.stringify(Object.fromEntries(Object.entries(fails).filter(([, v]) => v > 4))), led: Object.entries(s.ledger.last).filter(([, v]) => v).map(([k, v]) => `${k}${Math.round(v as number)}`).join(','), ruins };
   };
   const rows: Record<string, unknown>[] = [];
 

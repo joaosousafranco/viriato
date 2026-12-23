@@ -4,6 +4,9 @@ import { demolish, place } from '../../src/sim/build';
 import { createLevel } from '../../src/sim/levels';
 import { ASSAULT_PER_TILE, GATE_HP, WALL_HP, damageOf, forget, hpOf, isBarrier, pickBreach, strengthOf, underAttack, wallStage } from '../../src/sim/walls';
 import { stepDefence, breachHit, spawnRaid } from '../../src/sim/defence';
+import { passable, passableToFriends } from '../../src/sim/ground';
+import { roadPath } from '../../src/sim/paths';
+import { step } from '../../src/sim/step';
 import { exposure, outside } from '../../src/sim/exposure';
 import { GATE_CURSE_SPEED } from '../../src/sim/gods';
 import { GameState, MAP_SIZE, ROAD, WALL, idx } from '../../src/sim/types';
@@ -312,5 +315,36 @@ describe('the whole band attacks one point (task 4)', () => {
     expect(underAttack(s, w)).toBe(false); // still walking up
     [s.raiders[0].x, s.raiders[0].y] = [(w % MAP_SIZE) + 1, Math.floor(w / MAP_SIZE)];
     expect(underAttack(s, w)).toBe(true);
+  });
+});
+
+describe('gates stay one-way (task 5)', () => {
+  it('the town\'s own people walk the road through a gate, both ways, and raiders cannot stand on it', () => {
+    const { s, ring } = ringed();
+    const [west, east] = ring.gates;
+    expect(roadPath(s, west - 1, east + 1)).not.toBeNull();
+    expect(roadPath(s, east + 1, west - 1)).not.toBeNull();
+    for (const g of ring.gates) {
+      expect(passable(s, g)).toBe(false);
+      expect(passableToFriends(s, g)).toBe(true);
+    }
+  });
+
+  it('settlers who arrive outside the ring find their way in through its gate', () => {
+    const { s, ring } = ringed(4);
+    s.entry = { x: (ring.gates[0] % MAP_SIZE) - 3, y: Math.floor(ring.gates[0] / MAP_SIZE) };
+    s.tiles[idx(s.entry.x, s.entry.y)] = s.tiles[ring.gates[0]];
+    for (let i = 0; i < 3000; i++) step(s);
+    expect(s.buildings.filter((b) => b.kind === 'house').some((h) => h.pop > 0)).toBe(true);
+  });
+
+  it('a band never stands on a gate while it holds, not even to break it', () => {
+    const { s, ring } = ringed();
+    spawnRaid(s, 6);
+    for (let t = 0; t < 3000 && s.gates.length === ring.gates.length; t++) {
+      stepDefence(s);
+      for (const r of s.raiders) expect(ring.gates).not.toContain(idx(Math.round(r.x), Math.round(r.y)));
+    }
+    expect(s.gates.length).toBeLessThan(ring.gates.length); // and one gave way in the end
   });
 });

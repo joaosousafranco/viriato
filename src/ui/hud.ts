@@ -739,13 +739,15 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     const note = btn.querySelector('.cost')!;
     const when = lock === 'later' ? opensAt(s, kind) : null;
     const A = S.availability.opensAt;
-    note.textContent = lock === 'earned' ? A.earned
+    // an arch is always earned by a victory, whatever else it waits for
+    const earnedOnly = kind === 'arch' && lock !== null;
+    note.textContent = earnedOnly ? A.earned
       : when ? (when.people !== undefined && when.built ? A.peopleBuilt(when.people, textOf(s.civ).tools[when.built])
         : when.people !== undefined ? A.people(when.people)
         : when.built ? A.built(textOf(s.civ).tools[when.built])
         : A.month(when.month ?? 0))
       : String(KINDS[kind].cost || '—');
-    if (lock) btn.title = S.errors[lock];
+    if (lock) btn.title = earnedOnly ? S.errors.earned : S.errors[lock];
     else btn.title = textOf(s.civ).help[kind] ?? '';
   }
 

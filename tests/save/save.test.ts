@@ -294,6 +294,28 @@ describe('saves from before favour', () => {
   });
 });
 
+describe('the Jarl’s fine gift', () => {
+  const loaded = (v: unknown, drop = false) => {
+    const store = memory();
+    const s = createValley();
+    s.tick = TICKS_PER_MONTH * 5;
+    const old = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
+    if (drop) delete old.lastFine;
+    else old.lastFine = v;
+    store.setItem(slotKey('valley'), JSON.stringify(old));
+    const r = loadGame('valley', store);
+    if (!r.ok) throw new Error('not loaded');
+    return r.state;
+  };
+  it('S-2: counts as never sent when the tick is missing, in the future or not a number', () => {
+    expect(loaded(0, true).lastFine).toBe(-1);
+    expect(loaded('soon').lastFine).toBe(-1);
+    expect(loaded(TICKS_PER_MONTH * 99).lastFine).toBe(-1);
+    expect(loaded(Number.NaN).lastFine).toBe(-1);
+    expect(loaded(TICKS_PER_MONTH * 2).lastFine).toBe(TICKS_PER_MONTH * 2);
+  });
+});
+
 describe('the governor’s purse', () => {
   it('is empty and unpaid in a town saved before there was one', () => {
     const store = memory();

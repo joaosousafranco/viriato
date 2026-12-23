@@ -49,7 +49,7 @@ export function holding(s: GameState, want: Want): number {
 export const canSend = (s: GameState): boolean => !!s.request && holding(s, s.request.want) >= s.request.amount;
 
 /** A cart setting out from a building for the edge of the map, if there is a road all the way. */
-function convoy(s: GameState, from: Building, good: Good | undefined, load: number): void {
+export function convoy(s: GameState, from: Building, good: Good | undefined, load: number): void {
   const road = roadNextTo(s, from);
   const path = road === null ? null : roadPath(s, road, idx(s.entry.x, s.entry.y));
   if (road !== null && path?.length) spawn(s, 'envoy', from, road, { path, cargo: load, good, returning: true });

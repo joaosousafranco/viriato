@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createLevel, createValley } from '../src/sim/levels';
+import { FINE_GIFT } from '../src/sim/fine';
+import { priceOf } from '../src/sim/market';
+import { TICKS_PER_MONTH } from '../src/sim/types';
+import { beside, town } from './sim/helpers';
 import { SALARY, maxSalary } from '../src/sim/purse';
 import { council } from '../src/ui/council';
 import { S } from '../src/ui/strings';
@@ -42,5 +46,63 @@ describe('the council card’s pay buttons', () => {
     high.salary = 4;
     expect(maxSalary(high)).toBeGreaterThan(4);
     expect(pressed(council(high, () => {}), S.council.morePay).disabled).toBe(false);
+  });
+});
+
+describe('the council card’s fine gift', () => {
+  let restore = (): void => {};
+  beforeEach(() => {
+    restore = installDom();
+  });
+  afterEach(() => restore());
+  const fine = (card: unknown): Fake[] => (card as Fake).all().filter((e) => e.tag === 'button' && e.className === 'fine');
+  const texts = (card: unknown): string => (card as Fake).all().map((e) => e.textContent).join(' | ');
+  const norse = (good: 'amber' | 'furs', n: number) => {
+    const s = town();
+    s.civ = 'norse';
+    beside(s, 'warehouse').goods[good] = n;
+    return s;
+  };
+
+  it('C-3: a button for each fine good held, which sends it and redraws', () => {
+    const s = norse('amber', 20);
+    beside(s, 'warehouse').goods.furs = 3;
+    let redraws = 0;
+    const buttons = fine(council(s, () => redraws++));
+    expect(buttons).toHaveLength(2);
+    expect(buttons.every((b) => !b.disabled)).toBe(true);
+    expect(texts(council(s, () => {}))).toContain(S.council.fineAmount(3, 'Furs'));
+    expect(texts(council(s, () => {}))).toContain(S.council.fineAmount(16, 'Amber'));
+    buttons[1].click();
+    expect(s.walkers.some((w) => w.role === 'envoy')).toBe(true);
+    expect(redraws).toBe(1);
+    expect(s.favour).toBeGreaterThan(50);
+    expect(priceOf(s, 'amber')).toBeGreaterThan(0);
+    expect(FINE_GIFT).toBe(16);
+  });
+
+  it('C-5: one grey button, and a reason naming the goods, when none are held', () => {
+    const s = norse('amber', 0);
+    const card = council(s, () => {});
+    const buttons = fine(card);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].disabled).toBe(true);
+    expect(texts(card)).toContain(S.council.fineNone(['furs', 'amber', 'walrus ivory', 'glass beads']));
+  });
+
+  it('C-4: grey with the months to wait once one has gone this year', () => {
+    const s = norse('amber', 40);
+    fine(council(s, () => {}))[0].click();
+    const card = council(s, () => {});
+    expect(fine(card).every((b) => b.disabled)).toBe(true);
+    expect(texts(card)).toContain(S.council.fineWait(12));
+    s.tick += TICKS_PER_MONTH * 12;
+    expect(fine(council(s, () => {}))[0].disabled).toBe(false);
+  });
+
+  it('C-6: Rome sees no fine gift', () => {
+    const s = createValley();
+    expect(fine(council(s, () => {}))).toHaveLength(0);
+    expect(texts(council(s, () => {}))).not.toContain(S.council.fineHead);
   });
 });

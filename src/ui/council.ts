@@ -1,4 +1,5 @@
 import { WRATH_AT, DISPLEASED_AT, canSend, holding, sendRequest } from '../sim/favour';
+import { FINE_GOODS, canSendFine, fineAgain, fineChoices, sendFine } from '../sim/fine';
 import { SALARY, donate, giftCost, giftWorth, giveGift, maxSalary, ownPay } from '../sim/purse';
 import { GameState, TICKS_PER_MONTH, Want } from '../sim/types';
 import { S, textOf } from './strings';
@@ -89,6 +90,7 @@ function purse(s: GameState, changed: () => void): HTMLElement[] {
     b.disabled = s.savings <= 0;
     town.append(b);
   }
+  const fine = fineGifts(s, changed);
   return [
     el('h3', '', S.council.purse),
     savings,
@@ -96,8 +98,33 @@ function purse(s: GameState, changed: () => void): HTMLElement[] {
     el('p', 'note', S.council.payNote(textOf(s.civ).ranks[ownPay(s) - 1])),
     el('h3', '', S.council.giftHead),
     gifts,
+    ...fine,
     town,
   ];
+}
+
+/** The North's fine goods for the Jarl: a button for each held, or one grey one with the reason. Empty elsewhere. */
+function fineGifts(s: GameState, changed: () => void): HTMLElement[] {
+  if (s.civ !== 'norse') return [];
+  const t = textOf(s.civ);
+  const grid = el('div', 'gifts');
+  const ready = s.tick >= fineAgain(s);
+  const choices = fineChoices(s);
+  for (const c of choices) {
+    const b = button('fine', '', () => {
+      if (sendFine(s, c.good)) changed();
+    });
+    b.append(el('b', '', S.council.fineAmount(c.amount, t.goods[c.good])), el('span', '', S.council.fineFavour(c.favour)));
+    b.disabled = !canSendFine(s);
+    grid.append(b);
+  }
+  if (!choices.length) {
+    const b = button('fine', S.council.fineSend, () => {});
+    b.disabled = true;
+    grid.append(b);
+  }
+  const why = !choices.length ? S.council.fineNone(FINE_GOODS.map((g) => t.goods[g].toLowerCase())) : !ready ? S.council.fineWait(monthsLeft(s, fineAgain(s))) : '';
+  return [el('h3', '', S.council.fineHead), grid, el('p', 'note', why || S.council.fineNote)];
 }
 
 /** Viriato's favour, what he asks, and the governor's purse. */

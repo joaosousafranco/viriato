@@ -724,6 +724,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     savings: 0,
     gifts: 0,
     lastGift: 0,
+    lastFine: -1,
     deadline: months((level.limit ?? 0) * 12),
     tax: DEFAULT_TAX,
     wages: DEFAULT_WAGES,

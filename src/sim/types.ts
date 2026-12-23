@@ -554,6 +554,7 @@ export interface GameState {
   savings: number; // the governor's own money
   gifts: number; // given in the present run
   lastGift: number; // tick of the last one
+  lastFine: number; // tick the last fine gift went to the Jarl, -1 if none has
   deadline: number; // tick by which the goals must be met, 0 for no limit
   tax: number; // step of TAX_STEPS
   wages: number; // step of WAGE_STEPS

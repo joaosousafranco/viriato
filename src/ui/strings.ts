@@ -4,6 +4,7 @@ import type { Goal } from '../sim/levels';
 import { partnerById, type PartnerId } from '../sim/partners';
 import { houseGoodOf, type CivId } from '../sim/civs';
 import { CALL_RANGE, FIRE_SAVE_RANGE } from '../sim/economy';
+import { FINE_GIFT } from '../sim/fine';
 
 /** All player-facing text. */
 const S_year = (y: number): string => (y < 0 ? `${-y} BC` : `AD ${y}`);
@@ -953,6 +954,13 @@ export const S = {
     payNote: (rank: string) => `Paid from the treasury into your savings. What you hold when you win goes with you to your next town. Your rank here is ${rank}: taking more costs his favour each year, taking less earns a little.`,
     giftHead: 'Send him a gift',
     giftLine: (t: CivText, cost: number, worth: number) => (worth > 0 ? `${cost} ${coin(t)}, favour +${worth}` : 'Enough for this year'),
+    fineHead: 'Send him fine goods',
+    fineNote: `An envoy carries up to ${FINE_GIFT} of one good to the edge of the map. It wins more favour than silver of the same worth, once a year.`,
+    fineSend: 'Send fine goods',
+    fineAmount: (n: number, good: string) => `${n} ${good.toLowerCase()}`,
+    fineFavour: (n: number) => `favour +${n}`,
+    fineNone: (goods: string[]) => `Nothing to send: the warehouses hold no ${goods.slice(0, -1).join(', ')} or ${goods[goods.length - 1]}.`,
+    fineWait: (months: number) => `Sent this year. The next gift can go in ${plural(months, 'month')}.`,
     giveSome: (n: number) => `Give ${n} to the town`,
     giveAll: 'Give it all to the town',
   },

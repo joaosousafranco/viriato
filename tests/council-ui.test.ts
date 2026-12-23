@@ -3,6 +3,7 @@ import { createLevel, createValley } from '../src/sim/levels';
 import { FINE_GIFT } from '../src/sim/fine';
 import { priceOf } from '../src/sim/market';
 import { TICKS_PER_MONTH } from '../src/sim/types';
+import { buildingAt, canPlace, place } from '../src/sim/build';
 import { beside, town } from './sim/helpers';
 import { SALARY, maxSalary } from '../src/sim/purse';
 import { council } from '../src/ui/council';
@@ -55,7 +56,12 @@ describe('the council card’s fine gift', () => {
     restore = installDom();
   });
   afterEach(() => restore());
-  const fine = (card: unknown): Fake[] => (card as Fake).all().filter((e) => e.tag === 'button' && e.className === 'fine');
+  /** The buttons under "Send him fine goods": the grid right after that heading. */
+  const fine = (card: unknown): Fake[] => {
+    const head = (card as Fake).all().find((e) => e.tag === 'h3' && e.textContent === S.council.fineHead);
+    const grid = head?.parent?.children[head.parent.children.indexOf(head) + 1];
+    return grid ? grid.all().filter((e) => e.tag === 'button') : [];
+  };
   const texts = (card: unknown): string => (card as Fake).all().map((e) => e.textContent).join(' | ');
   const norse = (good: 'amber' | 'furs', n: number) => {
     const s = town();
@@ -98,6 +104,28 @@ describe('the council card’s fine gift', () => {
     expect(texts(card)).toContain(S.council.fineWait(12));
     s.tick += TICKS_PER_MONTH * 12;
     expect(fine(council(s, () => {}))[0].disabled).toBe(false);
+  });
+
+  it('greys the button at full favour, and says why', () => {
+    const s = norse('amber', 20);
+    s.favour = 100;
+    const card = council(s, () => {});
+    expect(fine(card).every((b) => b.disabled)).toBe(true);
+    expect(texts(card)).toContain(S.council.fineFull);
+  });
+
+  it('greys the button with the road reason when no road leads out of the stores', () => {
+    const s = createLevel('fjord');
+    s.favour = 40;
+    for (let x = 10; x < 40; x++) if (canPlace(s, 'warehouse', x, 20) === null) {
+      place(s, 'warehouse', x, 20);
+      buildingAt(s, x, 20)!.goods.amber = 16;
+      break;
+    }
+    const card = council(s, () => {});
+    expect(fine(card)).toHaveLength(1);
+    expect(fine(card)[0].disabled).toBe(true);
+    expect(texts(card)).toContain(S.council.fineNoRoad);
   });
 
   it('C-6: Rome sees no fine gift', () => {

@@ -7,7 +7,8 @@ import { LevelId, TICKS_PER_MONTH } from '../../src/sim/types';
 import { realTown, serve } from './dyflin-run';
 
 const YEAR = TICKS_PER_MONTH * 12;
-const LEVELS = ['fjord', 'ribe', 'kaupang', 'hedeby', 'birka', 'dyflin', 'jorvik'] as LevelId[];
+// Ribe, and the two Norse levels with the hardest favour goals (Dyflin 60; Birka 55, tied with Kaupang but with a gods goal too).
+const LEVELS = ['ribe', 'birka', 'dyflin'] as LevelId[];
 
 /**
  * Ten years of a town built from the level's own ground. The governor may answer the Jarl's requests, and may send one fine gift a year of

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildingAt, canPlace, place } from '../../src/sim/build';
 import { Store, loadGame, saveGame, slotKey } from '../../src/save/save';
 import { sendRequest } from '../../src/sim/favour';
-import { FINE_CAP, FINE_RATE, FINE_YEAR, canSendFine, fineAgain, fineChoices, fineFavour, sendFine } from '../../src/sim/fine';
+import { priceOf } from '../../src/sim/market';
+import { FINE_CAP, FINE_GIFT, FINE_GOODS, FINE_RATE, FINE_YEAR, canSendFine, fineAgain, fineChoices, fineFavour, fineNoRoad, sendFine } from '../../src/sim/fine';
 import { createLevel } from '../../src/sim/levels';
 import { townStock } from '../../src/sim/trade';
 import { RAID_FAVOUR, sail } from '../../src/sim/voyages';
@@ -225,9 +226,17 @@ describe('fine gift: Rome (C-6)', () => {
   });
 });
 
+/** The Norse level's slot, on ground that has a road to the edge of the map (the level's own bare ground has none). */
+function fjordWithRoad(): GameState {
+  const s = town();
+  s.level = 'fjord';
+  s.civ = 'norse';
+  return s;
+}
+
 describe('fine gift: saving and loading (C-8)', () => {
   it('the year limit survives a save and a load', () => {
-    const s = createLevel('fjord');
+    const s = fjordWithRoad();
     beside(s, 'warehouse').goods.amber = 40;
     s.tick = 3 * TICKS_PER_MONTH;
     expect(sendFine(s, 'amber')).toBe(true);
@@ -245,7 +254,7 @@ describe('fine gift: saving and loading (C-8)', () => {
   });
 
   it('an old Norse save with no lastFine loads, and can send at once', () => {
-    const s = createLevel('fjord');
+    const s = fjordWithRoad();
     beside(s, 'warehouse').goods.furs = 16;
     s.tick = 40 * TICKS_PER_MONTH;
     const old = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
@@ -261,7 +270,7 @@ describe('fine gift: saving and loading (C-8)', () => {
   });
 
   it('a save with a lastFine in the future (corrupt or clock-turned) is not locked for ever', () => {
-    const s = createLevel('fjord');
+    const s = fjordWithRoad();
     beside(s, 'warehouse').goods.furs = 16;
     s.tick = 10;
     const bad = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
@@ -314,9 +323,8 @@ describe('fine gift: determinism', () => {
 });
 
 describe('fine gift: a warehouse with no road to the edge of the map', () => {
-  // BUG (reported, not fixed here): sendFine takes the goods and wins the favour, but convoy() spawns no envoy when there is no road,
-  // so the goods vanish with nobody seen carrying them (principles 2 and 3). `it.fails` keeps the suite green and flips red once fixed.
-  it.fails('should refuse the gift, or at least show an envoy, rather than lose the goods unseen', () => {
+  // Was a bug: sendFine took the goods and won the favour, but no envoy appeared. The gift is now refused and the goods stay.
+  it('refuses the gift, and the goods and favour stay, rather than lose the goods unseen', () => {
     const s = createLevel('fjord');
     const w = (() => {
       for (let x = 10; x < 40; x++) if (canPlace(s, 'warehouse', x, 20) === null) {
@@ -326,7 +334,31 @@ describe('fine gift: a warehouse with no road to the edge of the map', () => {
       throw new Error('no room');
     })();
     w.goods.amber = 16;
-    const sent = sendFine(s, 'amber');
-    expect(sent === false ? townStock(s, 'amber') === 16 : envoys(s).length > 0).toBe(true);
+    const favour = s.favour;
+    expect(fineChoices(s)).toEqual([]);
+    expect(canSendFine(s)).toBe(false);
+    expect(fineNoRoad(s)).toBe(true);
+    expect(sendFine(s, 'amber')).toBe(false);
+    expect(townStock(s, 'amber')).toBe(16);
+    expect(s.favour).toBe(favour);
+    expect(s.lastFine).toBe(-1);
+  });
+});
+
+describe('fine gift: favour already full', () => {
+  it('is not possible at 100 favour, so no goods are spent for nothing', () => {
+    const s = norse();
+    beside(s, 'warehouse').goods.amber = 9;
+    s.favour = 100;
+    expect(canSendFine(s)).toBe(false);
+    expect(sendFine(s, 'amber')).toBe(false);
+    expect(townStock(s, 'amber')).toBe(9);
+    s.favour = 99;
+    expect(sendFine(s, 'amber')).toBe(true);
+  });
+
+  it('never wins more than the cap even from the dearest good at a full load', () => {
+    const s = norse();
+    expect(fineFavour(FINE_GIFT * Math.max(...FINE_GOODS.map((g) => priceOf(s, g))))).toBeLessThanOrEqual(FINE_CAP);
   });
 });

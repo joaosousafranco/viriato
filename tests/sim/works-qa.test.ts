@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, saveGame, Store } from '../../src/save/save';
-import { demolish, place } from '../../src/sim/build';
+import { buildingAt, demolish, place } from '../../src/sim/build';
 import { ruin, stepFire } from '../../src/sim/economy';
 import { INCOME, SPENDING, LedgerLine } from '../../src/sim/ledger';
 import { createLevel, goalLines } from '../../src/sim/levels';
 import { cultureNow } from '../../src/sim/ratings';
-import { GameState, Building, Good, TICKS_PER_MONTH, WORKS, WorkKind } from '../../src/sim/types';
+import { GameState, Building, Good, KINDS, TICKS_PER_MONTH, WORKS, WorkKind } from '../../src/sim/types';
 import { canStartStage, startStage, stepWorks } from '../../src/sim/works';
-import { beside, run, settled, town } from './helpers';
+import { HANDOVER_TICKS } from '../../src/sim/walkers';
+import { ROAD_Y, beside, run, settled, town } from './helpers';
 import oldSave from '../fixtures/save-before-groundwork.json';
 
 const memory = (): Store => {
@@ -280,5 +281,30 @@ describe('determinism (W-10)', () => {
     const b = play();
     expect(a.buildings.find((x) => x.kind === 'greattheatre')!.build!.stage).toBe(2);
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+});
+
+describe('a warehouse right beside a work (task 187d14aa)', () => {
+  it('straight across the road, its goods are still handed over by a porter who is seen at the work', () => {
+    const s = town();
+    s.funds = 1e5;
+    settled(s, 12, 11);
+    const w = place(s, 'cryptoporticus', 20, ROAD_Y - 3) && buildingAt(s, 20, ROAD_Y - 3)!;
+    place(s, 'warehouse', 20, ROAD_Y + 1);
+    const store = buildingAt(s, 20, ROAD_Y + 1)!;
+    store.goods = { timber: 400, clay: 400, ore: 400 };
+    run(s, 40);
+    startStage(s, w);
+    let seenTicks = 0;
+    let loaded = 0;
+    for (let i = 0; i < 400 && w.build!.stage === 0; i++) {
+      run(s, 1);
+      const mine = s.walkers.filter((p) => p.home === w.id && p.role === 'porter');
+      if (mine.length) seenTicks++;
+      loaded = Math.max(loaded, ...mine.filter((p) => p.returning).map((p) => p.cargo), 0);
+    }
+    expect(seenTicks).toBeGreaterThanOrEqual(HANDOVER_TICKS);
+    expect(loaded).toBeGreaterThan(0);
+    expect(Object.values(w.build!.got).some((n) => (n ?? 0) > 0) || w.build!.worked > 0).toBe(true);
   });
 });

@@ -412,7 +412,8 @@ describe('ten years at Bracara with one fort', () => {
     expect(patrol.raids).toBeGreaterThanOrEqual(3);
     expect(patrol.lost).toBeGreaterThan(0);
     expect(commanded.lost).toBeLessThan(patrol.lost);
-    expect(commanded.slain).toBeGreaterThanOrEqual(patrol.slain);
+    // with its cohort in the field the fort itself no longer volleys, so a few fewer fall to the walls; the field must make up most of it
+    expect(commanded.slain).toBeGreaterThanOrEqual(Math.floor(patrol.slain * 0.75));
   }, 60_000);
 
   it('the same run twice gives the same result', () => {

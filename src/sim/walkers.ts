@@ -159,6 +159,9 @@ export function blocked(s: GameState, tile: number, role: WalkerRole): boolean {
   return !(s.passes[tile] ?? []).some((g) => (PASS_GROUPS[g] as readonly WalkerRole[]).includes(role));
 }
 
+/** Ticks a porter or buyer stands with a load when the store and the door are the same tile. */
+export const HANDOVER_TICKS = 12;
+
 /** The job a walker stood still for is done. */
 function finish(s: GameState, w: Walker): void {
   const b = byId(s, w.site ?? 0);
@@ -286,8 +289,9 @@ function arrive(s: GameState, w: Walker, cur: number): boolean {
   const path = g === null ? null : roadPath(s, cur, g);
   if (!path) return false;
   if (!path.length) {
-    unload();
-    return false;
+    // the store is at the very door: stand a moment with the load so the handover is seen
+    w.work = HANDOVER_TICKS;
+    return true;
   }
   w.path = path;
   return true;

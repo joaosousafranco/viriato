@@ -588,7 +588,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       if (put(k, k === 'baths' && townRes ? townRes.x : h.x, k === 'baths' && townRes ? townRes.y : h.y, small ? 'houses' : 'civic', !small)) built++;
     }
     // goods in proportion to the houses that use them
-    for (const [slot, g] of Object.entries(GOOD_OF)) {
+    for (const g of Object.values(GOOD_OF)) {
       if (shopsWanted(g) > count(SHOP[g]!.shop) && hasSpare(SHOP[g]!.shop)) moreOf(g);
     }
     defend(p);
@@ -645,7 +645,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     const end = YEAR * years;
     while (s.tick < end && s.status === 'playing' && !until()) {
       if (s.tick % TICKS_PER_MONTH === 0) turn();
-      if ((s.tick % YEAR === 0 && s.tick > 0) || (process.env.MONTHLY && s.tick % TICKS_PER_MONTH === 0)) rows.push(snapshot());
+      if ((s.tick % YEAR === 0 && s.tick > 0)) rows.push(snapshot());
       step(s);
       lowest = Math.min(lowest, s.funds);
     }

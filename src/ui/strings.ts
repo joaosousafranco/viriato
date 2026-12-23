@@ -367,6 +367,7 @@ export const S = {
     stoodDown: 'Stood down. Set its workshops working again on the world map.',
     appeal: 'Surroundings',
     finer: 'finer surroundings (gardens, statues, plazas)',
+    plain: 'Its surroundings are too plain for the next step. Set gardens, statues, plazas, fountains or temples within a few tiles, and keep granaries, warehouses, pig farms, mines and other rough works away.',
     road: 'Road',
     wantsNext: 'To grow it needs',
     fire: 'Fire risk',

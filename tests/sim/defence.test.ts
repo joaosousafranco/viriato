@@ -176,6 +176,7 @@ describe('the eighth band on every level', () => {
   const EXPECTED: Record<string, number> = {
     valley: 10, estuary: 10, plain: 10, mountain: 10, mirobriga: 10, balsa: 10, vipasca: 14, aeminium: 10, bracara: 16, emerita: 10,
     fjord: 10, ribe: 10, kaupang: 10, hedeby: 15, birka: 10, dyflin: 10, jorvik: 23, tagus: 10, qabtil: 12,
+    palatium: 10, tusculum: 10, veii: 10, capua: 10, bovianum: 12, tarentum: 10, syracusae: 10, canusium: 14, aquileia: 13, roma: 10,
   };
 
   it('is ten on a normal level, and only the war levels send more', () => {

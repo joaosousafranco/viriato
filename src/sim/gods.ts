@@ -117,7 +117,7 @@ export const GARLAND_TICKS = TICKS_PER_MONTH;
 export const PROCESSION_TICKS = TICKS_PER_MONTH / 2;
 
 /** The drink a grand festival asks for: wine in Rome, mead among the Norse. A civilization with neither is asked for nothing. */
-const DRINKS: Partial<Record<CivId, Good>> = { rome: 'wine', norse: 'mead' };
+const DRINKS: Partial<Record<CivId, Good>> = { rome: 'wine', italia: 'wine', norse: 'mead' };
 export const festivalDrink = (civ: CivId): Good | undefined => DRINKS[civ];
 
 /** What a festival takes besides money: the same amount of the civilization's own drink. */

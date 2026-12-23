@@ -44,7 +44,7 @@ describe('the gods goal (G-8)', () => {
   });
 
   it('other levels have no gods line', () => {
-    for (const l of LEVELS.filter((l) => !['mirobriga', 'emerita', 'birka'].includes(l.id))) expect(goalLines(createLevel(l.id)).some((g) => g.id === 'gods'), l.id).toBe(false);
+    for (const l of LEVELS.filter((l) => !['mirobriga', 'emerita', 'birka', 'tarentum', 'roma'].includes(l.id))) expect(goalLines(createLevel(l.id)).some((g) => g.id === 'gods'), l.id).toBe(false);
   });
 
   it('every goal field a level uses has a name and a how-to line', () => {

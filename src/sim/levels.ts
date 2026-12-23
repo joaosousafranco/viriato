@@ -1,6 +1,6 @@
 import { canPlace, place } from './build';
 import { CivId, civById } from './civs';
-import { BALSA_ENTRY, DYFLIN_RUBBLE, birkaTiles, dyflinTiles, fjordTiles, hedebyTiles, jorvikRiver, jorvikTiles, kaupangTiles, ribeRiver, ribeTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles, qabtilTiles, tagusTiles } from './maps';
+import { BALSA_ENTRY, DYFLIN_RUBBLE, birkaTiles, dyflinTiles, fjordTiles, hedebyTiles, jorvikRiver, jorvikTiles, kaupangTiles, ribeRiver, ribeTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles, qabtilTiles, tagusTiles, aquileiaTiles, bovianumTiles, canusiumTiles, capuaRiver, capuaTiles, palatiumTiles, romaTiles, syracusaeTiles, tarentumTiles, tiberRiver, tusculumTiles, veiiRiver, veiiTiles, aufidusRiver } from './maps';
 import { PartnerId, partnerById } from './partners';
 import { freshGods } from './gods';
 import { newBooks } from './ledger';
@@ -80,8 +80,8 @@ export interface Level {
   id: LevelId;
   /** The civilization whose land this is. */
   civ: CivId;
-  /** Which map the world map draws for it. Defaults from the civilization: Lusitania for Rome, the North for the Norse. */
-  region?: 'lusitania' | 'north';
+  /** Which map the world map draws for it. Defaults from the civilization: Lusitania for Rome, the North for the Norse, Italy for Italia. */
+  region?: 'lusitania' | 'north' | 'italia';
   /** Civilizations that may raid here besides its own. */
   raiders?: CivId[];
   /** Rung of the campaign, from 1. */
@@ -394,6 +394,238 @@ export const LEVELS: Level[] = [
     land: { river: emeritaRiver, hills: 0.7, dryness: 0.4 },
     tiles: emeritaTiles,
   },
+  // Italia: Rome's own wars, on the same ladder as Lusitania's. It opens once the Valley is won; the Palatine opens its buildings in steps like the Valley.
+  {
+    id: 'palatium',
+    civ: 'italia',
+    builds: EVERY,
+    steps: VALLEY_STEPS,
+    step: 1,
+    partners: ['praeneste', 'cumae'],
+    funds: 3000,
+    goal: { people: 150 },
+    firstRaid: FIRST_RAID,
+    raidEvery: months(18),
+    requests: { first: 30, every: 24 },
+    market: [
+      { month: 20, good: 'pots', price: 1 },
+      { month: 34, partner: 'praeneste', good: 'timber', quota: 80 },
+      { month: 52, good: 'wine', price: -2 },
+      { month: 68, partner: 'cumae', good: 'pots', quota: 16 },
+    ],
+    land: { river: tiberRiver, hills: 1, dryness: 0 },
+    tiles: palatiumTiles,
+  },
+  {
+    id: 'tusculum',
+    civ: 'italia',
+    builds: [...CORE, ...TOWN],
+    step: 2,
+    partners: ['praeneste', 'cumae', 'ariminum'],
+    funds: 3500,
+    goal: { people: 250, culture: 40, prosperity: 45, peace: 20, favour: 40 },
+    firstRaid: months(36),
+    raidEvery: months(24),
+    requests: { first: 18, every: 18 },
+    market: [
+      { month: 20, partner: 'praeneste', good: 'pots', quota: 40 },
+      { month: 32, good: 'furniture', price: 2 },
+      { month: 50, partner: 'cumae', good: 'pots', quota: 24 },
+      { month: 66, good: 'olives', price: 1 },
+    ],
+    lacks: ['olivegrove', 'vineyard', 'mine'],
+    land: { river: null, hills: 1.1, dryness: 0.1 },
+    tiles: tusculumTiles,
+  },
+  {
+    id: 'veii',
+    civ: 'italia',
+    builds: [...CORE, ...TOWN, ...ARMS, 'pigfarm'],
+    step: 2,
+    war: true,
+    raidFrom: ['north'],
+    partners: ['praeneste', 'cumae', 'ariminum'],
+    funds: 3800,
+    goal: { people: 250, culture: 30, prosperity: 40, peace: 50, favour: 40, years: 6 },
+    firstRaid: months(14),
+    raidEvery: months(14),
+    requests: { first: 20, every: 20 },
+    market: [
+      { month: 14, good: 'arms', price: 2 },
+      { month: 26, partner: 'ariminum', good: 'ore', quota: 80 },
+      { month: 44, good: 'oil', price: 1 },
+      { month: 60, partner: 'cumae', good: 'pots', quota: 16 },
+    ],
+    lacks: ['olivegrove', 'vineyard'],
+    land: { river: veiiRiver, hills: 1.5, dryness: 0.2, crags: true },
+    tiles: veiiTiles,
+  },
+  {
+    id: 'capua',
+    civ: 'italia',
+    builds: [...CORE, ...TOWN, ...CITY],
+    step: 3,
+    partners: ['praeneste', 'cumae', 'brundisium', 'ariminum'],
+    funds: 4500,
+    goal: { people: 300, culture: 60, prosperity: 55, peace: 35, favour: 55 },
+    limit: 15,
+    firstRaid: months(30),
+    raidEvery: months(18),
+    requests: { first: 12, every: 18 },
+    market: [
+      { month: 16, good: 'wine', price: 2 },
+      { month: 28, partner: 'cumae', good: 'wine', quota: 80 },
+      { month: 40, good: 'timber', price: 1 },
+      { month: 54, partner: 'brundisium', good: 'oil', quota: 16 },
+      { month: 70, good: 'pots', price: -1 },
+    ],
+    lacks: ['lumberyard', 'mine'],
+    land: { river: capuaRiver, hills: 0.3, dryness: 0.4 },
+    tiles: capuaTiles,
+  },
+  {
+    id: 'bovianum',
+    civ: 'italia',
+    builds: [...CORE, ...TOWN, ...ARMS, 'curia', 'pigfarm'],
+    step: 3,
+    war: true,
+    partners: ['praeneste', 'cumae', 'ariminum'],
+    funds: 4000,
+    goal: { people: 300, culture: 40, prosperity: 45, peace: 60, favour: 45, years: 8 },
+    firstRaid: months(12),
+    raidEvery: months(12),
+    bandBonus: 2, // the Samnite hills send larger bands
+    requests: { first: 20, every: 20 },
+    market: [
+      { month: 14, good: 'arms', price: 3 },
+      { month: 26, partner: 'ariminum', good: 'ore', quota: 112 },
+      { month: 40, good: 'oil', price: 2 },
+      { month: 56, partner: 'cumae', good: 'pots', quota: 16 },
+      { month: 72, good: 'arms', price: -2 },
+    ],
+    lacks: ['olivegrove', 'vineyard'],
+    land: { river: null, hills: 1.9, dryness: 0.3, crags: true },
+    tiles: bovianumTiles,
+  },
+  {
+    id: 'tarentum',
+    civ: 'italia',
+    builds: [...CORE, ...TOWN, ...CITY, ...ARMS],
+    step: 4,
+    raidFrom: ['north', 'east'],
+    partners: ['cumae', 'brundisium', 'massilia', 'carthago'],
+    funds: 5000,
+    goal: { people: 400, culture: 55, prosperity: 50, peace: 40, favour: 50, gods: 50 },
+    firstRaid: months(30),
+    raidEvery: months(18),
+    requests: { first: 14, every: 16 },
+    market: [
+      { month: 18, good: 'wine', price: 2 },
+      { month: 30, partner: 'brundisium', good: 'oil', quota: 96 },
+      { month: 44, good: 'furniture', price: 2 },
+      { month: 58, partner: 'massilia', good: 'wine', quota: 64 },
+      { month: 76, good: 'oil', price: -1 },
+    ],
+    land: { river: null, hills: 0.8, dryness: 0.5, coast: 'south' },
+    tiles: tarentumTiles,
+  },
+  {
+    id: 'syracusae',
+    civ: 'italia',
+    builds: [...CORE, ...TOWN, ...CITY, 'circus'],
+    step: 5,
+    raidFrom: ['north', 'south'],
+    partners: ['brundisium', 'massilia', 'carthago', 'cumae', 'praeneste'],
+    funds: 5500,
+    goal: { people: 500, culture: 60, prosperity: 60, peace: 40, favour: 55 },
+    limit: 18,
+    firstRaid: months(36),
+    raidEvery: months(24),
+    requests: { first: 16, every: 17 },
+    market: [
+      { month: 16, good: 'furniture', price: 2 },
+      { month: 30, partner: 'carthago', good: 'olives', quota: 64 },
+      { month: 46, good: 'wine', price: 2 },
+      { month: 60, partner: 'massilia', good: 'oil', quota: 112 },
+      { month: 84, good: 'pots', price: -1 },
+    ],
+    lacks: ['lumberyard'],
+    land: { river: null, hills: 0.6, dryness: 0.5, coast: 'east' },
+    tiles: syracusaeTiles,
+  },
+  {
+    id: 'canusium',
+    civ: 'italia',
+    builds: [...CORE, ...TOWN, ...CITY, ...ARMS],
+    step: 5,
+    war: true,
+    raidFrom: ['north', 'south'],
+    partners: ['cumae', 'ariminum', 'praeneste', 'brundisium'],
+    funds: 5000,
+    goal: { people: 400, culture: 40, prosperity: 45, peace: 65, favour: 35, years: 10 },
+    firstRaid: months(12),
+    raidEvery: months(10),
+    bandBonus: 4, // Hannibal's army on the plain: bands of up to fourteen
+    requests: { first: 20, every: 20 },
+    market: [
+      { month: 10, good: 'arms', price: 2 },
+      { month: 24, partner: 'ariminum', good: 'ore', quota: 128 },
+      { month: 38, good: 'ore', price: -1 },
+      { month: 52, partner: 'ariminum', good: 'arms', quota: 72 },
+      { month: 70, good: 'arms', price: 3 },
+    ],
+    lacks: ['olivegrove', 'vineyard'],
+    granary: 600,
+    land: { river: aufidusRiver, hills: 0.4, dryness: 0.9 },
+    tiles: canusiumTiles,
+  },
+  {
+    id: 'aquileia',
+    civ: 'italia',
+    builds: EVERY.filter((k) => k !== 'greattheatre'),
+    step: 6,
+    raidFrom: ['north', 'east'],
+    partners: ['ariminum', 'brundisium', 'massilia', 'praeneste'],
+    funds: 6000,
+    goal: { people: 650, culture: 70, prosperity: 65, peace: 55, favour: 60, years: 12 },
+    firstRaid: months(24),
+    raidEvery: months(14),
+    bandBonus: 3, // Gauls over the Alps
+    requests: { first: 18, every: 18 },
+    market: [
+      { month: 14, good: 'furniture', price: 2 },
+      { month: 28, partner: 'massilia', good: 'wine', quota: 96 },
+      { month: 44, good: 'oil', price: 2 },
+      { month: 60, partner: 'ariminum', good: 'ore', quota: 72 },
+      { month: 84, good: 'wine', price: -1 },
+    ],
+    fever: 1.5, // the marshes of the lagoon
+    land: { river: null, hills: 0.5, dryness: 0.2, coast: 'south' },
+    tiles: aquileiaTiles,
+  },
+  {
+    id: 'roma',
+    civ: 'italia',
+    builds: EVERY,
+    step: 7,
+    partners: ['praeneste', 'cumae', 'brundisium', 'ariminum', 'massilia', 'carthago'],
+    funds: 8000,
+    goal: { people: 900, culture: 75, prosperity: 70, peace: 60, favour: 60, gods: 60, work: 'greattheatre' },
+    limit: 25,
+    firstRaid: months(30),
+    raidFrom: ['north', 'south'],
+    raidEvery: months(15),
+    requests: { first: 20, every: 18 },
+    market: [
+      { month: 16, good: 'wine', price: 2 },
+      { month: 30, partner: 'carthago', good: 'furniture', quota: 96 },
+      { month: 48, good: 'arms', price: 2 },
+      { month: 66, partner: 'massilia', good: 'oil', quota: 96 },
+      { month: 90, good: 'pots', price: -1 },
+    ],
+    land: { river: tiberRiver, hills: 0.8, dryness: 0.3 },
+    tiles: romaTiles,
+  },
   {
     // The first Norse level: it trades with Kaupang by road and with Ribe, Hedeby and Birka by sea; Birka buys thralls.
     id: 'fjord',
@@ -642,7 +874,9 @@ export function offers(id: LevelId, kind: Kind): boolean {
 
 /** May this level be started, having won those? */
 export function unlocked(level: Level, won: LevelId[], roster: readonly Level[] = LEVELS): boolean {
-  return (level.step === 1 && level.id === civById(level.civ).first) || roster.some((l) => l.civ === level.civ && l.step === level.step - 1 && won.includes(l.id));
+  const civ = civById(level.civ);
+  if (level.step === 1 && level.id === civ.first) return !civ.opensAfter || won.includes(civ.opensAfter);
+  return roster.some((l) => l.civ === level.civ && l.step === level.step - 1 && won.includes(l.id));
 }
 
 /** The highest rung of a civilization's campaign won so far: 0 before the first. */

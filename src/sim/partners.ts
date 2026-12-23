@@ -2,9 +2,11 @@ import { CivId } from './civs';
 import { Stock } from './types';
 
 /** The towns of the world a trade route can be opened to. */
-export type PartnerId = 'scallabis' | 'conimbriga' | 'ebora' | 'myrtilis' | 'corduba' | 'olisipo' | 'gades' | 'portuscale' | 'hispalis' | 'ostia' | NorsePartnerId | AndalusPartnerId;
+export type PartnerId = 'scallabis' | 'conimbriga' | 'ebora' | 'myrtilis' | 'corduba' | 'olisipo' | 'gades' | 'portuscale' | 'hispalis' | 'ostia' | NorsePartnerId | AndalusPartnerId | ItaliaPartnerId;
 /** The `_p` keeps a partner's id apart from the id of the level of the same town. It is never shown. */
 export type NorsePartnerId = 'kaupang_p' | 'ribe_p' | 'hedeby_p' | 'birka_p' | 'dyflin_p' | 'aldeigja_p';
+/** The towns of Italy and its sea, for the Italia campaign. */
+export type ItaliaPartnerId = 'praeneste' | 'cumae' | 'brundisium' | 'ariminum' | 'massilia' | 'carthago';
 export type AndalusPartnerId = 'ishbiliya' | 'ushbuna' | 'qadis' | 'qurtuba';
 
 export interface Partner {
@@ -34,6 +36,14 @@ export const PARTNERS: Partner[] = [
   { id: 'hispalis', civ: 'rome', fee: 250, sells: { oil: 48, furniture: 48 }, buys: { pots: 64, timber: 48 }, slaves: { sells: 12, buys: 8, price: 115 } },
   // Rome's own harbour, across the sea: it takes the longest voyage and the dearest fee.
   { id: 'ostia', civ: 'rome', sea: true, fee: 600, sells: { furniture: 48, wine: 72 }, buys: { oil: 72, wine: 48, arms: 48 } },
+  // The towns of Italy and its sea. They trade Rome's goods only. Numbers are first estimates, set by the ten-year runs of the Italia levels.
+  { id: 'praeneste', civ: 'italia', fee: 150, sells: { clay: 64, timber: 64 }, buys: { olives: 48, grapes: 48, pots: 32 } },
+  { id: 'cumae', civ: 'italia', fee: 250, sells: { wine: 56, oil: 40, olives: 48, grapes: 48 }, buys: { pots: 48, timber: 48, ore: 32 } },
+  { id: 'brundisium', civ: 'italia', sea: true, fee: 350, sells: { oil: 64, olives: 48 }, buys: { wine: 56, furniture: 40, arms: 32 } },
+  { id: 'ariminum', civ: 'italia', fee: 300, sells: { ore: 64, arms: 32 }, buys: { wine: 48, oil: 48, pots: 48 } },
+  // The Greek ally on the Gallic coast, and Rome's great enemy across the sea.
+  { id: 'massilia', civ: 'italia', sea: true, fee: 400, sells: { furniture: 40, wine: 64 }, buys: { oil: 64, timber: 64, ore: 32 } },
+  { id: 'carthago', civ: 'italia', sea: true, fee: 600, sells: { furniture: 48, olives: 64 }, buys: { wine: 64, oil: 56, arms: 48 } },
   // The Norse trading towns. Silver, glass beads, furs, amber and walrus ivory come only from them (import only on purpose); stockfish goes to Kaupang and Dyflin; numbers are first guesses, set by the ten-year Fjord run.
   { id: 'kaupang_p', civ: 'norse', fee: 250, sells: { ore: 48, furs: 48, ivory: 24 }, buys: { cloth: 32, ware: 32, wool: 32, stockfish: 32 } },
   { id: 'ribe_p', civ: 'norse', sea: true, fee: 300, sells: { silver: 32, beads: 32 }, buys: { mead: 32, wool: 48, ware: 32 } },

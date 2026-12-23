@@ -48,7 +48,7 @@ describe('the Fjord level', () => {
     expect(fjord.raiders ?? []).not.toContain('rome');
   });
   it('the Valley still starts the Roman campaign', () => {
-    expect(playableCivs().map((c) => civById(c.id).first)).toEqual(['valley', 'fjord']);
+    expect(playableCivs().map((c) => civById(c.id).first)).toEqual(['valley', 'palatium', 'fjord']);
   });
 });
 

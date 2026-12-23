@@ -1,6 +1,6 @@
 import './home.css';
 import type { SavedGame } from '../save/save';
-import { CivId, playableCivs } from '../sim/civs';
+import { CivId, civById, playableCivs } from '../sim/civs';
 import { LEVELS, createLevel, levelById, rankOf, unlocked } from '../sim/levels';
 import { Difficulty, GameState, LevelId } from '../sim/types';
 import { drawPlan, townLine } from './plan';
@@ -38,6 +38,7 @@ function button(cls: string, text: string, onClick: () => void): HTMLButtonEleme
 /** The emblem of each civilization: a round shield with its sign. Drawn here, in the page's own colours. */
 const EMBLEMS: Partial<Record<CivId, string>> = {
   rome: "<svg viewBox='0 0 60 60' aria-hidden='true'><circle cx='30' cy='30' r='28' fill='#8a2a20'/><path d='M14 38c4-14 10-20 16-22 6 2 12 8 16 22' stroke='#c99a3b' stroke-width='3' fill='none'/><path d='M18 30l-4-6M22 24l-3-7M42 30l4-6M38 24l3-7' stroke='#c99a3b' stroke-width='3'/><text x='30' y='46' font-size='10' text-anchor='middle' fill='#f3e8cb' font-family='serif'>SPQR</text></svg>",
+  italia: "<svg viewBox='0 0 60 60' aria-hidden='true'><circle cx='30' cy='30' r='28' fill='#4b2c5e'/><path d='M12 31c0-4 4-6 9-6h14c3 0 5-2 7-5l2 3c0 3-1 5-3 6l3 7h-4l-3-5H21l-2 5h-4l2-5c-3 0-5-1-5-0z' fill='#e6d3a3'/><path d='M40 21l3-4 1 5' fill='#e6d3a3'/><circle cx='25' cy='46' r='3.4' fill='#c99a3b'/><circle cx='35' cy='46' r='3.4' fill='#c99a3b'/><path d='M20 41h20' stroke='#c99a3b' stroke-width='2'/></svg>",
   norse: "<svg viewBox='0 0 60 60' aria-hidden='true'><circle cx='30' cy='30' r='28' fill='#2f4a5c'/><path d='M10 36h40l-6 8H16z' fill='#c99a3b'/><path d='M12 36c-3-6 0-12 4-12M48 36c3-6 0-12-4-12' stroke='#c99a3b' stroke-width='3' fill='none'/><path d='M30 12v24' stroke='#f3e8cb' stroke-width='2'/><path d='M30 14l12 6-12 10z' fill='#8a2a20'/></svg>",
 };
 
@@ -95,8 +96,14 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
     return section;
   }
 
+  /** Why a civilization's first level is shut: the level that must be won first, by name. */
+  function lockReason(id: CivId): string {
+    const after = civById(id).opensAfter;
+    return after ? S.home.opensAfter(textOf(levelById(after).civ).levels[after].name) : '';
+  }
+
   /** One banner card for each civilization that can be played: its emblem, years, a line and three tags. Pressing one picks it. */
-  function civChoice(onPick: () => void): HTMLElement {
+  function civChoice(won: LevelId[], onPick: () => void): HTMLElement {
     const box = el('div', 'civ-cards');
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', S.home.civ);
@@ -115,6 +122,11 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
       const tags = el('span', 'tags');
       for (const tag of words.tags) tags.append(el('span', 'tag', tag));
       about.append(el('span', 'name', words.name), el('span', 'years', S.civSpan(c.from, c.to)), el('span', 'line', words.line), tags);
+      // a campaign that opens only once another is won shows shut, with the reason, but can still be looked at
+      if (c.first && !unlocked(levelById(c.first), won)) {
+        card.classList.add('locked');
+        about.append(el('span', 'opens', lockReason(c.id)));
+      }
       card.append(emblem, about);
       card.setAttribute('aria-pressed', String(c.id === civ));
       box.append(card);
@@ -158,10 +170,10 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
         const about = el('div', 'about');
         const note = el('p', 'bad');
         note.setAttribute('role', 'status');
-        about.append(el('h3', '', title), el('p', '', text.line), el('p', 'aim', S.home.aim(level.goal, level.limit)), note);
+        about.append(el('h3', '', title), el('p', '', text.line), ...(text.history ? [el('p', 'history', text.history)] : []), el('p', 'aim', S.home.aim(level.goal, level.limit)), note);
         item.append(plan(text.name, createLevel(level.id)), about);
         if (!free) {
-          item.append(el('p', 'lock', S.home.locked(level.step - 1)));
+          item.append(el('p', 'lock', level.step === 1 ? lockReason(level.civ) : S.home.locked(level.step - 1)));
           list.append(item);
           continue;
         }
@@ -192,7 +204,7 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
 
     // the levels shown are those of the chosen civilization
     let list = levels();
-    const choose = civChoice(() => {
+    const choose = civChoice(won, () => {
       const next = levels();
       list.replaceWith(next);
       list = next;

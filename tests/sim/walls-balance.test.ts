@@ -7,7 +7,8 @@ import { GATE_HP, WALL_HP } from '../../src/sim/walls';
 /** Ten simulated years of the looked-after town with a wall ring round it, with watchtowers and without (docs/scope/vikings-balance.md, "Walls hold"). */
 describe('ten years of a walled town, level by level', { timeout: 900_000 }, () => {
   /** towers: the town's two watchtowers in the centre, as the table was first taken. bare: none. two: the two, and two towers at each end of the road where the gate stands. heeded: no centre towers, two at each gate (what the warning literally asks). */
-  const runs = RAID_LEVELS.map((id) => ({
+  // the levels that existed before walls held raiders have a baseline to be measured against: Italia's came later
+  const runs = RAID_LEVELS.filter((id) => !LEVELS.some((l) => l.id === id && l.civ === 'italia')).map((id) => ({
     id,
     towers: walledYears(id, { towers: true }),
     bare: walledYears(id, { towers: false }),

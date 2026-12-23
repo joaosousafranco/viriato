@@ -5,6 +5,7 @@ import { partnerById, type PartnerId } from '../sim/partners';
 import { houseGoodOf, type CivId } from '../sim/civs';
 import { CALL_RANGE, FIRE_SAVE_RANGE } from '../sim/economy';
 import { FINE_GIFT } from '../sim/fine';
+import { ITALIA_GOD_WORDS, ITALIA_LEVELS, ITALIA_PLACES, LUSITANIA_HISTORY } from './italiaText';
 
 /** All player-facing text. */
 const S_year = (y: number): string => (y < 0 ? `${-y} BC` : `AD ${y}`);
@@ -49,7 +50,8 @@ export const S = {
   availability,
   title: 'Viriato',
   civs: {
-    rome: { name: 'Rome', adjective: 'Roman', line: 'Lusitania under Rome: roads, aqueducts, baths and a town that grows.', tagline: 'Found a town in Roman-era Lusitania.', tags: ['Roads & aqueducts', 'Baths', 'Legions'], emblem: 'The eagle of a legion' },
+    rome: { name: 'Lusitania', adjective: 'Roman', line: 'Lusitania under Rome, from the wars of Viriato to the capital of Augustus: roads, aqueducts, baths and a town that grows.', tagline: 'Found a town in Roman-era Lusitania.', tags: ['Roads & aqueducts', 'Baths', 'Legions'], emblem: 'The eagle of a legion' },
+    italia: { name: 'Italia', adjective: 'Roman', line: 'Rome’s own wars in Italy, from the huts on the Palatine to the City itself: Latins, Etruscans, Samnites, Greeks and Hannibal.', tagline: 'Found a town in the Italy of Rome’s wars.', tags: ['The Senate', 'Hannibal', 'The City'], emblem: 'The she-wolf of Rome' },
     norse: { name: 'Vikings', adjective: 'Norse', line: 'The North in the Viking Age: longhouses, a fjord to farm beside, and the Jarl to answer to.', tagline: 'Found a steading in the Viking Age.', tags: ['Longhouses', 'Silver', 'The Thing'], emblem: 'A longship under sail' },
     andalus: { name: 'al-Andalus', adjective: 'Andalusi', line: 'The Muslim south of Iberia: a neighbour to trade with, and to fear.', tagline: 'Found a town in al-Andalus.', tags: [], emblem: 'A crescent' },
   } as Record<CivId, { name: string; adjective: string; line: string; tagline: string; tags: string[]; emblem: string }>,
@@ -542,6 +544,8 @@ export const S = {
       hard: 'Less money to start with and larger bands of raiders.',
     },
     locked: (step: number) => `Win level ${step} to open this.`,
+    /** Why a civilization's first level is shut: another campaign must be won first. */
+    opensAfter: (town: string) => `Win ${town} to open this.`,
   },
   levelTitle: (step: number, name: string) => `Level ${step}: ${name}`,
   /** The player's rank, from before the first level is won to after the last. */
@@ -1063,6 +1067,8 @@ export interface LevelText {
   steps: string[];
   wonTitle: string;
   wonText: string;
+  /** A sentence or two of the real history of the place, shown on its card and in its briefing. */
+  history?: string;
 }
 
 /** The words one civilization uses for its own things. */
@@ -1129,6 +1135,9 @@ const ROME_GODS: GodText = {
   angry: S.gods.moodNote.angry,
   remedy: S.gods.place.shrine,
 };
+
+/** Lusitania's levels carry a line of real history each. */
+for (const [id, history] of Object.entries(LUSITANIA_HISTORY)) (S.levels as Record<string, LevelText>)[id].history = history;
 
 const ROME_TEXT: CivText = {
   tools: S.tools,
@@ -1495,6 +1504,20 @@ const ANDALUS_TEXT: CivText = {
   mapLabel: 'Map of al-Andalus and its neighbours',
 };
 
+/** Italia shares Rome's buildings, goods and models; only the places, ranks, patron and gods are its own. */
+const ITALIA_GODS: GodText = { ...ROME_GODS, ...ITALIA_GOD_WORDS };
+const ITALIA_TEXT: CivText = {
+  ...ROME_TEXT,
+  levels: { ...(S.levels as Record<LevelId, LevelText>), ...ITALIA_LEVELS },
+  places: { ...S.world.places, ...ITALIA_PLACES },
+  ranks: ['Citizen', 'Quaestor', 'Aedile', 'Praetor', 'Consul', 'Censor', 'Proconsul', 'Father of the Fatherland'],
+  patron: 'the Senate',
+  gifts: ['A purple-edged toga', 'A white horse', 'A laurel crown of gold'],
+  start: 'the Palatine',
+  mapLabel: 'Map of Italy and its neighbours',
+  gods: ITALIA_GODS,
+};
+
 /** A goal's way to be met, in the words of the civilization in play. */
 export const howGoal = (id: keyof typeof S.goals.how, t: CivText): string => {
   if (id === 'work' && t.workHow) return t.workHow;
@@ -1505,7 +1528,7 @@ export const howGoal = (id: keyof typeof S.goals.how, t: CivText): string => {
 /** The words for a refused build, in the money of the town's civilization. */
 export const errorText = (code: keyof typeof S.errors | 'funds', t: CivText): string => (code === 'funds' ? `Not enough ${coin(t)}` : S.errors[code]);
 
-const TEXT: Record<CivId, CivText> = { rome: ROME_TEXT, norse: NORSE_TEXT, andalus: ANDALUS_TEXT };
+const TEXT: Record<CivId, CivText> = { rome: ROME_TEXT, italia: ITALIA_TEXT, norse: NORSE_TEXT, andalus: ANDALUS_TEXT };
 
 export const textOf = (civ: CivId): CivText => TEXT[civ] ?? TEXT.rome;
 

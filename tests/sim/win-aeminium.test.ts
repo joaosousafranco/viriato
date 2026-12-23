@@ -16,3 +16,13 @@ it('aeminium is won by the honest governor', () => {
   for (const l of goalLines(g.s)) expect(l.have, l.id).toBeGreaterThanOrEqual(l.need);
   expect([...g.queue]).toEqual([]);
 }, 120_000);
+
+// A player who starts a month late finds the civic band already built over, so the baths never get their reservoir and houses stop at level 4
+// (prosperity 49 with 40,000 in funds). With the governor's `waterRoom` (reservoir among the houses or outside the core when the band is full),
+// `gifts` (savings given to Viriato when a gift is worth favour) and `eagerSlack` (eager builds stop 60 posts ahead of the hands) it is won.
+it('aeminium is won when the governor starts a month late', () => {
+  const g = governor('aeminium', { maxHouses: 48, passes: true, spread: true, towerBase: 1, towerCap: 9, per: { theatre: 230 }, plan: true, lateMonths: 1, waterRoom: true, gifts: true, eagerSlack: 60 });
+  g.run(16, () => false);
+  expect(g.s.status).toBe('won');
+  for (const l of goalLines(g.s)) expect(l.have, l.id).toBeGreaterThanOrEqual(l.need);
+}, 120_000);

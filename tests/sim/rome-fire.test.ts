@@ -22,13 +22,9 @@ for (const play of PLAYS) {
       for (const b of s.buildings) if (b.burn > 0 && (b.kind === 'tower' || b.kind === 'farm')) burning.set(b.id, b.kind);
       return false;
     };
-    // the town wins part-way and the clock stops: play on for the full twenty years
-    g.run(20, watch);
-    while (s.tick < 20 * 1920) {
-      s.status = 'playing';
-      s.wonOnce = true;
-      g.run(20, watch);
-    }
-    expect(lost).toBeLessThanOrEqual(1);
+    // the town wins part-way and the clock stops: play on past the win, to the end of the twenty years (one pass, one closing row)
+    g.run(20, watch, true);
+    expect(s.tick).toBeGreaterThanOrEqual(20 * 1920);
+    expect(lost).toBe(0);
   }, 300_000);
 }

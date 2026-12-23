@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace, place } from '../../src/sim/build';
 import { CALL_AT, CALL_RANGE } from '../../src/sim/economy';
+import { roadNear, roadNextTo } from '../../src/sim/paths';
+import { idx } from '../../src/sim/types';
 import { ROAD_Y, beside, offerEverything, run, settled, town } from './helpers';
 
 // The cards promise: a prefecture within about CALL_RANGE tiles by road sends a prefect straight to a building at high fire risk.
@@ -29,8 +31,23 @@ describe('a prefecture looks after what stands within its reach, walls and gates
     expect(tower.x).toBeGreaterThan(20);
     expect(tower.x - post.x).toBeLessThanOrEqual(CALL_RANGE);
     tower.fire = CALL_AT + 10;
-    run(s, 1500, () => tower.fire < CALL_AT - 20);
+    // a call-out goes straight there (157 ticks); a prefect only wandering past would take 400 or more
+    const took = run(s, 1500, () => tower.fire < CALL_AT - 20);
     expect(tower.fire).toBeLessThan(CALL_AT - 20);
+    expect(took).toBeLessThan(300);
+  });
+
+  it('the same tower with the street cut at the wall is out of reach: its risk stays high', () => {
+    const s = town();
+    offerEverything(s);
+    settled(s, 4);
+    beside(s, 'prefecture', 7).staffed = true;
+    wallWithGate(s);
+    const tower = beside(s, 'tower', 23);
+    s.occ[idx(20, ROAD_Y)] = 0;
+    tower.fire = CALL_AT + 10;
+    run(s, 1500);
+    expect(tower.fire).toBeGreaterThanOrEqual(CALL_AT + 10);
   });
 
   it('a tower with no street to it is nobody\'s call: its risk climbs to the top', () => {
@@ -44,6 +61,9 @@ describe('a prefecture looks after what stands within its reach, walls and gates
     expect(at).not.toBeNull();
     place(s, 'tower', at!.x, at!.y);
     const tower = s.buildings.find((b) => b.kind === 'tower')!;
+    // the premise: no street touches or comes near it
+    expect(roadNextTo(s, tower)).toBeNull();
+    expect(roadNear(s, tower)).toBeNull();
     tower.fire = CALL_AT + 10;
     run(s, 800);
     expect(tower.fire).toBeGreaterThanOrEqual(CALL_AT + 10);

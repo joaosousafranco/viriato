@@ -523,6 +523,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const unjoined = new Map<number, number>();
   /** One month's watch: the farthest unwatched building gets a street, if it has none, and a post beside it. */
   const watch1 = (post: 'prefecture' | 'engineer'): void => {
+    // count() includes posts nobody staffs yet, so the watch can set down up to WATCH_MAX unstaffed ones beyond the first three
     if (!can(post) || count(post) < 1 || count(post) >= 3 + WATCH_MAX) return;
     let worst: { b: Building; d: number } | null = null;
     for (const b of s.buildings) {
@@ -1066,11 +1067,16 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   };
   const rows: Record<string, unknown>[] = [];
 
-  /** Play on, one month at a time, until `until` says stop or the years are up. */
-  const run = (years: number, until: () => boolean = () => s.status === 'won'): { lowest: number } => {
+  /** Play on, one month at a time, until `until` says stop or the years are up. `playOn` keeps playing after the level is won. */
+  const run = (years: number, until: () => boolean = () => s.status === 'won', playOn = false): { lowest: number } => {
     let lowest = s.funds;
     const end = YEAR * years;
-    while (s.tick < end && s.status === 'playing' && !until()) {
+    while (s.tick < end && (playOn || s.status === 'playing') && !until()) {
+      if (playOn) {
+        // a win stops the clock; undo it before each tick so the town plays out the whole span, with no extra rows
+        s.status = 'playing';
+        s.wonOnce = true;
+      }
       if (s.tick % TICKS_PER_MONTH === 0) turn();
       if ((s.tick % YEAR === 0 && s.tick > 0)) rows.push(snapshot());
       step(s);

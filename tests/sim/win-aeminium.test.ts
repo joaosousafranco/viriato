@@ -13,7 +13,7 @@ it('aeminium is won by the honest governor', () => {
   const r = g.run(16, () => false);
   expect(g.s.status).toBe('won');
   expect(r.lowest).toBeGreaterThan(-500);
-  // Options-off play is unchanged by the governor's late-start / waterRoom / gifts / eagerSlack / goodsMarkets options: the exact deterministic proof (won at tick 23680, about year 12.3).
+  // Options-off play is unchanged by the governor's late-start / waterRoom / gifts / eagerSlack options: the exact deterministic proof (won at tick 23680, about year 12.3).
   expect(r.lowest).toBe(-469);
   expect(g.s.tick).toBe(23680);
   for (const l of goalLines(g.s)) expect(l.have, l.id).toBeGreaterThanOrEqual(l.need);

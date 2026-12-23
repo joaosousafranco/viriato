@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { BIOMES, biomeOf, marsh, meadow, pickWeighted, reedsGrow, roadStyleOf, treeCumulative, type BiomeId } from '../../src/render/biome';
+import { AO_PIXEL_BUDGET, BIOMES, biomeOf, marsh, meadow, msaaSamples, newFrameWatch, pickWeighted, reedsGrow, roadStyleOf, treeCumulative, watchFrame, type BiomeId } from '../../src/render/biome';
 import { fbm } from '../../src/render/nature';
 import { T } from '../../src/sim/types';
 import { LEVELS, levelById } from '../../src/sim/levels';
@@ -152,5 +152,43 @@ describe('picking trees and placing reeds', () => {
     expect(reedsGrow(true, T.grass, side, 0.5, T)).toBe(false);
     expect(reedsGrow(true, T.grass, [T.grass, T.grass, T.grass, T.grass], 0.1, T)).toBe(false);
     for (const t of [T.water, T.rock, T.forest]) expect(reedsGrow(true, t, side, 0.1, T), String(t)).toBe(false);
+  });
+});
+
+describe('AO cost control', () => {
+  it('keeps 4x MSAA under the pixel budget and 2x above it', () => {
+    expect(msaaSamples(1280 * 720)).toBe(4);
+    expect(msaaSamples(AO_PIXEL_BUDGET - 1)).toBe(4);
+    expect(msaaSamples(AO_PIXEL_BUDGET)).toBe(2);
+    expect(msaaSamples(2400 * 2446)).toBe(2);
+  });
+
+  const feed = (ms: number, count: number, s = newFrameWatch()): ReturnType<typeof newFrameWatch> => {
+    for (let i = 0; i < count; i++) s = watchFrame(s, ms);
+    return s;
+  };
+
+  it('stays on while frames are quick', () => {
+    expect(feed(16, 1000).off).toBe(false);
+  });
+  it('ignores the first seconds after load, however slow', () => {
+    expect(feed(40, 50).off).toBe(false); // 2 s of 40 ms frames
+  });
+  it('turns AO off after a few seconds of slow frames, and stays off', () => {
+    const s = feed(40, 300);
+    expect(s.off).toBe(true);
+    expect(feed(10, 100, s).off).toBe(true);
+  });
+  it('a single hitch or a tab switch does not trip it, and restarts the warm-up', () => {
+    let s = feed(16, 300);
+    s = watchFrame(s, 5000);
+    expect(s.off).toBe(false);
+    expect(feed(40, 50, s).off).toBe(false); // warming up again
+  });
+  it('recovering resets the slow streak', () => {
+    let s = feed(40, 100); // past warm-up, slow for a while
+    s = feed(10, 60, s);
+    s = feed(40, 50, s);
+    expect(s.off).toBe(false);
   });
 });

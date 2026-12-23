@@ -6,7 +6,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { fbm, foliageMaterial, treeModel, tuftGeometry, tuftMaterial, waterMaterial, type ModelKind } from './nature';
-import { BIOMES, biomeOf, marsh, meadow as meadowRgb, pickWeighted, reedsGrow, treeCumulative, type Biome } from './biome';
+import { BIOMES, biomeOf, marsh, meadow as meadowRgb, msaaSamples, newFrameWatch, pickWeighted, reedsGrow, treeCumulative, watchFrame, type Biome } from './biome';
 import { LAYER, applyDetail, detailClock, setDetail } from './textures';
 import { Land, Level, levelOf } from '../sim/levels';
 import { GameState, MAP_SIZE, T, hash, idx, inMap, KINDS } from '../sim/types';
@@ -139,8 +139,16 @@ export function createView(canvas: HTMLCanvasElement): View {
   // Soft shading in corners and under eaves, on computers only: a coarse pointer never builds the composer, so phones pay nothing.
   const noAO = new URLSearchParams(location.search).has('noao');
   /** Things the AO pass must not see: sky, water, leaf cards and grass tufts. */
-  const aoSkip: THREE.Object3D[] = [sky];
+  const aoNear: THREE.Object3D[] = []; // rebuilt with the terrain
+  const aoFar: THREE.Object3D[] = []; // rebuilt with the distant landscape
   const AO_SCALE = 2;
+  /** the composer draws at most this much per CSS pixel, however sharp the screen */
+  const AO_MAX_RATIO = 1.5;
+  let aoSamples = 4;
+  let frames = newFrameWatch();
+  let lastFrame = 0;
+  const aoRatio = (): number => Math.min(renderer.getPixelRatio(), AO_MAX_RATIO);
+  const aoSamplesNow = (): 2 | 4 => msaaSamples(window.innerWidth * window.innerHeight * aoRatio() ** 2);
   let composer: EffectComposer | null = null;
   let renderPass: RenderPass | null = null;
   let ao: GTAOPass | null = null;
@@ -148,8 +156,9 @@ export function createView(canvas: HTMLCanvasElement): View {
     const w = window.innerWidth;
     const h = window.innerHeight;
     // multisampled targets keep the edges smooth: `antialias` on the renderer does not reach the composer's own buffers
-    const pr = renderer.getPixelRatio();
-    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 }));
+    const pr = aoRatio();
+    aoSamples = aoSamplesNow();
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: aoSamples }));
     renderPass = new RenderPass(scene, camera);
     ao = new GTAOPass(scene, camera, w, h);
     // the occlusion is soft, so it is computed at half size and blended up: a quarter of the pixels
@@ -161,7 +170,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     // quads; the sky and water are not solid ground either. Keep them out of its depth and normal pass.
     const aoRender = ao.render.bind(ao);
     ao.render = (...a: Parameters<GTAOPass['render']>): void => {
-      const hidden = aoSkip.filter((o) => o.visible);
+      const hidden = [sky, ...aoNear, ...aoFar].filter((o) => o.visible);
       for (const o of hidden) o.visible = false;
       aoRender(...a);
       for (const o of hidden) o.visible = true;
@@ -169,7 +178,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     composer.addPass(renderPass);
     composer.addPass(ao);
     composer.addPass(new OutputPass());
-    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setPixelRatio(pr);
     composer.setSize(w, h);
   }
 
@@ -204,6 +213,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     upTo: number;
   }
   let treeModels: Tree[] = [];
+  let treeUpTo: number[] = [];
   let reedModel: Tree | null = null;
   const rockGeo = new THREE.IcosahedronGeometry(0.5, 2);
   {
@@ -252,7 +262,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   }
   /** One of the biome's trees, by weight: `u` in 0..1 picks. */
   function pickTree(u: number): Tree {
-    return treeModels[pickWeighted(treeModels.map((t) => t.upTo), u)];
+    return treeModels[pickWeighted(treeUpTo, u)];
   }
   function applyBiome(b: Biome, wet: boolean): void {
     biome = b;
@@ -268,6 +278,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     treeModels = [];
     // each kind in two variants; the weight is split between them
     treeModels = treeCumulative(b.trees).map(({ kind, upTo }, i) => ({ kind, model: treeModel(kind, i % 2), upTo }));
+    treeUpTo = treeModels.map((t) => t.upTo);
     reedModel = wet ? { kind: 'reeds', model: treeModel('reeds', 0), upTo: 0 } : null;
     for (const t of [...treeModels, ...(reedModel ? [reedModel] : [])]) {
       shared.add(t.model.wood);
@@ -292,6 +303,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   scene.add(distant);
   let drawnLevel = '';
   function drawDistant(land: Land): void {
+    aoFar.length = 0;
     for (const c of distant.children.slice()) {
       distant.remove(c);
       const mesh = c as THREE.Mesh;
@@ -371,6 +383,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       });
       lm.frustumCulled = wm.frustumCulled = false;
       distant.add(lm, wm);
+      aoFar.push(lm);
     });
 
     if (land.coast) {
@@ -384,6 +397,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       const sea = new THREE.Mesh(sg, waterMat);
       sea.frustumCulled = false;
       distant.add(sea);
+      aoFar.push(sea);
     }
     const water = land.river;
     if (!water) return;
@@ -412,10 +426,11 @@ export function createView(canvas: HTMLCanvasElement): View {
     const ribbon = new THREE.Mesh(rg, waterMat);
     ribbon.frustumCulled = false;
     distant.add(ribbon);
+    aoFar.push(ribbon);
   }
 
   function setTerrain(s: GameState): void {
-    aoSkip.length = 1;
+    aoNear.length = 0;
     for (const c of terrain.children.slice()) {
       terrain.remove(c);
       const mesh = c as THREE.Mesh;
@@ -515,7 +530,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     const water = new THREE.Mesh(wgeo, waterMat);
     water.renderOrder = 2;
     terrain.add(water);
-    aoSkip.push(water);
+    aoNear.push(water);
 
     // Trees, rocks and grass.
     const treeLists: THREE.Matrix4[][] = treeModels.map(() => []);
@@ -598,7 +613,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       im.receiveShadow = true;
       im.frustumCulled = false;
       terrain.add(im);
-      if (mat === leafMat || mat === tuftMat) aoSkip.push(im);
+      if (mat === leafMat || mat === tuftMat) aoNear.push(im);
     };
     treeModels.forEach((tm, m) => {
       add(tm.model.wood, barkMat, treeLists[m], tm.kind === 'birch' ? treeLists[m].map(() => BIRCH_BARK) : undefined);
@@ -696,7 +711,16 @@ export function createView(canvas: HTMLCanvasElement): View {
     scene,
     occupancy: occTex,
     render(camera) {
-      if (coarse || noAO) return renderer.render(scene, camera);
+      if (coarse || noAO || frames.off) return renderer.render(scene, camera);
+      const now = performance.now();
+      if (lastFrame) frames = watchFrame(frames, now - lastFrame);
+      lastFrame = now;
+      if (frames.off) {
+        // too slow on this screen: leave AO for the rest of the session and free its buffers
+        composer?.dispose();
+        composer = null;
+        return renderer.render(scene, camera);
+      }
       if (!composer) makeComposer(camera);
       renderPass!.camera = camera;
       ao!.camera = camera;
@@ -710,7 +734,13 @@ export function createView(canvas: HTMLCanvasElement): View {
     resize() {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(window.innerWidth, window.innerHeight, false);
-      composer?.setPixelRatio(renderer.getPixelRatio());
+      if (composer && aoSamplesNow() !== aoSamples) {
+        // the sample count is fixed when the buffers are made: crossing the pixel budget makes them again, on the next frame
+        composer.dispose();
+        composer = null;
+        return;
+      }
+      composer?.setPixelRatio(aoRatio());
       composer?.setSize(window.innerWidth, window.innerHeight);
     },
     tileAt(clientX, clientY, cam) {

@@ -170,3 +170,35 @@ export function treeCumulative(trees: Biome['trees']): { kind: TreeKind; upTo: n
 export function reedsGrow(wet: boolean, tile: number, sideTiles: readonly number[], roll: number, tiles: { water: number; rock: number; forest: number }): boolean {
   return wet && tile !== tiles.water && tile !== tiles.rock && tile !== tiles.forest && sideTiles.includes(tiles.water) && roll < 0.34;
 }
+
+/** The composer keeps 4x MSAA while its buffer is under this many pixels (1080p at 1.5x), and 2x above it. */
+export const AO_PIXEL_BUDGET = 1920 * 1080 * 1.5;
+export function msaaSamples(bufferPixels: number): 2 | 4 {
+  return bufferPixels < AO_PIXEL_BUDGET ? 4 : 2;
+}
+
+/** Frame-time watch that decides when ambient occlusion costs too much. Pure: feed it each frame's milliseconds. */
+export interface FrameWatch {
+  /** warm-up time left to ignore, ms: after load, and after a tab switch */
+  warm: number;
+  /** smoothed frame time, ms */
+  avg: number;
+  /** how long the smoothed frame time has stayed over the limit, ms */
+  slow: number;
+  /** AO should stay off for the rest of the session */
+  off: boolean;
+}
+const WARM_MS = 3000;
+const SLOW_LIMIT_MS = 20;
+const SLOW_FOR_MS = 3000;
+const HITCH_MS = 250;
+export const newFrameWatch = (): FrameWatch => ({ warm: WARM_MS, avg: 16, slow: 0, off: false });
+export function watchFrame(s: FrameWatch, dt: number): FrameWatch {
+  if (s.off) return s;
+  // a tab switch or a long stall says nothing about the drawing: start the warm-up again
+  if (dt > HITCH_MS) return { warm: WARM_MS, avg: 16, slow: 0, off: false };
+  if (s.warm > 0) return { ...s, warm: s.warm - dt };
+  const avg = s.avg * 0.9 + dt * 0.1;
+  const slow = avg > SLOW_LIMIT_MS ? s.slow + dt : 0;
+  return { warm: 0, avg, slow, off: slow >= SLOW_FOR_MS };
+}

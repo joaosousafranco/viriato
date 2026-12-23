@@ -104,7 +104,7 @@ export const GOODS: Good[] = [...ROMAN_GOODS, ...NORSE_GOODS];
 export const HOUSE_SLOTS = ['goods5', 'goods6', 'goods7', 'goods8'] as const;
 export type HouseSlot = (typeof HOUSE_SLOTS)[number];
 /** What a caravan pays for one unit. Imports cost half as much again. */
-export const PRICES: Record<Good, number> = { clay: 2, pots: 5, olives: 2, oil: 6, grapes: 2, wine: 7, timber: 2, furniture: 6, ore: 4, arms: 9, soapstone: 2, ware: 5, wool: 2, cloth: 6, honey: 2, mead: 7, silver: 8, brooches: 9, stockfish: 4, furs: 7, amber: 8, ivory: 9, beads: 5 };
+export const PRICES: Record<Good, number> = { clay: 2, pots: 5, olives: 2, oil: 6, grapes: 2, wine: 7, timber: 2, furniture: 6, ore: 4, arms: 9, soapstone: 2, ware: 5, wool: 2, cloth: 6, honey: 2, mead: 7, silver: 5, brooches: 9, stockfish: 4, furs: 7, amber: 8, ivory: 9, beads: 5 };
 export type Stock = Partial<Record<Good, number>>;
 
 export interface KindDef {

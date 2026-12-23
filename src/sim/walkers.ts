@@ -19,6 +19,10 @@ export const MARKET_CAP = 400;
 /** Goods travel in loads of this many units. */
 export const GOODS_LOAD = 8;
 export const WAREHOUSE_CAP = 320;
+/** The most of any one good that is not a house good a warehouse takes in from a cart, so no one raw material fills it. */
+export const WAREHOUSE_GOOD_CAP = 48;
+/** What a warehouse keeps room for of each good the houses want, and the most of one it takes in: raw materials may never crowd these out. */
+export const HOUSE_GOOD_ROOM = 40;
 export const MARKET_GOODS_CAP = 16;
 export const WORKSHOP_CAP = 24;
 export const SOLDIER_HIT = 4;

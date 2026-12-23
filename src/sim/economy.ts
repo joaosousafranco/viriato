@@ -10,7 +10,7 @@ import { worksHere } from './slavery';
 import { stageNeeds, stillToFetch } from './works';
 import { crewAway, routeClosed, shipNeeds, shipToFetch, wantsShip } from './fleet';
 import { POST_CAP, TRADE_YEAR, exportable } from './trade';
-import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, WAREHOUSE_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
+import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, HOUSE_GOOD_ROOM, WAREHOUSE_CAP, WAREHOUSE_GOOD_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
 import { Building, GameState, Good, KINDS, Kind, LOSE_FUNDS, PASSIVE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKER_SHARES, WalkerRole, News, Ruin, hash, idx, isWorkKind } from './types';
 
 export const FARM_GROW_TICKS = 200;
@@ -176,6 +176,20 @@ function grow(s: GameState, b: Building, made: Good | 'food'): void {
   b.food = b.food + d > load - 1e-6 ? load : b.food + d;
 }
 
+/**
+ * Will this warehouse take a cart of this good? It holds 320 units of everything together, so a good the houses want gets
+ * a room of its own (40 units each, never more) that raw materials, wool, timber, ore and the like, cannot fill: with one
+ * jammed, a pottery's ware could not come in and every house above level 4 went without it.
+ */
+export function warehouseTakes(s: GameState, w: Building, g: Good, load: number): boolean {
+  if (stored(w) + load > WAREHOUSE_CAP) return false;
+  const wanted = houseGoodsOf(s.civ);
+  if (wanted.includes(g)) return (w.goods[g] ?? 0) + load <= HOUSE_GOOD_ROOM;
+  if ((w.goods[g] ?? 0) + load > WAREHOUSE_GOOD_CAP) return false;
+  const kept = wanted.reduce((n, h) => n + Math.max(0, HOUSE_GOOD_ROOM - (w.goods[h] ?? 0)), 0);
+  return stored(w) + load + kept <= WAREHOUSE_CAP;
+}
+
 /** Send a full load on its way: food to a granary; goods to a workshop that uses them, else to a warehouse. */
 function ship(s: GameState, b: Building, road: number, made: Good | 'food'): void {
   const load = made === 'food' ? CART_LOAD : GOODS_LOAD;
@@ -188,7 +202,7 @@ function ship(s: GameState, b: Building, road: number, made: Good | 'food'): voi
     const held = s.stockpiled.includes(made);
     dest = held ? null : nearest(s, road, (o) => o.staffed && usesIn(s.civ, o.kind) === made && (o.goods[made] ?? 0) + load <= WORKSHOP_CAP);
     if (!dest && !held && made === 'arms') dest = nearest(s, road, (o) => o.kind === 'fort' && o.staffed && (o.goods.arms ?? 0) + load <= FORT_ARMS_CAP);
-    if (!dest) dest = nearest(s, road, (o) => o.kind === 'warehouse' && o.staffed && stored(o) + load <= WAREHOUSE_CAP);
+    if (!dest) dest = nearest(s, road, (o) => o.kind === 'warehouse' && o.staffed && warehouseTakes(s, o, made, load));
   }
   if (!dest) return;
   b.food = 0;
@@ -254,7 +268,7 @@ function runPost(s: GameState, b: Building, road: number): void {
   if (hasWalker(s, b.id, 'cart')) return;
   for (const g of goodsOf(s)) {
     if (s.trade[g] !== 'import' || (b.goods[g] ?? 0) < GOODS_LOAD) continue;
-    const dest = nearest(s, road, (o) => o.kind === 'warehouse' && o.staffed && stored(o) + GOODS_LOAD <= WAREHOUSE_CAP);
+    const dest = nearest(s, road, (o) => o.kind === 'warehouse' && o.staffed && warehouseTakes(s, o, g, GOODS_LOAD));
     if (!dest) return;
     b.goods[g]! -= GOODS_LOAD;
     spawn(s, 'cart', b, road, { target: dest.b.id, path: dest.path, cargo: GOODS_LOAD, good: g });

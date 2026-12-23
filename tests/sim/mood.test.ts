@@ -215,6 +215,13 @@ describe('a young town under Heavy tax', () => {
     expect(settlerBandOf(s)).toBe('none');
   });
 
+  it('at exactly the pressure size nothing is frozen: the gate matches stepLeaving (past the size, not at it)', () => {
+    const s = heavy(10); // 150 people
+    expect(population(s)).toBe(PRESSURE_MIN_POP);
+    expect(townMood(s)).toBeLessThan(15);
+    expect(settlerBandOf(s)).toBe('few');
+  });
+
   it('above the floor people still leave as before', () => {
     const s = heavy(20);
     s.grace = 0;

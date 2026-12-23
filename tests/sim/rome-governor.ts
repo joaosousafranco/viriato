@@ -1,10 +1,12 @@
 // An honest, deterministic governor for the Roman levels, for tests only. It plays through the same `canPlace`/`place` the player has:
-// it never touches a house's timers, never builds what a level does not offer (a 'locked' answer is queued for next month) and never
-// staffs more posts than the town has hands. It lays a compact core: a block of houses with markets among them, a civic strip with the
+// it never touches a house's timers and never builds what a level does not offer (a 'locked' answer is queued for next month). It keeps
+// posts near the hands it has: a post is only added while posts stay within four of the hands (`hasSpare`), and a few things (`eager`:
+// the farms and stores that feed the town) skip that check. Two things are set directly, because the player's rules do not reach them:
+// `s.salary = 0` (Viriato's own pay is left out of the purse so a win is not helped by it) and the wage step below. It lays a compact core: a block of houses with markets among them, a civic strip with the
 // granary, services and temples, and the farms and workshops outside, with road blockers on every road that leaves the core.
 import { canPlace, clearLand, demolish, place, setPass } from '../../src/sim/build';
 import { civById } from '../../src/sim/civs';
-import { setTax } from '../../src/sim/economy';
+import { setTax, setWages } from '../../src/sim/economy';
 import { sendRequest } from '../../src/sim/favour';
 import { canHoldFestival, holdFestival, targetMood } from '../../src/sim/gods';
 import { LEVEL_APPEAL, houseCapacity, levelNeeds, needs } from '../../src/sim/houses';
@@ -361,7 +363,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     if (zone === 'civic') return within(CIVIC, x, y, size);
     return !touches(R, x, y, size) && insideRing(x, y, size);
   };
-  const findSpot = (kind: Kind, tx: number, ty: number, zone: Zone, needRoad = true): { x: number; y: number } | null => {
+  const findSpot = (kind: Kind, tx: number, ty: number, zone: Zone, needRoad = true, ignoreFunds = false): { x: number; y: number } | null => {
     const size = KINDS[kind].size;
     let pick: { x: number; y: number; d: number } | null = null;
     const scan = zone === 'out' ? { x0: 0, y0: 0, x1: N - 1, y1: N - 1 } : zone === 'houses' ? R : CIVIC;
@@ -372,7 +374,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         if (!zoneOk(zone, x, y, size)) continue;
         // never on a street of the core
         if (zone !== 'out' && footprint(x, y, size).some((i) => rim.has(i))) continue;
-        if (canPlace(s, kind, x, y) !== null) continue;
+        const why = canPlace(s, kind, x, y);
+        if (why !== null && !(ignoreFunds && why === 'funds')) continue;
         if (needRoad && !onNet(x, y, size)) continue;
         pick = { x, y, d };
       }
@@ -389,6 +392,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
 
   /** Everything the governor has set down, so what the raiders take can be put back. */
   const wanted: { kind: Kind; x: number; y: number; god?: (typeof GODS)[number] }[] = [];
+  /** Posts may run up to four ahead of the hands: crews are part-staffed, never more than a few short. */
   const hasSpare = (k: Kind): boolean => KINDS[k].workers === 0 || posts() + KINDS[k].workers <= hands() + 4;
 
   const FARM_LIKE = new Set<Kind>(['farm', 'tower', 'fort', 'tradepost', 'warehouse']);
@@ -443,13 +447,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       notes.push(`y${yr()}: no reservoir site by water`);
       return false;
     }
-    const at = findSpot('reservoir', C.x, C.y, 'civic', false) ?? (() => {
-      const f = s.funds;
-      s.funds = 1e6;
-      const r = findSpot('reservoir', C.x, C.y, 'civic', false);
-      s.funds = f;
-      return r;
-    })();
+    const at = findSpot('reservoir', C.x, C.y, 'civic', false, true);
     if (!at) {
       notes.push(`y${yr()}: no town reservoir site`);
       return false;
@@ -753,6 +751,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   };
 
   // ---------- the monthly turn ----------
+  // Map of a month: lay the passes and block spurs, answer Viriato's request, set tax and wages, put back what was lost,
+  // lay streets, build by need (food, water, services, temples, markets), start works, defend, trade, then pull down heaps.
   const turn = (): void => {
     if (passes && !safe) layPasses();
     if (opts.blocks !== false && s.tick % (TICKS_PER_MONTH * 3) === 0) blockSpurs();
@@ -760,8 +760,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     const p = pop();
     // a town with money to spare pays the better wage, and half its people come to work
     if (opts.tax === undefined && p >= 300) setTax(s, 2);
-    if (s.wages === 1 && s.funds > 800 && p > 250) s.wages = 2;
-    else if (s.wages === 2 && s.funds < 300) s.wages = 1;
+    if (s.wages === 1 && s.funds > 800 && p > 250) setWages(s, 2);
+    else if (s.wages === 2 && s.funds < 300) setWages(s, 1);
     // put back what was lost
     for (const w of wanted) if (!s.buildings.some((b) => b.kind === w.kind && b.x === w.x && b.y === w.y) && canPlace(s, w.kind, w.x, w.y) === null && (KINDS[w.kind].workers === 0 || hasSpare(w.kind)) && s.funds - KINDS[w.kind].cost > reserve) place(s, w.kind, w.x, w.y, { god: w.god });
     // the streets of the civic band when the town needs them, the lower houses' when the upper ones fill
@@ -872,7 +872,10 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         const yard = s.buildings.filter((b) => b.kind === kind);
         if (townStock(s, good) > 150 && yard.length > keepN) {
           const b = yard[yard.length - 1];
-          if (demolish(s, b.x, b.y)) wanted.splice(wanted.findIndex((w) => w.x === b.x && w.y === b.y), 1);
+          if (demolish(s, b.x, b.y)) {
+            const at = wanted.findIndex((w) => w.x === b.x && w.y === b.y);
+            if (at >= 0) wanted.splice(at, 1);
+          }
         }
       }
     // sell the surplus

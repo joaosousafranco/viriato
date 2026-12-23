@@ -62,7 +62,7 @@ export function settlerBand(mood: number): SettlerBand {
  */
 export function settlerBandOf(s: GameState): SettlerBand {
   // a young town cannot be driven out (stepLeaving does nothing below the floor), so it is not turned away either
-  if (population(s) >= PRESSURE_MIN_POP && settlerBand(townMood(s)) === 'none') return 'none';
+  if (population(s) > PRESSURE_MIN_POP && settlerBand(townMood(s)) === 'none') return 'none';
   return settlerBand(clamp(MOOD_BASE + TAX_MOOD[s.tax] + WAGE_MOOD[s.wages]));
 }
 

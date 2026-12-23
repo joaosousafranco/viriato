@@ -14,6 +14,7 @@ import { createLevel, goalLines, levelOf, offers } from '../../src/sim/levels';
 import { quotaOf } from '../../src/sim/market';
 import { partnerById } from '../../src/sim/partners';
 import { step } from '../../src/sim/step';
+import { GOODS_LOAD, WAREHOUSE_GOOD_CAP } from '../../src/sim/walkers';
 import { canSetStandard, setStandard, troopOf } from '../../src/sim/troops';
 import { openRoute, setTrade, townStock } from '../../src/sim/trade';
 import { fullReservoirs } from '../../src/sim/water';
@@ -644,7 +645,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const noOlives = !level.partners.some((pid) => partnerById(pid).sells.olives !== undefined);
   const warehouse = (): void => {
     const stores = s.buildings.filter((b) => b.kind === 'warehouse');
-    const full = stores.length > 0 && stores.every((b) => Object.values(b.goods).reduce((n, v) => n + (v ?? 0), 0) > 240);
+    const full = stores.length > 0 && stores.every((b) => Object.values(b.goods).reduce((n, v) => n + (v ?? 0), 0) > 240 || Object.values(b.goods).some((v) => (v ?? 0) >= WAREHOUSE_GOOD_CAP - GOODS_LOAD));
     if (opts.spread) {
       // a store beside every second market, so no buyer walks the town for a basket of pots
       const markets = s.buildings.filter((b) => b.kind === 'market');

@@ -86,16 +86,15 @@ function townTab(s: GameState, body: HTMLElement): void {
   const standing = raidWarning(s);
   // neutral while the town is merely warned; red only once a band is gathering or here (the line above)
   if (standing && !s.raiders.length && !raidLine) {
-    const li = el('li', '', standing);
     const gap = gapOf(s);
-    if (gap !== null) {
-      // a tap on the line takes the camera to the open tile (the sheet gives way to the map)
-      li.classList.add('tap');
-      li.tabIndex = 0;
-      li.setAttribute('role', 'button');
-      const go = (): void => showGap(gap);
-      li.addEventListener('click', go);
-      li.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), go()));
+    const li = el('li', '');
+    if (gap === null) li.textContent = standing;
+    else {
+      // a real button: it takes the camera to the open tile (the sheet gives way to the map)
+      const go = el('button', 'where', `${standing} ${S.advisorLines.raidWhere}`);
+      go.type = 'button';
+      go.addEventListener('click', () => showGap(gap));
+      li.append(go);
     }
     tips.append(li);
   }

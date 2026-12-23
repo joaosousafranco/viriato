@@ -8,7 +8,7 @@ import { GameState, MAP_SIZE, PASSIVE, WALL, idx } from './types';
 export interface Exposure {
   /** Buildings a raider could walk up to from where raiders come onto the map. */
   exposed: number;
-  /** The open tile beside the nearest exposed building, on the way raiders would take; null when none is exposed. */
+  /** The open tile, next to an exposed building, that raiders reach first from where they come in; null when none is exposed. */
   gap: number | null;
 }
 
@@ -23,21 +23,26 @@ function entries(s: GameState): number[] {
   return out;
 }
 
-/** The flood raiders make: 1 on every tile they can walk to from an entry, 0 elsewhere. Walls, gates, water, rock and buildings stop them. */
-export function outside(s: GameState): Uint8Array {
-  const seen = new Uint8Array(MAP_SIZE * MAP_SIZE);
+/** Steps from the nearest entry to every tile raiders can walk to; -1 elsewhere. Walls, gates, water, rock and buildings stop them. */
+function steps(s: GameState): Int16Array {
+  const dist = new Int16Array(MAP_SIZE * MAP_SIZE).fill(-1);
   const queue: number[] = [];
   for (const i of entries(s)) {
-    seen[i] = 1;
+    dist[i] = 0;
     queue.push(i);
   }
   for (let head = 0; head < queue.length; head++)
     for (const n of neighbours(queue[head]))
-      if (!seen[n] && passable(s, n)) {
-        seen[n] = 1;
+      if (dist[n] < 0 && passable(s, n)) {
+        dist[n] = dist[queue[head]] + 1;
         queue.push(n);
       }
-  return seen;
+  return dist;
+}
+
+/** The flood raiders make: 1 on every tile they can walk to from an entry, 0 elsewhere. */
+export function outside(s: GameState): Uint8Array {
+  return Uint8Array.from(steps(s), (d) => (d >= 0 ? 1 : 0));
 }
 
 /**
@@ -45,16 +50,16 @@ export function outside(s: GameState): Uint8Array {
  * same answer for the same town. It changes nothing about how raiders move; it is the question the warning asks.
  */
 export function exposure(s: GameState): Exposure {
-  const seen = outside(s);
+  const dist = steps(s);
   const ids = new Set<number>();
   let gap: number | null = null;
-  for (let cur = 0; cur < seen.length; cur++) {
-    if (!seen[cur]) continue;
+  for (let cur = 0; cur < dist.length; cur++) {
+    if (dist[cur] < 0) continue;
     for (const n of neighbours(cur)) {
       const b = s.occ[n] > 0 ? byId(s, s.occ[n]) : undefined;
       if (b && !PASSIVE.includes(b.kind)) {
         ids.add(b.id);
-        if (gap === null) gap = cur;
+        if (gap === null || dist[cur] < dist[gap]) gap = cur; // the open tile nearest the way in; the lowest index on a tie
       }
     }
   }

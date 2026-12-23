@@ -9,7 +9,7 @@ import { roadNextTo } from '../sim/paths';
 import { partnerById } from '../sim/partners';
 import { berthOf } from '../sim/sea';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
-import { LEVEL_APPEAL, levelNeeds, houseCapacity, needs } from '../sim/houses';
+import { APPEAL_FROM_LEVEL, LEVEL_APPEAL, levelNeeds, houseCapacity, needs } from '../sim/houses';
 import { goalLines, levelById, nextLevels } from '../sim/levels';
 import { inMenu, menuKey, menuLock, opensAt } from '../sim/availability';
 import { SICK_FROM_LEVEL, SICK_WARN, sickNow } from '../sim/sickness';
@@ -658,12 +658,20 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       // Show what the house has to keep now, plus what the next level asks for.
       const upTo = Math.min(MAX_HOUSE_LEVEL, Math.max(b.level, 1) + 1);
       for (let l = 1; l <= upTo; l++) for (const k of levelNeeds(s.civ, l)) chip(needLabel(s.civ, k), n[k]);
-      if (LEVEL_APPEAL[upTo] > 0) chip(`${S.info.appeal} ${n.appeal} / ${LEVEL_APPEAL[upTo]}`, n.appeal >= LEVEL_APPEAL[upTo]);
+      // surroundings count from the level that first asks for them, and a house beside rough works can fall short even of nothing
+      const looks = upTo >= APPEAL_FROM_LEVEL && b.level >= 1;
+      const plain = looks && n.appeal < LEVEL_APPEAL[upTo];
+      // a house already below what it needs to hold its own level is about to fall; the chip shows only when it asks for something or falls short
+      const falling = b.level >= APPEAL_FROM_LEVEL && n.appeal < LEVEL_APPEAL[b.level];
+      if (looks && (LEVEL_APPEAL[upTo] > 0 || plain)) chip(`${S.info.appeal} ${n.appeal} / ${LEVEL_APPEAL[upTo]}`, !plain);
       info.append(chips);
+      // the warn line carries the advice for surroundings, so the wants list names only goods unless nothing else is left to name
       const wants = b.level < MAX_HOUSE_LEVEL ? levelNeeds(s.civ, upTo).map((k) => needLabel(s.civ, k).toLowerCase()) : [];
-      if (b.level < MAX_HOUSE_LEVEL && LEVEL_APPEAL[upTo] > LEVEL_APPEAL[b.level]) wants.push(S.info.finer);
+      if (b.level < MAX_HOUSE_LEVEL && plain && !wants.length) wants.push(S.info.finer);
       const next = wants.join(', ');
       info.append(el('p', 'note', b.level >= MAX_HOUSE_LEVEL ? S.info.top : b.level === 0 ? textOf(s.civ).help.house : `${S.info.wantsNext}: ${next}.`));
+      if (falling) info.append(el('p', 'warn', S.info.fallsBack));
+      else if (plain && b.level < MAX_HOUSE_LEVEL) info.append(el('p', 'warn', S.info.plain));
     } else {
       info.append(el('p', 'note', textOf(s.civ).help[b.kind]));
       const def = KINDS[b.kind];
@@ -929,7 +937,12 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     },
     modalOpen: () => sheetKind !== null,
     closeModal() {
-      if (sheetKind && sheetKind !== 'end') closeSheet();
+      if (sheetKind && sheetKind !== 'end') {
+        const wasAdvisor = sheetKind === 'advisor';
+        closeSheet();
+        // the button that opened the advisor is where focus belongs again
+        if (wasAdvisor) advisorBtn.focus({ preventScroll: true });
+      }
     },
     reset() {
       closeSheet();

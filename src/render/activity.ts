@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { exposure } from '../sim/exposure';
 import { berthOf } from '../sim/sea';
 import { sickNow } from '../sim/sickness';
 import { facing } from './models';
@@ -115,6 +116,14 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
     g.quadraticCurveTo(44, 50, 47, 38);
     g.stroke();
   });
+  // a red pennant on a tall pole where raiders could walk up to the town: the open end of the ring
+  const mark = make(new THREE.BoxGeometry(0.05, 2.2, 0.05).translate(0, 1.1, 0), new THREE.MeshLambertMaterial({ color: '#4b3a28' }), 1);
+  const pennant = make(new THREE.PlaneGeometry(0.9, 0.5).translate(0.45, 0, 0), new THREE.MeshBasicMaterial({ color: '#c8382a', side: THREE.DoubleSide, toneMapped: false }), 1);
+  let gapTick = -1;
+  let gapSecond = -1;
+  let gapState: GameState | null = null;
+  let gapAt: number | null = null;
+
   // a full crate: a producer holding a full load that no store will take
   const noRoom = signs(scene, IDLE, (g) => {
     g.lineWidth = 5;
@@ -222,6 +231,24 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
         looked = Math.floor(seconds);
         cut.clear();
         for (const d of s.buildings) if (d.kind === 'dock' && !berthOf(s, d)) cut.add(d.id);
+      }
+      // the ring's open end: asked once a tick or second, not once a frame
+      // (and once a second besides, so a wall laid while the game is paused is seen at once)
+      if (s !== gapState || s.tick !== gapTick || Math.floor(seconds) !== gapSecond) {
+        gapState = s;
+        gapTick = s.tick;
+        gapSecond = Math.floor(seconds);
+        gapAt = exposure(s).gap;
+      }
+      if (gapAt === null) mark.count = pennant.count = 0;
+      else {
+        const gx = (gapAt % MAP_SIZE) + 0.5;
+        const gz = Math.floor(gapAt / MAP_SIZE) + 0.5;
+        mark.setMatrixAt(0, m.compose(p.set(gx, 0, gz), none, sc.set(1, 1, 1)));
+        q.setFromAxisAngle(up, Math.sin(seconds * 1.7) * 0.25);
+        pennant.setMatrixAt(0, m.compose(p.set(gx, 1.9, gz), q, sc.set(1, 1, 1)));
+        mark.count = pennant.count = 1;
+        mark.instanceMatrix.needsUpdate = pennant.instanceMatrix.needsUpdate = true;
       }
       let ni = 0;
       let na = 0;

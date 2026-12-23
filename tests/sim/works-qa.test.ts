@@ -5,7 +5,7 @@ import { ruin, stepFire } from '../../src/sim/economy';
 import { INCOME, SPENDING, LedgerLine } from '../../src/sim/ledger';
 import { createLevel, goalLines } from '../../src/sim/levels';
 import { cultureNow } from '../../src/sim/ratings';
-import { GameState, Building, Good, KINDS, TICKS_PER_MONTH, WORKS, WorkKind } from '../../src/sim/types';
+import { GameState, Building, Good, TICKS_PER_MONTH, WORKS, WorkKind } from '../../src/sim/types';
 import { canStartStage, startStage, stepWorks } from '../../src/sim/works';
 import { HANDOVER_TICKS } from '../../src/sim/walkers';
 import { ROAD_Y, beside, run, settled, town } from './helpers';
@@ -289,7 +289,8 @@ describe('a warehouse right beside a work (task 187d14aa)', () => {
     const s = town();
     s.funds = 1e5;
     settled(s, 12, 11);
-    const w = place(s, 'cryptoporticus', 20, ROAD_Y - 3) && buildingAt(s, 20, ROAD_Y - 3)!;
+    place(s, 'cryptoporticus', 20, ROAD_Y - 3);
+    const w = buildingAt(s, 20, ROAD_Y - 3)!;
     place(s, 'warehouse', 20, ROAD_Y + 1);
     const store = buildingAt(s, 20, ROAD_Y + 1)!;
     store.goods = { timber: 400, clay: 400, ore: 400 };

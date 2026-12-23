@@ -3,45 +3,16 @@ import { createLevel, createValley } from '../src/sim/levels';
 import { SALARY, maxSalary } from '../src/sim/purse';
 import { council } from '../src/ui/council';
 import { S } from '../src/ui/strings';
-
-/** The few parts of an element the council card uses: the tests run in node, with no browser. */
-class Fake {
-  children: Fake[] = [];
-  className = '';
-  textContent = '';
-  disabled = false;
-  type = '';
-  style: Record<string, string> = {};
-  attrs: Record<string, string> = {};
-  private clicks: (() => void)[] = [];
-  constructor(readonly tag: string) {}
-  append(...nodes: (Fake | string)[]): void {
-    for (const n of nodes) this.children.push(typeof n === 'string' ? Object.assign(new Fake('#text'), { textContent: n }) : n);
-  }
-  setAttribute(k: string, v: string): void {
-    this.attrs[k] = v;
-  }
-  addEventListener(_: string, f: () => void): void {
-    this.clicks.push(f);
-  }
-  click(): void {
-    if (!this.disabled) for (const f of this.clicks) f();
-  }
-  all(): Fake[] {
-    return [this, ...this.children.flatMap((c) => c.all())];
-  }
-}
+import { Fake, installDom } from './fakeDom';
 
 const pressed = (card: unknown, label: string): Fake => (card as Fake).all().find((e) => e.attrs['aria-label'] === label)!;
 
 describe('the council card’s pay buttons', () => {
-  const saved = (globalThis as { document?: unknown }).document;
+  let restore = (): void => {};
   beforeEach(() => {
-    (globalThis as { document?: unknown }).document = { createElement: (tag: string) => new Fake(tag) };
+    restore = installDom();
   });
-  afterEach(() => {
-    (globalThis as { document?: unknown }).document = saved;
-  });
+  afterEach(() => restore());
 
   it('turns the “+” off at the highest pay this town offers, and the “−” off at no pay', () => {
     const s = createValley();

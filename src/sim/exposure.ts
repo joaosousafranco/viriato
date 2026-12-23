@@ -70,9 +70,18 @@ export function exposure(s: GameState): Exposure {
 const reaches = (b: GameState['buildings'][number], i: number): boolean =>
   (b.kind === 'tower' || b.kind === 'fort') && b.staffed && distanceTo(b, i % MAP_SIZE, Math.floor(i / MAP_SIZE)) <= (b.kind === 'tower' ? TOWER_RANGE : FORT_RANGE);
 
-/** The gates (tile indexes, in the order they were built) that no manned tower or fort has in range. */
+/**
+ * The gates (tile indexes, in the order they were built) that no manned tower or fort covers. A gate is covered only when the
+ * open tiles beside it on the outside, where raiders stand to strike it, are in range: not just the gate tile itself. A gate
+ * no raider can reach (nothing open outside it) is judged on its own tile.
+ */
 export function unwatchedGates(s: GameState): number[] {
-  return s.gates.filter((g) => !s.buildings.some((b) => reaches(b, g)));
+  if (!s.gates.length) return [];
+  const out = outside(s);
+  return s.gates.filter((g) => {
+    const stand = neighbours(g).filter((n) => out[n]);
+    return !(stand.length ? stand : [g]).every((i) => s.buildings.some((b) => reaches(b, i)));
+  });
 }
 
 /** Is every gate in reach of a manned tower or fort, and a manned one has a wall or gate tile in range? */

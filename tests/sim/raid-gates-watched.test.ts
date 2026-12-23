@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TOWER_RANGE } from '../../src/sim/defence';
-import { exposure, unwatchedGates, wallWatched, warningTile } from '../../src/sim/exposure';
+import { outside, exposure, unwatchedGates, wallWatched, warningTile } from '../../src/sim/exposure';
 import { createLevel } from '../../src/sim/levels';
-import { GameState, MAP_SIZE } from '../../src/sim/types';
+import { GameState, MAP_SIZE, idx } from '../../src/sim/types';
 import { raidWarning } from '../../src/ui/raidwarn';
 import { textOf } from '../../src/ui/strings';
 import { beside, houses, town } from './helpers';
@@ -87,5 +87,28 @@ describe('a gate no manned tower covers keeps the raid warning up', () => {
     const line = raidWarning(s)!;
     expect(line).toContain(t.gate.toLowerCase());
     expect(line).toContain(t.tower.toLowerCase());
+  });
+
+  it('a tower at the edge of range from the gate but not from the open tile outside it does not watch the gate; one tile closer does', () => {
+    const { s, a, b } = walled();
+    const out = outside(s);
+    const stand = at(a).x - 1; // the west gate: raiders stand on the tile west of it
+    expect(out[idx(stand, at(a).y)], 'the tile outside the gate is open ground raiders reach').toBe(1);
+    tower(s, at(a).x + TOWER_RANGE, at(a).y); // exactly in range of the gate tile, one beyond for the tile outside it
+    expect(unwatchedGates(s)).toContain(a);
+    s.buildings.pop();
+    tower(s, at(a).x + TOWER_RANGE - 1, at(a).y);
+    expect(unwatchedGates(s)).not.toContain(a);
+    expect(unwatchedGates(s)).toContain(b);
+  });
+
+  it('the direction is measured from the ring, not from outlying buildings that drag the town centre', () => {
+    const { s, a, b } = walled();
+    const east = at(b).x > at(a).x;
+    // many gardens (nothing raiders can strike) far out beyond gate b: they pull the mean of all buildings past it
+    for (let i = 0; i < 120; i++) s.buildings.push({ id: s.nextId++, kind: 'garden', x: east ? MAP_SIZE - 2 : 1, y: 2 + (i % 40) } as never);
+    tower(s, at(a).x + 2, at(a).y - 3);
+    expect(unwatchedGates(s)).toEqual([b]);
+    expect(raidWarning(s)).toContain(east ? 'east gate' : 'west gate');
   });
 });

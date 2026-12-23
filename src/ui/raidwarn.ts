@@ -23,12 +23,16 @@ export function raidWarning(s: GameState): string | null {
   return s.occ.includes(WALL) || s.gates.length ? S.advisorLines.raidUnwatched(t.tools.tower) : S.advisorLines.raidStanding(t.tools.wall, t.tools.tower);
 }
 
-/** Which way a tile lies from the middle of the town's buildings: the larger of the two distances decides. */
+/** Which way a tile lies from the middle of the ring (the box round its walls and gates, so outlying buildings do not skew it): the larger of the two distances decides. */
 function compass(s: GameState, tile: number): keyof typeof S.compass {
   let [cx, cy] = [MAP_SIZE / 2, MAP_SIZE / 2];
-  if (s.buildings.length) {
-    cx = s.buildings.reduce((n, b) => n + b.x, 0) / s.buildings.length;
-    cy = s.buildings.reduce((n, b) => n + b.y, 0) / s.buildings.length;
+  const ring = [...s.gates];
+  for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === WALL) ring.push(i);
+  if (ring.length) {
+    const xs = ring.map((i) => i % MAP_SIZE);
+    const ys = ring.map((i) => Math.floor(i / MAP_SIZE));
+    cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   }
   const dx = (tile % MAP_SIZE) - cx;
   const dy = Math.floor(tile / MAP_SIZE) - cy;

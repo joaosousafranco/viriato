@@ -2,12 +2,12 @@ import './worldmap.css';
 import { civById, CivId, makesIn } from '../sim/civs';
 import { levelById, offers } from '../sim/levels';
 import { priceOf, quotaOf } from '../sim/market';
-import { dealLines } from './labour';
-import { hasSlavery } from '../sim/slavery';
 import { reopensIn, routeClosed } from '../sim/fleet';
 import { PartnerId, partnerById } from '../sim/partners';
+import { hasSlavery } from '../sim/slavery';
 import { IMPORT_MARKUP, LIMIT_MAX, LIMIT_STEP, costOf, left, openRoute, partnersOf, setTrade, townStock } from '../sim/trade';
 import { GOODS, GameState, Good, Kind, LevelId, PRICES } from '../sim/types';
+import { dealLines } from './labour';
 import { S, placeText, textOf } from './strings';
 
 export interface WorldOptions {

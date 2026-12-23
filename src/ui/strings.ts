@@ -272,7 +272,6 @@ export const S = {
     feudRow: 'Feud with the coast',
     shutHead: 'Routes shut by your raids',
     reopens: (name: string, months: number) => `${name} will trade again in ${plural(months, 'month')}.`,
-    reopensShort: (months: number) => `trades again in ${plural(months, 'month')}`,
     feudAfter: (n: number) => `After this raid the feud will be ${n}: each point brings raids on your town 3 months sooner and one more raider.`,
     wontSail: { winter: 'The sea is closed until spring.', noship: 'There is no ship in the berths.', nosea: 'No ship can sail there from here.', closed: 'That route is shut after the raid.', noroute: 'Open a trade route to that town first.', hands: 'There are too few free hands for the crew.', noway: 'The ship cannot reach open water: a bridge is in the way.', nocrew: 'The boat shed has no crew. It needs workers before a ship can sail.' },
     sail: (aim: 'trade' | 'raid') => (aim === 'trade' ? 'Send to trade' : 'Send to raid'),

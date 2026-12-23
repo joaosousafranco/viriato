@@ -241,7 +241,9 @@ function ship(s: GameState, b: Building, road: number, made: Good | 'food'): voi
 /** Send a porter to the nearest warehouse holding a good this building is short of. */
 function fetch(s: GameState, b: Building, road: number, good: Good, role: 'porter' | 'buyer' = 'porter'): boolean {
   if (s.stockpiled.includes(good)) return false;
-  const from = nearest(s, road, (o) => o.kind === 'warehouse' && (o.goods[good] ?? 0) > 0);
+  // a market's buyer also goes straight to a working trading post or dock for a good that is being imported
+  const at = (o: Building): boolean => o.kind === 'warehouse' || (role === 'buyer' && (o.kind === 'tradepost' || o.kind === 'dock') && o.staffed && s.trade[good] === 'import');
+  const from = nearest(s, road, (o) => at(o) && (o.goods[good] ?? 0) > 0);
   if (!from) return false;
   spawn(s, role, b, road, { target: from.b.id, path: from.path, good });
   return true;
@@ -294,10 +296,11 @@ function runPost(s: GameState, b: Building, road: number): void {
   if (!hasWalker(s, b.id, 'porter'))
     for (const g of goodsOf(s)) if (exportable(s, g, b.kind === 'dock') && (b.goods[g] ?? 0) + GOODS_LOAD <= POST_CAP && fetch(s, b, road, g)) break;
   if (hasWalker(s, b.id, 'cart')) return;
-  for (const g of goodsOf(s)) {
+  // the fullest good goes first, and one no warehouse can take is passed over so it never holds up the rest
+  for (const g of goodsOf(s).slice().sort((x, y) => (b.goods[y] ?? 0) - (b.goods[x] ?? 0))) {
     if (s.trade[g] !== 'import' || (b.goods[g] ?? 0) < GOODS_LOAD) continue;
     const dest = nearest(s, road, (o) => o.kind === 'warehouse' && o.staffed && warehouseTakes(s, o, g, GOODS_LOAD));
-    if (!dest) return;
+    if (!dest) continue;
     b.goods[g]! -= GOODS_LOAD;
     spawn(s, 'cart', b, road, { target: dest.b.id, path: dest.path, cargo: GOODS_LOAD, good: g });
     return;

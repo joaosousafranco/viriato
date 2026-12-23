@@ -57,3 +57,32 @@ describe('biome table', () => {
     expect(dist(dry)).toBeLessThan(dist(wet));
   });
 });
+
+describe('biome and trees agree', () => {
+  it('only grows tree kinds the tree builder can make', async () => {
+    const { treeModel } = await import('../../src/render/nature');
+    for (const b of Object.values(BIOMES)) {
+      for (const [k, w] of Object.entries(b.trees)) {
+        expect(w, `${b.id} ${k}`).toBeGreaterThan(0);
+        expect(treeModel(k as never, 1).leaves.attributes.position.count, `${b.id} ${k}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('gives each land its own ground and its own sky', () => {
+    const all = Object.values(BIOMES);
+    expect(new Set(all.map((b) => b.ground.lush)).size).toBe(all.length);
+    expect(new Set(all.map((b) => b.sky.haze)).size).toBe(all.length);
+  });
+
+  it('keeps the northern sun lower than the southern one', () => {
+    expect(BIOMES.nordic.sun.elevation).toBeLessThan(BIOMES.iberian.sun.elevation);
+    expect(BIOMES.northsea.sun.elevation).toBeLessThan(BIOMES.italic.sun.elevation);
+  });
+
+  it('resolves a level without region or biome by its civilization', () => {
+    expect(biomeOf({ civ: 'norse' }).id).toBe('northsea');
+    expect(biomeOf({ civ: 'rome' }).id).toBe('iberian');
+    expect(biomeOf({ civ: 'italia' }).id).toBe('italic');
+  });
+});

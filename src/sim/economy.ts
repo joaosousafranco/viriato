@@ -36,8 +36,6 @@ export const FIRE_MARGIN_TICKS = 60;
  * than this to buildings at high fire risk (CALL_RANGE), but nothing is promised there.
  */
 export const FIRE_SAVE_RANGE = Math.floor((BURN_TICKS - DOUSE_TICKS - FIRE_MARGIN_TICKS) * WALK_SPEED);
-/** The old name of FIRE_SAVE_RANGE, kept only until the tests that still use it follow. */
-export const PREFECT_RANGE = FIRE_SAVE_RANGE;
 export const CURIA_TAX_BONUS = 1.25;
 export const FORT_ARMS_CAP = 24;
 export const CARAVAN_INTERVAL = TICKS_PER_MONTH * 2;

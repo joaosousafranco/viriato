@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildingAt, canPlace, paint, place, removeBuilding } from '../../src/sim/build';
-import { BURN_TICKS, CALL_AT, CALL_RANGE, PREFECT_RANGE } from '../../src/sim/economy';
+import { BURN_TICKS, CALL_AT, CALL_RANGE, FIRE_SAVE_RANGE } from '../../src/sim/economy';
 import { roadNear, roadNextTo, roadPath } from '../../src/sim/paths';
 import { textOf } from '../../src/ui/strings';
 import { Building, GameState, MAP_SIZE } from '../../src/sim/types';
@@ -76,13 +76,13 @@ function layout(far = true): { s: GameState; post: Building; granaryAt: (tiles: 
 
 describe('a prefect can be relied on within the stated reach', () => {
   it('the reach leaves a clear margin under the time a building burns', () => {
-    expect(PREFECT_RANGE).toBeGreaterThan(10);
-    expect(PREFECT_RANGE / 0.125).toBeLessThan(BURN_TICKS - 40);
+    expect(FIRE_SAVE_RANGE).toBeGreaterThan(10);
+    expect(FIRE_SAVE_RANGE / 0.125).toBeLessThan(BURN_TICKS - 40);
   });
 
   it('a fire at the far edge of the reach is put out before the building falls', () => {
     const { s, granaryAt } = layout();
-    const g = granaryAt(PREFECT_RANGE);
+    const g = granaryAt(FIRE_SAVE_RANGE);
     g.burn = BURN_TICKS;
     run(s, BURN_TICKS, () => g.burn === 0 || !s.buildings.includes(g));
     expect(s.buildings.includes(g)).toBe(true);
@@ -93,7 +93,7 @@ describe('a prefect can be relied on within the stated reach', () => {
   it('a fire that breaks out at any point of the cycle, with prefects already out on patrol, is put out', () => {
     for (const wait of [0, 7, 61, 133, 290]) {
       const { s, granaryAt } = layout();
-      const g = granaryAt(PREFECT_RANGE);
+      const g = granaryAt(FIRE_SAVE_RANGE);
       run(s, wait);
       g.fire = 0;
       g.burn = BURN_TICKS;
@@ -104,13 +104,13 @@ describe('a prefect can be relied on within the stated reach', () => {
   });
 
   it('past the stated reach nothing is promised in the text, and the call-out still goes as far as CALL_RANGE', () => {
-    expect(PREFECT_RANGE).toBeLessThan(CALL_RANGE);
+    expect(FIRE_SAVE_RANGE).toBeLessThan(CALL_RANGE);
     for (const text of [textOf('rome').help.prefecture, textOf('norse').help.prefecture]) {
-      expect(text).toContain(`${PREFECT_RANGE} tiles`);
+      expect(text).toContain(`${FIRE_SAVE_RANGE} tiles`);
       expect(text).not.toContain(`${CALL_RANGE} tiles`);
     }
     const { s, granaryAt } = layout();
-    const g = granaryAt(PREFECT_RANGE + 1);
+    const g = granaryAt(FIRE_SAVE_RANGE + 1);
     g.fire = CALL_AT + 5;
     run(s, 60, () => s.walkers.some((w) => w.role === 'prefect' && w.site === g.id));
     expect(s.walkers.some((w) => w.role === 'prefect' && w.site === g.id)).toBe(true);
@@ -118,7 +118,7 @@ describe('a prefect can be relied on within the stated reach', () => {
 
   it('a building at high fire risk within the reach is called on', () => {
     const { s, granaryAt } = layout();
-    const g = granaryAt(PREFECT_RANGE);
+    const g = granaryAt(FIRE_SAVE_RANGE);
     g.fire = CALL_AT + 5;
     run(s, 40, () => s.walkers.some((w) => w.role === 'prefect' && w.site === g.id));
     expect(s.walkers.some((w) => w.role === 'prefect' && w.site === g.id)).toBe(true);
@@ -126,7 +126,7 @@ describe('a prefect can be relied on within the stated reach', () => {
 
   it('six buildings at high risk that no road leads to do not keep the prefecture from one within its reach', () => {
     const { s, granaryAt, adrift } = layout();
-    const near = granaryAt(PREFECT_RANGE);
+    const near = granaryAt(FIRE_SAVE_RANGE);
     const lost = adrift(6);
     expect(lost.length).toBe(6);
     for (const g of lost) g.fire = 95;
@@ -138,7 +138,7 @@ describe('a prefect can be relied on within the stated reach', () => {
   it('a fire at the edge of the reach is put out even when a prefect is already out on patrol, and the one sent is a new one', () => {
     for (const wait of [3, 41, 97, 211]) {
       const { s, granaryAt } = layout();
-      const g = granaryAt(PREFECT_RANGE);
+      const g = granaryAt(FIRE_SAVE_RANGE);
       run(s, wait);
       const patrolling = s.walkers.filter((w) => w.role === 'prefect' && !w.site);
       g.fire = 0;
@@ -151,10 +151,10 @@ describe('a prefect can be relied on within the stated reach', () => {
 
   it('a fire at the edge of the reach is put out when the road to it winds far longer than the crow flies', () => {
     const { s, post, granaryAt } = layout(false);
-    const g = granaryAt(PREFECT_RANGE);
+    const g = granaryAt(FIRE_SAVE_RANGE);
     const from = roadNextTo(s, post)!;
     const crow = Math.abs((from % MAP_SIZE) - g.x) + Math.abs(Math.floor(from / MAP_SIZE) - g.y);
-    expect(crow).toBeLessThan(PREFECT_RANGE - 5);
+    expect(crow).toBeLessThan(FIRE_SAVE_RANGE - 5);
     g.burn = BURN_TICKS;
     run(s, BURN_TICKS, () => g.burn === 0 || !s.buildings.includes(g));
     expect(s.buildings.includes(g)).toBe(true);
@@ -177,7 +177,7 @@ describe('a prefect can be relied on within the stated reach', () => {
 
   it('six high-risk buildings that are too far off to ever be reached do not keep the prefecture from a nearer one at lower risk', () => {
     const { s, granaryAt, faraway } = layout();
-    const near = granaryAt(PREFECT_RANGE);
+    const near = granaryAt(FIRE_SAVE_RANGE);
     const far = faraway(6);
     expect(far.length).toBe(6);
     for (const h of far) h.fire = 95;

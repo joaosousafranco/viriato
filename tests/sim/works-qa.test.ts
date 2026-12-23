@@ -563,9 +563,38 @@ describe('building availability in Rome (QA)', () => {
       const s = town();
       for (const k of NORSE_ONLY) expect(lockOf(s, k), k).toBe('level');
     });
-    it('Norse levels do not take Rome\'s limits: a curia needs no forum there', () => {
-      const s = createLevel(NORSE[0].id);
-      expect(lockOf(s, 'curia')).toBeNull();
+    it('Norse levels do not limit the curia, forts, circus or arch', () => {
+      const v = town();
+      v.opened = (levelById('valley').steps ?? []).flatMap((st) => st.kinds);
+      v.funds = 1e6;
+      beside(v, 'forum');
+      const made: Partial<Record<Kind, Building>> = {};
+      const template = (k: Kind): Building => (made[k] ??= beside(v, k));
+      for (const l of NORSE) {
+        const s = createLevel(l.id);
+        s.funds = 1e6;
+        for (const k of ['curia', 'fort', 'circus', 'arch'] as Kind[]) {
+          if (offers(l.id, k)) expect(lockOf(s, k), `${l.id} ${k}`).toBeNull();
+        }
+        s.archesEarned = 0;
+        if (offers(l.id, 'arch')) expect(canPlace(s, 'arch', 3, 3), `${l.id} arch`).not.toBe('earned');
+        if (offers(l.id, 'curia')) {
+          s.buildings.push({ ...template('curia'), id: 9001 } as Building);
+          expect(lockOf(s, 'curia'), `${l.id} second curia`).toBeNull();
+        }
+        if (offers(l.id, 'fort')) {
+          for (let i = 0; i <= MAX_FORTS; i++) s.buildings.push({ ...template('fort'), id: 9100 + i } as Building);
+          expect(lockOf(s, 'fort'), `${l.id} forts`).toBeNull();
+        }
+      }
+      expect(NORSE.some((l) => offers(l.id, 'curia') || offers(l.id, 'fort'))).toBe(true);
+    });
+    it('the circus is not one per town in Rome', () => {
+      const s = town();
+      s.opened = (levelById('valley').steps ?? []).flatMap((st) => st.kinds);
+      s.funds = 1e6;
+      beside(s, 'circus');
+      expect(lockOf(s, 'circus')).toBeNull();
     });
   });
 

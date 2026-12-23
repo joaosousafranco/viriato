@@ -9,7 +9,7 @@ import { goalLines } from '../../src/sim/levels';
 // the governor's route because it fills the purse that pays the wall crews; it is not needed to win: the second test wins at Fair tax
 // throughout (about year 10.4, at 400 people, the bare minimum). Neither run ever brings the mood down to 'no settlers', so the low-mood settler gate is not exercised here.
 it('vipasca is won by the honest governor', () => {
-  const g = governor('vipasca', { maxHouses: 48, passes: true, keep: ['shrine'], perFarm: 55 });
+  const g = governor('vipasca', { maxHouses: 48, passes: true, keep: ['shrine'], perFarm: 55, fireWatch: true });
   const r = g.run(14, () => false);
   expect(g.s.status).toBe('won');
   expect(g.s.tick).toBeLessThanOrEqual(14 * 1920);
@@ -19,7 +19,7 @@ it('vipasca is won by the honest governor', () => {
 }, 120_000);
 
 it('vipasca can also be won at Fair tax throughout', () => {
-  const g = governor('vipasca', { ...{ maxHouses: 48, passes: true, keep: ['shrine'], perFarm: 55 }, tax: 1 });
+  const g = governor('vipasca', { ...{ maxHouses: 48, passes: true, keep: ['shrine'], perFarm: 55, fireWatch: true }, tax: 1 });
   g.run(14, () => false);
   expect(g.s.status).toBe('won');
   expect(g.s.tax).toBe(1);
@@ -29,7 +29,7 @@ it('vipasca can also be won at Fair tax throughout', () => {
 
 // At the level's own salary vipasca is still won (year 10.0, lowest funds -67).
 it('vipasca is also won paying Viriato his salary', () => {
-  const g = governor('vipasca', { maxHouses: 48, passes: true, keep: ['shrine'], perFarm: 55, paySalary: true });
+  const g = governor('vipasca', { maxHouses: 48, passes: true, keep: ['shrine'], perFarm: 55, fireWatch: true, paySalary: true });
   g.run(14, () => false);
   expect(g.s.status).toBe('won');
   for (const l of goalLines(g.s)) expect(l.have, l.id).toBeGreaterThanOrEqual(l.need);

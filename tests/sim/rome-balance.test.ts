@@ -4,18 +4,27 @@ import { Kind, LevelId } from '../../src/sim/types';
 import { romeRun } from './rome-compare';
 
 // Ten-year runs of a Roman town (24 level-5 houses, every house good's makers, three warehouses, no raids) on four Roman
-// levels, built by `romeRun`. MAIN is what the same runs give on origin/main at 1face25 (houses, level 5, population and low months
-// re-measured there after the Rome availability change moved them; and so are the empty-slot means).
-// Rome must come out no worse; where it moved, the move is for the better.
+// levels, built by `romeRun`. MAIN below is what these runs give now, with houses checked for surroundings before they rise to
+// level 5. BEFORE is what the same runs gave before that rule (a3400f5), measured with the harness's building steps open.
+// Where the rule made a row WORSE (estuary and mountain: level-5 houses 19→4 and 14→4, population 600→556 and 604→560, low
+// months 24→119 and 61→119; valley level 5 17→11, population 636→616, low months 18→50), the cause is traced, not a lost good:
+// the harness stands warehouses and mines among the houses, and 15 (estuary) and 16 (mountain) of the 24 houses have a negative
+// appeal there. Before, such a house rose to 5, was dropped to 4 at once and rose again (1241 and 886 downgrades in ten years),
+// so a snapshot found it at 5 by luck. Now it stays at 4, which is what its surroundings allow (60 and 75 downgrades). The mean
+// level cannot pass (9×5 + 15×4)/24 = 4.375, under the 4.5 bar of "low months", so those months are fixed by the layout.
+// Only the plain level got better (level 5 3→6, population 302→334).
+const BEFORE: Record<string, { level5: number; pop: number; lowMonths: number; downgrades: number }> = {
+  valley: { level5: 17, pop: 636, lowMonths: 18, downgrades: 378 },
+  estuary: { level5: 19, pop: 600, lowMonths: 24, downgrades: 1241 },
+  plain: { level5: 3, pop: 302, lowMonths: 105, downgrades: 267 },
+  mountain: { level5: 14, pop: 604, lowMonths: 61, downgrades: 886 },
+};
 const MAIN: Record<string, { houses: number; level5: number; pop: number; lowMonths: number; empty: Record<string, number> }> = {
   valley: { houses: 24, level5: 11, pop: 616, lowMonths: 50, empty: { pots: 9.32, oil: 14.78, furniture: 21.92, wine: 21.92 } },
   estuary: { houses: 24, level5: 4, pop: 556, lowMonths: 119, empty: { pots: 5.76, oil: 21.91, furniture: 21.91, wine: 21.91 } },
   plain: { houses: 13, level5: 6, pop: 334, lowMonths: 108, empty: { pots: 12.38, oil: 16.18, furniture: 19.35, wine: 19.35 } },
   mountain: { houses: 24, level5: 4, pop: 560, lowMonths: 119, empty: { pots: 9.67, oil: 21.96, furniture: 21.96, wine: 21.96 } },
 };
-// Re-measured when a house began to be checked for appeal before it rises to level 5 (houses.ts, APPEAL_FROM_LEVEL): the harness stands
-// warehouses and mines among the houses, so level-5 houses beside them no longer flicker up and down; they stay below level 5 (estuary, mountain).
-
 describe('Rome over ten years is no worse for the warehouse rule', () => {
   for (const id of Object.keys(MAIN) as LevelId[]) {
     it(`${id}: as many houses, at least the same level and population, no good scarcer`, () => {
@@ -32,6 +41,8 @@ describe('Rome over ten years is no worse for the warehouse rule', () => {
       // house-slots with none of a good, on average over the run: a whole slot of slack for the different cart timing
       for (const [g, n] of Object.entries(was.empty)) expect(r.emptyMean[g], `${id} ${g}`).toBeLessThanOrEqual(n + 1);
       expect(r.lostHouses).toBeLessThanOrEqual(11);
+      // the flicker is gone: a house below the appeal it needs stays where it is instead of rising and falling again
+      expect(r.downgrades, `${id} downgrades`).toBeLessThan(BEFORE[id].downgrades / 2);
       // the Valley's MAIN row was taken while the harness left its workshops shut (0 houses at level 5); with the steps open it reaches 17
       if (id === 'valley') expect(r.byLevel[5] ?? 0).toBeGreaterThanOrEqual(10);
     }, 120_000);

@@ -1,4 +1,6 @@
 import { CIVS } from '../sim/civs';
+import { berthModel } from './berths';
+import { sailing } from '../sim/seasons';
 import { ROME_ART, fallbackFolders, modelUrl } from './modelUrl';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -20,7 +22,7 @@ export interface BuildingLayer {
 const WORK_MODELS = (['cryptoporticus', 'greattheatre', 'jarlshall'] as const).flatMap((k) => [k, ...[1, 2, 3, 4].map((n) => `${k}_stage${n}`)]);
 
 /** The Norse buildings of the sea: the boat shed and a hull on its stocks beside it, and the fish rack loaded and bare. */
-const NORSE_MODELS = ['boatshed', 'boatshed_stocks', 'fishrack', 'fishrack_bare'];
+const NORSE_MODELS = ['boatshed', 'boatshed_berth1', 'boatshed_berth2', 'boatshed_stocks', 'fishrack', 'fishrack_bare'];
 
 /** What stands in for a Norse model that is not there, so a missing file never leaves a hole in the town. */
 const STAND_IN: Record<string, string> = { boatshed: 'dock', fishrack: 'fishery', fishrack_bare: 'fishery' };
@@ -28,7 +30,7 @@ const STAND_IN: Record<string, string> = { boatshed: 'dock', fishrack: 'fishery'
 const BUILDING_MODELS = ['house0', 'house1', 'house2', 'house3', 'house4', 'house5', 'house6', 'house7', 'house8', 'well', 'farm', 'granary', 'market', 'prefecture', 'shrine', 'forum', 'baths', 'clinic', 'school', 'theatre', 'garden', 'amphitheatre', 'library', 'barber', 'temple', 'fountain', 'statue', 'plaza', 'rubble', 'orchard', 'pigfarm', 'fishery', 'olivegrove', 'vineyard', 'claypit', 'lumberyard', 'mine', 'pottery', 'oilpress', 'winery', 'carpenter', 'smithy', 'warehouse', 'tradepost', 'dock', 'reservoir', 'circus', 'curia', 'engineer', 'arch', 'tower', 'fort', ...NORSE_MODELS, ...WORK_MODELS];
 
 /** The kind a model belongs to: `house3` is a house, `farm_crop2` a farm, `greattheatre_stage1` a great theatre. */
-export const kindOfModel = (name: string): string => name.replace(/_(crop|stage)\d$/, '').replace(/_(stocks|bare)$/, '').replace(/^house\d$/, 'house');
+export const kindOfModel = (name: string): string => name.replace(/_(crop|stage)\d$/, '').replace(/_(stocks|bare|berth\d)$/, '').replace(/^house\d$/, 'house');
 
 /** The models a civilization has use for: only those of the kinds it can build, so no model is asked for that it will never have. */
 export const modelsFor = (art: string, names: readonly string[]): string[] => {
@@ -161,6 +163,9 @@ const racked = (b: Building): boolean => b.staffed && (b.goods.stockfish ?? 0) >
 /** A boat shed's crew have begun the hull: all its goods are in and the work has started. */
 const hullOnStocks = (b: Building): boolean => (b.fleet?.worked ?? 0) > 0;
 
+/** The model a boat shed is drawn as: with its hulls in their berths in winter. */
+const shedName = (s: GameState, b: Building): string => berthModel(sailing(s.tick), b.fleet?.ships ?? 0);
+
 const quays = new WeakMap<Building, number>();
 
 /** Quarter turns so the model's front (+z) faces the nearest road. */
@@ -194,10 +199,12 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   const geos = new Map<string, THREE.BufferGeometry>();
   // A model that fails to load must not take the whole town down with it: show rubble in its place.
   const rubble = await loadModel('rubble', art);
-  await Promise.all(modelsFor(art, BUILDING_MODELS).map(async (n) => geos.set(n, await loadModel(n, art).catch(() => (n in STAND_IN || n === 'boatshed_stocks' ? null : rubble)) as THREE.BufferGeometry)));
+  await Promise.all(modelsFor(art, BUILDING_MODELS).map(async (n) => geos.set(n, await loadModel(n, art).catch(() => (n in STAND_IN || n === 'boatshed_stocks' || n.startsWith('boatshed_berth') ? null : rubble)) as THREE.BufferGeometry)));
   // a Norse model that is not there stands as the Roman building it was drawn as before; the stocks are only a hull beside the shed
   for (const [n, as] of Object.entries(STAND_IN)) if (!geos.get(n)) geos.set(n, geos.get(as) ?? rubble);
   if (!geos.get('boatshed_stocks')) geos.set('boatshed_stocks', new THREE.BufferGeometry());
+  // a berth model that is not there is the plain shed
+  for (const n of ['boatshed_berth1', 'boatshed_berth2']) if (!geos.get(n)) geos.set(n, geos.get('boatshed') ?? rubble);
   // a crop that fails to load just leaves its field bare
   const none = new THREE.BufferGeometry();
   await Promise.all(modelsFor(art, CROP_MODELS).map(async (n) => geos.set(n, await loadModel(n, art).catch(() => none))));
@@ -394,7 +401,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     flowTime.value = seconds % 1000;
     let sig = `${s.nextId}:${s.buildings.length}:${s.rubble.length}:`;
     let levels = 0;
-    for (const b of s.buildings) levels += (b.level + (b.build ? 1 + b.build.stage : 0) * 7 + (cropStage(b, s.civ) ?? 0) * 11 + (b.staffed ? 0 : 5) + (sickNow(s, b) ? 3 : 0) + (b.kind === 'fishrack' && racked(b) ? 1009 : 0) + (b.kind === 'boatshed' && hullOnStocks(b) ? 2003 : 0)) * (b.id % 97);
+    for (const b of s.buildings) levels += (b.level + (b.build ? 1 + b.build.stage : 0) * 7 + (cropStage(b, s.civ) ?? 0) * 11 + (b.staffed ? 0 : 5) + (sickNow(s, b) ? 3 : 0) + (b.kind === 'fishrack' && racked(b) ? 1009 : 0) + (b.kind === 'boatshed' && hullOnStocks(b) ? 2003 : 0) + (b.kind === 'boatshed' ? (shedName(s, b) === 'boatshed' ? 0 : 4001 * (b.fleet?.ships ?? 0)) : 0)) * (b.id % 97);
     let roads = 0;
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === ROAD) roads += i;
     let walls = 0;
@@ -425,7 +432,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
       const size = KINDS[b.kind].size;
       const turns = facing(s, b);
       const dull = KINDS[b.kind].workers > 0 && !b.staffed && !(b.build && !b.build.started);
-      push(b.kind === 'house' ? `house${b.level}` : b.build ? `${b.kind}_stage${b.build.stage + 1}` : b.kind === 'fishrack' && !racked(b) ? 'fishrack_bare' : b.kind, b.x + size / 2, b.y + size / 2, turns, 0, dull, b.kind === 'house' && sickNow(s, b));
+      push(b.kind === 'house' ? `house${b.level}` : b.build ? `${b.kind}_stage${b.build.stage + 1}` : b.kind === 'boatshed' ? shedName(s, b) : b.kind === 'fishrack' && !racked(b) ? 'fishrack_bare' : b.kind, b.x + size / 2, b.y + size / 2, turns, 0, dull, b.kind === 'house' && sickNow(s, b));
       // a hull taking shape on the stocks beside the shed
       if (b.kind === 'boatshed' && !b.build && hullOnStocks(b)) push('boatshed_stocks', b.x + size / 2, b.y + size / 2, turns, 0, dull);
       const stage = cropStage(b, s.civ);

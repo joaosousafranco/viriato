@@ -71,6 +71,9 @@ describe('the wrath names its remedy, and the remedy is on offer first (principl
       expect(noticeText(s, `smitten:${g}`)).toContain('Hold a festival');
     }
     expect(t.gods.angry).toContain(t.tools.shrine.toLowerCase());
+    // the remedy names the hof as well as the grove, in the card and in the news
+    expect(t.gods.angry).toContain('hof');
+    for (const g of GODS) expect(noticeText(s, `angry:${g}`)).toMatch(/holy grove or a hof/);
     expect(t.gods.angry).not.toMatch(/\bshrine\b/);
   });
 });

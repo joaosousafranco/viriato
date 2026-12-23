@@ -1,16 +1,16 @@
 import { byId } from './build';
-import { CARAVAN_INTERVAL } from './economy';
 import { PARTNERS } from './partners';
 import { berthOf, sails, wayFromSea } from './sea';
 import { callAt } from './trade';
 import { routeClosed } from './fleet';
-import { GameState, MAP_SIZE, Ship, idx } from './types';
+import { GameState, MAP_SIZE, Ship, TICKS_PER_MONTH, idx } from './types';
 
 /** Tiles a ship covers in a tick, and how long it lies at the quay. */
 export const SHIP_SPEED = 0.08;
 export const BERTH_TICKS = 160;
 /** Ticks between one sea town's ships. */
-export const SHIP_INTERVAL = CARAVAN_INTERVAL;
+// not taken from economy.ts, which this file and gods.ts import round a ring: it would be undefined if the step loaded first
+export const SHIP_INTERVAL = TICKS_PER_MONTH * 2;
 
 /**
  * Where in the interval each sea town's ship leaves, as a share of it. The first three keep the thirds they

@@ -863,7 +863,7 @@ export const S = {
       endovelicus: 'a house has lost its healing.',
     } as Record<God, string>,
     news: {
-      angry: (g: God, t: GodText = ROME_GODS) => `${t.names[g]} is angry. Dedicate ${t.place.shrine} to ${t.names[g]}, or hold a festival.`,
+      angry: (g: God, t: GodText = ROME_GODS) => `${t.names[g]} is angry. Dedicate ${t.remedy} to ${t.names[g]}, or hold a festival.`,
       smitten: (g: God, t: GodText = ROME_GODS) => `${t.names[g]}'s wrath has fallen: ${t.taken[g]} Hold a festival to ${t.names[g]} to ease the god.`,
       blessed: (g: God, t: GodText = ROME_GODS) => `${t.names[g]} is pleased with the town. ${t.blessing[g]}`,
       festival: (g: God, t: GodText = ROME_GODS) => `A festival to ${t.names[g]} fills the streets.`,
@@ -1074,6 +1074,8 @@ export interface GodText {
   place: { shrine: string; temple: string; shrines: string; temples: string };
   /** What an angry god's meter says. */
   angry: string;
+  /** The places to dedicate, as the angry-god news names them: Rome's shrine, the Norse grove or hof. */
+  remedy: string;
 }
 
 /** Rome's gods: the game's own table. */
@@ -1086,6 +1088,7 @@ const ROME_GODS: GodText = {
   taken: S.gods.taken,
   place: S.gods.place,
   angry: S.gods.moodNote.angry,
+  remedy: S.gods.place.shrine,
 };
 
 const ROME_TEXT: CivText = {
@@ -1250,7 +1253,8 @@ const NORSE_GODS: GodText = {
     endovelicus: 'a house has lost its healing.',
   },
   place: { shrine: 'a holy grove', temple: 'a hof', shrines: 'holy grove', temples: 'hof' },
-  angry: 'Angry. Dedicate a holy grove, or hold a festival.',
+  angry: 'Angry. Dedicate a holy grove or a hof, or hold a festival.',
+  remedy: 'a holy grove or a hof',
 };
 
 const NORSE_TEXT: CivText = {

@@ -115,7 +115,9 @@ describe("twelve years of a Norse town with and without the Jarl's Hall under wa
       WORKS.jarlshall.forEach((st, i) => (st.goods = kept[i].goods));
       // measured at 1.1, 1.25 and 1.5 times: the hall's brooches, mead and cloth add 4 to 19 downgrades over twelve years
       // to a base of about 240, and the hall's 12 workers account for the rest of its difference
-      expect(withHall.hallMonths).toBe(22);
+      // 22→23 months after "Markets send a goods buyer for every house good" (84aceb8, re-pinned as the owner approved): the per-good buyers shift
+      // the carts' timing, so the hall is under way for one month more (the exact cause is not traced). Lost houses and population are unchanged.
+      expect(withHall.hallMonths).toBe(23);
       expect(withHall.lost).toBe(without.lost);
       expect(withHall.pop).toBe(without.pop);
       expect(withHall.downgrades - noGoods.downgrades).toBeLessThanOrEqual(without.downgrades * 0.1);

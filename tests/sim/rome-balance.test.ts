@@ -15,6 +15,12 @@ import { romeRun } from './rome-compare';
 // Valley (4 of 24 houses with negative appeal, none of them at level 5; 151 downgrades against 378) is only partly traced: those 4
 // would cap it at 20, yet it holds 11, and the rest of its drop (17→11, low months 18→50) is UNTRACED: not yet looked into.
 // Only the plain level got better (level 5 3→6, population 302→334).
+// Re-pinned (owner approved) after "Markets send a goods buyer for every house good" (84aceb8): every house good now has its own buyer, so the
+// three warehouses empty into the markets faster and the carts' timing shifts. Valley level 5 11→13, population 616→584, low months 50→49,
+// downgrades 151→143, pots/oil empty 9.32→9.28 and 14.78→14.34; plain level 5 6→0 (the six that rose are now held at 4), population 334→286,
+// downgrades 83→85, pots/oil empty 12.38→12.27 and 16.18→15.8. Mountain moved too and passes without a re-pin (level 5 4→7, downgrades 75→66,
+// pots 9.67→8.62); estuary did not move. Plain level 5 at 0 is a real step down in what the harness town reaches, not only timing: not yet traced.
+// The later change that lets buyers fetch from trading posts does not touch these runs (the harness has no post): the figures are 84aceb8's alone.
 const BEFORE: Record<string, { level5: number; pop: number; lowMonths: number; downgrades: number }> = {
   valley: { level5: 17, pop: 636, lowMonths: 18, downgrades: 378 },
   estuary: { level5: 19, pop: 600, lowMonths: 24, downgrades: 1241 },
@@ -25,9 +31,9 @@ const BEFORE: Record<string, { level5: number; pop: number; lowMonths: number; d
 // even where it stays under half of BEFORE.
 const MAX_DOWNGRADES: Record<string, number> = { valley: 300, estuary: 120, plain: 170, mountain: 150 };
 const MAIN: Record<string, { houses: number; level5: number; pop: number; lowMonths: number; empty: Record<string, number> }> = {
-  valley: { houses: 24, level5: 11, pop: 616, lowMonths: 50, empty: { pots: 9.32, oil: 14.78, furniture: 21.92, wine: 21.92 } },
+  valley: { houses: 24, level5: 13, pop: 584, lowMonths: 49, empty: { pots: 9.28, oil: 14.34, furniture: 21.92, wine: 21.92 } },
   estuary: { houses: 24, level5: 4, pop: 556, lowMonths: 119, empty: { pots: 5.76, oil: 21.91, furniture: 21.91, wine: 21.91 } },
-  plain: { houses: 13, level5: 6, pop: 334, lowMonths: 108, empty: { pots: 12.38, oil: 16.18, furniture: 19.35, wine: 19.35 } },
+  plain: { houses: 13, level5: 0, pop: 286, lowMonths: 108, empty: { pots: 12.27, oil: 15.8, furniture: 19.35, wine: 19.35 } },
   mountain: { houses: 24, level5: 4, pop: 560, lowMonths: 119, empty: { pots: 9.67, oil: 21.96, furniture: 21.96, wine: 21.96 } },
 };
 describe('Rome over ten years is no worse for the warehouse rule', () => {

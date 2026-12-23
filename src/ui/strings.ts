@@ -1217,6 +1217,7 @@ const NORSE_PLACES: CivText['places'] = {
   hedeby_p: { name: 'Hedeby', line: 'The great market at the root of Jutland, where the roads of the North meet the sea. Silver and glass beads come in; cloth, brooches and mead go out.' },
   birka_p: { name: 'Birka', line: 'A trading island in the Malar lake, the way to the furs of the north. It pays well for arms and cloth.' },
   dyflin_p: { name: 'Dyflin', line: 'A longphort on the Liffey, across the Irish Sea. It sells silver and cloth, and buys arms and brooches.' },
+  aldeigja_p: { name: 'Aldeigja', line: 'A trading town on the Volkhov, where the river road to the east begins. It sells eastern silver and glass beads, and buys furs, amber, ivory and arms.' },
 };
 
 /** The towns of al-Andalus, in the words the Norse would use of them. */

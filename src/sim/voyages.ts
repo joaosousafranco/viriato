@@ -46,9 +46,9 @@ export const RISK_MAX = 0.6;
 const months = (n: number): number => TICKS_PER_MONTH * n;
 
 /** Months at sea, out and back, to each town reached by water. */
-const MONTHS_AWAY: Partial<Record<PartnerId, number>> = { ribe_p: 3, hedeby_p: 4, birka_p: 5, dyflin_p: 6, ushbuna: 7, ishbiliya: 8, qadis: 8 };
+const MONTHS_AWAY: Partial<Record<PartnerId, number>> = { ribe_p: 3, hedeby_p: 4, birka_p: 5, dyflin_p: 6, aldeigja_p: 7, ushbuna: 7, ishbiliya: 8, qadis: 8 };
 /** How well a town is defended against raiders, added to the risk of raiding it. */
-const GUARD: Partial<Record<PartnerId, number>> = { ribe_p: 0.05, hedeby_p: 0.08, birka_p: 0.1, dyflin_p: 0.12, ushbuna: 0.15, ishbiliya: 0.15, qadis: 0.15 };
+const GUARD: Partial<Record<PartnerId, number>> = { ribe_p: 0.05, hedeby_p: 0.08, birka_p: 0.1, dyflin_p: 0.12, aldeigja_p: 0.12, ushbuna: 0.15, ishbiliya: 0.15, qadis: 0.15 };
 const RISK_PER_MONTH = 0.03;
 const RAID_RISK = 0.1;
 

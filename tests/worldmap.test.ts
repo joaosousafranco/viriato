@@ -36,7 +36,7 @@ describe('the world map', () => {
   });
   it('shows Ostia as an arrow at the east edge, and Hispalis in the south of Hispania', () => {
     expect(OFF_MAP.ostia).toBe(true);
-    expect(Object.keys(OFF_MAP)).toEqual(['ostia']);
+    expect(Object.keys(OFF_MAP)).toEqual(['ostia', 'aldeigja_p']);
     expect(TOWNS.ostia[0]).toBeGreaterThan(-4.8);
     expect(TOWNS.hispalis).toEqual([-5.99, 37.39]);
   });

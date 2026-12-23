@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, Store } from '../../src/save/save';
-import { createLevel } from '../../src/sim/levels';
+import { createLevel, createValley } from '../../src/sim/levels';
 import { moodParts, settlerBand, settlerBandOf, townMood } from '../../src/sim/mood';
 import { GameState, PRESSURE_MIN_POP, TICKS_PER_MONTH } from '../../src/sim/types';
 import { population } from '../../src/sim/economy';
@@ -152,8 +152,8 @@ describe('people leaving', () => {
 
 describe('grace for old saves', () => {
   it('a new town has none, and a save without it gets twelve months from where it was saved', () => {
-    expect(createLevel('valley').grace).toBe(0);
-    const s = createLevel('valley');
+    expect(createValley().grace).toBe(0);
+    const s = createValley();
     s.tick = 5000;
     const raw = JSON.parse(JSON.stringify(s));
     delete raw.grace;

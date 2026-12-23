@@ -135,10 +135,10 @@ export async function createShipsView(scene: THREE.Scene, art = 'models'): Promi
       };
       const season = sailing(s.tick);
       for (const v of s.voyages) {
-        if (v.phase === 'away') continue;
+        if (v.phase === 'away' || v.phase === 'landing') continue; // a landing ship is already in her berth
         let x = v.x;
         let z = v.y;
-        if (v.path.length && s.speed) {
+        if (v.path.length && s.speed && v.phase !== 'boarding') {
           const dx = (v.path[0] % MAP_SIZE) - v.x;
           const dz = Math.floor(v.path[0] / MAP_SIZE) - v.y;
           const d = Math.hypot(dx, dz);
@@ -171,9 +171,9 @@ export async function createShipsView(scene: THREE.Scene, art = 'models'): Promi
         for (let i = 0; i < BERTHS; i++) {
           const slot = SLOTS[i];
           if (i < home) {
-            // in season she lies at the quay; in winter she is hauled up on the shore beside the shed
+            // in season she lies at the quay
             if (season) put(moored, cx + ax * slot + ox * STAND_OFF, WATER_LEVEL, cz + az * slot + oz * STAND_OFF, heading0);
-            else put(hauled, cx + ax * slot - ox * 0.95, WATER_LEVEL + 0.06, cz + az * slot - oz * 0.95, heading0, 1);
+            // (in winter the shed's own model shows the hulls drawn up in their berths)
           } else if (season && np < POSTS) {
             // an empty berth: a post and a coil of rope at the water's edge
             posts.setMatrixAt(np++, m.compose(p.set(cx + ax * slot + ox * 0.42, WATER_LEVEL, cz + az * slot + oz * 0.42), q.identity(), one));

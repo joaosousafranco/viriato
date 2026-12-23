@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SAVE_KEY, Store, clearSave, loadDifficulty, loadGame, loadSavings, loadWins, recordWin, saveDifficulty, saveGame, saveSavings, savedGames, slotKey } from '../../src/save/save';
 import { place } from '../../src/sim/build';
-import { createLevel } from '../../src/sim/levels';
+import { createLevel, createValley } from '../../src/sim/levels';
 import { stepGods } from '../../src/sim/gods';
 import { PEACE_GAIN } from '../../src/sim/ratings';
 import { Building, TICKS_PER_MONTH } from '../../src/sim/types';
@@ -119,7 +119,7 @@ describe('a saved town for every level', () => {
 
   it('keeps each level apart, so starting one never costs another', () => {
     const store = memory();
-    const valley = createLevel('valley');
+    const valley = createValley();
     valley.funds = 111;
     const estuary = createLevel('estuary');
     estuary.funds = 222;
@@ -148,7 +148,7 @@ describe('a saved town for every level', () => {
     const store = memory();
     expect(savedGames(store)).toEqual([]);
     saveGame(createLevel('mountain'), store);
-    saveGame(createLevel('valley'), store);
+    saveGame(createValley(), store);
     saveGame(createLevel('plain'), store);
     expect(savedGames(store)!.map((g) => g.level)).toEqual(['plain', 'valley', 'mountain']);
     saveGame(createLevel('mountain'), store);
@@ -267,7 +267,7 @@ describe('towns saved before there were trade routes', () => {
 describe('saves from before favour', () => {
   it('start in middling favour, with the first request half a year off', () => {
     const store = memory();
-    const s = createLevel('valley');
+    const s = createValley();
     s.tick = TICKS_PER_MONTH * 40;
     const old = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
     for (const k of ['favour', 'request', 'nextRequest', 'requests', 'anger', 'warband', 'warbands']) delete old[k];
@@ -282,7 +282,7 @@ describe('saves from before favour', () => {
 describe('the governor’s purse', () => {
   it('is empty and unpaid in a town saved before there was one', () => {
     const store = memory();
-    const old = JSON.parse(JSON.stringify(createLevel('valley'))) as Record<string, unknown>;
+    const old = JSON.parse(JSON.stringify(createValley())) as Record<string, unknown>;
     for (const k of ['salary', 'savings', 'gifts', 'lastGift']) delete old[k];
     store.setItem(slotKey('valley'), JSON.stringify(old));
     const r = loadGame('valley', store);

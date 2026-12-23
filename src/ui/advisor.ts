@@ -1,9 +1,11 @@
+import { offeredAll } from '../sim/availability';
 import { goalLines } from '../sim/levels';
 import { ratingGaps } from '../sim/ratings';
 import { sickCounts } from '../sim/sickness';
 import { report } from '../sim/step';
 import { GameState, TICKS_PER_MONTH } from '../sim/types';
 import { council, councilKey } from './council';
+import { feudLines } from './feud';
 import { raidTip, raidWarning } from './raidwarn';
 import { S, howGoal, patronTab, textOf } from './strings';
 
@@ -74,6 +76,7 @@ function townTab(s: GameState, body: HTMLElement): void {
     row(S.advisorLines.trade, `${s.tradeIncome} / ${s.tradeSpent}`),
     row(S.advisorLines.raids, `${s.raids} / ${s.raidersSlain}`),
   );
+  body.append(...feudLines(s));
   const tips = el('ul', 'tips');
   const tip = (n: number, text: string): void => {
     if (n > 0) tips.append(el('li', '', `${n} ${text}`));
@@ -89,12 +92,13 @@ function townTab(s: GameState, body: HTMLElement): void {
   tip(r.needs.food, S.advisorLines.tipFood);
   tip(r.needs.shrine, S.advisorLines.tipShrine);
   tip(r.needs.comforts, S.advisorLines.tipComforts);
-  tip(r.needs.goods, S.advisorLines.tipGoods);
+  // a tip that names buildings waits until they are on offer
+  if (offeredAll(s, ['warehouse', 'market'])) tip(r.needs.goods, S.advisorLines.tipGoods);
   const sick = sickCounts(s);
   tip(sick.sick, S.advisorLines.tipSickNow);
-  tip(sick.atRisk, S.advisorLines.tipSick);
+  if (offeredAll(s, ['clinic', 'baths'])) tip(sick.atRisk, S.advisorLines.tipSick);
   if (r.workers < r.jobs) tips.append(el('li', '', S.advisorLines.tipWorkers));
-  if (r.pop > 20 && !s.buildings.some((b) => b.kind === 'forum')) tips.append(el('li', '', S.advisorLines.tipForum));
+  if (r.pop > 20 && offeredAll(s, ['forum']) && !s.buildings.some((b) => b.kind === 'forum')) tips.append(el('li', '', S.advisorLines.tipForum));
   if (!tips.children.length) tips.append(el('li', 'good', S.advisorLines.allGood));
   body.append(el('h3', '', S.advisorLines.needs), tips);
 }

@@ -23,7 +23,7 @@ function withShip(houses = 12) {
   stepStaffing(h.s);
   return h;
 }
-const home = (s: GameState): void => void run(s, month(30), () => s.voyages.length === 0);
+const home = (s: GameState): void => void run(s, month(30), () => s.voyages.every((v) => v.phase === 'landing'));
 /** A raid on Hedeby that comes home. */
 function raid(houses = 12) {
   const h = withShip(houses);

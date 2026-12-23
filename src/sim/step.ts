@@ -4,6 +4,7 @@ import { levelNeeds, Service, wellFed, houseCapacity, needs, stepHouses, stepImm
 const GOODS_NEEDED: Service[] = [...HOUSE_SLOTS];
 import { rollLedger } from './ledger';
 import { stepDefence } from './defence';
+import { stepUnlocks } from './availability';
 import { stepTroops } from './troops';
 import { stepFavour } from './favour';
 import { stepMarket } from './market';
@@ -28,6 +29,7 @@ export function step(s: GameState): void {
   s.tick++;
   rollLedger(s); // the year's first tick already belongs to the new year
   if (s.tick % 10 === 0) stepStaffing(s);
+  if (s.tick % 10 === 0) stepUnlocks(s);
   stepImmigration(s);
   stepServices(s);
   stepWorks(s);

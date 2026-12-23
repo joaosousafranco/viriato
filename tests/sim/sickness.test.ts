@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, Store } from '../../src/save/save';
-import { createLevel } from '../../src/sim/levels';
+import { createValley } from '../../src/sim/levels';
 import { S } from '../../src/ui/strings';
 import { CROWD_FULL, SICK_WARN, SICK_FROM_LEVEL, SICK_PER_TICK, SICK_TICKS, houseRisk, onVisit, sickCounts, sickNow, stepSickness } from '../../src/sim/sickness';
 import { atRiskHomes } from '../../src/render/godsShow';
@@ -186,7 +186,7 @@ describe('old saves', () => {
   });
 
   it('a new game has no grace of its own', () => {
-    expect(createLevel('valley').sickFrom).toBe(0);
+    expect(createValley().sickFrom).toBe(0);
   });
 });
 

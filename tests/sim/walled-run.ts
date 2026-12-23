@@ -1,6 +1,8 @@
 import { canPlace, place } from '../../src/sim/build';
-import { exposure, unwatchedGates } from '../../src/sim/exposure';
-import { GameState, KINDS, LevelId, MAP_SIZE, TICKS_PER_MONTH } from '../../src/sim/types';
+import { TOWER_RANGE } from '../../src/sim/defence';
+import { exposure, gateWatchers, outside, unwatchedGates, GATE_WATCHERS } from '../../src/sim/exposure';
+import { neighbours } from '../../src/sim/paths';
+import { GameState, KINDS, LevelId, MAP_SIZE, TICKS_PER_MONTH, idx } from '../../src/sim/types';
 import { Ten, liveOn, startTown } from './ladder-run';
 import { ringTown } from './ring';
 
@@ -49,11 +51,51 @@ function towersAtEnds(s: GameState, perEnd: number): { x: number; y: number }[] 
   return sites;
 }
 
+/**
+ * What the player does when the warning still says "the east gate has only one watchtower": raise another on the inside of the
+ * ring, near that gate, where no raider can step beside it. Returns the corners of the towers added.
+ */
+function heedGates(s: GameState): { x: number; y: number }[] {
+  const size = KINDS.tower.size;
+  const added: { x: number; y: number }[] = [];
+  const out = outside(s);
+  const safe = (i: number): boolean => !out[i] && neighbours(i).every((n) => !out[n]);
+  for (const g of s.gates.slice()) {
+    const gx = g % MAP_SIZE;
+    const gy = Math.floor(g / MAP_SIZE);
+    for (let tries = 0; tries < 6 && gateWatchers(s, g) < GATE_WATCHERS; tries++) {
+      let put = false;
+      for (let d = 1; d <= TOWER_RANGE && !put; d++)
+        for (let dx = -d; dx <= d && !put; dx++)
+          for (let dy = -d; dy <= d && !put; dy++) {
+            const x = gx + dx;
+            const y = gy + dy;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== d || x < 1 || y < 1 || x + size >= MAP_SIZE || y + size >= MAP_SIZE) continue;
+            let ok = true;
+            for (let ox = 0; ox < size; ox++) for (let oy = 0; oy < size; oy++) ok = ok && safe(idx(x + ox, y + oy));
+            if (ok && canPlace(s, 'tower', x, y) === null && place(s, 'tower', x, y)) {
+              const b = s.buildings[s.buildings.length - 1];
+              b.staffed = true;
+              if (gateWatchers(s, g) > 0 && added.length < 40) {
+                added.push({ x, y });
+                put = true;
+              } else {
+                s.buildings.pop(); // out of reach of the gate: not the tower the warning asks for
+              }
+            }
+          }
+      if (!put) break;
+    }
+  }
+  return added;
+}
+
 export function walledYears(id: LevelId, opts: { towers: boolean; heed?: number }, years = 10): Walled {
   const { s, hs } = startTown(id, opts.towers);
   const extra = opts.heed ? towersAtEnds(s, opts.heed) : [];
   const ring = ringTown(s);
   for (const b of s.buildings) if (b.kind === 'tower') b.staffed = true; // the monthly staffing will man them within a few ticks
+  if (opts.heed) extra.push(...heedGates(s));
   const unwatched = unwatchedGates(s).length; // after the towers the player set, if any
   const closed = exposure(s).exposed === 0;
   // the player keeps the gate towers up: a lost one is raised again where it stood

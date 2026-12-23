@@ -19,6 +19,9 @@ export { BERTHS, FEUD_SOONER, MIN_RAID_GAP, SHIP_COST, SHIP_MONTHS, crewAway, ro
 
 /** Hands a voyage takes from the work of the town: a trading ship needs fewer than a raiding one. */
 export const CREW = { trade: 12, raid: 24 } as const;
+/** Ticks the crew take to walk from the shed to the ship before she sails, and from her to the shed once she has docked. Landing is only drawn: the ship is home, and her crew counted as home, on the day she docks. */
+export const BOARD_TICKS = 24;
+export const LAND_TICKS = 24;
 /** The most of one good a longship sells on a voyage, and buys. */
 export const VOYAGE_LOAD = 48;
 /** Silver a raider brings home, each, on average. */
@@ -176,7 +179,7 @@ export function sail(s: GameState, shed: Building, aim: 'trade' | 'raid', to: Pa
     risk,
     lost: lostRoll(id, s.tick, Object.keys(MONTHS_AWAY).indexOf(to), risk),
     cargo,
-    phase: 'out',
+    phase: 'boarding',
     x: out[0] % MAP_SIZE,
     y: Math.floor(out[0] / MAP_SIZE),
     path: out.slice(1),
@@ -290,6 +293,13 @@ function wayHome(s: GameState, v: Voyage): number[] | null {
 
 /** Move one voyage on; false once it is over. */
 function advance(s: GameState, v: Voyage): boolean {
+  // the crew walk to the ship, which lies at her quay until they are aboard
+  if (v.phase === 'boarding') {
+    if (s.tick - v.sailed >= BOARD_TICKS) v.phase = 'out';
+    return true;
+  }
+  // she is already in her berth and her goods are landed: this is only the crew walking ashore, to be drawn
+  if (v.phase === 'landing') return s.tick - (v.landed ?? s.tick) < LAND_TICKS;
   if (v.phase === 'out') {
     if (move(v)) v.phase = 'away';
     return true;
@@ -309,10 +319,16 @@ function advance(s: GameState, v: Voyage): boolean {
     v.path = way.slice(1);
     return true;
   }
-  return move(v) && s.tick >= v.back ? finish(s, v) : true; // a ship waits at her quay for the day she is due
+  if (move(v) && s.tick >= v.back) {
+    // she docks on the day she is due, as ever: the berth, the silver and the goods do not wait for the crew to walk
+    finish(s, v);
+    v.phase = 'landing';
+    v.landed = s.tick;
+  }
+  return true;
 }
 
-/** Docking: the ship goes back to its berth and brings its goods. Always false: the voyage is over. */
+/** Docking: the ship goes back to its berth and brings its goods. Always false: the voyage is over (its crew may still be drawn coming ashore). */
 function finish(s: GameState, v: Voyage): boolean {
   const shed = byId(s, v.shed);
   if (shed) {

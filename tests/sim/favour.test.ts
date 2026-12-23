@@ -3,7 +3,7 @@ import {
   DISPLEASED_AT, FAVOUR_DEBT, FAVOUR_YEARLY, GRACE_MONTHS, REQUEST_IGNORED, REQUEST_LATE_REWARD, REQUEST_MISSED, REQUEST_MONTHS, REQUEST_REWARD,
   WARBAND_BEATEN, WRATH_AT, WRATH_MONTHS, canSend, sendRequest, shiftFavour,
 } from '../../src/sim/favour';
-import { createLevel, goalLines, levelById } from '../../src/sim/levels';
+import { createLevel, goalLines, levelById, createValley } from '../../src/sim/levels';
 import { FAVOUR_START, GameState, TICKS_PER_MONTH } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
 
@@ -25,7 +25,7 @@ function wants(s: GameState, want: 'pots' | 'food' | 'money', amount: number): v
 
 describe('requests', () => {
   it('Viriato asks a town with people for something, with a year to send it', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     expect(s.favour).toBe(FAVOUR_START);
     expect(s.request).toBeNull();
     expect(s.nextRequest).toBe(months(levelById('valley').requests.first));
@@ -199,7 +199,7 @@ describe('favour', () => {
   });
 
   it('is a goal from the second level on', () => {
-    expect(goalLines(createLevel('valley')).map((g) => g.id)).not.toContain('favour');
+    expect(goalLines(createValley()).map((g) => g.id)).not.toContain('favour');
     const s = createLevel('estuary');
     expect(goalLines(s).find((g) => g.id === 'favour')).toEqual({ id: 'favour', have: FAVOUR_START, need: levelById('estuary').goal.favour });
   });

@@ -29,7 +29,7 @@ function withShip(n = 12): ReturnType<typeof harbour> {
   return h;
 }
 /** Run until no ship is at sea. */
-const home = (s: GameState): void => void run(s, month(30), () => s.voyages.length === 0);
+const home = (s: GameState): void => void run(s, month(30), () => s.voyages.every((v) => v.phase === 'landing'));
 
 describe('(a) the card tells the truth: risk and cargo', () => {
   it('the loss chance on the card is what the ships meet: 600 sailings per aim, rate within 4 sigma of the card', () => {

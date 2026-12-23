@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { book, rollLedger } from '../src/sim/ledger';
-import { createLevel } from '../src/sim/levels';
+import { createValley } from '../src/sim/levels';
 import { TICKS_PER_MONTH } from '../src/sim/types';
 import { advisorTabs, createAdvisor } from '../src/ui/advisor';
 import { S } from '../src/ui/strings';
@@ -47,7 +47,7 @@ beforeAll(() => {
   (globalThis as unknown as { document: unknown }).document = { createElement: (tag: string) => new Fake(tag) };
 });
 
-const render = (s: ReturnType<typeof createLevel>, changed = (): void => {}): Fake => treasury(s, changed) as unknown as Fake;
+const render = (s: ReturnType<typeof createValley>, changed = (): void => {}): Fake => treasury(s, changed) as unknown as Fake;
 const T = S.treasury;
 
 describe('the Treasury tab', () => {
@@ -59,7 +59,7 @@ describe('the Treasury tab', () => {
   });
 
   it('shows Fair and Standard in a new town, with what each does', () => {
-    const t = render(createLevel('valley')).text();
+    const t = render(createValley()).text();
     expect(t).toContain(T.taxNames[1]);
     expect(t).toContain(T.taxLines[1]);
     expect(t).toContain(T.wageNames[1]);
@@ -68,7 +68,7 @@ describe('the Treasury tab', () => {
   });
 
   it('the tax stepper changes s.tax, tells the screen, and is disabled at both ends', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     let told = 0;
     const press = (label: string): void => render(s, () => told++).button(label).click();
     press(T.moreTax);
@@ -85,7 +85,7 @@ describe('the Treasury tab', () => {
   });
 
   it('the wage stepper works the same way over its three steps', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     render(s).button(T.moreWages).click();
     render(s).button(T.moreWages).click();
     expect(s.wages).toBe(2);
@@ -98,13 +98,13 @@ describe('the Treasury tab', () => {
   });
 
   it('the steppers are the council pay stepper in shape, so they share its size and lettering', () => {
-    const t = render(createLevel('valley'));
+    const t = render(createValley());
     expect(t.className).toContain('council');
     expect(t.find((e) => e.className === 'pay')).toHaveLength(2);
   });
 
   it('lists the parts of the mood that are not zero, and says so when hunger or idleness weigh on it', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     s.tax = 2;
     const t = render(s).text();
     expect(t).toContain(T.parts.tax);
@@ -114,7 +114,7 @@ describe('the Treasury tab', () => {
   });
 
   it('the books show last year’s numbers beside this year’s', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     book(s, 'taxes', 500);
     book(s, 'wages', 300);
     s.tick = TICKS_PER_MONTH * 12;

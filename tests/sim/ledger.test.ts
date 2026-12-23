@@ -4,7 +4,7 @@ import { paint, place } from '../../src/sim/build';
 import { donate } from '../../src/sim/purse';
 import { sendRequest } from '../../src/sim/favour';
 import { INCOME, LedgerLine, SPENDING, book, ledgerTotal, newBooks, rollLedger } from '../../src/sim/ledger';
-import { createLevel } from '../../src/sim/levels';
+import { createValley } from '../../src/sim/levels';
 import { createSandbox } from '../../src/sim/sandbox';
 import { openRoute, partnersOf, setTrade } from '../../src/sim/trade';
 import { GOODS, KINDS, TICKS_PER_MONTH } from '../../src/sim/types';
@@ -15,7 +15,7 @@ const year = TICKS_PER_MONTH * 12;
 
 describe('the yearly ledger', { timeout: 30_000 }, () => {
   it('a new town has empty books for the year it is in', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     expect(s.ledger.year).toBe(0);
     expect(Object.values(s.ledger.now).every((n) => n === 0)).toBe(true);
     expect(Object.values(s.ledger.last).every((n) => n === 0)).toBe(true);
@@ -49,11 +49,11 @@ describe('the yearly ledger', { timeout: 30_000 }, () => {
   it('names every income and spending line once', () => {
     const lines: LedgerLine[] = [...INCOME, ...SPENDING];
     expect(new Set(lines).size).toBe(lines.length);
-    expect(Object.keys(createLevel('valley').ledger.now).sort()).toEqual([...lines].sort());
+    expect(Object.keys(createValley().ledger.now).sort()).toEqual([...lines].sort());
   });
 
   it('a save from before the ledger gets empty books for the year it was saved in', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     s.tick = year * 3 + 10;
     const raw = JSON.parse(JSON.stringify(s));
     delete raw.ledger;

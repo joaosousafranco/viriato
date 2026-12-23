@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, Store } from '../../src/save/save';
 import { paint, place } from '../../src/sim/build';
+import { offerEverything } from './helpers';
 import { spawnRaid } from '../../src/sim/defence';
 import { createLevel, nextLevels } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
@@ -8,7 +9,7 @@ import { LevelId } from '../../src/sim/types';
 import oldSave from '../fixtures/save-before-groundwork.json';
 
 /** Fields of the town itself added since the goldens were taken: a setting at its default, or a record of what happened. They do not change play. */
-const BOOKKEEPING = ['tax', 'wages', 'grace', 'ledger', 'gods', 'lastGod', 'sickFrom', 'troops', 'voyages', 'closed', 'feud', 'raidedAt', 'enslaved'];
+const BOOKKEEPING = ['tax', 'wages', 'grace', 'ledger', 'gods', 'lastGod', 'sickFrom', 'troops', 'voyages', 'closed', 'feud', 'raidedAt', 'enslaved', 'opened', 'archesEarned'];
 
 /** FNV-1a (32 bit) over the JSON text, as 8 hex digits: pure TypeScript, so no Node typings are needed. */
 const digest = (s: unknown): string => {
@@ -23,6 +24,7 @@ const digest = (s: unknown): string => {
 /** A fixed town on a level, run for 3000 ticks. */
 function played(id: LevelId): string {
   const s = createLevel(id);
+  offerEverything(s);
   s.funds = 1e6;
   paint(s, 'road', Array.from({ length: 25 }, (_, i) => ({ x: 6 + i, y: 30 })));
   for (let i = 0; i < 8; i++) place(s, 'house', 7 + i * 2, 28);

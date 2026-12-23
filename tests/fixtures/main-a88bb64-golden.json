@@ -1,0 +1,306 @@
+{
+ "finished": {
+  "trade-out": {
+   "funds": 19742,
+   "income": 96,
+   "spent": 0,
+   "traded": {
+    "ribe_p:wool": 48
+   },
+   "stores": {
+    "timber": 176,
+    "ore": 52,
+    "cloth": 72,
+    "wool": 72,
+    "pots": 60
+   },
+   "ships": 1,
+   "voyages": 0,
+   "enslaved": 0,
+   "feud": 0,
+   "shutFor": null,
+   "news": [
+    "sailed",
+    "voyageHome"
+   ]
+  },
+  "trade-away": {
+   "funds": 19742,
+   "income": 96,
+   "spent": 0,
+   "traded": {
+    "ribe_p:wool": 48
+   },
+   "stores": {
+    "timber": 176,
+    "ore": 52,
+    "cloth": 72,
+    "wool": 72,
+    "pots": 60
+   },
+   "ships": 1,
+   "voyages": 0,
+   "enslaved": 0,
+   "feud": 0,
+   "shutFor": null,
+   "news": [
+    "sailed",
+    "voyageHome"
+   ]
+  },
+  "trade-home": {
+   "funds": 19742,
+   "income": 96,
+   "spent": 0,
+   "traded": {
+    "ribe_p:wool": 48
+   },
+   "stores": {
+    "timber": 176,
+    "ore": 52,
+    "cloth": 72,
+    "wool": 72,
+    "pots": 60
+   },
+   "ships": 1,
+   "voyages": 0,
+   "enslaved": 0,
+   "feud": 0,
+   "shutFor": null,
+   "news": [
+    "sailed",
+    "voyageHome"
+   ]
+  },
+  "raid-out": {
+   "funds": 19775,
+   "income": 147,
+   "spent": 0,
+   "traded": {},
+   "stores": {
+    "timber": 176,
+    "ore": 52,
+    "cloth": 72,
+    "wool": 120,
+    "pots": 60
+   },
+   "ships": 1,
+   "voyages": 0,
+   "enslaved": 5,
+   "feud": 1,
+   "shutFor": 3840,
+   "news": [
+    "sailed",
+    "raidedRoute",
+    "thralls:5",
+    "voyageHome"
+   ]
+  },
+  "raid-away": {
+   "funds": 19775,
+   "income": 147,
+   "spent": 0,
+   "traded": {},
+   "stores": {
+    "timber": 176,
+    "ore": 52,
+    "cloth": 72,
+    "wool": 120,
+    "pots": 60
+   },
+   "ships": 1,
+   "voyages": 0,
+   "enslaved": 5,
+   "feud": 1,
+   "shutFor": 3840,
+   "news": [
+    "sailed",
+    "raidedRoute",
+    "thralls:5",
+    "voyageHome"
+   ]
+  },
+  "raid-home": {
+   "funds": 19775,
+   "income": 147,
+   "spent": 0,
+   "traded": {},
+   "stores": {
+    "timber": 176,
+    "ore": 52,
+    "cloth": 72,
+    "wool": 120,
+    "pots": 60
+   },
+   "ships": 1,
+   "voyages": 0,
+   "enslaved": 5,
+   "feud": 1,
+   "shutFor": 3840,
+   "news": [
+    "sailed",
+    "raidedRoute",
+    "thralls:5",
+    "voyageHome"
+   ]
+  }
+ },
+ "oneVoyage": {
+  "trade-home": {
+   "ticks": 480,
+   "out": {
+    "funds": 19742,
+    "income": 96,
+    "spent": 0,
+    "traded": {
+     "ribe_p:wool": 48
+    },
+    "stores": {
+     "timber": 176,
+     "ore": 52,
+     "cloth": 72,
+     "wool": 72,
+     "pots": 60
+    },
+    "ships": 1,
+    "voyages": 0,
+    "enslaved": 0,
+    "feud": 0,
+    "shutFor": null,
+    "news": [
+     "sailed",
+     "voyageHome"
+    ]
+   }
+  },
+  "trade-lost": {
+   "ticks": 417,
+   "out": {
+    "funds": 19664,
+    "income": 0,
+    "spent": 0,
+    "traded": {
+     "ribe_p:wool": 48
+    },
+    "stores": {
+     "timber": 176,
+     "ore": 52,
+     "cloth": 72,
+     "wool": 72,
+     "pots": 60
+    },
+    "ships": 0,
+    "voyages": 0,
+    "enslaved": 0,
+    "feud": 0,
+    "shutFor": null,
+    "news": [
+     "sailed",
+     "voyageLost"
+    ]
+   }
+  },
+  "raid-home": {
+   "ticks": 640,
+   "out": {
+    "funds": 19775,
+    "income": 147,
+    "spent": 0,
+    "traded": {},
+    "stores": {
+     "timber": 176,
+     "ore": 52,
+     "cloth": 72,
+     "wool": 120,
+     "pots": 60
+    },
+    "ships": 1,
+    "voyages": 0,
+    "enslaved": 5,
+    "feud": 1,
+    "shutFor": 3840,
+    "news": [
+     "sailed",
+     "raidedRoute",
+     "thralls:5",
+     "voyageHome"
+    ]
+   }
+  },
+  "raid-lost": {
+   "ticks": 577,
+   "out": {
+    "funds": 19646,
+    "income": 0,
+    "spent": 0,
+    "traded": {},
+    "stores": {
+     "timber": 176,
+     "ore": 52,
+     "cloth": 72,
+     "wool": 120,
+     "pots": 60
+    },
+    "ships": 0,
+    "voyages": 0,
+    "enslaved": 0,
+    "feud": 0,
+    "shutFor": null,
+    "news": [
+     "sailed",
+     "voyageLost"
+    ]
+   }
+  }
+ },
+ "tenMonth": {
+  "sailed": {
+   "trade": 47,
+   "raid": 5
+  },
+  "lost": 4,
+  "funds": 13067,
+  "income": 1607,
+  "spent": 0,
+  "carriedOut": 480,
+  "enslaved": 19,
+  "feud": 1,
+  "raids": 6,
+  "pop": 558,
+  "status": "playing",
+  "ticks": 19200
+ },
+ "tenTick": {
+  "sailed": {
+   "trade": 51,
+   "raid": 4
+  },
+  "lost": 3,
+  "funds": 13049,
+  "income": 1644,
+  "spent": 0,
+  "carriedOut": 480,
+  "enslaved": 22,
+  "feud": 0,
+  "raids": 6,
+  "pop": 540,
+  "status": "playing",
+  "ticks": 19200
+ },
+ "rome": {
+  "digests": [
+   "da61bc16",
+   "2b508604",
+   "b801f403",
+   "8ea0012d",
+   "385aa58c",
+   "1ddce592",
+   "9a561359",
+   "1e1359d0",
+   "5ddf6831",
+   "c319733b"
+  ],
+  "ships": 32,
+  "caravans": 65
+ }
+}

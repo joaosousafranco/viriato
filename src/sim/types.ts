@@ -23,6 +23,8 @@ export type God = (typeof GODS)[number];
 export const DEFAULT_TAX = 1;
 export const DEFAULT_WAGES = 1;
 /** No raiders trouble a town in its first two years. */
+/** The most forts a town may keep. */
+export const MAX_FORTS = 4;
 export const FIRST_RAID = TICKS_PER_MONTH * 24;
 export const HOUSE_CAPACITY = [0, 5, 9, 15, 22, 30, 40, 50, 60];
 export const MAX_HOUSE_LEVEL = 8;
@@ -383,6 +385,7 @@ export type PassGroup = keyof typeof PASS_GROUPS;
 
 export type News =
   | 'shipsBlocked' | 'sailed' | 'voyageHome' | 'voyageLost' | 'shipLostAtHome' | 'raidedRoute'
+  | `opened:${number}`
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
   | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick' | 'standardLost' | 'cohortScattered' | 'cohortUnstaffed' | 'stageDone' | 'workDone' | 'enslavedWarn' | 'captives' | 'revolt' | 'flight'
@@ -477,7 +480,9 @@ export interface Voyage {
   /** Trade: what it carried out and sells. */
   cargo: Stock;
   /** On the map's water going out or coming home, or off the map. */
-  phase: 'out' | 'away' | 'home';
+  phase: 'boarding' | 'out' | 'away' | 'home' | 'landing';
+  /** The tick she docked, while her crew come ashore. */
+  landed?: number;
   x: number;
   y: number;
   path: number[];
@@ -526,6 +531,10 @@ export interface GameState {
   status: 'playing' | 'won' | 'lost';
   taxCollected: number;
   wonOnce: boolean;
+  /** Kinds opened by the level's steps. They stay open. */
+  opened: Kind[];
+  /** Triumphal arches the town has earned by driving off raiders. */
+  archesEarned: number;
   ratings: Ratings;
   lastLoss: number; // tick raiders last did damage, 0 if never
   favour: number; // Viriato's, 0..100

@@ -8,7 +8,7 @@ import { step } from '../../src/sim/step';
 import { SOLDIER_HP, STANDARD_RANGE, canSetStandard, cohortSize, muster, recall, setStandard, troopOf } from '../../src/sim/troops';
 import { GameState, LevelId, MAP_SIZE, T, TICKS_PER_MONTH, WALL, idx } from '../../src/sim/types';
 import oldSave from '../fixtures/save-before-groundwork.json';
-import { beside, meetAllNeeds, run, settled, town } from './helpers';
+import { beside, offerEverything, meetAllNeeds, run, settled, town } from './helpers';
 
 // ---------------------------------------------------------------- helpers
 
@@ -55,7 +55,7 @@ const memory = (): Store & { data: Record<string, string> } => {
 // ------------------------------------------- no standard: as before the change
 
 /** FNV-1a over the JSON text of the town, leaving out the fields added since the goldens were taken (as compat.test.ts does). */
-const BOOKKEEPING = ['tax', 'wages', 'grace', 'ledger', 'gods', 'lastGod', 'sickFrom', 'troops', 'voyages', 'closed', 'feud', 'raidedAt', 'enslaved'];
+const BOOKKEEPING = ['tax', 'wages', 'grace', 'ledger', 'gods', 'lastGod', 'sickFrom', 'troops', 'voyages', 'closed', 'feud', 'raidedAt', 'enslaved', 'opened', 'archesEarned'];
 const digest = (s: unknown): string => {
   const text = JSON.stringify(s, function (this: unknown, k: string, v: unknown) {
     return this === s && BOOKKEEPING.includes(k) ? undefined : v;
@@ -68,6 +68,7 @@ const digest = (s: unknown): string => {
 /** A town with houses and one staffed, armed fort with no standard, raided twice, run for 3000 ticks. */
 function fortOnly(id: LevelId): string {
   const s = createLevel(id);
+  offerEverything(s);
   s.funds = 1e6;
   paint(s, 'road', Array.from({ length: 25 }, (_, i) => ({ x: 6 + i, y: 30 })));
   for (let i = 0; i < 8; i++) place(s, 'house', 7 + i * 2, 28);

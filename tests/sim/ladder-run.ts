@@ -1,3 +1,4 @@
+import { openAllSteps } from '../../src/sim/availability';
 import { buildingAt, canPlace, paint, place } from '../../src/sim/build';
 import { houseGoodsOf } from '../../src/sim/civs';
 import { createLevel } from '../../src/sim/levels';
@@ -42,6 +43,7 @@ function beside(s: GameState, kind: Kind, from = 7): Building | null {
  */
 export function tenYears(id: LevelId, years = 10): Ten {
   const s = createLevel(id);
+  openAllSteps(s); // the Valley's steps are not what this compares: the same town on every level
   s.funds = 1e7;
   s.wonOnce = true;
   paint(s, 'road', Array.from({ length: 49 }, (_, i) => ({ x: 6 + i, y: 30 })).filter(({ x, y }) => x < MAP_SIZE && s.tiles[y * MAP_SIZE + x] !== 2));

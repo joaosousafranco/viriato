@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOP_RANK, createLevel } from '../../src/sim/levels';
+import { TOP_RANK, createLevel, createValley } from '../../src/sim/levels';
 import { GIFT_YEAR, SALARY, donate, giftCost, giftWorth, giveGift, ownPay } from '../../src/sim/purse';
 import { FAVOUR_START, TICKS_PER_MONTH } from '../../src/sim/types';
 import { S } from '../../src/ui/strings';
@@ -9,7 +9,7 @@ const year = TICKS_PER_MONTH * 12;
 
 describe('salary', () => {
   it('pays a new town’s governor the wage of their rank into their own savings each month', () => {
-    expect(ownPay(createLevel('valley'))).toBe(1);
+    expect(ownPay(createValley())).toBe(1);
     expect(ownPay(createLevel('estuary'))).toBe(2);
     expect(createLevel('plain').salary).toBe(3);
     const s = town();

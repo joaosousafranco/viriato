@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GODS, GameState, KINDS, MAP_SIZE, WalkerRole } from '../sim/types';
 import { procession } from './godsShow';
 import { fieldWorkers } from './fieldwork';
+import { crewShow } from './crewshow';
 import { RAIDER_SPEED } from '../sim/defence';
 import { MELEE_RANGE, SOLDIER_SPEED } from '../sim/troops';
 import { WALK_SPEED } from '../sim/walkers';
@@ -51,13 +52,15 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
     sync(s, alpha) {
       const counts = new Map<Figure, number>();
       const alive = new Set<number>();
-      const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number; foe?: { x: number; y: number } }[] = [];
+      const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number; foe?: { x: number; y: number }; stroll?: number }[] = [];
       // a convoy to Viriato is drawn as a cart
       for (const w of s.walkers) people.push({ id: w.id, role: w.role === 'envoy' ? 'cart' : w.role === 'bought' || w.role === 'fleeing' ? 'enslaved' : w.role === 'homeless' && w.leaving ? 'leaver' : w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: WALK_SPEED, free: false, work: w.work, site: w.site });
       // the priests of a festival, walking in file; ids below zero cannot clash with any walker's
       GODS.forEach((g, gi) => procession(s, g, s.speed ? alpha : 0).forEach((pr, k) => people.push({ id: -1 - gi * 8 - k, role: 'priest', x: pr.x - 0.5, y: pr.z - 0.5, path: [pr.ahead], speed: 0, free: false })));
       // a raider of al-Andalus in a town that did not load its figure (the level changed in place) is drawn as the plain raider
       for (const r of s.raiders) people.push({ id: r.id, role: r.civ === 'andalus' && meshes.has('raider_andalus') ? 'raider_andalus' : 'raider', x: r.x, y: r.y, path: r.work < 0 ? [] : r.path, speed: RAIDER_SPEED, free: true });
+      // the crew of a longship, walking between the shed and her quay
+      for (const c of crewShow(s, s.speed ? alpha : 0)) people.push({ id: c.id, role: 'peasant', x: c.x, y: c.y, path: [], speed: 0, free: true, stroll: c.heading });
       // the cohorts in the field: those at home are inside their fort
       for (const tr of s.troops)
         tr.men.forEach((m, k) => {
@@ -75,7 +78,10 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
         let x = w.x;
         let z = w.y;
         let moving = false;
-        if (w.path.length) {
+        if (w.stroll !== undefined) {
+          moving = true;
+          heading.set(w.id, w.stroll);
+        } else if (w.path.length) {
           const dx = (w.path[0] % MAP_SIZE) - w.x;
           const dz = Math.floor(w.path[0] / MAP_SIZE) - w.y;
           const d = Math.hypot(dx, dz);

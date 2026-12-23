@@ -110,7 +110,7 @@ describe('sending a ship', () => {
     expect(s.voyages).toHaveLength(1);
     expect(v.crew).toBe(CREW.trade);
     expect(v.back).toBe(s.tick + month(voyageMonths('ribe_p')));
-    expect(v.phase).toBe('out');
+    expect(v.phase).toBe('boarding');
     expect(crewAway(s)).toBe(CREW.trade);
   });
   it('a voyage that would land in winter is held until spring, and says so', () => {

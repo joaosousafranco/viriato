@@ -1,10 +1,17 @@
 import { paint, place, canPlace, buildingAt } from '../../src/sim/build';
 import { CivId, houseGoodsOf } from '../../src/sim/civs';
-import { createValley } from '../../src/sim/levels';
+import { createValley, levelById } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
 import { Building, GameState, Kind, KINDS } from '../../src/sim/types';
 
 export const ROAD_Y = 30;
+
+/** Let a level offer every kind and open its steps, for fixtures that build more than the level would allow. Lasts for the test file. */
+export function offerEverything(s: GameState): void {
+  levelById(s.level).builds = Object.keys(KINDS) as Kind[];
+  s.opened = (levelById(s.level).steps ?? []).flatMap((st) => st.kinds);
+  s.archesEarned = 9;
+}
 
 /** Level 1 with the entry road extended east along y = 30 to x = 30. */
 export function town(): GameState {

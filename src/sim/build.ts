@@ -1,11 +1,11 @@
 import { book } from './ledger';
-import { offers } from './levels';
+import { onOffer, placeLimit, Lock } from './availability';
 import { roadNear } from './paths';
 import { berthOf } from './sea';
 import { evict } from './walkers';
 import { Building, God, GameState, KINDS, Kind, MAP_SIZE, PIPE, PassGroup, ROAD, Ruin, SITE, T, WALL, idx, inMap, isWorkKind } from './types';
 
-export type PlaceError = 'locked' | 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock' | 'needsSea' | 'standard' | 'once';
+export type PlaceError = Lock | 'locked' | 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock' | 'needsSea' | 'standard' | 'once';
 
 export const CLEAR_COST = 2;
 
@@ -87,12 +87,13 @@ function siteError(s: GameState, kind: Kind, x: number, y: number): PlaceError |
 }
 
 export function canPlace(s: GameState, kind: Kind, x: number, y: number): PlaceError | null {
-  if (!offers(s.level, kind)) return 'locked';
+  const lock = onOffer(s, kind);
+  if (lock) return lock;
   const err = siteError(s, kind, x, y);
   if (err) return err;
   if (!WALKABLE_OVER.includes(kind) && coversStandard(s, kind, x, y)) return 'standard';
-  // a town has one of each great work, finished or not
-  if (isWorkKind(kind) && s.buildings.some((b) => b.kind === kind)) return 'once';
+  const limit = placeLimit(s, kind);
+  if (limit) return limit;
   if (s.funds < KINDS[kind].cost) return 'funds';
   return null;
 }

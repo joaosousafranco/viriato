@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace, demolish, place } from '../../src/sim/build';
 import { stepStaffing } from '../../src/sim/economy';
+import { openAllSteps } from '../../src/sim/availability';
 import { createLevel, offers } from '../../src/sim/levels';
 import { berthOf } from '../../src/sim/sea';
 import { SHIP_INTERVAL } from '../../src/sim/ships';
@@ -64,6 +65,7 @@ describe('where a dock can stand', () => {
   it('has somewhere to go on the banks of the Valley and Salacia as they are drawn', () => {
     for (const id of ['valley', 'estuary'] as const) {
       const s = createLevel(id);
+      openAllSteps(s);
       let spots = 0;
       for (let y = 0; y < MAP_SIZE; y++) for (let x = 0; x < MAP_SIZE; x++) if (canPlace(s, 'dock', x, y) === null) spots++;
       expect(spots, id).toBeGreaterThan(10);

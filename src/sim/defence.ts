@@ -232,6 +232,9 @@ export function stepDefence(s: GameState): void {
     } else if (!hunt(s, r, cur)) flee(s, r, cur);
     keep.push(r);
   }
-  if (!keep.length && s.raiders.every((r) => r.hp <= 0)) tell(s, 'repelled');
+  if (!keep.length && s.raiders.every((r) => r.hp <= 0)) {
+    tell(s, 'repelled');
+    s.archesEarned++; // a band driven off earns the right to raise an arch
+  }
   s.raiders = keep;
 }

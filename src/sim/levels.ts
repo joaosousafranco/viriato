@@ -24,6 +24,21 @@ export interface Goal {
   work?: WorkKind;
 }
 
+/** What lets a step open: every named condition must hold. */
+export interface Trigger {
+  people?: number;
+  /** Months passed since the town began. */
+  month?: number;
+  /** A building of this kind stands. */
+  built?: Kind;
+}
+
+/** Buildings that open together, once, when the trigger holds. They stay open. */
+export interface Step {
+  when: Trigger;
+  kinds: Kind[];
+}
+
 /** What the country looks like, for drawing it beyond the edges of the map. */
 export interface Land {
   river: River | null;
@@ -88,6 +103,10 @@ export interface Level {
   bandBonus?: number;
   /** Months before Viriato first asks for something, and between one request and the next. */
   requests: { first: number; every: number };
+  /** The buildings this level offers at all. Absent: every kind its civilization has (the Norse levels). */
+  builds?: readonly Kind[];
+  /** Buildings held back until the town earns them. Without steps everything in `builds` is open at the start. */
+  steps?: Step[];
   /** What this land cannot produce: those raw materials have to be bought. */
   lacks?: Kind[];
   /** How much faster sickness builds here than in a dry, healthy land (1 when absent): marsh fevers, a wet climate. */
@@ -106,6 +125,26 @@ export interface Level {
   tiles(): number[];
 }
 
+
+const CORE: Kind[] = ['road', 'bridge', 'roadblock', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'engineer', 'shrine', 'forum', 'garden', 'plaza', 'wall', 'gate', 'tower'];
+const TOWN: Kind[] = ['fountain', 'reservoir', 'aqueduct', 'orchard', 'fishery', 'claypit', 'pottery', 'lumberyard', 'carpenter', 'warehouse', 'tradepost', 'dock', 'clinic', 'barber', 'baths', 'school', 'theatre', 'temple', 'statue'];
+const CITY: Kind[] = ['pigfarm', 'olivegrove', 'oilpress', 'vineyard', 'winery', 'library', 'amphitheatre', 'curia'];
+const ARMS: Kind[] = ['mine', 'smithy', 'fort'];
+const EVERY = Object.keys(KINDS) as Kind[];
+
+/**
+ * The Valley teaches the buildings one at a time, each opening when the town first needs it.
+ * What answers a risk (prefecture, engineer, and the wall, gate and tower against raiders, which the standing raid warning
+ * names from the first day) and what collects the taxes (forum) is never held back:
+ * a remedy must be on offer long before its risk turns red, so those open with the town. Sickness begins past 150
+ * people: the clinic opens at 40 people and the baths at 80, both well before.
+ */
+const VALLEY_STEPS: Step[] = [
+  { when: { people: 40 }, kinds: ['fountain', 'reservoir', 'aqueduct', 'orchard', 'pigfarm', 'fishery', 'clinic', 'barber'] },
+  { when: { people: 80 }, kinds: ['school', 'theatre', 'temple', 'statue', 'baths', 'warehouse', 'tradepost', 'dock', 'claypit', 'pottery', 'lumberyard', 'carpenter', 'olivegrove', 'oilpress', 'vineyard', 'winery'] },
+  { when: { people: 120, built: 'forum' }, kinds: ['library', 'amphitheatre', 'curia', 'mine', 'smithy', 'fort', 'circus', 'arch', 'cryptoporticus', 'greattheatre'] },
+];
+
 const months = (n: number): number => TICKS_PER_MONTH * n;
 
 /** The campaign in order of difficulty. A newcomer starts in the Valley. */
@@ -113,6 +152,8 @@ export const LEVELS: Level[] = [
   {
     id: 'valley',
     civ: 'rome',
+    builds: EVERY,
+    steps: VALLEY_STEPS,
     step: 1,
     partners: ['scallabis', 'conimbriga', 'ebora', 'myrtilis', 'corduba', 'olisipo', 'gades'],
     funds: 3000,
@@ -132,6 +173,7 @@ export const LEVELS: Level[] = [
   {
     id: 'estuary',
     civ: 'rome',
+    builds: [...CORE, ...TOWN],
     step: 2,
     partners: ['scallabis', 'conimbriga', 'ebora', 'myrtilis', 'gades', 'portuscale'],
     funds: 3500,
@@ -152,6 +194,7 @@ export const LEVELS: Level[] = [
   {
     id: 'plain',
     civ: 'rome',
+    builds: [...CORE, ...TOWN, ...CITY],
     step: 3,
     partners: ['conimbriga', 'ebora', 'myrtilis', 'corduba'],
     funds: 4500,
@@ -174,6 +217,7 @@ export const LEVELS: Level[] = [
   {
     id: 'mountain',
     civ: 'rome',
+    builds: [...CORE, ...TOWN, ...ARMS, 'curia', 'pigfarm'],
     step: 3,
     war: true,
     partners: ['scallabis', 'conimbriga', 'corduba'],
@@ -196,6 +240,7 @@ export const LEVELS: Level[] = [
   {
     id: 'mirobriga',
     civ: 'rome',
+    builds: [...CORE, ...TOWN, ...CITY, ...ARMS],
     step: 4,
     entry: MIROBRIGA_ENTRY,
     raidFrom: ['north', 'east'],
@@ -219,6 +264,7 @@ export const LEVELS: Level[] = [
   {
     id: 'balsa',
     civ: 'rome',
+    builds: [...CORE, ...TOWN, ...CITY, 'mine', 'smithy', 'circus'],
     step: 5,
     entry: BALSA_ENTRY,
     // the sea is to the south: only the land edges are open to raiders, and lightly
@@ -246,6 +292,7 @@ export const LEVELS: Level[] = [
   {
     id: 'vipasca',
     civ: 'rome',
+    builds: [...CORE, ...TOWN, ...CITY, ...ARMS],
     step: 5,
     war: true,
     // the ridge shuts the town off to the east: raiders come through its passes
@@ -276,6 +323,7 @@ export const LEVELS: Level[] = [
   {
     id: 'aeminium',
     civ: 'rome',
+    builds: EVERY,
     step: 6,
     // the Mondego runs along the south: raiders come down the east and north edges, on the town's own side of it
     raidFrom: ['east', 'north'],
@@ -298,6 +346,7 @@ export const LEVELS: Level[] = [
   {
     id: 'bracara',
     civ: 'rome',
+    builds: EVERY.filter((k) => k !== 'circus' && k !== 'greattheatre'),
     step: 6,
     war: true,
     raidFrom: ['north', 'east'],
@@ -322,6 +371,7 @@ export const LEVELS: Level[] = [
   {
     id: 'emerita',
     civ: 'rome',
+    builds: EVERY,
     step: 7,
     partners: ['corduba', 'hispalis', 'ebora', 'myrtilis', 'olisipo', 'gades', 'ostia'],
     funds: 8000,
@@ -578,9 +628,10 @@ export function levelOf(s: GameState): Level {
 export function offers(id: LevelId, kind: Kind): boolean {
   const level = levelById(id);
   if (!civById(level.civ).kinds.includes(kind)) return false;
+  // Rome's levels list what they offer; the Norse levels offer all their civilization's kinds
+  if (level.builds && !level.builds.includes(kind)) return false;
   // a dock is no use where no town can be reached by water
   if (kind === 'dock') return level.partners.some((p) => partnerById(p).sea);
-  // a workshop whose material nobody in its civilization makes is no use unless a partner sells it
   const civ = civById(level.civ);
   const material = civ.uses[kind];
   if (material && !Object.values(civ.makes).includes(material) && !level.partners.some((p) => partnerById(p).sells[material])) return false;
@@ -655,6 +706,8 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     status: 'playing',
     taxCollected: 0,
     wonOnce: false,
+    opened: [],
+    archesEarned: 0,
     ratings: { culture: 0, prosperity: 0, peace: 0 },
     lastLoss: 0,
     favour: FAVOUR_START,
@@ -703,8 +756,12 @@ function standGranary(s: GameState, food: number, inward: number[]): void {
     }
 }
 
-/** A new town in the Valley, the first level. */
-export const createValley = (): GameState => createLevel('valley');
+/** A town in the Valley with every building open, for tests and the sandbox. A real game starts with `createLevel('valley')`, whose steps open as it grows. */
+export const createValley = (difficulty: Difficulty = 'normal'): GameState => {
+  const s = createLevel('valley', difficulty);
+  s.opened = (levelById('valley').steps ?? []).flatMap((st) => st.kinds); // every step already open: the town the tests and the sandbox start from
+  return s;
+};
 
 /** Every great work is built in this many stages. */
 const WORK_STAGES = 4;

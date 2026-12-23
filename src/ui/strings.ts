@@ -16,7 +16,35 @@ const coin = (t: CivText): string => t.currency.toLowerCase();
 /** What the patron's advisor tab is called: "Viriato", "Jarl". */
 export const patronTab = (t: CivText): string => cap(t.patron.replace(/^the /, ''));
 
+/** Which buildings a town may build now: why one is locked, and how it opens. */
+const availability = {
+  errors: {
+    oneCuria: 'A town can have only one curia.',
+    level: 'This level does not offer that building.',
+    later: 'Not yet. It opens as the town grows.',
+    limit: 'The town already keeps as many forts as it may.',
+    needs: 'Something else must stand first: a curia needs a forum first.',
+    earned: 'An arch is raised only to mark a victory. Drive off a raid band to earn one.',
+  },
+  /** Under each risk line on a card: the remedy, named even while its building is still locked. */
+  remedy: {
+    fire: (t: CivText) => `${cap(t.posts.prefecture)} nearby lowers it.`,
+    wear: (t: CivText) => `${cap(t.posts.engineer)} nearby lowers it.`,
+    sickness: (t: CivText) => `A ${t.tools.clinic.toLowerCase()} or ${t.tools.baths.toLowerCase()} nearby lowers it.`,
+  },
+  opened: (kinds: string) => `New buildings: ${kinds}.`,
+  /** The line under a locked button in the build menu: when it opens. */
+  opensAt: {
+    people: (n: number) => `At ${n} people`,
+    month: (n: number) => `In month ${n}`,
+    built: (what: string) => `After a ${what.toLowerCase()}`,
+    peopleBuilt: (n: number, what: string) => `At ${n} people and a ${what.toLowerCase()}`,
+    earned: 'A won battle',
+  },
+};
+
 export const S = {
+  availability,
   title: 'Viriato',
   civs: {
     rome: { name: 'Rome', adjective: 'Roman', line: 'Lusitania under Rome: roads, aqueducts, baths and a town that grows.', tagline: 'Found a town in Roman-era Lusitania.', tags: ['Roads & aqueducts', 'Baths', 'Legions'], emblem: 'The eagle of a legion' },
@@ -198,6 +226,7 @@ export const S = {
     needsRock: 'This must be within two tiles of rock',
     needsSea: 'One whole side must be on water that ships can reach',
     standard: 'A soldiers’ standard stands here. Recall the cohort first.',
+    ...availability.errors,
     once: 'A town can have only one of this great work',
     nothing: 'Nothing to remove here',
   },
@@ -269,6 +298,10 @@ export const S = {
     spoils: (t: CivText, silver: number, goods: string) => `Brings home about ${silver} ${coin(t)}${goods ? ` and ${goods}` : ''}.`,
     raidNote: (months: number) => `The Jarl is pleased; this route closes for ${months / 12} years; raids on your town come sooner.`,
     feud: (n: number) => (n ? `Feud ${n}: each point brings raids on your town 3 months sooner and one more raider.` : 'No feud: raids on your town come as they were.'),
+    feudHead: 'Feud',
+    feudRow: 'Feud with the coast',
+    shutHead: 'Routes shut by your raids',
+    reopens: (name: string, months: number) => `${name} will trade again in ${plural(months, 'month')}.`,
     feudAfter: (n: number) => `After this raid the feud will be ${n}: each point brings raids on your town 3 months sooner and one more raider.`,
     wontSail: { winter: 'The sea is closed until spring.', noship: 'There is no ship in the berths.', nosea: 'No ship can sail there from here.', closed: 'That route is shut after the raid.', noroute: 'Open a trade route to that town first.', hands: 'There are too few free hands for the crew.', noway: 'The ship cannot reach open water: a bridge is in the way.', nocrew: 'The boat shed has no crew. It needs workers before a ship can sail.' },
     sail: (aim: 'trade' | 'raid') => (aim === 'trade' ? 'Send to trade' : 'Send to raid'),
@@ -416,6 +449,7 @@ export const S = {
     raidedRoute: 'The raiders are home with their spoils. The Jarl is pleased, but the town they raided will want revenge.',
     shipsBlocked: 'A bridge now shuts your dock off from open water. No ship can reach it until a bridge is cleared.',
     ablaze: 'Fire! A building is alight.',
+    opened: availability.opened,
     doused: 'The prefects have put a fire out.',
     fire: 'A building burned down!',
     collapse: 'A building collapsed for want of an engineer!',

@@ -220,6 +220,11 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   // A town saved before there were enslaved people has none. A saved pool is mended: whole numbers, kinds the game knows.
   data.enslaved = mendEnslaved((data as { enslaved?: unknown }).enslaved);
   for (const b of data.buildings) if (!isNum(b.enslaved) || b.enslaved <= 0) delete b.enslaved;
+  // A town saved before building steps keeps every building it could build: all of its level's steps count as open.
+  const stepKinds = (levelById(level).steps ?? []).flatMap((st) => st.kinds);
+  data.opened = Array.isArray(data.opened) ? data.opened.filter((k): k is Kind => typeof k === 'string' && k in KINDS) : stepKinds;
+  // Arches: those already standing, and one for each raid band met so far.
+  if (!isNum(data.archesEarned)) data.archesEarned = data.buildings.filter((b) => b.kind === 'arch').length + (isNum(data.raids) ? data.raids : 0);
   // A town saved before there were time limits is never given one.
   if (!isNum(data.deadline)) data.deadline = 0;
   if (!record(data.ratings, ['culture', 'prosperity', 'peace'])) {

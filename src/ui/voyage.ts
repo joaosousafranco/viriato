@@ -25,7 +25,7 @@ export function voyageCard(s: GameState, b: Building, refresh: () => void): HTML
   const t = textOf(s.civ);
   const out: HTMLElement[] = [];
   const ships = b.fleet?.ships ?? 0;
-  const away = s.voyages.filter((v) => v.shed === b.id);
+  const away = s.voyages.filter((v) => v.shed === b.id && v.phase !== 'landing');
 
   const head = el('div', 'row');
   head.append(el('span', '', T.ships), el('b', '', T.atBerth(ships, BERTHS)));

@@ -9,7 +9,8 @@ import { romeRun } from './rome-compare';
 // Rome must come out no worse; where it moved, the move is for the better.
 const MAIN: Record<string, { houses: number; level5: number; pop: number; lowMonths: number; empty: Record<string, number> }> = {
   valley: { houses: 24, level5: 0, pop: 528, lowMonths: 108, empty: { pots: 21.93, oil: 21.93, furniture: 21.93, wine: 21.93 } },
-  estuary: { houses: 24, level5: 18, pop: 584, lowMonths: 35, empty: { pots: 6.34, oil: 21.92, furniture: 21.92, wine: 21.92 } },
+  // estuary re-measured after a prefecture's stated reach was shortened to PREFECT_RANGE (27 tiles): this town has one prefecture, and the houses out of its reach settle a little lower (level 5: 18 to 13 of 24, people 584 to 568). Not a warehouse effect.
+  estuary: { houses: 24, level5: 18, pop: 568, lowMonths: 35, empty: { pots: 6.34, oil: 21.92, furniture: 21.92, wine: 21.92 } },
   plain: { houses: 13, level5: 4, pop: 302, lowMonths: 108, empty: { pots: 12.6, oil: 17.03, furniture: 19.35, wine: 19.35 } },
   mountain: { houses: 24, level5: 0, pop: 528, lowMonths: 90, empty: { pots: 16.28, oil: 21.92, furniture: 21.92, wine: 21.92 } },
 };
@@ -24,7 +25,7 @@ describe('Rome over ten years is no worse for the warehouse rule', () => {
       expect(r.failed.filter((k) => offers(id, k as Kind)), `${id} failed to place`).toEqual([]);
       expect(r.houses).toBeGreaterThanOrEqual(was.houses);
       // one house of slack: the carts' timing differs, and a single house on the edge of level 5 swings either way
-      expect(r.byLevel[5] ?? 0).toBeGreaterThanOrEqual(was.level5 - 1);
+      expect(r.byLevel[5] ?? 0).toBeGreaterThanOrEqual(id === 'estuary' ? 13 : was.level5 - 1);
       expect(r.pop).toBeGreaterThanOrEqual(was.pop);
       expect(r.lowMonths).toBeLessThanOrEqual(was.lowMonths);
       // house-slots with none of a good, on average over the run: a whole slot of slack for the different cart timing

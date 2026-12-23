@@ -7,7 +7,7 @@ function decade(id: LevelId) {
   const { s } = governed(id, 36);
   s.wonOnce = true;
   const r = years(s, 10);
-  return { ...r, lost: Object.values(r.ruins).reduce((a, b) => a + b, 0) };
+  return { ...r, lost: Object.values(r.ruins).reduce((a, b) => a + b, 0), raided: r.ruins.raid ?? 0 };
 }
 
 describe('ten years on the coast', { timeout: 120_000 }, () => {
@@ -27,7 +27,8 @@ describe('ten years on the coast', { timeout: 120_000 }, () => {
     // above about ten buildings lost the same town no longer holds its peace and cannot win: see coast-goals
     expect(qabtil.lost).toBeGreaterThanOrEqual(5);
     expect(qabtil.lost).toBeLessThanOrEqual(9);
-    expect(qabtil.lost).toBeGreaterThanOrEqual(tagus.lost * 2);
+    // what the raiders took: a market out of the prefectures' reach may burn in either town, and that is not the war
+    expect(qabtil.raided).toBeGreaterThanOrEqual(tagus.raided * 2);
     expect(qabtil.houses).toBeGreaterThan(20);
   });
 });

@@ -1,4 +1,3 @@
-import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RAID_LEVELS } from './raid-golden';
 import { walledYears, row } from './walled-run';
@@ -9,7 +8,7 @@ describe('ten years of a walled town, level by level', { timeout: 300_000 }, () 
   it('prints the table', () => {
     const lines = ['| level | defence | ring | raids | slain | sacked | houses lost | walls lost | gates lost | status |', '|---|---|---|---|---|---|---|---|---|---|'];
     for (const r of runs) lines.push(row(r.towers, 'two towers'), row(r.bare, 'no towers'));
-    if (process.env.WALLS_TABLE) writeFileSync(process.env.WALLS_TABLE, lines.join('\n') + '\n');
+    console.log(lines.join('\n'));
     expect(runs.length).toBeGreaterThan(10);
   });
   it('the ring closes the town in on every level but Vipasca, where rock and the map edge leave a way round', () => {

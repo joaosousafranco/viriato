@@ -512,6 +512,7 @@ export interface GameState {
   passes: Record<number, PassGroup[]>; // by blocker tile: the patrols it lets through all the same
   pipes: number[]; // aqueduct tiles
   gates: number[]; // road tiles closed to raiders
+  wallDamage: Record<number, number>; // wall and gate tiles raiders have hurt, by tile: the points lost (none: whole)
   raiders: Raider[];
   troops: Troop[]; // one cohort per fort
   nextRaid: number; // tick the next band sets out

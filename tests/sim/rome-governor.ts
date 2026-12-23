@@ -45,6 +45,10 @@ export interface GovOpts {
   passes?: boolean;
   /** The services and workshops the town keeps, when its goals ask for no more (everything on offer by default). */
   keep?: Kind[];
+  /** With the walls: farms, pig farms and fisheries may stand on open land beyond them when none is left inside. */
+  fieldsOutside?: boolean;
+  /** Food buildings to a granary (7 by default). */
+  farmsPerGranary?: number;
   /** People one farm feeds (75 by default). */
   perFarm?: number;
   /** Stores beside the markets and workshops beside the stores, so goods travel short ways. */
@@ -105,8 +109,10 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   /** What the walls leave to the town: the open ground its core can be reached from without crossing them. Unset until the walls are laid out. */
   let safe: Set<number> | null = null;
   /** Is this footprint on the town's side of the walls? (Always, without walls.) A road that already stands is let be. */
+  /** While set, the walls are ignored: a farm or fishery set down on the open land beyond them. */
+  let beyondWalls = false;
   const insideRing = (x: number, y: number, size = 1, roadOk = false): boolean => {
-    if (!passes || !safe) return true;
+    if (!passes || !safe || beyondWalls) return true;
     if (roadOk && s.occ[idx(x, y)] === ROAD) return true;
     for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) if (!safe.has(idx(x + dx, y + dy))) return false;
     return true;
@@ -407,6 +413,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   /** Posts may run up to four ahead of the hands: crews are part-staffed, never more than a few short. */
   const hasSpare = (k: Kind): boolean => KINDS[k].workers === 0 || posts() + KINDS[k].workers <= hands() + 4;
 
+  const FIELDS = new Set<Kind>(['farm', 'pigfarm', 'fishery']);
   const FARM_LIKE = new Set<Kind>(['farm', 'tower', 'fort', 'tradepost', 'warehouse']);
   const fails: Record<string, number> = {};
   const fail = (kind: Kind, why: string): null => {
@@ -481,6 +488,15 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
           if (perimeter(x, y, size).some((i) => reach.has(i))) best = { x, y, d };
         }
       if (best && connect(perimeter(best.x, best.y, size), new Set(footprint(best.x, best.y, size))) && canPlace(s, kind, best.x, best.y) === null) at = best;
+    }
+    // the food kinds are set on open land beyond the walls when none is left inside them (what the raiders take is put back)
+    if (!at && opts.fieldsOutside && FIELDS.has(kind) && !beyondWalls) {
+      beyondWalls = true;
+      try {
+        return put(kind, tx, ty, 'out', needRoad, god, eager);
+      } finally {
+        beyondWalls = false;
+      }
     }
     if (!at) {
       if (opts.plan && ROOMED.has(kind)) makeRoom(kind, tx, ty);
@@ -873,8 +889,12 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     if (!count('granary')) put('granary', C.x, TOP.civic, 'civic');
     const food: Kind = can('farm') ? 'farm' : can('pigfarm') ? 'pigfarm' : 'fishery';
     const farms = count('farm') + count('pigfarm') + count('fishery') + count('orchard');
-    if (farms < Math.max(2, Math.ceil(p / (opts.perFarm ?? 75)))) put(food, C.x, C.y, 'out') ?? put('fishery', C.x, C.y, 'out') ?? put('pigfarm', C.x, C.y, 'out');
-    if (count('granary') < Math.ceil(farms / 7)) put('granary', C.x, count('granary') % 2 ? LOW.civic : TOP.civic, 'civic');
+    if (farms < Math.max(2, Math.ceil(p / (opts.perFarm ?? 75)))) {
+      // with fieldsOutside the town's food comes before its other posts: a farm is never held back by wages or a shortage of hands
+      const eager = false;
+      put(food, C.x, C.y, 'out', true, undefined, eager) ?? put('fishery', C.x, C.y, 'out', true, undefined, eager) ?? put('pigfarm', C.x, C.y, 'out', true, undefined, eager);
+    }
+    if (count('granary') < Math.ceil(farms / (opts.farmsPerGranary ?? 7))) put('granary', C.x, count('granary') % 2 ? LOW.civic : TOP.civic, 'civic');
     if (count('market') < Math.min(opts.markets ?? 8, 1 + Math.floor(p / 90))) put('market', C.x + ((count('market') >> 1) % 3 - 1) * 6, count('market') % 2 ? LOW.market : TOP.market, 'houses');
     // running the town
     const watch = p < 300 ? 1 : p < 650 ? 2 : 3;

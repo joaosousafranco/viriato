@@ -12,6 +12,7 @@ import { createGodsView } from './render/godsView';
 import { createTroopsView } from './render/troopsView';
 import { createWalkersView } from './render/walkersView';
 import { clearSave, loadDifficulty, loadGame, loadSavings, loadWins, recordWin, saveDifficulty, saveGame, saveSavings, savedGames } from './save/save';
+import { isBarrier } from './sim/walls';
 import { PlaceError, buildingAt, byId, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
 import { lossAt } from './sim/works';
 import { civById } from './sim/civs';
@@ -403,6 +404,7 @@ function onGesture(g: Gesture): void {
         if (g.pointerType === 'mouse') showPreview(shape(t, t));
       } else if (state.blocks.includes(t.y * MAP_SIZE + t.x)) hud.showBlock(state, t.y * MAP_SIZE + t.x);
       else if (state.rubble.includes(t.y * MAP_SIZE + t.x)) hud.showRuin(state, t.y * MAP_SIZE + t.x);
+      else if (isBarrier(state, t.y * MAP_SIZE + t.x)) hud.showWall(state, t.y * MAP_SIZE + t.x);
       else hud.showInfo(state, buildingAt(state, t.x, t.y) ?? null);
       return;
     }

@@ -380,6 +380,13 @@ export const S = {
     ruinUnknown: 'Nobody remembers what stood here.',
     rebuild: 'Rebuild',
     clearRuin: 'Clear the rubble',
+    /** The card of a wall or gate tile. */
+    wallStrength: 'Strength',
+    wallStage: 'Condition',
+    wallStages: ['Whole', 'Cracked', 'Broken'],
+    wallStagesNorse: ['Whole', 'Splintered', 'Broken'],
+    wallAttack: 'Under attack',
+    wallRemedy: (engineers: string) => `${engineers} patrol the roads and mend walls and gates within two tiles of them, but not while raiders are at the tile. A gate that falls must be built again.`,
     blockHelp: 'Choose which patrols may walk on past this blocker. Carts, settlers and anyone with a destination always pass.',
     passes: 'Passes',
     stopped: 'Turned back',
@@ -413,6 +420,8 @@ export const S = {
     raids: 'Raids met / raiders slain',
     // the remedy is named in each civilization's own words (palisade or wall, watchtower), on every raided level
     raidStanding: (wall: string, tower: string) => `Raiders will come. Raise a ${wall.toLowerCase()} and man a ${tower.toLowerCase()} before they do.`,
+    // the ring is closed, but raiders have hurt it: it holds only as long as it is mended
+    raidDamaged: (n: number, engineers: string) => `${n} ${n === 1 ? 'stretch of the ring is' : 'stretches of the ring are'} damaged. ${engineers} mend walls and gates within two tiles of their roads, if the raiders have gone.`,
     // some building can be walked up to from where raiders come in: say how many, and name the gap's remedies
     raidOpen: (n: number, wall: string, gate: string, tower: string) =>
       `${n} ${n === 1 ? 'building lies' : 'buildings lie'} open to raiders. Close the gap with a ${wall.toLowerCase()} and a ${gate.toLowerCase()}, and man a ${tower.toLowerCase()}.`,

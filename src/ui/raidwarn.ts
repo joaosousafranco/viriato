@@ -1,5 +1,6 @@
 import { exposure, wallWatched } from '../sim/exposure';
 import { GameState, WALL } from '../sim/types';
+import { isBarrier, wallStage } from '../sim/walls';
 import { S, textOf } from './strings';
 
 /**
@@ -12,6 +13,9 @@ export function raidWarning(s: GameState): string | null {
   const t = textOf(s.civ);
   const { exposed } = exposure(s);
   if (exposed > 0) return S.advisorLines.raidOpen(exposed, t.tools.wall, t.tools.gate, t.tools.tower);
+  // closed in, but hurt: it holds only while it is mended
+  const hurt = Object.keys(s.wallDamage).filter((k) => isBarrier(s, Number(k)) && wallStage(s, Number(k)) >= 1).length;
+  if (hurt > 0) return S.advisorLines.raidDamaged(hurt, `${t.tools.engineer}s`);
   if (wallWatched(s)) return null;
   // nothing is exposed: either no wall stands yet (the first-day line), or it stands and no tower has it in range
   return s.occ.includes(WALL) || s.gates.length ? S.advisorLines.raidUnwatched(t.tools.tower) : S.advisorLines.raidStanding(t.tools.wall, t.tools.tower);

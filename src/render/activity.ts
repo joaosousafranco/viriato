@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { exposure } from '../sim/exposure';
 import { berthOf } from '../sim/sea';
 import { sickNow } from '../sim/sickness';
+import { underAttack } from '../sim/walls';
 import { facing } from './models';
 import { GameState, KINDS, MAP_SIZE, hash } from '../sim/types';
 
@@ -9,6 +10,7 @@ const FLAMES = 256;
 const PUFFS = 256;
 const DROPS = 128;
 const FRAMES = 128;
+const DUST = 96;
 /** A cloth for every sick house: no house is smaller than a tile, so the map's tile count is a bound that cannot be passed. */
 const CLOTHS = MAP_SIZE * MAP_SIZE;
 
@@ -67,6 +69,10 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
   const flameGeo = new THREE.SphereGeometry(1, 7, 5).scale(0.55, 1.3, 0.55).translate(0, 1, 0);
   const flames = make(flameGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }), FLAMES);
   const smoke = make(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshLambertMaterial({ color: '#6b6661', transparent: true, opacity: 0.3, depthWrite: false }), PUFFS);
+  // dust and splinters thrown up where raiders strike a wall or gate; the colour is set for each puff (stone dust grey, a palisade's splinters brown)
+  const dust = make(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false }), DUST);
+  const grey = new THREE.Color('#b9b2a4');
+  const brown = new THREE.Color('#8a6a45');
   const water = make(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: '#9fd2f2', toneMapped: false }), DROPS);
   // scaffolding: poles and two plank walks, 0.8 long, drawn along +x with the wall behind it (-z)
   const box = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -179,6 +185,30 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
           );
         }
       }
+      // a tile under attack throws up dust, or splinters in a Norse town; one puff in a few frames, rising and fading
+      let nu = 0;
+      for (const key of Object.keys(s.wallDamage)) {
+        const i = Number(key);
+        if (!underAttack(s, i)) continue;
+        for (let k = 0; k < 8 && nu < DUST; k++) {
+          const age = (seconds * 1.4 + k / 8 + hash(i, 61)) % 1;
+          const r = 0.05 + age * 0.09;
+          dust.setMatrixAt(nu, m.compose(p.set((i % MAP_SIZE) + 0.5 + (hash(i, k, 62) - 0.5) * 0.8, 0.2 + age * 0.55, Math.floor(i / MAP_SIZE) + 0.5 + (hash(i, k, 63) - 0.5) * 0.8), none, sc.set(r, r, r)));
+          dust.setColorAt(nu++, s.civ === 'norse' ? brown : grey);
+        }
+      }
+      // an engineer mending a wall or gate has scaffolding put up against the side of it he stands on
+      for (const w of s.walkers) {
+        if (!w.work || w.mend === undefined || ns >= FRAMES) continue;
+        const tx = (w.mend % MAP_SIZE) + 0.5;
+        const tz = Math.floor(w.mend / MAP_SIZE) + 0.5;
+        const dx = w.x + 0.5 - tx;
+        const dz = w.y + 0.5 - tz;
+        const sideways = Math.abs(dx) > Math.abs(dz);
+        p.set(sideways ? tx + Math.sign(dx) * 0.58 : tx, 0.012, sideways ? tz : tz + Math.sign(dz) * 0.58);
+        q.setFromAxisAngle(up, sideways ? Math.PI / 2 : 0);
+        frames.setMatrixAt(ns++, m.compose(p, q, sc.set(1.1, 0.9, 1)));
+      }
       for (const w of s.walkers) {
         if (!w.work || !w.site) continue;
         const b = s.buildings.find((x) => x.id === w.site);
@@ -285,6 +315,9 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
       flames.count = nf;
       smoke.count = np;
       water.count = nd;
+      dust.count = nu;
+      dust.instanceMatrix.needsUpdate = true;
+      if (dust.instanceColor) dust.instanceColor.needsUpdate = true;
       frames.count = ns;
       for (const mesh of [flames, smoke, water, frames]) mesh.instanceMatrix.needsUpdate = true;
       if (flames.instanceColor) flames.instanceColor.needsUpdate = true;

@@ -10,6 +10,7 @@ import { CROP_KINDS, cropStage } from '../sim/crops';
 import { berthOf, quaysides } from '../sim/sea';
 import { sickNow } from '../sim/sickness';
 import { waterworks } from '../sim/water';
+import { wallStage } from '../sim/walls';
 import { roadNear, roadNextTo } from '../sim/paths';
 import { LAYER, applyDetail, detailFor, setDetail } from './textures';
 import { Building, GameState, KINDS, Kind, MAP_SIZE, ROAD, T, TILE_KINDS, WALL, hash, idx } from '../sim/types';
@@ -387,6 +388,30 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     64,
   );
   piece('gateDoors', mergeGeometries([box(0.03, 0.46, 0.2, -0.19, 0.24, 0.3), box(0.03, 0.46, 0.2, 0.19, 0.24, 0.3)]), timber, 64);
+  // damage: the stone posts crack (stage 1) and crumble (stage 2), the curtain is notched or gone, a gate loses a crenel and a door, then a tower
+  const merlonAt = (a: number, b: number): THREE.BufferGeometry => box(0.12, 0.09, 0.12, a, 0.665, b);
+  piece('wallPost1', mergeGeometries([box(0.2, 0.62, 0.46, -0.13, 0.31, 0), box(0.2, 0.5, 0.46, 0.13, 0.25, 0), box(0.06, 0.34, 0.46, 0, 0.17, 0), merlonAt(-0.15, -0.15), merlonAt(-0.15, 0.15)]), darkStone, 1024);
+  piece(
+    'wallPost2',
+    mergeGeometries([box(0.46, 0.34, 0.46, 0, 0.17, 0).rotateZ(0.14), box(0.14, 0.07, 0.12, 0.2, 0.035, 0.18), box(0.1, 0.06, 0.1, -0.2, 0.03, 0.2), box(0.12, 0.05, 0.14, 0.16, 0.025, -0.22), box(0.08, 0.05, 0.08, -0.22, 0.025, -0.16)]),
+    darkStone,
+    1024,
+  );
+  piece('wallArm1', mergeGeometries([box(0.18, 0.52, 0.3, 0.09, 0.26, 0), box(0.1, 0.26, 0.3, 0.25, 0.13, 0), box(0.16, 0.5, 0.3, 0.42, 0.25, 0), box(0.18, 0.08, 0.06, 0.09, 0.56, 0.12), box(0.16, 0.08, 0.06, 0.42, 0.56, -0.12)]), darkStone, 4096);
+  const gateMerlons = [-0.44, -0.28, 0.28, 0.44].flatMap((a) => [-0.17, 0.17].map((b) => ({ a, b })));
+  piece(
+    'gate1',
+    mergeGeometries([
+      box(0.3, 0.86, 0.5, -0.36, 0.43, 0),
+      box(0.3, 0.86, 0.5, 0.36, 0.43, 0),
+      box(0.5, 0.3, 0.42, 0, 0.66, 0),
+      ...gateMerlons.filter((m) => !(m.a === 0.28 && m.b === 0.17) && !(m.a === -0.44)).map((m) => box(0.1, 0.09, 0.12, m.a, 0.905, m.b)),
+    ]),
+    darkStone,
+    64,
+  );
+  piece('gateDoors1', mergeGeometries([box(0.03, 0.46, 0.2, -0.19, 0.24, 0.3).rotateY(0.5), box(0.03, 0.4, 0.2, 0.19, 0.2, 0.3).rotateZ(0.3)]), timber, 64);
+  piece('gate2', mergeGeometries([box(0.3, 0.38, 0.5, -0.36, 0.19, 0), box(0.3, 0.7, 0.5, 0.36, 0.35, 0).rotateZ(-0.06), box(0.14, 0.07, 0.12, -0.1, 0.035, 0.2), box(0.1, 0.06, 0.1, 0.1, 0.03, -0.2)]), darkStone, 64);
   // bridge: deck sides and parapets along the way, a pier down into the water
   piece('bridge', mergeGeometries([box(1, 0.1, 0.07, 0, 0.03, 0.47), box(1, 0.1, 0.07, 0, 0.03, -0.47), box(1, 0.06, 0.94, 0, -0.045, 0), box(0.24, 0.6, 0.7, 0, -0.36, 0)]), stone, 256);
 
@@ -402,6 +427,12 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     piece('gateN', n.gateN, timber, 64);
     piece('gateRoofN', n.gateRoofN, turf, 64);
     piece('bridgeN', n.bridgeN, deck, 256);
+    piece('wallPostN1', n.wallPostN1, stakes, 1024);
+    piece('wallPostN2', n.wallPostN2, stakes, 1024);
+    piece('wallArmN1', n.wallArmN1, stakes, 4096);
+    piece('gateN1', n.gateN1, timber, 64);
+    piece('gateN2', n.gateN2, timber, 64);
+    piece('gateRoofN2', n.gateRoofN2, turf, 64);
   }
 
   const m4 = new THREE.Matrix4();
@@ -423,7 +454,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === WALL) walls += i + 1;
     let tanks = 0;
     for (const b of s.buildings) if (b.kind === 'reservoir' && b.water > 0) tanks += b.id;
-    sig += `${tanks}:${levels}:${roads}:${s.blocks.join(',')}:${s.pipes.length}:${s.pipes.reduce((a, b) => a + b, 0)}:${s.gates.join(',')}:${walls}`;
+    sig += `${tanks}:${levels}:${roads}:${s.blocks.join(',')}:${s.pipes.length}:${s.pipes.reduce((a, b) => a + b, 0)}:${s.gates.join(',')}:${walls}:${Object.keys(s.wallDamage).reduce((a, k) => a + (Number(k) + 1) * wallStage(s, Number(k)), 0)}`;
     if (sig === signature) return;
     signature = sig;
 
@@ -513,8 +544,10 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     const walled = (i: number): boolean => i >= 0 && (s.occ[i] === WALL || s.gates.includes(i) || (s.occ[i] > 0 && s.buildings.some((b) => b.id === s.occ[i] && (b.kind === 'tower' || b.kind === 'fort'))));
     for (let i = 0; i < s.occ.length; i++) {
       if (s.occ[i] === WALL) {
-        put(pieceFor(norse, 'wallPost'), i, 0);
-        for (const [d, a] of sides) if (walled(beside(i, d))) put(pieceFor(norse, 'wallArm'), i, a);
+        const stage = wallStage(s, i);
+        put(pieceFor(norse, 'wallPost', stage), i, 0);
+        // a broken tile draws no curtain of its own: it gapes
+        if (stage < 2) for (const [d, a] of sides) if (walled(beside(i, d))) put(pieceFor(norse, 'wallArm', stage), i, a);
       } else if (s.occ[i] === ROAD && s.tiles[i] === T.water) {
         const along = s.occ[beside(i, 1)] === ROAD || s.occ[beside(i, -1)] === ROAD;
         put(pieceFor(norse, 'bridge'), i, along ? 0 : Math.PI / 2);
@@ -523,9 +556,10 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     for (const i of s.gates) {
       // stand across the road: the opening faces along it
       const along = s.occ[beside(i, 1)] === ROAD || s.occ[beside(i, -1)] === ROAD;
-      put(pieceFor(norse, 'gate'), i, along ? Math.PI / 2 : 0);
-      if (norse) put('gateRoofN', i, along ? Math.PI / 2 : 0);
-      put('gateDoors', i, along ? Math.PI / 2 : 0);
+      const stage = wallStage(s, i);
+      put(pieceFor(norse, 'gate', stage), i, along ? Math.PI / 2 : 0);
+      if (norse) put(stage === 2 ? 'gateRoofN2' : 'gateRoofN', i, along ? Math.PI / 2 : 0);
+      if (stage < 2) put(pieceFor(false, 'gateDoors', stage), i, along ? Math.PI / 2 : 0);
     }
     for (const [name, mesh] of pieces) {
       mesh.count = counts.get(name) ?? 0;

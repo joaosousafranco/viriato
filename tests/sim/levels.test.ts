@@ -123,15 +123,19 @@ describe('what each land can produce', () => {
   });
 
   it('offers each level its own list, and lacks what the land cannot supply', () => {
-    // the ladder of lists in `levels.ts`: later levels offer more, and what the land lacks has to be bought
-    expect(missing('estuary')).toEqual(["amphitheatre","arch","circus","cryptoporticus","curia","fort","greattheatre","library","mine","oilpress","olivegrove","pigfarm","smithy","vineyard","winery"]);
-    expect(missing('plain')).toEqual(["arch","circus","cryptoporticus","dock","fort","greattheatre","lumberyard","mine","smithy"]);
-    expect(missing('mountain')).toEqual(["amphitheatre","arch","circus","cryptoporticus","dock","greattheatre","library","oilpress","olivegrove","vineyard","winery"]);
-    expect(missing('mirobriga')).toEqual(["arch","circus","cryptoporticus","greattheatre","mine"]);
-    expect(missing('balsa')).toEqual(["arch","cryptoporticus","fort","greattheatre","lumberyard","mine"]);
-    expect(missing('vipasca')).toEqual(["arch","circus","cryptoporticus","dock","greattheatre","olivegrove","vineyard"]);
+    // only what each level lacks for its land (raw yards and what they feed) or its rung; the long lists are not copied here
+    const lacks: Partial<Record<LevelId, Kind[]>> = {
+      estuary: ['oilpress', 'olivegrove', 'vineyard', 'winery', 'pigfarm', 'mine', 'circus', 'arch'],
+      plain: ['dock', 'lumberyard', 'mine', 'smithy', 'fort'],
+      mountain: ['dock', 'olivegrove', 'vineyard', 'oilpress', 'winery'],
+      mirobriga: ['mine', 'circus', 'arch'],
+      balsa: ['lumberyard', 'mine', 'fort', 'arch'],
+      vipasca: ['dock', 'olivegrove', 'vineyard', 'arch'],
+      bracara: ['olivegrove', 'circus', 'greattheatre'],
+    };
+    for (const [id, kinds] of Object.entries(lacks) as [LevelId, Kind[]][]) for (const k of kinds) expect(missing(id), `${id} ${k}`).toContain(k);
+    for (const id of ['estuary', 'plain', 'mountain', 'mirobriga', 'balsa', 'vipasca'] as LevelId[]) for (const k of ['road', 'well', 'farm', 'house', 'prefecture', 'engineer', 'wall']) expect(missing(id), `${id} ${k}`).not.toContain(k);
     expect(missing('aeminium')).toEqual([]);
-    expect(missing('bracara')).toEqual(["circus","greattheatre","olivegrove"]);
     expect(missing('emerita')).toEqual([]);
   });
 

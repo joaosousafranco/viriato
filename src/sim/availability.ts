@@ -2,10 +2,7 @@ import { Trigger, levelOf, offers } from './levels';
 import { GameState, Kind, MAX_FORTS, TICKS_PER_MONTH, isWorkKind } from './types';
 
 /** Why a town may not build a kind now. */
-export type Lock = 'level' | 'later' | 'once' | 'limit' | 'needs' | 'earned';
-
-/** Kinds of which a town may have only one. */
-const ONE_ONLY: readonly Kind[] = ['curia', 'circus'];
+export type Lock = 'level' | 'later' | 'once' | 'oneCuria' | 'limit' | 'needs' | 'earned';
 
 const count = (s: GameState, kind: Kind): number => s.buildings.filter((b) => b.kind === kind).length;
 
@@ -21,9 +18,11 @@ export function onOffer(s: GameState, kind: Kind): Lock | null {
   return null;
 }
 
-/** Layer 4: what the town already has rules a kind out. */
+/** Layer 4: what the town already has rules a kind out. Only the levels that list their buildings (Rome's) have these limits; a great work is one per town everywhere. */
 export function placeLimit(s: GameState, kind: Kind): Lock | null {
-  if (ONE_ONLY.includes(kind) || isWorkKind(kind)) if (count(s, kind) > 0) return 'once';
+  if (isWorkKind(kind) && count(s, kind) > 0) return 'once';
+  if (!levelOf(s).builds) return null;
+  if (kind === 'curia' && count(s, 'curia') > 0) return 'oneCuria';
   if (kind === 'fort' && count(s, 'fort') >= MAX_FORTS) return 'limit';
   if (kind === 'curia' && count(s, 'forum') === 0) return 'needs';
   if (kind === 'arch' && count(s, 'arch') >= s.archesEarned) return 'earned';

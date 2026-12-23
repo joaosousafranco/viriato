@@ -19,7 +19,7 @@ export const patronTab = (t: CivText): string => cap(t.patron.replace(/^the /, '
 /** Which buildings a town may build now: why one is locked, and how it opens. */
 const availability = {
   errors: {
-    once: 'A town can have only one of these.',
+    oneCuria: 'A town can have only one curia.',
     level: 'This level does not offer that building.',
     later: 'Not yet. It opens as the town grows.',
     limit: 'The town already keeps as many forts as it may.',
@@ -226,6 +226,7 @@ export const S = {
     needsSea: 'One whole side must be on water that ships can reach',
     standard: 'A soldiers’ standard stands here. Recall the cohort first.',
     ...availability.errors,
+    once: 'A town can have only one of this great work',
     nothing: 'Nothing to remove here',
   },
   works: {

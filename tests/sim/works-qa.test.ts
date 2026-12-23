@@ -1,12 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadGame, saveGame, Store } from '../../src/save/save';
 import { demolish, place } from '../../src/sim/build';
 import { ruin, stepFire } from '../../src/sim/economy';
 import { INCOME, SPENDING, LedgerLine } from '../../src/sim/ledger';
-import { createLevel, goalLines } from '../../src/sim/levels';
+import { createLevel, goalLines, levelById, levelOf } from '../../src/sim/levels';
 import { cultureNow } from '../../src/sim/ratings';
 import { GameState, Building, Good, TICKS_PER_MONTH, WORKS, WorkKind } from '../../src/sim/types';
 import { canStartStage, startStage, stepWorks } from '../../src/sim/works';
+import { lockOf, menuLock, onOffer, stepUnlocks } from '../../src/sim/availability';
+import { canPlace } from '../../src/sim/build';
+import { CivId, civById } from '../../src/sim/civs';
+import { stepDefence } from '../../src/sim/defence';
+import { LEVELS, createValley, offers } from '../../src/sim/levels';
+import { partnerById } from '../../src/sim/partners';
+import { createSandbox, NORSE_ONLY } from '../../src/sim/sandbox';
+import { slotKey } from '../../src/save/save';
+import { SICK_FROM_LEVEL } from '../../src/sim/sickness';
+import { Kind, KINDS, MAX_FORTS } from '../../src/sim/types';
+import { advisorTabs } from '../../src/ui/advisor';
+import { S, textOf } from '../../src/ui/strings';
 import { beside, offerEverything, run, settled, town } from './helpers';
 import oldSave from '../fixtures/save-before-groundwork.json';
 
@@ -283,3 +295,367 @@ describe('determinism (W-10)', () => {
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 });
+
+describe('building availability in Rome (QA)', () => {
+  const ROME = LEVELS.filter((l) => l.civ === 'rome');
+  const NORSE = LEVELS.filter((l) => l.civ === 'norse');
+  const ROMAN_KINDS = civById('rome').kinds as Kind[];
+  const REMEDIES: Kind[] = ['prefecture', 'engineer', 'forum', 'wall', 'gate', 'tower'];
+
+  /** The Valley as a new game sees it, with eight lived-in houses and every step still to open. */
+  const closedValley = (): GameState => {
+    const s = town();
+    settled(s, 8);
+    s.opened = [];
+    s.archesEarned = 0;
+    s.funds = 1e6;
+    return s;
+  };
+
+  describe('remedies are on offer at tick 0', () => {
+    it('every Roman level offers the prefecture, engineer, forum, wall, gate and tower on its first tick, and lets them be placed', () => {
+      expect(ROME.length).toBeGreaterThan(1);
+      for (const l of ROME) {
+        const s = createLevel(l.id);
+        expect(s.tick, l.id).toBe(0);
+        for (const k of REMEDIES) {
+          expect(onOffer(s, k), `${l.id} ${k}`).toBeNull();
+          expect(lockOf(s, k), `${l.id} ${k}`).toBeNull();
+        }
+      }
+    });
+    it('a Roman level never holds a remedy back in a step', () => {
+      for (const l of ROME) for (const st of l.steps ?? []) for (const k of REMEDIES) expect(st.kinds, `${l.id} ${k}`).not.toContain(k);
+    });
+  });
+
+  describe('no risk turns red while its remedy is locked (ten simulated years, steps starting closed)', () => {
+    it('no building reaches 70% fire, collapse or sickness unless its remedy is on offer at that moment', () => {
+      const s = closedValley();
+      const bad: string[] = [];
+      let firePast70 = false;
+      for (let i = 0; i < TICKS_PER_MONTH * 120 && s.status === 'playing'; i++) {
+        run(s, 1);
+        if (i % 10) continue;
+        for (const b of s.buildings) {
+          if (b.fire >= 70) {
+            firePast70 = true;
+            if (onOffer(s, 'prefecture')) bad.push(`t${s.tick} fire ${b.kind}#${b.id}`);
+          }
+          if (b.wear >= 70) {
+            if (onOffer(s, 'engineer')) bad.push(`t${s.tick} collapse ${b.kind}#${b.id}`);
+          }
+          if (b.kind === 'house' && (b.sick?.risk ?? 0) >= 70 && onOffer(s, 'clinic') && onOffer(s, 'baths')) bad.push(`t${s.tick} sickness house#${b.id}`);
+        }
+      }
+      expect(bad.slice(0, 5)).toEqual([]);
+      expect(firePast70, 'the run was long enough for a fire risk to reach 70, so the check was not vacuous').toBe(true);
+    });
+    it('with the steps held shut for the whole run, fire and collapse still have their remedy on offer', () => {
+      const s = closedValley();
+      for (let i = 0; i < TICKS_PER_MONTH * 120 && s.status === 'playing'; i++) {
+        s.opened = [];
+        run(s, 1);
+        if (i % 50) continue;
+        expect(onOffer(s, 'prefecture')).toBeNull();
+        expect(onOffer(s, 'engineer')).toBeNull();
+      }
+    });
+    it('sickness cannot begin before the clinic and baths open: houses of level 3 and up only, and both open by 80 people', () => {
+      expect(SICK_FROM_LEVEL).toBeGreaterThanOrEqual(3);
+      const s = createLevel('valley');
+      expect(opensAtPeople(s, 'clinic')).toBeLessThanOrEqual(80);
+      expect(opensAtPeople(s, 'baths')).toBeLessThanOrEqual(80);
+    });
+  });
+
+  describe('risk lines name their remedy while it is locked, in both civilizations\' words', () => {
+    it('Rome: a locked clinic and baths are still named under the sickness line', () => {
+      const s = createLevel('valley');
+      expect(onOffer(s, 'clinic')).toBe('later');
+      expect(onOffer(s, 'baths')).toBe('later');
+      const t = textOf(s.civ);
+      expect(S.availability.remedy.sickness(t)).toContain(t.tools.clinic.toLowerCase());
+      expect(S.availability.remedy.sickness(t)).toContain(t.tools.baths.toLowerCase());
+      expect(S.availability.remedy.fire(t).toLowerCase()).toContain(t.posts.prefecture.toLowerCase());
+      expect(S.availability.remedy.wear(t).toLowerCase()).toContain(t.posts.engineer.toLowerCase());
+    });
+    it('Norse: each line names the Norse remedy and none of Rome\'s words', () => {
+      const n = textOf('norse');
+      const r = textOf('rome');
+      const lines = { fire: S.availability.remedy.fire(n), wear: S.availability.remedy.wear(n), sickness: S.availability.remedy.sickness(n) };
+      expect(lines.fire.toLowerCase()).toContain(n.posts.prefecture.toLowerCase());
+      expect(lines.wear.toLowerCase()).toContain(n.posts.engineer.toLowerCase());
+      expect(lines.sickness.toLowerCase()).toContain(n.tools.clinic.toLowerCase());
+      expect(lines.sickness.toLowerCase()).toContain(n.tools.baths.toLowerCase());
+      for (const w of [r.posts.prefecture, r.posts.engineer]) if (w.toLowerCase() !== n.posts.prefecture.toLowerCase() && w.toLowerCase() !== n.posts.engineer.toLowerCase()) for (const l of Object.values(lines)) expect(l.toLowerCase()).not.toContain(w.toLowerCase());
+    });
+    it('a risk line is never empty for any civilization', () => {
+      for (const c of ['rome', 'norse'] as const) for (const k of ['fire', 'wear', 'sickness'] as const) expect(S.availability.remedy[k](textOf(c)).length, `${c} ${k}`).toBeGreaterThan(10);
+    });
+  });
+
+  describe('what a town already has limits what it may build', () => {
+    const open = (): GameState => {
+      const s = town();
+      s.opened = (levelById('valley').steps ?? []).flatMap((st) => st.kinds);
+      s.funds = 1e6;
+      return s;
+    };
+    it('a curia is refused without a forum, allowed with one, and a second curia is refused', () => {
+      const s = open();
+      expect(canPlace(s, 'curia', ...freeSpot(s, 'curia'))).toBe('needs');
+      beside(s, 'forum');
+      const c = beside(s, 'curia');
+      expect(c.kind).toBe('curia');
+      expect(lockOf(s, 'curia')).toBe('oneCuria');
+      expect(canPlace(s, 'curia', ...freeSpot(s, 'curia'))).toBe('oneCuria');
+    });
+    it('demolishing the only forum does not lift the curia\'s need back to allowed for a second curia', () => {
+      const s = open();
+      beside(s, 'forum');
+      beside(s, 'curia');
+      s.buildings = s.buildings.filter((b) => b.kind !== 'forum');
+      expect(lockOf(s, 'curia')).toBe('oneCuria');
+    });
+    it('forts are placed up to the limit and the next is refused', () => {
+      const s = open();
+      for (let i = 0; i < MAX_FORTS; i++) {
+        expect(lockOf(s, 'fort'), `fort ${i}`).toBeNull();
+        beside(s, 'fort');
+      }
+      expect(s.buildings.filter((b) => b.kind === 'fort')).toHaveLength(MAX_FORTS);
+      expect(lockOf(s, 'fort')).toBe('limit');
+      expect(canPlace(s, 'fort', ...freeSpot(s, 'fort'))).toBe('limit');
+    });
+    it('an arch is refused until a raid band has been driven off, then one is allowed, and only one per victory', () => {
+      const s = open();
+      s.archesEarned = 0;
+      const [ax, ay] = freeSpot(s, 'arch');
+      expect(canPlace(s, 'arch', ax, ay)).toBe('earned');
+      expect(place(s, 'arch', ax, ay)).toBe(false);
+      s.raiders = [{ hp: 0 } as never]; // a band cut down to the last man
+      stepDefence(s);
+      expect(s.archesEarned).toBe(1);
+      expect(canPlace(s, 'arch', ax, ay)).toBeNull();
+      expect(place(s, 'arch', ax, ay)).toBe(true);
+      expect(canPlace(s, 'arch', ...freeSpot(s, 'arch'))).toBe('earned');
+    });
+    it('a band still fighting earns nothing', () => {
+      const s = open();
+      s.archesEarned = 0;
+      s.raiders = [{ hp: 0 } as never, { hp: 5, x: 1, y: 1, path: [], prey: -1, work: 0 } as never];
+      stepDefence(s);
+      expect(s.archesEarned).toBe(0);
+      expect(canPlace(s, 'arch', ...freeSpot(s, 'arch'))).toBe('earned');
+    });
+  });
+
+  describe('the Valley intro and the advisor never name a locked building', () => {
+    const wordsOf = (k: Kind, civ: CivId): string => textOf(civ).tools[k].toLowerCase();
+    it('the Valley intro names only buildings on offer at the start', () => {
+      const s = createLevel('valley');
+      const text = textOf('rome').levels.valley.steps.join(' ').toLowerCase();
+      const locked = ROMAN_KINDS.filter((k) => onOffer(s, k) !== null && !['house', 'road'].includes(k));
+      expect(locked.length).toBeGreaterThan(10);
+      for (const k of locked) expect(text, k).not.toMatch(new RegExp(`\\b${wordsOf(k, 'rome').replace(/[^a-z ]/g, '')}s?\\b`));
+    });
+    it('every level intro names no building its own level does not offer', () => {
+      for (const l of LEVELS) {
+        const s = createLevel(l.id);
+        const text = textOf(l.civ).levels[l.id].steps.join(' ').toLowerCase();
+        for (const k of Object.keys(KINDS) as Kind[]) {
+          if (['house', 'road', 'well', 'farm', 'market', 'shrine'].includes(k) || onOffer(s, k) === null) continue;
+          const w = wordsOf(k, l.civ).replace(/[^a-z ]/g, '');
+          if (w.length > 3) expect(text, `${l.id} ${k}`).not.toMatch(new RegExp(`\\b${w}s?\\b`));
+        }
+      }
+    });
+
+    class Node {
+      children: Node[] = [];
+      className = '';
+      textContent = '';
+      dataset: Record<string, string> = {};
+      classList = { add: () => undefined };
+      constructor(readonly tag: string) {}
+      append(...c: Node[]): void {
+        this.children.push(...c);
+      }
+      setAttribute(): void {}
+      addEventListener(): void {}
+      text(): string {
+        return `${this.textContent} ${this.children.map((c) => c.text()).join(' ')}`;
+      }
+    }
+    const tips = (s: GameState): string => {
+      vi.stubGlobal('document', { createElement: (tag: string) => new Node(tag) });
+      try {
+        const body = new Node('div');
+        advisorTabs()[0].render(s, body as never, () => {});
+        return body.text();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    };
+    it('a hungry-for-goods or sickly new Valley town is not told to build a clinic, baths, a warehouse or a forum until they are on offer', () => {
+      const s = closedValley();
+      s.opened = [];
+      for (const h of s.buildings) if (h.kind === 'house') h.sick = { risk: 95, until: 0 } as never;
+      const text = tips(s).toLowerCase();
+      expect(onOffer(s, 'clinic')).toBe('later');
+      expect(text).not.toContain('clinic');
+      expect(text).not.toContain('baths');
+      expect(text).not.toContain('warehouse');
+    });
+    it('once the clinic and baths open, the sickness tip names them', () => {
+      const s = closedValley();
+      s.opened = ['clinic', 'baths', 'warehouse'];
+      for (const h of s.buildings) if (h.kind === 'house') h.sick = { risk: 95, until: 0 } as never;
+      expect(tips(s).toLowerCase()).toContain('clinic or baths');
+    });
+  });
+
+  describe('the demo Valley and the sandbox offer every Roman building', () => {
+    it('the demo Valley (createValley) has every Roman kind on offer, and only the unearned arch is shown locked', () => {
+      const s = createValley();
+      for (const k of ROMAN_KINDS) expect(onOffer(s, k), k).toBeNull();
+      for (const k of ROMAN_KINDS) expect(menuLock(s, k), k).toBe(k === 'arch' ? 'earned' : null);
+    });
+    it('?sandbox has every Roman kind on offer and unlocked, and no Norse-only kind', () => {
+      const s = createSandbox();
+      for (const k of ROMAN_KINDS) expect(menuLock(s, k), k).toBeNull();
+      for (const k of NORSE_ONLY) expect(offers(s.level, k), k).toBe(false);
+    });
+    it('the real Valley, a new game, is not the demo: it starts with steps closed', () => {
+      const s = createLevel('valley');
+      expect(s.opened).toEqual([]);
+      expect(ROMAN_KINDS.filter((k) => onOffer(s, k) !== null).length).toBeGreaterThan(20);
+    });
+  });
+
+  describe('Norse levels offer what they always did, and Norse-only kinds never appear in Rome', () => {
+    /** The rule as it stood before steps and level lists. */
+    const before = (id: string, kind: Kind): boolean => {
+      const level = levelById(id as never);
+      const civ = civById(level.civ);
+      if (!civ.kinds.includes(kind)) return false;
+      if (kind === 'dock') return level.partners.some((p) => partnerById(p).sea);
+      const material = civ.uses[kind];
+      if (material && !Object.values(civ.makes).includes(material) && !level.partners.some((p) => partnerById(p).sells[material])) return false;
+      return !level.lacks?.includes(kind);
+    };
+    it('every Norse level has no level list and no steps, and offers exactly the old rule\'s kinds, all open at tick 0', () => {
+      expect(NORSE.length).toBeGreaterThan(3);
+      for (const l of NORSE) {
+        expect(l.builds, l.id).toBeUndefined();
+        expect(l.steps, l.id).toBeUndefined();
+        const s = createLevel(l.id);
+        expect(s.opened, l.id).toEqual([]);
+        for (const k of Object.keys(KINDS) as Kind[]) {
+          expect(offers(l.id, k), `${l.id} ${k}`).toBe(before(l.id, k));
+          expect(onOffer(s, k) === null, `${l.id} ${k}`).toBe(before(l.id, k));
+        }
+      }
+    });
+    it('the Norse kinds (fishrack, boatshed, jarlshall) are offered on no Roman level and the Roman player cannot place them', () => {
+      for (const l of ROME) for (const k of NORSE_ONLY) expect(offers(l.id, k), `${l.id} ${k}`).toBe(false);
+      const s = town();
+      for (const k of NORSE_ONLY) expect(lockOf(s, k), k).toBe('level');
+    });
+    it('Norse levels do not take Rome\'s limits: a curia needs no forum there', () => {
+      const s = createLevel(NORSE[0].id);
+      expect(lockOf(s, 'curia')).toBeNull();
+    });
+  });
+
+  describe('old saves load with sensible defaults', () => {
+    const memory = (): Store => {
+      const data: Record<string, string> = {};
+      return { getItem: (k) => data[k] ?? null, setItem: (k, v) => void (data[k] = v), removeItem: (k) => void delete data[k] };
+    };
+    const without = (s: GameState, ...fields: string[]): Store => {
+      const store = memory();
+      const old = JSON.parse(JSON.stringify(s));
+      for (const f of fields) delete old[f];
+      store.setItem(slotKey(s.level), JSON.stringify(old));
+      return store;
+    };
+    it('a Valley save without opened or archesEarned opens every step it has and counts the arches it should', () => {
+      const s = town();
+      s.archesEarned = 1;
+      beside(s, 'arch');
+      s.archesEarned = 0;
+      s.raids = 2;
+      const r = loadGame('valley', without(s, 'opened', 'archesEarned'));
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.state.opened).toEqual(expect.arrayContaining((levelById('valley').steps ?? []).flatMap((st) => st.kinds)));
+      expect(r.state.archesEarned).toBe(3);
+    });
+    it('every level, Roman and Norse, loads from a save without the new fields, with a number for archesEarned and an array for opened', () => {
+      for (const l of LEVELS) {
+        const r = loadGame(l.id, without(createLevel(l.id), 'opened', 'archesEarned'));
+        expect(r.ok, l.id).toBe(true);
+        if (r.ok) {
+          expect(Array.isArray(r.state.opened), l.id).toBe(true);
+          expect(r.state.archesEarned, l.id).toBe(0);
+        }
+      }
+    });
+    it('an old save keeps every building its level offers in the menu, and a closed Valley save keeps what it had opened', () => {
+      const s = createLevel('valley');
+      s.opened = ['clinic'];
+      const store = memory();
+      saveGame(s, store);
+      const r = loadGame('valley', store);
+      expect(r.ok && r.state.opened).toEqual(['clinic']);
+    });
+    it('junk in opened or archesEarned is replaced by safe values', () => {
+      const s = createLevel('valley');
+      const old = JSON.parse(JSON.stringify(s));
+      old.opened = 'forum';
+      old.archesEarned = 'many';
+      const store = memory();
+      store.setItem(slotKey('valley'), JSON.stringify(old));
+      const r = loadGame('valley', store);
+      expect(r.ok).toBe(true);
+      if (r.ok) {
+        expect(Array.isArray(r.state.opened)).toBe(true);
+        expect(Number.isFinite(r.state.archesEarned)).toBe(true);
+      }
+    });
+  });
+
+  describe('determinism', () => {
+    it('two closed Valleys run for three years give identical states, opened lists included', () => {
+      const play = (): GameState => {
+        const s = closedValley();
+        run(s, TICKS_PER_MONTH * 36);
+        return s;
+      };
+      const a = play();
+      const b = play();
+      expect(a.opened.length).toBeGreaterThan(0);
+      expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    });
+    it('stepUnlocks is idempotent: a second call opens nothing and adds no news', () => {
+      const s = closedValley();
+      stepUnlocks(s);
+      const once = JSON.stringify(s);
+      stepUnlocks(s);
+      expect(JSON.stringify(s)).toBe(once);
+    });
+  });
+});
+
+/** The first spot where the site itself is fine for the kind, so that what refuses it is a rule and not the ground. */
+function freeSpot(s: GameState, kind: Kind): [number, number] {
+  const ground = ['terrain', 'bounds', 'occupied', 'standard', 'needsRoad', 'needsFertile', 'needsWater', 'needsForest', 'needsRock', 'needsSea'];
+  for (let y = 2; y < 54; y++) for (let x = 2; x < 54; x++) if (!ground.includes(canPlace(s, kind, x, y) ?? '')) return [x, y];
+  throw new Error(`no free ground for ${kind}`);
+}
+
+function opensAtPeople(s: GameState, k: Kind): number {
+  return (levelOf(s).steps ?? []).find((st) => st.kinds.includes(k))?.when.people ?? 0;
+}

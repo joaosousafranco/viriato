@@ -119,31 +119,36 @@ With steps, the open set is `builds` minus every step's kinds, plus `s.opened`.
 When a step's trigger holds, its kinds are added to `s.opened` and a news item `opened` is pushed naming
 them; the HUD shows "New buildings: …" from `strings.ts`.
 
-Valley steps (Viriato's own, built on Augustus's training order but keeping principle 3: the remedy opens
-*at the warning*, before any loss):
+Valley steps, as built. Every remedy for a risk is open from the first day, so it is on offer long before
+the risk turns red (the prefecture, engineer, forum, and the wall, gate and tower named by the standing raid
+warning); the steps hold back only the rest, and there is no `risk` trigger.
 
 | Trigger | Opens |
 |---|---|
-| start | road, bridge, roadblock, house, well, farm, granary, market, shrine, garden, plaza |
-| any fire risk reaches 70 | prefecture |
-| any wear reaches 70 | engineer |
-| 40 people | forum, fountain, reservoir, aqueduct, orchard, pigfarm, fishery, clinic, barber |
-| month `FIRST_RAID − 6 months` | wall, gate, tower (with a news line that raiders are expected) |
-| 80 people | school, theatre, temple, statue, baths, warehouse, tradepost, dock, claypit, pottery, lumberyard, carpenter, olivegrove, oilpress, vineyard, winery |
+| start | road, bridge, roadblock, house, well, farm, granary, market, shrine, garden, plaza, prefecture, engineer, forum, wall, gate, tower |
+| 40 people | fountain, reservoir, aqueduct, orchard, pigfarm, fishery, **clinic**, barber |
+| 80 people | school, theatre, temple, statue, **baths**, warehouse, tradepost, dock, claypit, pottery, lumberyard, carpenter, olivegrove, oilpress, vineyard, winery |
 | `built: forum` and 120 people | library, amphitheatre, curia, mine, smithy, fort, circus, arch, cryptoporticus, greattheatre |
+
+Sickness begins past 150 people, so the clinic (40) and the baths (80) are open well before it. A risk
+line on a card names its remedy even while the remedy is locked.
 
 The sandbox calls a helper that opens every step, so `?sandbox` keeps one of everything.
 
 ### 6.4 What is built (layer 4)
 
+These limits apply only on levels that list their buildings (`Level.builds`, Rome's). The Norse levels are not
+gated: the arch, curia, circus and forts are offered there as they always were, with no forum needed, no fort
+cap and no earned arch. A great work stays one per town on every level.
+
 `placeLimit(s, kind)` returns a reason or null:
 
 | Rule | Kinds | Refusal |
 |---|---|---|
-| One per town | curia, circus, cryptoporticus, greattheatre (today's `'once'` for works) | `'once'` |
+| One per town | curia (`'oneCuria'`); great works keep today's `'once'` | `'oneCuria'`, `'once'` |
 | Count limit | fort: at most `MAX_FORTS` (Viriato's own, proposed 4) | `'limit'` |
-| Earned | arch: placed arches < `s.archesEarned` | hidden in the menu; `'earned'` if forced |
-| Needs another first | fort needs a staffed smithy *or* the level having no smithy (arms are bought); curia needs a forum | `'needs'` |
+| Earned | arch: placed arches < `s.archesEarned` | listed but locked ("A won battle"); `'earned'` if forced |
+| Needs another first | curia needs a forum | `'needs'` |
 
 `s.archesEarned` goes up by one each time a raid band is driven off (where `defence.ts` pushes the
 `repelled` news). This stands in for Augustus's distant-battle victory until distant battles exist.
@@ -153,10 +158,10 @@ amphitheatre with no performers' building (once those exist).
 
 ### 6.5 The menu
 
-- Hidden: kinds ruled out by layers 1 to 3, and the arch until earned. A group with nothing visible is
-  hidden. Same as Augustus.
-- Shown but refused on placing, with a toast naming the reason from `strings.ts`: one per town, limit,
-  needs another first. The refusal text names the fix ("A town has one curia." / "Build a forum first.").
+- Left out: only what the level never offers (layer 1). What is merely locked (a later step, an arch not yet
+  earned) is listed, dimmed, with the reason and when it opens under the button.
+- Shown but refused on placing, with a toast naming the reason from `strings.ts`: one curia, limit, needs
+  another first. The refusal text names the fix.
 - Recompute when an availability key changes: `level`, `opened.length`, `archesEarned`, and the count of
   limited kinds. Cheap to build as a short string each `update`.
 

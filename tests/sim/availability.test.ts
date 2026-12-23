@@ -180,12 +180,12 @@ describe('layer 4: what is already built', () => {
     beside(s, 'forum');
     expect(lockOf(s, 'curia')).toBe(null);
     beside(s, 'curia');
-    expect(lockOf(s, 'curia')).toBe('once');
+    expect(lockOf(s, 'curia')).toBe('oneCuria');
   });
-  it('one circus per town', () => {
+  it('circuses are not limited to one', () => {
     const s = open();
     beside(s, 'circus');
-    expect(lockOf(s, 'circus')).toBe('once');
+    expect(lockOf(s, 'circus')).toBeNull();
   });
   it('forts are limited', () => {
     const s = open();
@@ -212,4 +212,23 @@ describe('layer 4: what is already built', () => {
     stepDefence(s);
     expect(s.archesEarned).toBe(1);
   });
+});
+
+describe('the Norse levels are not gated by Rome\'s limits', () => {
+  for (const id of ['fjord', 'ribe'] as const) {
+    it(`${id} offers the arch, curia, circus and forts as before`, () => {
+      const s = createLevel(id);
+      s.funds = 1e6;
+      for (const k of ['arch', 'curia', 'circus', 'fort'] as Kind[]) {
+        expect(onOffer(s, k), k).toBeNull();
+        expect(menuLock(s, k), k).toBeNull();
+        expect(lockOf(s, k), k).toBeNull();
+      }
+      // no forum needed for a curia, no cap on forts, no second-circus refusal
+      s.buildings.push(...Array.from({ length: MAX_FORTS + 1 }, (_, i) => ({ ...beside(s, 'house'), id: 900 + i, kind: 'fort' as const })));
+      beside(s, 'circus');
+      expect(lockOf(s, 'fort')).toBeNull();
+      expect(lockOf(s, 'circus')).toBeNull();
+    });
+  }
 });

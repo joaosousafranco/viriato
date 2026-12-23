@@ -25,6 +25,8 @@ export interface Rig {
   setMode(m: CamMode, s: GameState): void;
   pan(dxPx: number, dyPx: number): void;
   zoom(factor: number): void;
+  /** Bring a map position to the middle of the view (not in the street view, where the walker stays put). */
+  centre(x: number, z: number): void;
   rotate(rad: number): void;
   tilt(rad: number): void;
   snap(): void;
@@ -191,6 +193,11 @@ export function createRig(): Rig {
       const nx = target.x - Math.cos(yaw) * right - Math.sin(yaw) * forward;
       const nz = target.z + Math.sin(yaw) * right - Math.cos(yaw) * forward;
       const c = clampTarget(nx, nz);
+      target.set(c.x, 0, c.z);
+    },
+    centre(x, z) {
+      if (mode === 'street') return;
+      const c = clampTarget(x, z);
       target.set(c.x, 0, c.z);
     },
     zoom(factor) {

@@ -67,6 +67,8 @@ export function levelNeeds(civ: CivId, level: number): Service[] {
 }
 /** How pleasant the surroundings must be to hold each level. */
 export const LEVEL_APPEAL = [0, 0, 0, 0, 0, 0, 2, 5, 9];
+/** The first level that looks at surroundings at all: from here a spot with a negative appeal fails. A house is scanned from the level below, so it never rises into surroundings it cannot keep. */
+export const APPEAL_FROM_LEVEL = 5;
 /** Needs kept up by a visiting walker, counted down tick by tick. */
 const VISITED = ['baths', 'health', 'school', 'fun', 'groom', 'books', 'games', 'races'] as const;
 
@@ -126,12 +128,12 @@ export function needs(s: GameState, b: Building): Needs {
     goods6: held(s, b, 'goods6'),
     goods7: held(s, b, 'goods7'),
     goods8: held(s, b, 'goods8'),
-    appeal: b.level >= 5 ? appeal(s, b) : 0,
+    appeal: b.level + 1 >= APPEAL_FROM_LEVEL ? appeal(s, b) : 0,
   };
 }
 
 function meets(civ: CivId, n: Needs, level: number): boolean {
-  for (let l = 1; l <= level; l++) if (n.appeal < LEVEL_APPEAL[l] || !levelNeeds(civ, l).every((k) => n[k])) return false;
+  for (let l = 1; l <= level; l++) if ((l >= APPEAL_FROM_LEVEL && n.appeal < LEVEL_APPEAL[l]) || !levelNeeds(civ, l).every((k) => n[k])) return false;
   return true;
 }
 

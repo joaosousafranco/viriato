@@ -7,6 +7,7 @@ import raidHome from '../fixtures/main-voyage-raid-home.json';
 import { Store, loadGame, saveGame } from '../../src/save/save';
 import { PartnerId, partnerById } from '../../src/sim/partners';
 import { beside, meetAllNeeds, run, settled, town } from './helpers';
+import { openAllSteps } from '../../src/sim/availability';
 import { stepStaffing } from '../../src/sim/economy';
 import { step } from '../../src/sim/step';
 import { openRoute, partnersOf } from '../../src/sim/trade';
@@ -195,6 +196,7 @@ export const fnv = (text: string): string => {
  */
 export function romeYears(years: number, watch?: (s: GameState) => void): { digests: string[]; s: GameState; ships: number; caravans: number } {
   const s = town();
+  openAllSteps(s); // the golden was taken before steps existed: compare the same town with them open
   for (let x = 0; x < MAP_SIZE; x++) {
     for (const y of [25, 26]) s.tiles[idx(x, y)] = T.water;
     for (const y of [27, 28, 29]) s.tiles[idx(x, y)] = T.grass;
@@ -225,7 +227,8 @@ export function romeYears(years: number, watch?: (s: GameState) => void): { dige
     for (const o of s.ships) if (!shipSeen.has(o.id)) (shipSeen.add(o.id), ships++);
     for (const w of s.walkers) if (w.role === 'caravan' && !walkSeen.has(w.id)) (walkSeen.add(w.id), caravans++);
     if (i % (12 * TICKS_PER_MONTH) === 12 * TICKS_PER_MONTH - 1) {
-      digests.push(fnv(JSON.stringify(s)));
+      // `opened` and `archesEarned` did not exist on main: left out, so the rest of the state is what is compared
+      digests.push(fnv(JSON.stringify(s, (k, v) => (k === 'opened' || k === 'archesEarned' ? undefined : v))));
     }
     if (i % TICKS_PER_MONTH === 0) watch?.(s);
   }

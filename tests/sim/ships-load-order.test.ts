@@ -11,3 +11,11 @@ describe('the ships\' timetable does not depend on which module loads first', ()
     expect(SHIP_INTERVAL).toBe(TICKS_PER_MONTH * 2);
   });
 });
+
+import { CARAVAN_INTERVAL } from '../../src/sim/economy';
+describe('ships and caravans keep one timetable', () => {
+  it('a sea town is called on as often as a land town (ships.ts cannot import economy.ts, so the two are tied here)', async () => {
+    const { SHIP_INTERVAL } = await import('../../src/sim/ships');
+    expect(SHIP_INTERVAL).toBe(CARAVAN_INTERVAL);
+  });
+});

@@ -6,6 +6,7 @@ import { nextSpring, sailing } from '../../src/sim/seasons';
 import { stepStaffing } from '../../src/sim/economy';
 import { FEUD_SOONER, MIN_RAID_GAP, RAID_CLOSE_MONTHS, RAID_FAVOUR, RAID_SILVER, SHIP_MONTHS, BERTHS, CREW, canSail, crewAway, lostRoll, routeClosed, sail, voyageMonths, voyageRisk } from '../../src/sim/voyages';
 import { population } from '../../src/sim/economy';
+import { WAREHOUSE_GOOD_CAP } from '../../src/sim/walkers';
 import { GameState, TICKS_PER_MONTH } from '../../src/sim/types';
 import { createLevel as fresh } from '../../src/sim/levels';
 import { run } from './helpers';
@@ -225,6 +226,26 @@ describe('outcomes', () => {
     expect(s.traded['ribe_p:wool']).toBeLessThanOrEqual(48);
     expect(townStock(s, 'wool')).toBe(taken);
   });
+  it('imports obey the room kept for house goods and the cap on each raw good', () => {
+    const run1 = (goods: Record<string, number>): number => {
+      const { s, shed, store } = withShip();
+      openRoute(s, 'ribe_p');
+      s.trade.silver = 'import';
+      store.goods = {};
+      stock(store, goods);
+      const v = sail(s, shed, 'trade', 'ribe_p')!;
+      stock(store, goods);
+      v.lost = false;
+      run(s, v.back - s.tick + 600);
+      return store.goods.silver ?? 0;
+    };
+    // control: an empty-enough store takes the silver
+    expect(run1({})).toBeGreaterThan(0);
+    // silver already at its cap: no more comes in
+    expect(run1({ silver: WAREHOUSE_GOOD_CAP })).toBe(WAREHOUSE_GOOD_CAP);
+    // six raw goods at their caps leave only the room kept for the four house goods
+    expect(run1({ timber: 48, ore: 48, wool: 48, honey: 48, soapstone: 48, arms: 48 })).toBe(0);
+  }, 60000);
   it('a raid brings silver, closes the route, pleases the Jarl and raises the feud', () => {
     const { s, shed } = withShip();
     s.favour = 50;

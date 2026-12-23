@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { warehouseTakes } from '../../src/sim/economy';
 import { HOUSE_GOOD_ROOM, WAREHOUSE_CAP, WAREHOUSE_GOOD_CAP, GOODS_LOAD, stored } from '../../src/sim/walkers';
+import { houseGoodsOf } from '../../src/sim/civs';
 import { createLevel } from '../../src/sim/levels';
 import { T, idx } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
@@ -29,5 +30,29 @@ describe('raw materials cannot jam a warehouse', () => {
       expect(w.goods[g]).toBe(HOUSE_GOOD_ROOM);
     }
     expect(stored(w)).toBeLessThanOrEqual(WAREHOUSE_CAP);
+  });
+
+  it('Rome keeps the same room: raw goods leave each Roman house good its own', () => {
+    const s = createLevel('valley');
+    const w = { goods: {} as Record<string, number> } as unknown as Parameters<typeof warehouseTakes>[1];
+    for (const g of ['timber', 'ore', 'wool', 'clay', 'arms'] as const) while (warehouseTakes(s, w, g, GOODS_LOAD)) w.goods[g] = (w.goods[g] ?? 0) + GOODS_LOAD;
+    expect(stored(w)).toBeLessThanOrEqual(WAREHOUSE_CAP - houseGoodsOf('rome').length * HOUSE_GOOD_ROOM);
+    for (const g of houseGoodsOf('rome')) {
+      while (warehouseTakes(s, w, g, GOODS_LOAD)) w.goods[g] = (w.goods[g] ?? 0) + GOODS_LOAD;
+      expect(w.goods[g]).toBe(HOUSE_GOOD_ROOM);
+    }
+    expect(stored(w)).toBeLessThanOrEqual(WAREHOUSE_CAP);
+  });
+
+  it('a good the player stockpiles may fill a Roman warehouse, up to the whole room and no further', () => {
+    const s = createLevel('valley');
+    const w = { goods: {} as Record<string, number> } as unknown as Parameters<typeof warehouseTakes>[1];
+    expect(warehouseTakes(s, w, 'timber', GOODS_LOAD)).toBe(true);
+    w.goods.timber = WAREHOUSE_GOOD_CAP;
+    expect(warehouseTakes(s, w, 'timber', GOODS_LOAD)).toBe(false);
+    s.stockpiled = ['timber'];
+    while (warehouseTakes(s, w, 'timber', GOODS_LOAD)) w.goods.timber = (w.goods.timber ?? 0) + GOODS_LOAD;
+    expect(w.goods.timber).toBeGreaterThan(WAREHOUSE_GOOD_CAP);
+    expect(WAREHOUSE_CAP - stored(w)).toBeLessThan(GOODS_LOAD);
   });
 });

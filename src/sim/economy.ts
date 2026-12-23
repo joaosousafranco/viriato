@@ -183,6 +183,8 @@ function grow(s: GameState, b: Building, made: Good | 'food'): void {
  */
 export function warehouseTakes(s: GameState, w: Building, g: Good, load: number): boolean {
   if (stored(w) + load > WAREHOUSE_CAP) return false;
+  // a good the player holds on purpose may fill the warehouse
+  if (s.stockpiled.includes(g)) return true;
   const wanted = houseGoodsOf(s.civ);
   if (wanted.includes(g)) return (w.goods[g] ?? 0) + load <= HOUSE_GOOD_ROOM;
   if ((w.goods[g] ?? 0) + load > WAREHOUSE_GOOD_CAP) return false;

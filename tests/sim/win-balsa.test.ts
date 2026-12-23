@@ -12,3 +12,12 @@ it('balsa is won by the honest governor', () => {
   for (const l of goalLines(g.s)) expect(l.have, l.id).toBeGreaterThanOrEqual(l.need);
   expect([...g.queue]).toEqual([]);
 }, 120_000);
+
+// The proofs above draw no salary for Viriato (a legitimate council action: it saves funds and gains favour). At the level's own salary balsa is still won (year 9.1, lowest funds 754).
+it('balsa is also won paying Viriato his salary', () => {
+  const g = governor('balsa', { paySalary: true });
+  g.run(18, () => false);
+  expect(g.s.status).toBe('won');
+  for (const l of goalLines(g.s)) expect(l.have, l.id).toBeGreaterThanOrEqual(l.need);
+  expect([...g.queue]).toEqual([]);
+}, 120_000);

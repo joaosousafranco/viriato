@@ -413,6 +413,8 @@ describe('ten years at Bracara with one fort', () => {
     expect(patrol.raids).toBeGreaterThanOrEqual(3);
     expect(patrol.lost).toBeGreaterThan(0);
     expect(commanded.lost).toBeLessThan(patrol.lost);
+    // Why commanded slays fewer (7 vs 23) at the bigger bands: not traced. Both runs are pinned to the measured decade; what the test
+    // guards is that the commanded fort still loses far fewer buildings (4 vs 13), not how many raiders each side slays.
     // Measured on this scenario: with a full fort (before 773428c) patrol 13 slain / 8 lost, commanded 15 / 3; with a fort that
     // fell silent once its cohort marched out, patrol 13 / 8 and commanded 11 / 7; with the small watch it keeps now (a volley on
     // every second beat), patrol 13 / 8 and commanded 15 / 4. With Bracara's bigger war bands (bandBonus 6, bands of up to sixteen) the

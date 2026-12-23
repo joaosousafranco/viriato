@@ -1,8 +1,10 @@
 // An honest, deterministic governor for the Roman levels, for tests only. It plays through the same `canPlace`/`place` the player has:
 // it never touches a house's timers and never builds what a level does not offer (a 'locked' answer is queued for next month). It keeps
 // posts near the hands it has: a post is only added while posts stay within four of the hands (`hasSpare`), and a few things (`eager`:
-// the farms and stores that feed the town) skip that check. Two things are set directly, because the player's rules do not reach them:
-// `s.salary = 0` (Viriato's own pay is left out of the purse so a win is not helped by it) and the wage step below. It lays a compact core: a block of houses with markets among them, a civic strip with the
+// the farms and stores that feed the town) skip that check. Besides the build, tax, wage, request and festival calls the player has, it writes
+// state directly in two places: `s.salary = 0` unless `paySalary` is set (a council that draws no salary saves funds each month and gains favour
+// below the pay rung: a legitimate action, but it does help the purse), and `s.tradeLimit` (the same yearly limits the world map's trade card sets).
+// Tests may also set `s.wages` after the fact (balsa-tax). It lays a compact core: a block of houses with markets among them, a civic strip with the
 // granary, services and temples, and the farms and workshops outside, with road blockers on every road that leaves the core.
 import { canPlace, clearLand, demolish, place, setPass } from '../../src/sim/build';
 import { civById } from '../../src/sim/civs';
@@ -27,6 +29,8 @@ const dist = (ax: number, ay: number, bx: number, by: number): number => Math.ab
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 export interface GovOpts {
+  /** Keep the level's own salary for Viriato instead of drawing none (it costs funds each month). */
+  paySalary?: boolean;
   /** Tax step: Fair (1) unless a test is about the tax. */
   tax?: number;
   /** Where the core's north-west corner stands, when the search should not choose. */
@@ -84,7 +88,7 @@ const COLS = [0, 6, 12, 18];
 export function governor(id: LevelId, opts: GovOpts = {}) {
   const s = createLevel(id);
   setTax(s, opts.tax ?? 1);
-  s.salary = 0;
+  if (!opts.paySalary) s.salary = 0;
   const civ = civById(s.civ);
   const level = levelOf(s);
   const reserve = opts.reserve ?? 250;

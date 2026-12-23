@@ -22,4 +22,15 @@ it('bracara can also be won at Fair tax throughout', () => {
   g.run(16, () => false);
   expect(g.s.status).toBe('won');
   expect(g.s.tax).toBe(1);
+  for (const l of goalLines(g.s)) expect(l.have, l.id).toBeGreaterThanOrEqual(l.need);
+  expect([...g.queue]).toEqual([]);
+}, 120_000);
+
+// At the level's own salary bracara is still won (year 12.7, lowest funds 131).
+it('bracara is also won paying Viriato his salary', () => {
+  const g = governor('bracara', { maxHouses: 48, passes: true, keep: ['shrine', 'school', 'theatre', 'library'], perFarm: 55, paySalary: true });
+  g.run(16, () => false);
+  expect(g.s.status).toBe('won');
+  for (const l of goalLines(g.s)) expect(l.have, l.id).toBeGreaterThanOrEqual(l.need);
+  expect([...g.queue]).toEqual([]);
 }, 120_000);

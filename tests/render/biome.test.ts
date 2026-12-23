@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BIOMES, biomeOf, marsh, meadow, roadStyleOf, type BiomeId } from '../../src/render/biome';
+import * as THREE from 'three';
+import { BIOMES, biomeOf, marsh, meadow, pickWeighted, reedsGrow, roadStyleOf, treeCumulative, type BiomeId } from '../../src/render/biome';
+import { fbm } from '../../src/render/nature';
+import { T } from '../../src/sim/types';
 import { LEVELS, levelById } from '../../src/sim/levels';
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -52,7 +55,8 @@ describe('biome table', () => {
     const g = BIOMES.iberian.ground;
     const wet = meadow(10, 12, 0, g, { r: 0, g: 0, b: 0 });
     const dry = meadow(10, 12, 1, g, { r: 0, g: 0, b: 0 });
-    const parched = [0xc4, 0xa8, 0x65].map((v) => v / 255);
+    const pc = new THREE.Color('#b8a45e');
+    const parched = [pc.r, pc.g, pc.b];
     const dist = (c: { r: number; g: number; b: number }): number => Math.hypot(c.r - parched[0], c.g - parched[1], c.b - parched[2]);
     expect(dist(dry)).toBeLessThan(dist(wet));
   });
@@ -84,5 +88,69 @@ describe('biome and trees agree', () => {
     expect(biomeOf({ civ: 'norse' }).id).toBe('northsea');
     expect(biomeOf({ civ: 'rome' }).id).toBe('iberian');
     expect(biomeOf({ civ: 'italia' }).id).toBe('italic');
+  });
+});
+
+describe('the Valley keeps its old colours', () => {
+  const smooth = (a: number, b: number, x: number): number => {
+    const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+    return t * t * (3 - 2 * t);
+  };
+  // the meadow as it was before biomes: linear THREE.Color lerps between these constants
+  const old = (x: number, z: number, dryness: number): THREE.Color => {
+    const n1 = fbm(x * 0.07, z * 0.07, 5);
+    const n2 = fbm(x * 0.23, z * 0.23, 9, 3);
+    const out = new THREE.Color('#6c8a45').lerp(new THREE.Color('#9c9a62'), smooth(0.4, 0.68, n1) * 0.85);
+    out.lerp(new THREE.Color('#55773a'), smooth(0.5, 0.8, n2) * 0.5);
+    return out.lerp(new THREE.Color('#b8a45e'), dryness * (0.45 + 0.4 * smooth(0.35, 0.65, n1)));
+  };
+
+  it('blends the meadow as the linear lerp did', () => {
+    for (const [x, z, d] of [[3, 4, 0], [10, 12, 0.5], [40.5, 7.2, 1], [22, 31, 0.2], [60, 60, 0.8]]) {
+      const got = meadow(x, z, d, BIOMES.iberian.ground, { r: 0, g: 0, b: 0 });
+      const want = old(x, z, d);
+      expect(got.r).toBeCloseTo(want.r, 6);
+      expect(got.g).toBeCloseTo(want.g, 6);
+      expect(got.b).toBeCloseTo(want.b, 6);
+    }
+  });
+
+  it('keeps the old ground palette', () => {
+    expect(BIOMES.iberian.ground).toMatchObject({ lush: '#6c8a45', dry: '#9c9a62', dark: '#55773a', fertile: '#587c30', forest: '#556a37', rock: '#8f8672', sand: '#b7a67e', mud: '#5b5943', parched: '#b8a45e' });
+  });
+});
+
+describe('picking trees and placing reeds', () => {
+  it('splits each kind into two variants whose totals add up', () => {
+    const c = treeCumulative({ holmoak: 3, olive: 1 });
+    expect(c.map((e) => e.kind)).toEqual(['holmoak', 'holmoak', 'olive', 'olive']);
+    expect(c.map((e) => e.upTo)).toEqual([1.5, 3, 3.5, 4]);
+  });
+
+  it('picks by weight and never runs off the end', () => {
+    const upTo = treeCumulative({ holmoak: 3, olive: 1 }).map((e) => e.upTo);
+    expect(pickWeighted(upTo, 0)).toBe(0);
+    expect(pickWeighted(upTo, 0.5)).toBe(1);
+    expect(pickWeighted(upTo, 0.8)).toBe(2);
+    expect(pickWeighted(upTo, 0.99)).toBe(3);
+    expect(pickWeighted(upTo, 1)).toBe(3);
+  });
+
+  it('follows the weights over many rolls', () => {
+    const c = treeCumulative(BIOMES.nordic.trees);
+    const n = c.length;
+    const hits = new Array(n).fill(0);
+    for (let i = 0; i < 6000; i++) hits[pickWeighted(c.map((e) => e.upTo), (i + 0.5) / 6000)]++;
+    const spruce = hits.slice(0, 2).reduce((a, b) => a + b, 0) / 6000;
+    expect(spruce).toBeCloseTo(4 / 6, 2);
+  });
+
+  it('grows reeds only on marsh land touching water, and only some of it', () => {
+    const side = [T.grass, T.water, T.grass, T.grass];
+    expect(reedsGrow(true, T.grass, side, 0.1, T)).toBe(true);
+    expect(reedsGrow(false, T.grass, side, 0.1, T)).toBe(false);
+    expect(reedsGrow(true, T.grass, side, 0.5, T)).toBe(false);
+    expect(reedsGrow(true, T.grass, [T.grass, T.grass, T.grass, T.grass], 0.1, T)).toBe(false);
+    for (const t of [T.water, T.rock, T.forest]) expect(reedsGrow(true, t, side, 0.1, T), String(t)).toBe(false);
   });
 });

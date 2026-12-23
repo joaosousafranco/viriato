@@ -6,7 +6,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { fbm, foliageMaterial, treeModel, tuftGeometry, tuftMaterial, waterMaterial, type ModelKind } from './nature';
-import { BIOMES, biomeOf, marsh, meadow as meadowRgb, type Biome, type TreeKind } from './biome';
+import { BIOMES, biomeOf, marsh, meadow as meadowRgb, pickWeighted, reedsGrow, treeCumulative, type Biome } from './biome';
 import { LAYER, applyDetail, detailClock, setDetail } from './textures';
 import { Land, Level, levelOf } from '../sim/levels';
 import { GameState, MAP_SIZE, T, hash, idx, inMap, KINDS } from '../sim/types';
@@ -111,7 +111,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   /** Meadow colour (linear) at a world position in the current biome. */
   const meadow = (x: number, z: number, dryness: number, out: THREE.Color): THREE.Color => {
     meadowRgb(x, z, dryness, biome.ground, tmpRgb);
-    return out.setRGB(tmpRgb.r, tmpRgb.g, tmpRgb.b, THREE.SRGBColorSpace);
+    return out.setRGB(tmpRgb.r, tmpRgb.g, tmpRgb.b);
   };
   const sunDir = new THREE.Vector3(-0.62, 0.66, 0.42).normalize();
   const sky = new Sky();
@@ -138,17 +138,34 @@ export function createView(canvas: HTMLCanvasElement): View {
 
   // Soft shading in corners and under eaves, on computers only: a coarse pointer never builds the composer, so phones pay nothing.
   const noAO = new URLSearchParams(location.search).has('noao');
+  /** Things the AO pass must not see: sky, water, leaf cards and grass tufts. */
+  const aoSkip: THREE.Object3D[] = [sky];
+  const AO_SCALE = 2;
   let composer: EffectComposer | null = null;
   let renderPass: RenderPass | null = null;
   let ao: GTAOPass | null = null;
   function makeComposer(camera: THREE.Camera): void {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    composer = new EffectComposer(renderer);
+    // multisampled targets keep the edges smooth: `antialias` on the renderer does not reach the composer's own buffers
+    const pr = renderer.getPixelRatio();
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 }));
     renderPass = new RenderPass(scene, camera);
     ao = new GTAOPass(scene, camera, w, h);
+    // the occlusion is soft, so it is computed at half size and blended up: a quarter of the pixels
+    const aoSetSize = ao.setSize.bind(ao);
+    ao.setSize = (pw: number, ph: number): void => aoSetSize(Math.ceil(pw / AO_SCALE), Math.ceil(ph / AO_SCALE));
     ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1, scale: 1, samples: 8 });
     ao.blendIntensity = 0.6;
+    // GTAO redraws the scene with a plain normal material, which ignores leaf cut-outs and sway and would draw cards as solid
+    // quads; the sky and water are not solid ground either. Keep them out of its depth and normal pass.
+    const aoRender = ao.render.bind(ao);
+    ao.render = (...a: Parameters<GTAOPass['render']>): void => {
+      const hidden = aoSkip.filter((o) => o.visible);
+      for (const o of hidden) o.visible = false;
+      aoRender(...a);
+      for (const o of hidden) o.visible = true;
+    };
     composer.addPass(renderPass);
     composer.addPass(ao);
     composer.addPass(new OutputPass());
@@ -235,8 +252,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   }
   /** One of the biome's trees, by weight: `u` in 0..1 picks. */
   function pickTree(u: number): Tree {
-    const total = treeModels[treeModels.length - 1].upTo;
-    return treeModels.find((t) => u * total < t.upTo) ?? treeModels[treeModels.length - 1];
+    return treeModels[pickWeighted(treeModels.map((t) => t.upTo), u)];
   }
   function applyBiome(b: Biome, wet: boolean): void {
     biome = b;
@@ -250,15 +266,8 @@ export function createView(canvas: HTMLCanvasElement): View {
       t.model.leaves.dispose();
     }
     treeModels = [];
-    let sum = 0;
-    for (const [kind, w] of Object.entries(b.trees) as [TreeKind, number][]) {
-      if (!(w > 0)) continue;
-      // each kind in two variants; the weight is split between them
-      for (let v = 0; v < 2; v++) {
-        sum += w / 2;
-        treeModels.push({ kind, model: treeModel(kind, v), upTo: sum });
-      }
-    }
+    // each kind in two variants; the weight is split between them
+    treeModels = treeCumulative(b.trees).map(({ kind, upTo }, i) => ({ kind, model: treeModel(kind, i % 2), upTo }));
     reedModel = wet ? { kind: 'reeds', model: treeModel('reeds', 0), upTo: 0 } : null;
     for (const t of [...treeModels, ...(reedModel ? [reedModel] : [])]) {
       shared.add(t.model.wood);
@@ -406,6 +415,7 @@ export function createView(canvas: HTMLCanvasElement): View {
   }
 
   function setTerrain(s: GameState): void {
+    aoSkip.length = 1;
     for (const c of terrain.children.slice()) {
       terrain.remove(c);
       const mesh = c as THREE.Mesh;
@@ -505,6 +515,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     const water = new THREE.Mesh(wgeo, waterMat);
     water.renderOrder = 2;
     terrain.add(water);
+    aoSkip.push(water);
 
     // Trees, rocks and grass.
     const treeLists: THREE.Matrix4[][] = treeModels.map(() => []);
@@ -551,7 +562,7 @@ export function createView(canvas: HTMLCanvasElement): View {
             rocks.push(new THREE.Matrix4().compose(new THREE.Vector3(x + 0.25 + hash(x, y, 47 + k) * 0.5, sc * 0.12, y + 0.25 + hash(x, y, 48 + k) * 0.5), q, new THREE.Vector3(sc, sc * 0.7, sc)));
           }
         }
-        if (isMarsh && t !== T.water && t !== T.rock && t !== T.forest && [tileOr(x - 1, y), tileOr(x + 1, y), tileOr(x, y - 1), tileOr(x, y + 1)].includes(T.water) && hash(x, y, 230) < 0.34) {
+        if (reedsGrow(isMarsh, t, [tileOr(x - 1, y), tileOr(x + 1, y), tileOr(x, y - 1), tileOr(x, y + 1)], hash(x, y, 230), T)) {
           const sc = 0.8 + hash(x, y, 231) * 0.7;
           q.setFromAxisAngle(up, hash(x, y, 232) * 6.28);
           reeds.push(new THREE.Matrix4().compose(new THREE.Vector3(x + 0.2 + hash(x, y, 233) * 0.6, 0, y + 0.2 + hash(x, y, 234) * 0.6), q, new THREE.Vector3(sc, sc * (0.8 + hash(x, y, 235) * 0.6), sc)));
@@ -587,6 +598,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       im.receiveShadow = true;
       im.frustumCulled = false;
       terrain.add(im);
+      if (mat === leafMat || mat === tuftMat) aoSkip.push(im);
     };
     treeModels.forEach((tm, m) => {
       add(tm.model.wood, barkMat, treeLists[m], tm.kind === 'birch' ? treeLists[m].map(() => BIRCH_BARK) : undefined);

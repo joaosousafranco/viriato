@@ -30,7 +30,7 @@ export interface Biome {
 export const BIOMES: Record<BiomeId, Biome> = {
   iberian: {
     id: 'iberian',
-    ground: { lush: '#7d8a48', dry: '#b0a065', dark: '#66783d', parched: '#c4a865', fertile: '#6a8236', forest: '#5d6c38', rock: '#a0917a', sand: '#c0ab82', mud: '#5f5a43', worn: '#a88a5c' },
+    ground: { lush: '#6c8a45', dry: '#9c9a62', dark: '#55773a', parched: '#b8a45e', fertile: '#587c30', forest: '#556a37', rock: '#8f8672', sand: '#b7a67e', mud: '#5b5943', worn: '#a88a5c' },
     trees: { holmoak: 3, stonepine: 2, olive: 2, cypress: 0.5 },
     tuft: '#a89a58',
     rock: '#b0a28c',
@@ -115,11 +115,12 @@ export interface Rgb {
 }
 
 const parsed = new WeakMap<object, Record<string, Rgb>>();
+const toLinear = (c: number): number => (c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4));
 const rgb = (h: string): Rgb => {
   const n = parseInt(h.slice(1), 16);
-  return { r: (n >> 16) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 };
+  return { r: toLinear((n >> 16) / 255), g: toLinear(((n >> 8) & 255) / 255), b: toLinear((n & 255) / 255) };
 };
-/** A ground colour as 0..1 channels (hex parsed once per table). */
+/** A ground colour as linear 0..1 channels, as `THREE.Color` holds them (hex parsed once per table). */
 export function groundRgb(g: Biome['ground'], key: keyof Biome['ground']): Rgb {
   let m = parsed.get(g);
   if (!m) parsed.set(g, (m = {}));
@@ -136,7 +137,7 @@ const lerp = (o: Rgb, c: Rgb, t: number): void => {
   o.b += (c.b - o.b) * t;
 };
 
-/** Meadow colour at a world position: lush, dry and clover-dark patches, browned in dry country. Writes into `out`. */
+/** Meadow colour at a world position, in linear channels: lush, dry and clover-dark patches, browned in dry country. Writes into `out`. */
 export function meadow(x: number, z: number, dryness: number, g: Biome['ground'], out: Rgb): Rgb {
   const n1 = fbm(x * 0.07, z * 0.07, 5);
   const n2 = fbm(x * 0.23, z * 0.23, 9, 3);
@@ -145,4 +146,27 @@ export function meadow(x: number, z: number, dryness: number, g: Biome['ground']
   lerp(out, groundRgb(g, 'dark'), smooth(0.5, 0.8, n2) * 0.5);
   lerp(out, groundRgb(g, 'parched'), dryness * (0.45 + 0.4 * smooth(0.35, 0.65, n1)));
   return out;
+}
+
+/** Index of the entry a weighted pick lands on: `upTo` holds the running totals, `u` is in 0..1. */
+export function pickWeighted(upTo: readonly number[], u: number): number {
+  const total = upTo[upTo.length - 1];
+  const i = upTo.findIndex((t) => u * total < t);
+  return i < 0 ? upTo.length - 1 : i;
+}
+
+/** Running totals of a biome's tree weights, two variants of each kind sharing its weight (the order the scene builds them in). */
+export function treeCumulative(trees: Biome['trees']): { kind: TreeKind; upTo: number }[] {
+  const out: { kind: TreeKind; upTo: number }[] = [];
+  let sum = 0;
+  for (const [kind, w] of Object.entries(trees) as [TreeKind, number][]) {
+    if (!(w > 0)) continue;
+    for (let v = 0; v < 2; v++) out.push({ kind, upTo: (sum += w / 2) });
+  }
+  return out;
+}
+
+/** Whether reeds stand on a tile: marshland, not water, rock or forest, touching water on a side, and a hash roll under a third. */
+export function reedsGrow(wet: boolean, tile: number, sideTiles: readonly number[], roll: number, tiles: { water: number; rock: number; forest: number }): boolean {
+  return wet && tile !== tiles.water && tile !== tiles.rock && tile !== tiles.forest && sideTiles.includes(tiles.water) && roll < 0.34;
 }

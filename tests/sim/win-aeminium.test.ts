@@ -7,15 +7,19 @@ import { goalLines } from '../../src/sim/levels';
 // and for the house goods: oil grown on ground kept for olive groves, or bought as oil where no olives are sold; heaps of timber and clay pulled down;
 // house goods never sold while a house lacks them; temples and a theatre set down early; ground cleared for services that have nowhere to stand.
 // Pinned deterministic proof with a thin margin (lowest funds -469): it will need re-tuning after balance changes in src/sim.
+// Re-tuned when market buyers began to fetch imported house goods straight from the trading post (and the post to cart its fullest good first): the old plan
+// then stopped at prosperity 64 (oil short for ~500 people; the one olive grove and 64 bought olives a year cannot feed three presses). It now buys oil in from
+// Olisipo as soon as the first house wants it (`buyEarly: ['oil']`) and sizes the workshops leaner (`shopUsers: 100`; 80 to 110 all win the same tick).
+// Won at tick 24480 (was 23680 before the buyers change), prosperity 65, lowest funds -469 as before.
 // Salary stays 0 here: paying Viriato his level salary (6/month) leaves aeminium unwon at year 16 (lowest funds -370).
 it('aeminium is won by the honest governor', () => {
-  const g = governor('aeminium', { maxHouses: 48, passes: true, spread: true, towerBase: 1, towerCap: 9, per: { theatre: 230 }, plan: true });
+  const g = governor('aeminium', { maxHouses: 48, passes: true, spread: true, towerBase: 1, towerCap: 9, per: { theatre: 230 }, plan: true, shopUsers: 100, buyEarly: ['oil'] });
   const r = g.run(16, () => false);
   expect(g.s.status).toBe('won');
   expect(r.lowest).toBeGreaterThan(-500);
-  // Options-off play is unchanged by the governor's late-start / waterRoom / gifts / eagerSlack options: the exact deterministic proof (won at tick 23680, about year 12.3).
+  // Options-off play is unchanged by the governor's late-start / waterRoom / gifts / eagerSlack options: the exact deterministic proof (won at tick 24480, about year 12.6).
   expect(r.lowest).toBe(-469);
-  expect(g.s.tick).toBe(23680);
+  expect(g.s.tick).toBe(24480);
   for (const l of goalLines(g.s)) expect(l.have, l.id).toBeGreaterThanOrEqual(l.need);
   expect([...g.queue]).toEqual([]);
 }, 120_000);

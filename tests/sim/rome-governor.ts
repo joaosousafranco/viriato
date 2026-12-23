@@ -84,6 +84,8 @@ export interface GovOpts {
   gifts?: boolean;
   /** Posts the eager kinds (farms, stores, temples...) may run ahead of the hands; unset leaves them unchecked. */
   eagerSlack?: number;
+  /** House goods bought in from the towns as soon as the first house wants them (a level-5 house for pots, 6 for oil, 6 for furniture, 7 for wine), alongside any workshop. Off by default. */
+  buyEarly?: Good[];
 }
 
 /** A rectangle of the map, inclusive. */
@@ -1032,6 +1034,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         continue;
       }
       if (GOOD_OF[key]) {
+        if (opts.buyEarly?.includes(GOOD_OF[key]) && !importing.has(GOOD_OF[key])) buyIn(GOOD_OF[key]);
         if (opts.keep && !opts.keep.includes(SHOP[GOOD_OF[key]]!.shop)) continue;
         if (shopsWanted(GOOD_OF[key]) > count(SHOP[GOOD_OF[key]]!.shop) && moreOf(GOOD_OF[key])) built++;
         continue;

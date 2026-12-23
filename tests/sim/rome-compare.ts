@@ -22,6 +22,8 @@ export interface RomeTally {
   warehousePeak: Record<string, number>;
   /** Months in which the mean house level fell under 4.5. */
   lowMonths: number;
+  /** Mean number of level-5 houses over the months of years 7 to 10. */
+  level5Late: number;
   status: string;
   placed: Record<string, number>;
   failed: string[];
@@ -37,6 +39,7 @@ export function romeRun(level: LevelId, years = 10): RomeTally {
   for (const g of Object.keys(emptyMean)) emptyMean[g] = Math.round(emptyMean[g] * 100) / 100;
   const warehousePeak: Record<string, number> = {};
   for (const m of r.months) for (const [g, n] of Object.entries(m.store)) warehousePeak[g] = Math.max(warehousePeak[g] ?? 0, n as number);
+  const late = r.months.filter((m) => m.month > 72);
   return {
     level,
     houses: s.buildings.filter((b) => b.kind === 'house').length,
@@ -48,6 +51,7 @@ export function romeRun(level: LevelId, years = 10): RomeTally {
     lostHouses: r.lostHouses,
     warehousePeak,
     lowMonths: r.months.filter((m) => m.level < 4.5).length,
+    level5Late: Math.round((late.reduce((n, m) => n + m.level5, 0) / Math.max(1, late.length)) * 100) / 100,
     status: s.status,
     placed: r.placed,
     failed: r.failed.map(String),

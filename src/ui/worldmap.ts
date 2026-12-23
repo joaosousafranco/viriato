@@ -2,8 +2,10 @@ import './worldmap.css';
 import { civById, CivId, makesIn } from '../sim/civs';
 import { levelById, offers } from '../sim/levels';
 import { priceOf, quotaOf } from '../sim/market';
+import { dealLines } from './labour';
+import { hasSlavery } from '../sim/slavery';
 import { reopensIn, routeClosed } from '../sim/fleet';
-import { PartnerId } from '../sim/partners';
+import { PartnerId, partnerById } from '../sim/partners';
 import { IMPORT_MARKUP, LIMIT_MAX, LIMIT_STEP, costOf, left, openRoute, partnersOf, setTrade, townStock } from '../sim/trade';
 import { GOODS, GameState, Good, Kind, LevelId, PRICES } from '../sim/types';
 import { S, placeText, textOf } from './strings';
@@ -406,6 +408,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
     panel.append(civLine(s.civ), el('h3', '', text.name), el('p', 'civ-note', p.civ === 'andalus' ? S.world.ofAndalus : S.world.ofCiv(S.civs[p.civ].adjective)), el('p', '', text.line), ...(p.sea ? [el('p', 'sea-note', S.world.bySea)] : []), ...goodsList(p.id, 'sells', S.world.youBuy), ...goodsList(p.id, 'buys', S.world.theyBuy));
     if (s.routes.includes(p.id)) {
       panel.append(el('p', 'fine', p.sea ? S.world.openedSea : S.world.opened));
+      if (hasSlavery(s) && partnerById(p.id).slaves) panel.append(...dealLines(s, p.id, changed));
       if (routeClosed(s, p.id)) panel.append(el('p', 'warn', S.voyage.reopens(text.name, reopensIn(s, p.id))));
       if (!s.buildings.some((b) => b.kind === (p.sea ? 'dock' : 'tradepost'))) panel.append(el('p', 'warn', p.sea ? S.world.needDock : S.world.needPost));
     } else {

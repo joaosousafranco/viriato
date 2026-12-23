@@ -1,5 +1,5 @@
 import { offers } from '../sim/levels';
-import { partnerById } from '../sim/partners';
+import { PartnerId, partnerById } from '../sim/partners';
 import { ENSLAVED_WORK, UNREST_WARN, atWork, buyEnslaved, canBuy, canSell, free, guardShare, hasSlavery, hungry, idleCount, roomToFree, sellEnslaved, setAllowed, worksHere, SELL_SHARE } from '../sim/slavery';
 import { partnersOf } from '../sim/trade';
 import { Building, GameState, Kind, TICKS_PER_MONTH } from '../sim/types';
@@ -68,44 +68,50 @@ export function workplaceLines(s: GameState, b: Building, changed: () => void): 
   return out;
 }
 
-function trade(s: GameState, changed: () => void): HTMLElement[] {
+/** What one town sells and buys in people: each line and its button, as the Labour tab and the town's trade card show them. */
+export function dealLines(s: GameState, id: PartnerId, changed: () => void): HTMLElement[] {
   const T = slaveryOf(s.civ);
   const coin = textOf(s.civ).currency.toLowerCase();
   const out: HTMLElement[] = [];
-  for (const p of partnersOf(s)) {
-    const d = partnerById(p.id).slaves;
-    if (!d || !s.routes.includes(p.id)) continue;
-    const name = placeText(p.id).name;
-    const sold = s.traded[`${p.id}:slaves`] ?? 0;
-    const bought = s.traded[`${p.id}:slaves-sold`] ?? 0;
-    const lines: [string, string, number, () => number, string][] = [];
-    if (d.sells > 0) {
-      const can = canBuy(s, p.id);
-      const why = can > 0 ? '' : d.sells - sold <= 0 ? T.limitReached : T.shortFunds;
-      lines.push([T.buyAt(name, Math.max(0, d.sells - sold), d.price, coin), T.buy(5), 5, () => buyEnslaved(s, p.id, 5), why]);
-    }
-    if (d.buys > 0) {
-      const can = canSell(s, p.id);
-      const why = can > 0 ? '' : d.buys - bought <= 0 ? T.limitReached : T.nobody;
-      lines.push([T.sellAt(name, Math.max(0, d.buys - bought), Math.floor(d.price * SELL_SHARE), coin), T.sell(5), 5, () => sellEnslaved(s, p.id, 5), why]);
-    }
-    for (const [text, label, , act, why] of lines) {
-      out.push(el('p', 'note', text));
-      const btns = el('div', 'switch-all');
-      const b = el('button', 'plain', label);
-      b.type = 'button';
-      b.disabled = why !== '';
-      b.addEventListener('click', () => {
-        const n = act();
-        said = label.startsWith('Buy') ? T.bought(n) : T.sold(n);
-        saidAt = s.tick;
-        changed();
-      });
-      btns.append(b);
-      out.push(btns);
-      if (why) out.push(el('p', 'note', why));
-    }
+  const d = partnerById(id).slaves;
+  if (!d || !s.routes.includes(id)) return out;
+  const name = placeText(id).name;
+  const sold = s.traded[`${id}:slaves`] ?? 0;
+  const bought = s.traded[`${id}:slaves-sold`] ?? 0;
+  const lines: [string, string, () => number, string][] = [];
+  if (d.sells > 0) {
+    const can = canBuy(s, id);
+    const why = can > 0 ? '' : d.sells - sold <= 0 ? T.limitReached : T.shortFunds;
+    lines.push([T.buyAt(name, Math.max(0, d.sells - sold), d.price, coin), T.buy(5), () => buyEnslaved(s, id, 5), why]);
   }
+  if (d.buys > 0) {
+    const can = canSell(s, id);
+    const why = can > 0 ? '' : d.buys - bought <= 0 ? T.limitReached : T.nobody;
+    lines.push([T.sellAt(name, Math.max(0, d.buys - bought), Math.floor(d.price * SELL_SHARE), coin), T.sell(5), () => sellEnslaved(s, id, 5), why]);
+  }
+  for (const [text, label, act, why] of lines) {
+    out.push(el('p', 'note', text));
+    const btns = el('div', 'switch-all');
+    const b = el('button', 'plain', label);
+    b.type = 'button';
+    b.disabled = why !== '';
+    b.addEventListener('click', () => {
+      const n = act();
+      said = label.startsWith('Buy') ? T.bought(n) : T.sold(n);
+      saidAt = s.tick;
+      changed();
+    });
+    btns.append(b);
+    out.push(btns);
+    if (why) out.push(el('p', 'note', why));
+  }
+  return out;
+}
+
+function trade(s: GameState, changed: () => void): HTMLElement[] {
+  const T = slaveryOf(s.civ);
+  const out: HTMLElement[] = [];
+  for (const p of partnersOf(s)) out.push(...dealLines(s, p.id, changed));
   return out.length ? [el('h3', '', T.tradeHead), el('p', 'note', T.tradeNote), ...out] : [el('h3', '', T.tradeHead), el('p', 'note', T.noRoutes)];
 }
 

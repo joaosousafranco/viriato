@@ -1,0 +1,661 @@
+// An honest, deterministic governor for the Roman levels, for tests only. It plays through the same `canPlace`/`place` the player has:
+// it never touches a house's timers, never builds what a level does not offer (a 'locked' answer is queued for next month) and never
+// staffs more posts than the town has hands. It lays a compact core: a block of houses with markets among them, a civic strip with the
+// granary, services and temples, and the farms and workshops outside, with road blockers on every road that leaves the core.
+import { canPlace, clearLand, place, setPass } from '../../src/sim/build';
+import { civById } from '../../src/sim/civs';
+import { setTax } from '../../src/sim/economy';
+import { sendRequest } from '../../src/sim/favour';
+import { canHoldFestival, holdFestival, targetMood } from '../../src/sim/gods';
+import { LEVEL_APPEAL, houseCapacity, levelNeeds, needs } from '../../src/sim/houses';
+import { createLevel, levelOf, offers } from '../../src/sim/levels';
+import { partnerById } from '../../src/sim/partners';
+import { step } from '../../src/sim/step';
+import { canSetStandard, setStandard, troopOf } from '../../src/sim/troops';
+import { openRoute, setTrade, townStock } from '../../src/sim/trade';
+import { fullReservoirs } from '../../src/sim/water';
+import { canStartStage, startStage } from '../../src/sim/works';
+import { Building, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, ROAD, T, TICKS_PER_MONTH, WORKER_SHARES, idx, inMap } from '../../src/sim/types';
+
+const N = MAP_SIZE;
+const YEAR = TICKS_PER_MONTH * 12;
+const dist = (ax: number, ay: number, bx: number, by: number): number => Math.abs(ax - bx) + Math.abs(ay - by);
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+export interface GovOpts {
+  /** Tax step: Fair (1) unless a test is about the tax. */
+  tax?: number;
+  /** Where the core's north-west corner stands, when the search should not choose. */
+  origin?: { x: number; y: number };
+  /** Houses the governor stops at. */
+  maxHouses?: number;
+  /** Funds always kept back. */
+  reserve?: number;
+}
+
+/** A rectangle of the map, inclusive. */
+interface Rect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+const within = (r: Rect, x: number, y: number, size = 1): boolean => x >= r.x0 && y >= r.y0 && x + size - 1 <= r.x1 && y + size - 1 <= r.y1;
+const touches = (r: Rect, x: number, y: number, size: number): boolean => !(x + size - 1 < r.x0 || x > r.x1 || y + size - 1 < r.y0 || y > r.y1);
+
+/** The core: houses on top (19 x 10), the civic strip below (19 x 9), streets every three rows and six columns. */
+const CORE_W = 19;
+const CORE_H = 25;
+/** Houses above and below, the civic band between: markets stand at the edge of the houses, next to the granary and the stores. */
+const HOUSE_ROWS = [0, 4, 8];
+const BOTTOM_ROWS = [16, 20, 24];
+const CIVIC_ROWS = [8, 12, 16];
+const COLS = [0, 6, 12, 18];
+
+export function governor(id: LevelId, opts: GovOpts = {}) {
+  const s = createLevel(id);
+  setTax(s, opts.tax ?? 1);
+  s.salary = 0;
+  const civ = civById(s.civ);
+  const level = levelOf(s);
+  const reserve = opts.reserve ?? 250;
+  const entry = idx(s.entry.x, s.entry.y);
+  const notes: string[] = [];
+  /** Kinds the level did not offer yet when asked for: tried again next month, and expected to be empty at the end. */
+  const queue = new Set<Kind>();
+  const yr = (): number => Math.floor(s.tick / YEAR);
+
+  const can = (k: Kind): boolean => offers(s.level, k) && civ.kinds.includes(k);
+
+  // ---------- the road network ----------
+  let net = new Set<number>();
+  const refreshNet = (): void => {
+    net = new Set<number>();
+    if (s.occ[entry] !== ROAD) return;
+    const q = [entry];
+    net.add(entry);
+    for (let h = 0; h < q.length; h++) {
+      const x = q[h] % N;
+      const y = Math.floor(q[h] / N);
+      for (const [dx, dy] of DIRS) {
+        if (!inMap(x + dx, y + dy)) continue;
+        const j = idx(x + dx, y + dy);
+        if (!net.has(j) && s.occ[j] === ROAD) {
+          net.add(j);
+          q.push(j);
+        }
+      }
+    }
+  };
+  refreshNet();
+  const perimeter = (x: number, y: number, size: number): number[] => {
+    const out: number[] = [];
+    for (let k = 0; k < size; k++) for (const [rx, ry] of [[x + k, y - 1], [x + k, y + size], [x - 1, y + k], [x + size, y + k]]) if (inMap(rx, ry)) out.push(idx(rx, ry));
+    return out;
+  };
+  const onNet = (x: number, y: number, size: number): boolean => perimeter(x, y, size).some((i) => net.has(i));
+  const roadable = (i: number): boolean => {
+    if (s.occ[i] === ROAD) return true;
+    if (s.tiles[i] === T.water) return s.occ[i] === 0;
+    const e = canPlace(s, 'road', i % N, Math.floor(i / N));
+    return e === null || e === 'funds';
+  };
+  /** Lay the cheapest road from the network to any of the goal tiles, bridges where it must cross water. */
+  const connect = (goals: number[], avoid?: Set<number>): boolean => {
+    const goal = new Set(goals.filter((g) => roadable(g) && !avoid?.has(g)));
+    if (!goal.size) return false;
+    if ([...goal].some((g) => net.has(g))) return true;
+    const prev = new Map<number, number>();
+    const q: number[] = [];
+    for (const i of net) {
+      prev.set(i, -1);
+      q.push(i);
+    }
+    let hit = -1;
+    for (let h = 0; h < q.length && hit < 0; h++) {
+      const x = q[h] % N;
+      const y = Math.floor(q[h] / N);
+      for (const [dx, dy] of DIRS) {
+        if (!inMap(x + dx, y + dy)) continue;
+        const j = idx(x + dx, y + dy);
+        if (prev.has(j) || !roadable(j) || avoid?.has(j)) continue;
+        prev.set(j, q[h]);
+        if (goal.has(j)) {
+          hit = j;
+          break;
+        }
+        q.push(j);
+      }
+    }
+    if (hit < 0) return false;
+    const path: number[] = [];
+    for (let i = hit; i >= 0 && !net.has(i); i = prev.get(i)!) path.push(i);
+    const cost = path.reduce((n, i) => n + (s.tiles[i] === T.water ? KINDS.bridge.cost : KINDS.road.cost), 0);
+    if (s.funds - cost < 0) return false;
+    for (const i of path) if (s.occ[i] !== ROAD) place(s, s.tiles[i] === T.water ? 'bridge' : 'road', i % N, Math.floor(i / N));
+    refreshNet();
+    return true;
+  };
+
+  // ---------- the site ----------
+  const roadTiles = (ox: number, oy: number): number[] => {
+    const out: number[] = [];
+    for (const r of [...HOUSE_ROWS, ...BOTTOM_ROWS]) for (let x = 0; x < CORE_W; x++) out.push(idx(ox + x, oy + r));
+    for (const r of CIVIC_ROWS) for (let x = 0; x < CORE_W; x++) out.push(idx(ox + x, oy + r));
+    for (const c of COLS) for (let y = 0; y < CORE_H; y++) out.push(idx(ox + c, oy + y));
+    return [...new Set(out)];
+  };
+  const siteScore = (ox: number, oy: number): number => {
+    const roads = new Set(roadTiles(ox, oy));
+    let bad = 0;
+    let fertile = 0;
+    let forest = 0;
+    for (let y = 0; y < CORE_H; y++)
+      for (let x = 0; x < CORE_W; x++) {
+        const i = idx(ox + x, oy + y);
+        const tile = s.tiles[i];
+        if (tile === T.fertile) fertile++;
+        if (tile === T.forest) forest++;
+        // rock and water cannot be built on (water takes bridges for roads): the town goes round them
+        if (tile === T.rock || tile === T.water) bad += roads.has(i) ? 5 : 1;
+      }
+    if (bad > 30) return -1e9;
+    return -bad * 6 - fertile * 0.3 - forest * 0.1 - dist(ox + 9, oy + 4, s.entry.x, s.entry.y) * 0.9;
+  };
+  let origin = opts.origin ?? { x: 0, y: 0 };
+  if (!opts.origin) {
+    let best = -1e9;
+    for (let oy = 1; oy + CORE_H < N; oy++)
+      for (let ox = 1; ox + CORE_W < N; ox++) {
+        const sc = siteScore(ox, oy);
+        if (sc > best) [best, origin] = [sc, { x: ox, y: oy }];
+      }
+    if (best < -1e8) throw new Error(`no site for the core on ${id}`);
+  }
+  const R: Rect = { x0: origin.x, y0: origin.y, x1: origin.x + CORE_W - 1, y1: origin.y + CORE_H - 1 };
+  // the player may fell the trees where the town is to stand, at a small price a tile
+  for (let y = R.y0; y <= R.y1; y++) for (let x = R.x0; x <= R.x1; x++) clearLand(s, x, y);
+  const HOUSES: Rect = { ...R, y1: origin.y + 8 };
+  const HOUSES_LOW: Rect = { ...R, y0: origin.y + 16 };
+  const CIVIC: Rect = { ...R, y0: origin.y + 8, y1: origin.y + 16 };
+  const C = { x: origin.x + 9, y: origin.y + 12 };
+  /** Where the stores, the granary and the markets go: the civic band's two halves and the edges of the houses beside them. */
+  const TOP = { civic: origin.y + 10, market: origin.y + 6 };
+  const LOW = { civic: origin.y + 14, market: origin.y + 18 };
+  /** The rows the houses stand in, nearest the heart of the block first. */
+  const rim = new Set<number>();
+  for (const i of roadTiles(origin.x, origin.y)) rim.add(i);
+
+  const layCore = (rows: number[], y1: number): void => {
+    for (const r of rows) for (let x = 0; x < CORE_W; x++) laying(origin.x + x, origin.y + r);
+    for (const c of COLS) for (let y = 0; y <= y1; y++) laying(origin.x + c, origin.y + y);
+  };
+  const laying = (x: number, y: number): void => {
+    const i = idx(x, y);
+    if (s.occ[i] === ROAD || !roadable(i) || s.tiles[i] === T.water) return;
+    if (s.funds >= 6) place(s, 'road', x, y);
+  };
+  // the entry road to the nearest tile of the core, then the housing block
+  {
+    const ties: number[] = [];
+    for (const r of HOUSE_ROWS) for (let x = 0; x < CORE_W; x++) ties.push(idx(origin.x + x, origin.y + r));
+    connect(ties);
+    layCore(HOUSE_ROWS, 8);
+    refreshNet();
+  }
+  let civicLaid = false;
+  let lowLaid = false;
+
+  // ---------- placing ----------
+  let godIx = 0;
+  const footprint = (x: number, y: number, size: number): number[] => {
+    const o: number[] = [];
+    for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) o.push(idx(x + dx, y + dy));
+    return o;
+  };
+  /** Zones a kind may stand in: the house block, the civic strip, or anywhere off the core. */
+  type Zone = 'houses' | 'civic' | 'out';
+  const zoneOk = (zone: Zone, x: number, y: number, size: number): boolean => {
+    if (zone === 'houses') return within(HOUSES, x, y, size) || within(HOUSES_LOW, x, y, size);
+    if (zone === 'civic') return within(CIVIC, x, y, size);
+    return !touches(R, x, y, size);
+  };
+  const findSpot = (kind: Kind, tx: number, ty: number, zone: Zone, needRoad = true): { x: number; y: number } | null => {
+    const size = KINDS[kind].size;
+    let pick: { x: number; y: number; d: number } | null = null;
+    const scan = zone === 'out' ? { x0: 0, y0: 0, x1: N - 1, y1: N - 1 } : zone === 'houses' ? R : CIVIC;
+    for (let y = scan.y0; y <= scan.y1; y++)
+      for (let x = scan.x0; x <= scan.x1; x++) {
+        const d = dist(x, y, tx, ty);
+        if (pick && d >= pick.d) continue;
+        if (!zoneOk(zone, x, y, size)) continue;
+        // never on a street of the core
+        if (zone !== 'out' && footprint(x, y, size).some((i) => rim.has(i))) continue;
+        if (canPlace(s, kind, x, y) !== null) continue;
+        if (needRoad && !onNet(x, y, size)) continue;
+        pick = { x, y, d };
+      }
+    return pick;
+  };
+  const count = (k: Kind): number => s.buildings.filter((b) => b.kind === k).length;
+  const pop = (): number => s.buildings.reduce((n, b) => n + b.pop, 0);
+  const homes = (): Building[] => s.buildings.filter((b) => b.kind === 'house');
+  const hands = (): number => Math.floor(pop() * WORKER_SHARES[s.wages]) + s.enslaved.people;
+  const posts = (): number => s.buildings.reduce((n, b) => n + KINDS[b.kind].workers, 0);
+  const wageMonth = (): number => s.buildings.reduce((n, b) => n + (b.staffed ? KINDS[b.kind].wage : 0), 0);
+  /** What the town keeps back before it spends: the reserve and two months of wages. */
+  const cushion = (): number => reserve + 3 * wageMonth();
+
+  /** Everything the governor has set down, so what the raiders take can be put back. */
+  const wanted: { kind: Kind; x: number; y: number; god?: (typeof GODS)[number] }[] = [];
+  const hasSpare = (k: Kind): boolean => KINDS[k].workers === 0 || posts() + KINDS[k].workers <= hands() + 4;
+
+  const fails: Record<string, number> = {};
+  const fail = (kind: Kind, why: string): null => {
+    fails[`${kind}:${why}`] = (fails[`${kind}:${why}`] ?? 0) + 1;
+    return null;
+  };
+  const put = (kind: Kind, tx: number, ty: number, zone: Zone = 'civic', needRoad = true, god?: (typeof GODS)[number]): Building | null => {
+    if (!can(kind)) {
+      if (!civ.kinds.includes(kind) || levelOf(s).lacks?.includes(kind)) return null;
+      queue.add(kind);
+      return null;
+    }
+    queue.delete(kind);
+    if (s.funds - KINDS[kind].cost < reserve) return fail(kind, 'funds');
+    if (KINDS[kind].workers && s.funds - KINDS[kind].cost < cushion()) return fail(kind, 'cushion');
+    if (KINDS[kind].workers && !hasSpare(kind)) return fail(kind, 'hands');
+    let at = findSpot(kind, tx, ty, zone, needRoad);
+    // the civic band is small: what does not fit there goes among the houses, and the other way about
+    if (!at && zone === 'civic') at = findSpot(kind, tx, ty, 'houses', needRoad);
+    if (!at && zone === 'houses' && KINDS[kind].size > 1) at = findSpot(kind, tx, ty, 'civic', needRoad);
+    if (!at && needRoad && zone === 'out') {
+      const loose = findSpot(kind, tx, ty, zone, false);
+      if (loose && connect(perimeter(loose.x, loose.y, KINDS[kind].size), new Set(footprint(loose.x, loose.y, KINDS[kind].size)))) at = canPlace(s, kind, loose.x, loose.y) === null ? loose : null;
+    }
+    if (!at) return fail(kind, 'nospot');
+    const g = god ?? GODS[godIx % GODS.length];
+    if (!place(s, kind, at.x, at.y, { god: g })) return null;
+    if ((kind === 'shrine' || kind === 'temple') && !god) godIx++;
+    wanted.push({ kind, x: at.x, y: at.y, god: g });
+    return s.buildings[s.buildings.length - 1];
+  };
+
+  // ---------- waterworks ----------
+  let townRes: Building | null = null;
+  /** A reservoir at the water nearest the core, an aqueduct to another one in the civic strip. Only when the whole bill can be paid. */
+  const waterworks = (): boolean => {
+    if (townRes) return true;
+    let src: { x: number; y: number; d: number } | null = null;
+    for (let y = 0; y < N - 2; y++)
+      for (let x = 0; x < N - 2; x++) {
+        if (canPlace(s, 'reservoir', x, y) === 'terrain' || canPlace(s, 'reservoir', x, y) === 'occupied' || canPlace(s, 'reservoir', x, y) === 'bounds') continue;
+        if (!perimeter(x, y, 3).some((i) => s.tiles[i] === T.water)) continue;
+        const d = dist(x, y, C.x, C.y);
+        if (!src || d < src.d) src = { x, y, d };
+      }
+    if (!src) {
+      notes.push(`y${yr()}: no reservoir site by water`);
+      return false;
+    }
+    const at = findSpot('reservoir', C.x, C.y, 'civic', false) ?? (() => {
+      const f = s.funds;
+      s.funds = 1e6;
+      const r = findSpot('reservoir', C.x, C.y, 'civic', false);
+      s.funds = f;
+      return r;
+    })();
+    if (!at) {
+      notes.push(`y${yr()}: no town reservoir site`);
+      return false;
+    }
+    // the aqueduct path, found before any money is spent
+    const goalT = new Set(perimeter(at.x, at.y, 3));
+    const srcFoot = new Set(footprint(src.x, src.y, 3));
+    const dstFoot = new Set(footprint(at.x, at.y, 3));
+    const okA = (i: number): boolean => !srcFoot.has(i) && !dstFoot.has(i) && (goalT.has(i) || canPlace({ ...s, funds: 1e6 } as GameState, 'aqueduct', i % N, Math.floor(i / N)) === null);
+    const prev = new Map<number, number>();
+    const q: number[] = [];
+    for (const i of perimeter(src.x, src.y, 3).filter((tile) => s.tiles[tile] !== T.water)) if (okA(i)) {
+      prev.set(i, -1);
+      q.push(i);
+    }
+    let hit = -1;
+    for (let h = 0; h < q.length && hit < 0; h++) {
+      if (goalT.has(q[h])) {
+        hit = q[h];
+        break;
+      }
+      const x = q[h] % N;
+      const y = Math.floor(q[h] / N);
+      for (const [dx, dy] of DIRS) {
+        if (!inMap(x + dx, y + dy)) continue;
+        const j = idx(x + dx, y + dy);
+        if (prev.has(j) || !okA(j)) continue;
+        prev.set(j, q[h]);
+        q.push(j);
+      }
+    }
+    if (hit < 0) {
+      notes.push(`y${yr()}: no aqueduct path`);
+      return false;
+    }
+    const path: number[] = [];
+    for (let i = hit; i >= 0; i = prev.get(i)!) path.push(i);
+    const bill = 2 * KINDS.reservoir.cost + path.length * KINDS.aqueduct.cost;
+    if (s.funds - bill < cushion() + 300) return false;
+    place(s, 'reservoir', src.x, src.y);
+    const r1 = s.buildings[s.buildings.length - 1];
+    place(s, 'reservoir', at.x, at.y);
+    const r2 = s.buildings[s.buildings.length - 1];
+    for (const i of path) if (!s.pipes.includes(i)) place(s, 'aqueduct', i % N, Math.floor(i / N));
+    townRes = r2;
+    notes.push(`y${yr()}: waterworks (${path.length} arches, ${bill} denarii), ${fullReservoirs(s).has(r2) ? 'wet' : 'DRY'} (${r1.x},${r1.y}) -> (${r2.x},${r2.y})`);
+    return true;
+  };
+
+  // ---------- trade and goods ----------
+  const RAW: Partial<Record<Good, Kind>> = { clay: 'claypit', olives: 'olivegrove', timber: 'lumberyard', grapes: 'vineyard', ore: 'mine' };
+  const SHOP: Partial<Record<Good, { shop: Kind; raw: Good }>> = { pots: { shop: 'pottery', raw: 'clay' }, oil: { shop: 'oilpress', raw: 'olives' }, furniture: { shop: 'carpenter', raw: 'timber' }, wine: { shop: 'winery', raw: 'grapes' } };
+  const importing = new Set<Good>();
+  const openFor = (g: Good, dir: 'buy' | 'sell'): boolean => {
+    for (const pid of level.partners) {
+      const p = partnerById(pid);
+      if ((dir === 'buy' ? p.sells[g] : p.buys[g]) === undefined) continue;
+      if (s.routes.includes(pid)) return true;
+      const post: Kind = p.sea ? 'dock' : 'tradepost';
+      if (!count(post) && !put(post, C.x, C.y, 'out')) continue;
+      if (s.funds - p.fee > reserve && openRoute(s, pid)) {
+        notes.push(`y${yr()}: route ${pid} for ${g}`);
+        return true;
+      }
+    }
+    return false;
+  };
+  const warehouse = (): void => {
+    const stores = s.buildings.filter((b) => b.kind === 'warehouse');
+    const full = stores.length > 0 && stores.every((b) => Object.values(b.goods).reduce((n, v) => n + (v ?? 0), 0) > 240);
+    if (!stores.length || (full && stores.length < 4)) put('warehouse', C.x, stores.length % 2 ? LOW.civic : TOP.civic, stores.length < 2 ? 'civic' : 'out') ?? put('warehouse', C.x, C.y, 'out');
+  };
+  /** One more producer of a house good, by making it, or by buying the raw material or the good in. */
+  const moreOf = (g: Good): boolean => {
+    const ch = SHOP[g]!;
+    const rawK = RAW[ch.raw]!;
+    if (can(ch.shop) && can(rawK)) {
+      warehouse();
+      const shops = count(ch.shop);
+      const raws = count(rawK);
+      if (raws <= shops) return !!put(rawK, C.x, C.y, 'out');
+      return !!put(ch.shop, C.x, C.y, 'out');
+    }
+    if (can(ch.shop)) {
+      if (!importing.has(ch.raw) && openFor(ch.raw, 'buy')) {
+        setTrade(s, ch.raw, 'import');
+        s.tradeLimit[ch.raw] = 32;
+        importing.add(ch.raw);
+        warehouse();
+      }
+      if (importing.has(ch.raw) && count(ch.shop) < 2) return !!put(ch.shop, C.x, C.y, 'out');
+      return false;
+    }
+    if (!importing.has(g) && openFor(g, 'buy')) {
+      setTrade(s, g, 'import');
+      s.tradeLimit[g] = 32;
+      importing.add(g);
+      warehouse();
+      return true;
+    }
+    return false;
+  };
+
+  /** Workshops a good needs: a house of the level that wants it burns a unit in thirty people a month, and a workshop makes about six. */
+  const shopsWanted = (g: Good): number => {
+    const slot = Object.entries(GOOD_OF).find(([, v]) => v === g)![0];
+    const users = homes().filter((h) => h.level >= Number(slot.slice(5)) - 1).reduce((n, h) => n + h.pop, 0);
+    return users > 0 ? Math.ceil(users / 190) : 0;
+  };
+  /** How many of each service a town of this size keeps: a crew costs wages and takes a worker from the fields. */
+  const CAP: Partial<Record<Kind, (p: number) => number>> = {
+    baths: (p) => Math.ceil(p / 250) + 1,
+    clinic: (p) => Math.ceil(p / 160),
+    school: (p) => Math.ceil(p / 220),
+    theatre: (p) => Math.ceil(p / 450),
+    library: (p) => (p > 700 ? 2 : 1),
+    barber: () => 1,
+    amphitheatre: () => 0,
+    circus: () => 0,
+  };
+  // ---------- what holds houses back ----------
+  const SERVICE_OF: Record<string, Kind> = { water: 'well', shrine: 'shrine', baths: 'baths', health: 'clinic', school: 'school', fun: 'theatre', groom: 'barber', books: 'library', games: 'amphitheatre', races: 'circus' };
+  const GOOD_OF: Record<string, Good> = { goods5: 'pots', goods6: 'oil', goods7: 'furniture', goods8: 'wine' };
+  const lacks = (): { key: string; h: Building; up: boolean }[] => {
+    const out: { key: string; h: Building; up: boolean }[] = [];
+    for (const h of homes()) {
+      if (h.level < 1) continue;
+      const n = needs(s, h);
+      for (let l = 1; l <= Math.min(MAX_HOUSE_LEVEL, h.level + 1); l++) {
+        const miss = levelNeeds(s.civ, l).find((k) => !n[k]);
+        const appealShort = n.appeal < LEVEL_APPEAL[l] && h.level >= 5;
+        if (miss || appealShort) {
+          out.push({ key: miss ?? 'appeal', h, up: l > h.level });
+          break;
+        }
+      }
+    }
+    return out;
+  };
+
+  // ---------- defence ----------
+  const onEntryWay = new Set<number>();
+  const blockSpurs = (): void => {
+    if (!onEntryWay.size) {
+      const prev = new Map<number, number>([[entry, -1]]);
+      const q = [entry];
+      let hit = -1;
+      for (let h = 0; h < q.length && hit < 0; h++) {
+        const x = q[h] % N;
+        const y = Math.floor(q[h] / N);
+        if (within(R, x, y)) {
+          hit = q[h];
+          break;
+        }
+        for (const [dx, dy] of DIRS) {
+          if (!inMap(x + dx, y + dy)) continue;
+          const j = idx(x + dx, y + dy);
+          if (!prev.has(j) && s.occ[j] === ROAD) {
+            prev.set(j, q[h]);
+            q.push(j);
+          }
+        }
+      }
+      for (let i = hit; i >= 0; i = prev.get(i)!) onEntryWay.add(i);
+    }
+    for (let y = R.y0 - 1; y <= R.y1 + 1; y++)
+      for (let x = R.x0 - 1; x <= R.x1 + 1; x++) {
+        if (within(R, x, y) || !inMap(x, y)) continue;
+        const i = idx(x, y);
+        if (s.occ[i] !== ROAD || s.blocks.includes(i) || i === entry || onEntryWay.has(i)) continue;
+        if (!DIRS.some(([dx, dy]) => within(R, x + dx, y + dy) && s.occ[idx(x + dx, y + dy)] === ROAD)) continue;
+        if (place(s, 'roadblock', x, y)) setPass(s, i, 'order', true);
+      }
+  };
+
+  /** A point `off` tiles out from the middle of the core's side that raiders come to. */
+  const front = (side: string, off: number, along = 0): [number, number] => {
+    const m = { north: [C.x + along, R.y0 - off], south: [C.x + along, R.y1 + off], east: [R.x1 + off, C.y + along], west: [R.x0 - off, C.y + along] } as Record<string, [number, number]>;
+    return m[side] ?? [C.x, C.y];
+  };
+  const sides = (level.raidFrom ?? ['south', 'north']) as string[];
+  const defend = (p: number): void => {
+    if (p < 100) return;
+    const towers = count('tower');
+    if (towers < Math.min(10, 2 + Math.floor(p / 100))) {
+      const side = sides[towers % sides.length];
+      const [tx, ty] = front(side, 3, ((towers >> 1) % 3 - 1) * 5);
+      put('tower', tx, ty, 'out');
+    }
+    if (level.war && p > 180) {
+      const forts = count('fort');
+      if (forts < (p > 400 ? 2 : 1)) put('fort', ...front(sides[forts % sides.length], 5, forts ? 6 : -6), 'out');
+    }
+    for (const b of s.buildings) {
+      if (b.kind !== 'fort' || !b.staffed || troopOf(s, b.id)?.standard != null) continue;
+      const side = sides[count('fort') > 1 ? s.buildings.filter((o) => o.kind === 'fort').indexOf(b) % sides.length : 0];
+      for (let off = 3; off < 9; off++) {
+        const [fx, fy] = front(side, off);
+        if (fx >= 0 && fy >= 0 && fx < N && fy < N && canSetStandard(s, b.id, idx(fx, fy)).ok && setStandard(s, b.id, idx(fx, fy)).ok) break;
+      }
+    }
+  };
+
+  // ---------- the monthly turn ----------
+  const turn = (): void => {
+    if (s.tick % (TICKS_PER_MONTH * 3) === 0) blockSpurs();
+    sendRequest(s);
+    const p = pop();
+    // a town with money to spare pays the better wage, and half its people come to work
+    if (opts.tax === undefined && p >= 300) setTax(s, 2);
+    if (s.wages === 1 && s.funds > 800 && p > 250) s.wages = 2;
+    else if (s.wages === 2 && s.funds < 300) s.wages = 1;
+    // put back what was lost
+    for (const w of wanted) if (!s.buildings.some((b) => b.kind === w.kind && b.x === w.x && b.y === w.y) && canPlace(s, w.kind, w.x, w.y) === null && (KINDS[w.kind].workers === 0 || hasSpare(w.kind)) && s.funds - KINDS[w.kind].cost > reserve) place(s, w.kind, w.x, w.y, { god: w.god });
+    // the streets of the civic band when the town needs them, the lower houses' when the upper ones fill
+    if (!civicLaid && s.funds > 900 && p > 120) {
+      layCore(CIVIC_ROWS, 16);
+      refreshNet();
+      civicLaid = true;
+    }
+    if (civicLaid && !lowLaid && s.funds > 1200 && homes().length >= 20) {
+      layCore(BOTTOM_ROWS, 24);
+      refreshNet();
+      lowLaid = true;
+    }
+    // food: granary, a market among the houses, a farm per seventy people
+    if (!count('market')) put('market', C.x, TOP.market, 'houses');
+    if (!count('granary')) put('granary', C.x, TOP.civic, 'civic');
+    const food: Kind = can('farm') ? 'farm' : can('pigfarm') ? 'pigfarm' : 'fishery';
+    const farms = count('farm') + count('pigfarm') + count('fishery') + count('orchard');
+    if (farms < Math.max(2, Math.ceil(p / 75))) put(food, C.x, C.y, 'out') ?? put('fishery', C.x, C.y, 'out') ?? put('pigfarm', C.x, C.y, 'out');
+    if (count('granary') < Math.ceil(farms / 7)) put('granary', C.x, count('granary') % 2 ? LOW.civic : TOP.civic, 'civic');
+    if (count('market') < Math.min(8, 1 + Math.floor(p / 90))) put('market', C.x + ((count('market') >> 1) % 3 - 1) * 6, count('market') % 2 ? LOW.market : TOP.market, 'houses');
+    // running the town
+    const watch = p < 300 ? 1 : p < 650 ? 2 : 3;
+    if (count('prefecture') < watch) put('prefecture', C.x + (count('prefecture') % 2 ? 5 : -5), count('prefecture') % 2 ? LOW.market : TOP.market, 'houses');
+    if (count('engineer') < watch) put('engineer', C.x + (count('engineer') % 2 ? -5 : 5), count('engineer') % 2 ? LOW.market : TOP.market, 'houses');
+    // taxes: houses owe up to four months and a forum's taxman only walks so far; more forums where the unpaid tax piles up
+    const owed = homes().reduce((n, h) => n + h.tax, 0);
+    const owedMax = homes().sort((a, b) => b.tax - a.tax)[0];
+    if (!count('forum') || (owedMax && owed > 0.9 * p * 0.8 && count('forum') < Math.min(5, 1 + Math.floor(p / 90)))) put('forum', owedMax ? owedMax.x : C.x, owedMax ? owedMax.y : C.y, 'houses');
+    // plots: room for twenty more settlers
+    const room = homes().reduce((n, h) => n + houseCapacity(h) - h.pop, 0);
+    const lived = homes().filter((h) => h.level >= 1);
+    const fedShare = lived.length ? lived.filter((h) => h.food > 0).length / lived.length : 1;
+    if (room < 24 && homes().length < (opts.maxHouses ?? 36) && (fedShare >= 0.85 || p < 150)) for (let k = 0; k < 6; k++) put('house', C.x, C.y, 'houses');
+    // what the houses lack, most felt first
+    const tally = new Map<string, Building[]>();
+    for (const l of lacks()) tally.set(l.key, [...(tally.get(l.key) ?? []), l.h]);
+    const order = [...tally.entries()].sort((a, b) => b[1].reduce((n, h) => n + h.pop, 0) - a[1].reduce((n, h) => n + h.pop, 0));
+    let built = 0;
+    for (const [key, hs] of order) {
+      if (built >= 2) break;
+      const h = hs[Math.floor(hs.length / 2)];
+      if (key === 'road') continue;
+      if (key === 'food' || (GOOD_OF[key] && hs.length > 3 && townStock(s, GOOD_OF[key]) > 16)) {
+        const near = s.buildings.filter((b) => b.kind === 'market').some((m) => dist(m.x, m.y, h.x, h.y) <= 5);
+        if (!near && count('market') < 8 && put('market', h.x, h.y, 'houses')) {
+          built++;
+          continue;
+        }
+        if (key === 'food') continue;
+      }
+      if (key === 'water') {
+        if (put('well', h.x, h.y, 'houses', false)) built++;
+        continue;
+      }
+      if (key === 'appeal') {
+        if (put('garden', h.x, h.y, 'houses', false)) built++;
+        continue;
+      }
+      if (GOOD_OF[key]) {
+        if (shopsWanted(GOOD_OF[key]) > count(SHOP[GOOD_OF[key]]!.shop) && moreOf(GOOD_OF[key])) built++;
+        continue;
+      }
+      const k = SERVICE_OF[key];
+      if (!k || !can(k)) continue;
+      if (count(k) >= (CAP[k]?.(p) ?? 99)) continue;
+      if (k === 'baths' && !waterworks()) continue;
+      const small = KINDS[k].size === 1;
+      if (put(k, k === 'baths' && townRes ? townRes.x : h.x, k === 'baths' && townRes ? townRes.y : h.y, small ? 'houses' : 'civic', !small)) built++;
+    }
+    // goods in proportion to the houses that use them
+    for (const [slot, g] of Object.entries(GOOD_OF)) {
+      if (shopsWanted(g) > count(SHOP[g]!.shop) && hasSpare(SHOP[g]!.shop)) moreOf(g);
+    }
+    defend(p);
+    if (p > 200) warehouse();
+    // gods: a temple each once the town is large, and a small festival a year
+    if (p > 250) for (const g of GODS) if (!s.buildings.some((b) => b.kind === 'temple' && b.temple?.god === g) && s.funds > 900) put('temple', C.x, C.y, 'civic', true, g);
+    for (const g of GODS) if (s.funds > 600 && targetMood(s, g) < 70 && canHoldFestival(s, g, 'small').ok) holdFestival(s, g, 'small');
+    // the great work
+    if (level.goal.work && p > 200) {
+      const w = level.goal.work;
+      if (!count(w)) put(w, C.x, C.y, 'civic') ?? put(w, C.x, C.y, 'out');
+      const b = s.buildings.find((o) => o.kind === w);
+      if (b) {
+        for (const g of ['clay', 'timber', 'ore'] as Good[]) {
+          const k = RAW[g]!;
+          if (can(k) && count(k) < (g === 'clay' ? count('pottery') + 1 : 1)) put(k, C.x, C.y, 'out');
+          else if (!can(k) && !importing.has(g) && openFor(g, 'buy')) {
+            setTrade(s, g, 'import');
+            s.tradeLimit[g] = 48;
+            importing.add(g);
+          }
+        }
+        warehouse();
+        if (canStartStage(s, b) === null) startStage(s, b);
+      }
+    }
+    // sell the surplus
+    for (const g of ['pots', 'oil', 'furniture', 'wine', 'ore', 'arms', 'timber', 'clay'] as Good[]) {
+      if (s.trade[g] === 'import') continue;
+      if (townStock(s, g) > 60 && s.trade[g] !== 'export' && openFor(g, 'sell')) {
+        setTrade(s, g, 'export');
+        s.tradeLimit[g] = 40;
+      }
+    }
+  };
+
+  // ---------- the record ----------
+  const snapshot = (): Record<string, unknown> => {
+    const hs = homes();
+    const lv = Array(9).fill(0);
+    for (const h of hs) lv[h.level]++;
+    const t: Record<string, number> = {};
+    for (const l of lacks()) t[l.key] = (t[l.key] ?? 0) + l.h.pop;
+    const top = Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k}:${v}`).join(' ');
+    const ruins: Record<string, number> = {};
+    for (const r of s.ruins) ruins[`${r.kind}/${r.cause}`] = (ruins[`${r.kind}/${r.cause}`] ?? 0) + 1;
+    return { y: yr(), pop: pop(), pros: s.ratings.prosperity, cult: s.ratings.culture, peace: s.ratings.peace, fav: Math.round(s.favour), gods: Math.floor(Math.min(...GODS.map((g) => s.gods[g].mood))), funds: Math.round(s.funds), lv: lv.join('/'), lack: top, hands: hands(), posts: posts(), owed: Math.round(homes().reduce((n, h) => n + h.tax, 0)), forums: count('forum'), fails: JSON.stringify(Object.fromEntries(Object.entries(fails).filter(([, v]) => v > 4))), led: Object.entries(s.ledger.last).filter(([, v]) => v).map(([k, v]) => `${k}${Math.round(v as number)}`).join(','), ruins };
+  };
+  const rows: Record<string, unknown>[] = [];
+
+  /** Play on, one month at a time, until `until` says stop or the years are up. */
+  const run = (years: number, until: () => boolean = () => s.status === 'won'): { lowest: number } => {
+    let lowest = s.funds;
+    const end = YEAR * years;
+    while (s.tick < end && s.status === 'playing' && !until()) {
+      if (s.tick % TICKS_PER_MONTH === 0) turn();
+      if ((s.tick % YEAR === 0 && s.tick > 0) || (process.env.MONTHLY && s.tick % TICKS_PER_MONTH === 0)) rows.push(snapshot());
+      step(s);
+      lowest = Math.min(lowest, s.funds);
+    }
+    rows.push(snapshot());
+    return { lowest: Math.round(lowest) };
+  };
+  const census = (): string => {
+    const m: Record<string, number> = {};
+    for (const b of s.buildings) m[b.kind] = (m[b.kind] ?? 0) + 1;
+    return Object.entries(m).filter(([k]) => k !== 'house').map(([k, v]) => `${k}${v}`).join(' ');
+  };
+  return { s, run, notes, rows, queue, origin, count, pop, census };
+}

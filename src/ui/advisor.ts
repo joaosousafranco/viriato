@@ -134,6 +134,16 @@ export function createAdvisor(start: string, update: () => void): Advisor {
   const tabs = el('div', 'tabs');
   tabs.setAttribute('role', 'tablist');
   let last: { s: GameState; body: HTMLElement } | null = null;
+  // a row that scrolls (a phone) answers the mouse wheel, which only turns vertically
+  tabs.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.deltaY || e.deltaX || e.ctrlKey || tabs.scrollWidth <= tabs.clientWidth) return;
+      tabs.scrollLeft += e.deltaY;
+      e.preventDefault();
+    },
+    { passive: false },
+  );
   for (const t of TABS) {
     const b = el('button', '', t.label);
     b.type = 'button';
@@ -144,6 +154,8 @@ export function createAdvisor(start: string, update: () => void): Advisor {
       current = t.id;
       shown = '';
       if (last) advisor.fill(last.s, last.body);
+      // a tab at the edge of a scrolling row is brought fully into view
+      b.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
     });
     tabs.append(b);
   }

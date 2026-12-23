@@ -86,8 +86,8 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
   }
   const frames = make(merged, new THREE.MeshStandardMaterial({ color: '#8a6238', roughness: 0.9 }), FRAMES, true);
 
-  // a pale cloth hung over the door of every sick house
-  const cloth = make(new THREE.PlaneGeometry(0.15, 0.2).translate(0, -0.1, 0), new THREE.MeshLambertMaterial({ color: '#e9e4cf', side: THREE.DoubleSide }), CLOTHS);
+  // a sickly yellow cloth hung over the door of every sick house: pale cream was lost against the walls and paving
+  const cloth = make(new THREE.PlaneGeometry(0.15, 0.2).translate(0, -0.1, 0), new THREE.MeshLambertMaterial({ color: '#dccf62', side: THREE.DoubleSide }), CLOTHS);
   // a sign floating over every building that stands idle: for want of workers, or a dock no ship can reach
   const IDLE = 256;
   const noWorkers = signs(scene, IDLE, (g) => {
@@ -229,10 +229,12 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
         const flap = Math.sin(seconds * 2.4 + b.id) * 0.18;
         const side = new THREE.Quaternion().setFromAxisAngle(up, flap);
         q.multiply(side);
-        const reach = b.level <= 3 ? 0.17 : 0.3; // the door stands further out on the grander houses
+        const grand = b.level > 3;
+        // the grander houses fill their tile to the wall (0.47 from the middle): the cloth hangs just outside it, a little larger to be seen
+        const reach = grand ? 0.5 : 0.17;
         const ox = [0, reach, 0, -reach][turns];
         const oz = [reach, 0, -reach, 0][turns];
-        cloth.setMatrixAt(nc++, m.compose(p.set(b.x + 0.5 + ox, 0.26, b.y + 0.5 + oz), q, sc.set(1, 1, 1)));
+        cloth.setMatrixAt(nc++, m.compose(p.set(b.x + 0.5 + ox, 0.26, b.y + 0.5 + oz), q, sc.set(grand ? 1.5 : 1, grand ? 1.5 : 1, 1)));
       }
       cloth.count = nc;
       cloth.instanceMatrix.needsUpdate = true;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { spawnRaid } from '../../src/sim/defence';
+import { VOLLEY_TICKS, spawnRaid, stepDefence } from '../../src/sim/defence';
 import { COHORT_MAX, STANDARD_RANGE, canSetStandard, cohortSize, muster, recall, setStandard, troopOf } from '../../src/sim/troops';
 import { MAP_SIZE, T, idx } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
@@ -141,5 +141,100 @@ describe('with no standard set', () => {
     spawnRaid(s, 2);
     run(s, 1500);
     expect(troopOf(s, fort.id)!.men.every((m) => m.state === 'home')).toBe(true);
+  });
+});
+
+describe('a fort whose cohort is out in the field', () => {
+  /** One volley beat with a raider at the fort's gate; the raider's hit points after. */
+  function volleyAt(out: boolean, beat = 0): { hp: number; start: number } {
+    const { s, fort } = withFort();
+    run(s, 20);
+    spawnRaid(s, 1);
+    const r = s.raiders[0];
+    r.x = fort.x + 2;
+    r.y = fort.y + 2;
+    r.work = 0;
+    r.path = [];
+    if (out) for (const m of troopOf(s, fort.id)!.men) m.state = 'out';
+    s.tick = Math.ceil(s.tick / (2 * VOLLEY_TICKS)) * 2 * VOLLEY_TICKS + beat * VOLLEY_TICKS;
+    const start = r.hp;
+    stepDefence(s);
+    return { hp: r.hp, start };
+  }
+
+  it('strikes with its men at home', () => {
+    const v = volleyAt(false);
+    expect(v.hp).toBeLessThan(v.start);
+  });
+
+  it('keeps a small watch: looses a volley on every second beat while no man of it is at home', () => {
+    const on = volleyAt(true, 0);
+    expect(on.hp).toBeLessThan(on.start);
+    const off = volleyAt(true, 1);
+    expect(off.hp).toBe(off.start);
+  });
+
+  it('the watch strikes at most as hard as the full fort, and the full fort strikes on both beats', () => {
+    const watch = volleyAt(true, 0);
+    const full0 = volleyAt(false, 0);
+    const full1 = volleyAt(false, 1);
+    expect(full1.hp).toBeLessThan(full1.start);
+    expect(watch.start - watch.hp).toBeLessThanOrEqual(full0.start - full0.hp);
+  });
+
+  /** A volley beat with the fort's men put into the given states; the raider's hit points before and after. */
+  function volleyWith(shape: (men: { state: 'home' | 'out' | 'wounded' }[], fortId: number, s: ReturnType<typeof town>) => void, staffed = true, beat = 1) {
+    const { s, fort } = withFort();
+    run(s, 20);
+    spawnRaid(s, 1);
+    const r = s.raiders[0];
+    r.x = fort.x + 2;
+    r.y = fort.y + 2;
+    r.work = 0;
+    r.path = [];
+    shape(troopOf(s, fort.id)!.men, fort.id, s);
+    fort.staffed = staffed;
+    s.tick = Math.ceil(s.tick / (2 * VOLLEY_TICKS)) * 2 * VOLLEY_TICKS + beat * VOLLEY_TICKS;
+    const start = r.hp;
+    stepDefence(s);
+    return { hp: r.hp, start };
+  }
+
+  it('still strikes while even one man of the cohort is at home', () => {
+    const v = volleyWith((men) => {
+      expect(men.length).toBeGreaterThan(1);
+      men.forEach((m, i) => (m.state = i === 0 ? 'home' : 'out'));
+    });
+    expect(v.hp).toBeLessThan(v.start);
+  });
+
+  it('strikes while some are wounded, if others are at home', () => {
+    const v = volleyWith((men) => men.forEach((m, i) => (m.state = i % 2 ? 'wounded' : 'home')));
+    expect(v.hp).toBeLessThan(v.start);
+  });
+
+  it('does not strike when every man is either out or wounded', () => {
+    const v = volleyWith((men) => men.forEach((m, i) => (m.state = i % 2 ? 'wounded' : 'out')));
+    expect(v.hp).toBe(v.start); // an off beat of the watch
+  });
+
+  it('strikes when its cohort is empty (no men are mustered, so none can have marched out)', () => {
+    const v = volleyWith((men, id, s) => {
+      men.length = 0;
+      expect(troopOf(s, id)!.men).toHaveLength(0);
+    });
+    expect(v.hp).toBeLessThan(v.start);
+  });
+
+  it('does not strike when the fort has no crew, whatever its men do', () => {
+    const v = volleyWith(() => undefined, false, 0);
+    expect(v.hp).toBe(v.start);
+  });
+
+  it('a fort with every man out strikes again once one comes home', () => {
+    const out = volleyWith((men) => men.forEach((m) => (m.state = 'out'))); // off beat: silent
+    expect(out.hp).toBe(out.start);
+    const back = volleyWith((men) => men.forEach((m, i) => (m.state = i === 0 ? 'home' : 'out')));
+    expect(back.hp).toBeLessThan(back.start);
   });
 });

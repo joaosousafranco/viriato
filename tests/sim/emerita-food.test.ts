@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { governor } from './rome-governor';
 import { FOOD_PER_PERSON_MONTH } from '../../src/sim/houses';
-import { TICKS_PER_MONTH } from '../../src/sim/types';
+import { ROAD, TICKS_PER_MONTH, WALL } from '../../src/sim/types';
 
 // Can Emerita be fed at 900 people and more? Its walls leave no fertile ground inside them, so the plain governor stops at 5 farms, 2 pig farms and 4
 // fisheries: about 800 food a month against the 950 or more eaten, and a fifth of the people without food. A town that also sets its farms and fisheries on
@@ -13,6 +13,8 @@ it('emerita can be fed above 900 people: food made a month at least what its peo
   const made = new Map<number, number>();
   let months = 0;
   let people = 0;
+  // `b.food` is what a farm has ready for its cart: it grows with the crew's work and drops to 0 when a cart is loaded. Summing its rises tick by tick counts what was
+  // grown (a cart emptying it does not take anything away from the sum).
   let produced = 0;
   let hungry = 0;
   let lived = 0;
@@ -32,5 +34,9 @@ it('emerita can be fed above 900 people: food made a month at least what its peo
   });
   expect(months).toBeGreaterThan(60);
   expect(produced / months).toBeGreaterThanOrEqual((people / months) * FOOD_PER_PERSON_MONTH);
-  expect(hungry / lived).toBeLessThan(0.15);
+  expect(hungry / lived).toBeLessThan(0.13);
+  // the farms set beyond the walls never take the wall line: every tile of it ends as stone, or as a gate where a road crosses it
+  const open = g.cut().filter((i) => s.occ[i] !== WALL && !(s.occ[i] === ROAD && s.gates.includes(i)));
+  expect(g.cut().length).toBeGreaterThan(0);
+  expect(open).toEqual([]);
 }, 120_000);

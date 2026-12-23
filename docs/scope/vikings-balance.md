@@ -64,3 +64,54 @@ The 600 stocked granary does not last a year once the markets draw on it. No num
 Warned once (mood 30), first strike at least 6 months later, then every 6 months while the god stays at 15 or less. The warning
 names the grove and the festival, not the hof. Wrath costs less than worship: the groves and festivals cost 5k to 9k more over ten
 years than being struck. No numbers changed.
+
+
+## Walls hold: before
+
+Measured 2026-12-23 on the code before walls held raiders (tests/sim/walled-run.ts, `WALLS_TABLE=file pnpm vitest run walls-balance`).
+The town is the ten-year town of `ladder-run.ts` (twenty lived-in houses, two markets, two warehouses, an engineer, a prefect, two
+watchtowers rebuilt when lost), with a wall ring two tiles outside its buildings, a gate where the long road crosses it, forest on
+the line levelled. "no towers" is the same town without its watchtowers. Today a band breaks one wall tile in 150 ticks and walks
+in; "walls lost" counts the tiles it broke. "sacked" is buildings (not wall tiles) razed by raiders. Vipasca's ring cannot be closed
+(rock and the map edge leave a way round), so it stays open and is reported as such.
+
+| level | defence | ring | raids | slain | sacked | houses lost | walls lost | gates lost | status |
+|---|---|---|---|---|---|---|---|---|---|
+| valley | two towers | closed | 6 | 33 | 9 | 9 | 1 | 0 | playing |
+| valley | no towers | closed | 4 | 0 | 18 | 18 | 1 | 0 | playing |
+| estuary | two towers | closed | 4 | 18 | 0 | 0 | 1 | 0 | playing |
+| estuary | no towers | closed | 4 | 0 | 7 | 7 | 1 | 0 | playing |
+| plain | two towers | closed | 6 | 31 | 9 | 9 | 1 | 0 | playing |
+| plain | no towers | closed | 6 | 0 | 5 | 2 | 1 | 0 | playing |
+| mountain | two towers | closed | 10 | 62 | 9 | 9 | 2 | 0 | playing |
+| mountain | no towers | closed | 4 | 0 | 18 | 18 | 1 | 0 | playing |
+| mirobriga | two towers | closed | 3 | 7 | 6 | 19 | 2 | 0 | playing |
+| mirobriga | no towers | closed | 3 | 0 | 4 | 20 | 1 | 0 | playing |
+| balsa | two towers | closed | 4 | 13 | 11 | 11 | 2 | 0 | playing |
+| balsa | no towers | closed | 4 | 0 | 18 | 18 | 2 | 0 | playing |
+| vipasca | two towers | OPEN | 11 | 103 | 2 | 0 | 0 | 0 | playing |
+| vipasca | no towers | OPEN | 11 | 0 | 3 | 0 | 0 | 0 | playing |
+| aeminium | two towers | closed | 5 | 13 | 12 | 12 | 2 | 0 | playing |
+| aeminium | no towers | closed | 4 | 0 | 18 | 18 | 2 | 0 | playing |
+| bracara | two towers | closed | 9 | 107 | 2 | 3 | 1 | 0 | playing |
+| bracara | no towers | closed | 9 | 0 | 6 | 3 | 1 | 0 | playing |
+| emerita | two towers | closed | 7 | 33 | 9 | 9 | 1 | 0 | playing |
+| emerita | no towers | closed | 7 | 0 | 7 | 7 | 1 | 0 | playing |
+| fjord | two towers | closed | 6 | 33 | 0 | 0 | 1 | 0 | playing |
+| fjord | no towers | closed | 6 | 0 | 9 | 7 | 1 | 0 | playing |
+| ribe | two towers | closed | 4 | 13 | 0 | 0 | 2 | 0 | playing |
+| ribe | no towers | closed | 4 | 0 | 18 | 18 | 1 | 0 | playing |
+| kaupang | two towers | closed | 6 | 31 | 0 | 0 | 1 | 0 | playing |
+| kaupang | no towers | closed | 6 | 0 | 9 | 7 | 1 | 0 | playing |
+| hedeby | two towers | closed | 10 | 105 | 0 | 0 | 1 | 0 | playing |
+| hedeby | no towers | closed | 10 | 0 | 4 | 4 | 1 | 0 | playing |
+| birka | two towers | closed | 6 | 31 | 0 | 0 | 2 | 0 | playing |
+| birka | no towers | closed | 6 | 0 | 8 | 7 | 1 | 0 | playing |
+| dyflin | two towers | closed | 5 | 25 | 9 | 9 | 1 | 0 | playing |
+| dyflin | no towers | closed | 5 | 0 | 8 | 7 | 1 | 0 | playing |
+| jorvik | two towers | closed | 9 | 171 | 5 | 2 | 1 | 0 | playing |
+| jorvik | no towers | closed | 2 | 0 | 20 | 20 | 1 | 0 | playing |
+| tagus | two towers | closed | 4 | 18 | 0 | 0 | 1 | 0 | playing |
+| tagus | no towers | closed | 4 | 0 | 4 | 4 | 1 | 0 | playing |
+| qabtil | two towers | closed | 11 | 101 | 12 | 12 | 2 | 0 | playing |
+| qabtil | no towers | closed | 4 | 0 | 20 | 20 | 2 | 0 | playing |

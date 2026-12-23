@@ -8,13 +8,12 @@
 // granary, services and temples, and the farms and workshops outside, with road blockers on every road that leaves the core.
 import { canPlace, clearLand, demolish, place, setPass } from '../../src/sim/build';
 import { civById } from '../../src/sim/civs';
-import { PREFECT_RANGE, setTax, setWages } from '../../src/sim/economy';
+import { setTax, setWages } from '../../src/sim/economy';
 import { sendRequest } from '../../src/sim/favour';
 import { canHoldFestival, holdFestival, targetMood } from '../../src/sim/gods';
 import { LEVEL_APPEAL, houseCapacity, levelNeeds, needs } from '../../src/sim/houses';
 import { createLevel, goalLines, levelOf, offers } from '../../src/sim/levels';
 import { quotaOf } from '../../src/sim/market';
-import { neighbours, roadNear, roadNextTo } from '../../src/sim/paths';
 import { partnerById } from '../../src/sim/partners';
 import { step } from '../../src/sim/step';
 import { GOODS_LOAD, WAREHOUSE_GOOD_CAP } from '../../src/sim/walkers';
@@ -22,7 +21,7 @@ import { canSetStandard, setStandard, troopOf } from '../../src/sim/troops';
 import { openRoute, setTrade, townStock } from '../../src/sim/trade';
 import { fullReservoirs } from '../../src/sim/water';
 import { canStartStage, startStage } from '../../src/sim/works';
-import { Building, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, PASSIVE, ROAD, TILE_KINDS, T, TICKS_PER_MONTH, WALL, WORKER_SHARES, idx, inMap } from '../../src/sim/types';
+import { Building, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, ROAD, T, TICKS_PER_MONTH, WALL, WORKER_SHARES, idx, inMap } from '../../src/sim/types';
 
 const N = MAP_SIZE;
 const YEAR = TICKS_PER_MONTH * 12;
@@ -65,8 +64,6 @@ export interface GovOpts {
   plan?: boolean;
   /** With the plan: the funds a town needs before it sets temples and a theatre down early, ahead of its wages (1500 by default). */
   early?: number;
-  /** Post a prefecture wherever a building stands further by road than a prefecture's stated reach (PREFECT_RANGE) from every prefecture: off by default. */
-  fireWatch?: boolean;
 }
 
 /** A rectangle of the map, inclusive. */
@@ -438,33 +435,6 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       if (at >= 0) wanted.splice(at, 1);
       notes.push(`y${yr()}: cleared a ${pick.kind} for room at (${pick.x},${pick.y})`);
     }
-  };
-  /** The building furthest by road from every prefecture, if any stands beyond a prefect's stated reach (a house not yet lived in, a path-less building and the passive ones do not count). */
-  const outOfFireReach = (): Building | null => {
-    const left = new Map<number, number>();
-    const queue: number[] = [];
-    for (const p of s.buildings) {
-      const at = p.kind === 'prefecture' ? roadNextTo(s, p) : null;
-      if (at !== null && !left.has(at)) {
-        left.set(at, 0);
-        queue.push(at);
-      }
-    }
-    for (let h = 0; h < queue.length; h++)
-      for (const n of neighbours(queue[h])) if (s.occ[n] === ROAD && !left.has(n)) {
-        left.set(n, left.get(queue[h])! + 1);
-        queue.push(n);
-      }
-    let worst: Building | null = null;
-    let worstAt = PREFECT_RANGE;
-    for (const b of s.buildings) {
-      if (PASSIVE.includes(b.kind) || TILE_KINDS.includes(b.kind) || (b.kind === 'house' && b.level < 1)) continue;
-      const road = roadNextTo(s, b) ?? roadNear(s, b);
-      if (road === null) continue;
-      const d = left.get(road) ?? (queue.length ? Infinity : 0);
-      if (d > worstAt && Number.isFinite(d)) [worst, worstAt] = [b, d];
-    }
-    return worst;
   };
   const put = (kind: Kind, tx: number, ty: number, zone: Zone = 'civic', needRoad = true, god?: (typeof GODS)[number], eager = false): Building | null => {
     if (!can(kind)) {
@@ -910,11 +880,6 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     const watch = p < 300 ? 1 : p < 650 ? 2 : 3;
     if (count('prefecture') < watch) put('prefecture', C.x + (count('prefecture') % 2 ? 5 : -5), count('prefecture') % 2 ? LOW.market : TOP.market, 'houses');
     if (count('engineer') < watch) put('engineer', C.x + (count('engineer') % 2 ? -5 : 5), count('engineer') % 2 ? LOW.market : TOP.market, 'houses');
-    // a prefect is only promised within PREFECT_RANGE tiles of road: one more post wherever the town has grown out of reach of them all
-    if (opts.fireWatch && count('prefecture') < 12 && s.buildings.every((b) => b.kind !== 'prefecture' || b.staffed)) {
-      const far = outOfFireReach();
-      if (far) put('prefecture', far.x, far.y, far.kind === 'house' ? 'houses' : 'out');
-    }
     // taxes: houses owe up to four months and a forum's taxman only walks so far; more forums where the unpaid tax piles up
     const owed = homes().reduce((n, h) => n + h.tax, 0);
     const owedMax = homes().sort((a, b) => b.tax - a.tax)[0];

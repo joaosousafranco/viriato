@@ -21,7 +21,7 @@ export const FIRE_PER_TICK = 0.012;
 export const FIRE_CHANCE = 0.0004;
 /** Risk at which a post sends its man straight to the building, and how far by road he will go. */
 export const CALL_AT = 60;
-/** How far by road an engineer will go to a building at high wear. Wear has no burn timer, so this is not tied to one. */
+/** How far by road a post will send a man to a building at high risk (wear or fire). Only a promise is tied to a burn timer: see PREFECT_RANGE. */
 export const CALL_RANGE = 45;
 export const WALKER_COOLDOWN = 60;
 /** Large buildings wear out over about thirteen years unless an engineer looks in. */
@@ -31,8 +31,9 @@ export const BURN_TICKS = 320;
 /** Ticks kept in hand beyond the walk and the dousing, for a prefect who has to wait for the road or for his post to send him. */
 export const FIRE_MARGIN_TICKS = 60;
 /**
- * How far by road a prefecture promises to reach a building: the tiles a prefect can walk in what a
- * burning building has left once the dousing and a margin are taken off (27 tiles).
+ * How far by road a prefecture promises to save a burning building: the tiles a prefect can walk in what a
+ * burning building has left once the dousing and a margin are taken off (27 tiles). Prefects still go further
+ * than this to buildings at high fire risk (CALL_RANGE), which is under-promising.
  */
 export const PREFECT_RANGE = Math.floor((BURN_TICKS - DOUSE_TICKS - FIRE_MARGIN_TICKS) * WALK_SPEED);
 export const CURIA_TAX_BONUS = 1.25;
@@ -394,7 +395,7 @@ export function tell(s: GameState, what: News): void {
  * dependable for everything within its range.
  */
 function callOut(s: GameState, road: number, risk: 'wear' | 'fire'): { b: Building; path: number[] } | null {
-  const range = risk === 'fire' ? PREFECT_RANGE : CALL_RANGE;
+  const range = CALL_RANGE;
   const role = risk === 'wear' ? 'engineer' : 'prefect';
   const taken = new Set(s.walkers.filter((w) => w.role === role && w.site).map((w) => w.site));
   // a building can only be in reach if it is no further off than `range` straight lines of road: those further off are not even tried, so they never shadow a nearer one

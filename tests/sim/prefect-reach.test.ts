@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { buildingAt, canPlace, paint, place, removeBuilding } from '../../src/sim/build';
-import { BURN_TICKS, CALL_AT, PREFECT_RANGE } from '../../src/sim/economy';
-import { roadNextTo, roadPath } from '../../src/sim/paths';
+import { BURN_TICKS, CALL_AT, CALL_RANGE, PREFECT_RANGE } from '../../src/sim/economy';
+import { roadNear, roadNextTo, roadPath } from '../../src/sim/paths';
+import { textOf } from '../../src/ui/strings';
 import { Building, GameState } from '../../src/sim/types';
 import { ROAD_Y, run, settled, town } from './helpers';
 
 /**
- * A town whose road runs east along the valley floor, turns north and comes back west along y = 22, so a building
+ * A town whose road runs east along the valley floor, turns north, and comes back west along y = 22, so a building
  * on the north road is a long way by road but near as the crow flies. One staffed prefecture stands at the east
  * end; `granaryAt(n)` stands a granary `n` road tiles from it.
  */
-function layout(): { s: GameState; post: Building; granaryAt: (tiles: number) => Building; beyond: (n: number) => Building[] } {
+function layout(): { s: GameState; post: Building; granaryAt: (tiles: number) => Building; adrift: (n: number) => Building[] } {
   const s = town();
   const loop = [];
   for (let y = 22; y < ROAD_Y; y++) loop.push({ x: 30, y });
@@ -32,24 +33,20 @@ function layout(): { s: GameState; post: Building; granaryAt: (tiles: number) =>
     }
     throw new Error(`no granary spot ${tiles} tiles away`);
   };
-  /** `n` lived-in houses further from the prefecture than its reach, on both sides of the north road. */
-  const beyond = (n: number) => {
+  /** `n` buildings no road leads to: no prefect can ever go to them. */
+  const adrift = (n: number) => {
     const out: Building[] = [];
-    for (const y of [23, 21]) {
-      for (let x = 2; x <= 27 && out.length < n; x++) {
+    for (let y = 8; y <= 14 && out.length < n; y++)
+      for (let x = 6; x <= 26 && out.length < n; x += 3) {
         if (canPlace(s, 'house', x, y) !== null) continue;
         place(s, 'house', x, y);
         const h = buildingAt(s, x, y)!;
-        if ((roadPath(s, from, roadNextTo(s, h)!)?.length ?? 0) > PREFECT_RANGE) {
-          h.level = 3;
-          h.pop = 15;
-          out.push(h);
-        } else removeBuilding(s, h);
+        if (roadNextTo(s, h) === null && roadNear(s, h) === null) out.push(h);
+        else removeBuilding(s, h);
       }
-    }
     return out;
   };
-  return { s, post, granaryAt, beyond };
+  return { s, post, granaryAt, adrift };
 }
 
 describe('a prefect can be relied on within the stated reach', () => {
@@ -81,12 +78,17 @@ describe('a prefect can be relied on within the stated reach', () => {
     }
   });
 
-  it('a building at high fire risk just beyond the reach is not called on', () => {
+  it('past the stated reach nothing is promised in the text, and the call-out still goes as far as CALL_RANGE', () => {
+    expect(PREFECT_RANGE).toBeLessThan(CALL_RANGE);
+    for (const text of [textOf('rome').help.prefecture, textOf('norse').help.prefecture]) {
+      expect(text).toContain(`${PREFECT_RANGE} tiles`);
+      expect(text).not.toContain(`${CALL_RANGE} tiles`);
+    }
     const { s, granaryAt } = layout();
     const g = granaryAt(PREFECT_RANGE + 1);
     g.fire = CALL_AT + 5;
-    run(s, 400);
-    expect(s.walkers.some((w) => w.role === 'prefect' && w.site === g.id)).toBe(false);
+    run(s, 60, () => s.walkers.some((w) => w.role === 'prefect' && w.site === g.id));
+    expect(s.walkers.some((w) => w.role === 'prefect' && w.site === g.id)).toBe(true);
   });
 
   it('a building at high fire risk within the reach is called on', () => {
@@ -97,12 +99,12 @@ describe('a prefect can be relied on within the stated reach', () => {
     expect(s.walkers.some((w) => w.role === 'prefect' && w.site === g.id)).toBe(true);
   });
 
-  it('six houses at high risk beyond the reach do not keep the prefecture from one within it', () => {
-    const { s, granaryAt, beyond } = layout();
+  it('six buildings at high risk that no road leads to do not keep the prefecture from one within its reach', () => {
+    const { s, granaryAt, adrift } = layout();
     const near = granaryAt(PREFECT_RANGE);
-    const far = beyond(6);
-    expect(far.length).toBe(6);
-    for (const g of far) g.fire = 95;
+    const lost = adrift(6);
+    expect(lost.length).toBe(6);
+    for (const g of lost) g.fire = 95;
     near.fire = CALL_AT + 5;
     run(s, 40, () => s.walkers.some((w) => w.role === 'prefect' && w.site === near.id));
     expect(s.walkers.some((w) => w.role === 'prefect' && w.site === near.id)).toBe(true);

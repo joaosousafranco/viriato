@@ -47,6 +47,8 @@ export interface Month {
   houses: number;
   /** Mean level of the ring's houses this month. */
   level: number;
+  /** Houses at level 5 this month. */
+  level5: number;
   /** Stock lying in warehouses. */
   store: Partial<Record<Good, number>>;
   /** House-slots (houses with level>=1) holding none of each house good. */
@@ -209,7 +211,7 @@ export function runDyflin(years: number, opts: Parameters<typeof realTown>[1] & 
       const store: Partial<Record<Good, number>> = {};
       for (const b of s.buildings) if (b.kind === 'warehouse') for (const [g, n] of Object.entries(b.goods) as [Good, number][]) store[g] = Math.round((store[g] ?? 0) + n);
       const w = hall && s.buildings.find((b) => b.id === hall.id);
-      months.push({ month: i / TICKS_PER_MONTH, funds: Math.round(s.funds), pop: s.buildings.reduce((n, b) => n + b.pop, 0), houses: s.buildings.filter((b) => b.kind === 'house').length, level: Math.round((homes.reduce((n, h) => n + (s.buildings.find((x) => x.id === h.id)?.level ?? 0), 0) / homes.length) * 100) / 100, store, empty, stage: w ? (w.build ? w.build.stage : 4) : null });
+      months.push({ month: i / TICKS_PER_MONTH, funds: Math.round(s.funds), pop: s.buildings.reduce((n, b) => n + b.pop, 0), houses: s.buildings.filter((b) => b.kind === 'house').length, level: Math.round((homes.reduce((n, h) => n + (s.buildings.find((x) => x.id === h.id)?.level ?? 0), 0) / homes.length) * 100) / 100, level5: s.buildings.filter((b) => b.kind === 'house' && b.level === 5).length, store, empty, stage: w ? (w.build ? w.build.stage : 4) : null });
     }
     const w = hall && s.buildings.find((x) => x.id === hall.id);
     if (w?.build && !w.build.started && canStartStage(s, w) === null) {

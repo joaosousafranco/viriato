@@ -13,15 +13,19 @@ import { romeRun } from './rome-compare';
 // so a snapshot found it at 5 by luck. Now it stays at 4, which is what its surroundings allow (60 and 75 downgrades). The mean
 // level cannot pass (9×5 + 15×4)/24 = 4.375, under the 4.5 bar of "low months", so those months are fixed by the layout.
 // Valley (4 of 24 houses with negative appeal, none of them at level 5; 151 downgrades against 378) is only partly traced: those 4
-// would cap it at 20, yet it holds 11, and the rest of its drop (17→11, low months 18→50) is UNTRACED: not yet looked into.
+// would cap it at 20, yet it holds 11; the rest of its drop (17→11, low months 18→50) was not traced, and the 84aceb8 change below moved it again (11→13).
 // Only the plain level got better (level 5 3→6, population 302→334).
 // Re-pinned (owner approved) after "Markets send a goods buyer for every house good" (84aceb8): every house good now has its own buyer, so the
 // three warehouses empty into the markets faster and the carts' timing shifts. Valley level 5 11→13, population 616→584, low months 50→49,
 // downgrades 151→143, pots/oil empty 9.32→9.28 and 14.78→14.34; plain level 5 6→0 (the six that rose are now held at 4), population 334→286,
 // downgrades 83→85, pots/oil empty 12.38→12.27 and 16.18→15.8. Mountain moved too and passes without a re-pin (level 5 4→7, downgrades 75→66,
-// pots 9.67→8.62); estuary did not move. Plain level 5 at 0 is a real step down in what the harness town reaches, not only timing: not yet traced.
-// OPEN, UNTRACED: the plain level-5 loss (6→0, olive peak 24→0, oil 120→96) is still unexplained. Its level-5 pin cannot fail (0 − 1 < 0), so plain is pinned
-// by what can: all 13 houses at level 4 (one of slack), population 286 and low months 108.
+// pots 9.67→8.62); estuary did not move. Plain level 5 at 0 is a snapshot, not a loss (traced below).
+// Traced: plain's 6→0 is the snapshot, not a loss. Of its 13 surviving houses, 6 have negative appeal and stay at 4; the other 7 lack only pots for level 5,
+// while the warehouses sit at their 120 pot cap and markets hold 10–30. Each house empties its ~4 months of pots, drops to 4 and rises again when a seller
+// refills it, so the level-5 count swings between 0 and 11 month by month in both versions. Averaged over the run, 84aceb8 raised it (7.02→7.29 over all months,
+// 5.33→6.22 over years 7–10) and population too (488→491, 444→454). Month 120 happens to fall in a trough: 6→0, population 334→286. The olive peak 24→0 and
+// oil 120→96 are the chain flowing better: buyers keep oil under the warehouse cap, so the press no longer backs up and spills olives into storage (buyers never fetch olives).
+// So the snapshot pins below stay (plain by its level-4 houses, which can fail), and LATE5 pins what can catch a real loss: the mean level-5 count over years 7–10.
 // The later change that lets buyers fetch from trading posts does not touch these runs (the harness has no post): the figures are 84aceb8's alone.
 const BEFORE: Record<string, { level5: number; pop: number; lowMonths: number; downgrades: number }> = {
   valley: { level5: 17, pop: 636, lowMonths: 18, downgrades: 378 },
@@ -38,6 +42,8 @@ const MAIN: Record<string, { houses: number; level5: number; level4: number; pop
   plain: { houses: 13, level5: 0, level4: 13, pop: 286, lowMonths: 108, empty: { pots: 12.27, oil: 15.8, furniture: 19.35, wine: 19.35 } },
   mountain: { houses: 24, level5: 4, level4: 17, pop: 560, lowMonths: 119, empty: { pots: 9.67, oil: 21.96, furniture: 21.96, wine: 21.96 } },
 };
+// Mean number of level-5 houses over the months of years 7–10, measured on 84aceb8's chain (valley 12.11, estuary 4.51, plain 6.19, mountain 5.96), floors a little below.
+const LATE5: Record<string, number> = { valley: 11.5, estuary: 4, plain: 5.7, mountain: 5.4 };
 describe('Rome over ten years is no worse for the warehouse rule', () => {
   for (const id of Object.keys(MAIN) as LevelId[]) {
     it(`${id}: as many houses, at least the same level and population, no good scarcer`, () => {
@@ -51,6 +57,7 @@ describe('Rome over ten years is no worse for the warehouse rule', () => {
       // plain sits at level 5 = 0, where "minus one" is vacuous (>= -1): pin what can fail instead, the level-4 houses, below
       if (was.level5 > 0) expect(r.byLevel[5] ?? 0).toBeGreaterThanOrEqual(was.level5 - 1);
       else expect(r.byLevel[4] ?? 0, `${id} level-4 houses`).toBeGreaterThanOrEqual(was.level4 - 1);
+      expect(r.level5Late, `${id} mean level-5 houses, years 7-10`).toBeGreaterThanOrEqual(LATE5[id]);
       expect(r.pop).toBeGreaterThanOrEqual(was.pop);
       expect(r.lowMonths).toBeLessThanOrEqual(was.lowMonths);
       // house-slots with none of a good, on average over the run: a whole slot of slack for the different cart timing

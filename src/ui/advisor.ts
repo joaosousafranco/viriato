@@ -69,7 +69,7 @@ function townTab(s: GameState, body: HTMLElement): void {
     el('h3', '', S.advisorLines.town),
     row(S.advisorLines.housing, String(r.housingFree)),
     row(S.advisorLines.workers, `${r.workers} / ${r.jobs}`),
-    row(S.advisorLines.labour, (Object.keys(r.labour) as (keyof typeof r.labour)[]).filter((k) => r.labour[k]).map((k) => `${S.advisorLines.sectors[k]} ${r.labour[k]}`).join(', ') || '0'),
+    row(S.advisorLines.labour, labourLine(s.civ, r.labour)),
     row(S.advisorLines.food, String(r.foodStored)),
     row(S.advisorLines.wages, String(r.wages)),
     row(S.advisorLines.taxes, String(r.taxCollected)),
@@ -185,4 +185,10 @@ export function createAdvisor(start: string, update: () => void): Advisor {
     },
   };
   return advisor;
+}
+
+/** Who works where, in the words of the civilization: "Food 3, Steading 15". */
+export function labourLine(civ: GameState['civ'], labour: Record<keyof typeof S.advisorLines.sectors, number>): string {
+  const word = (k: keyof typeof labour): string => (k === 'city' ? textOf(civ).cityWord : S.advisorLines.sectors[k]);
+  return (Object.keys(labour) as (keyof typeof labour)[]).filter((k) => labour[k]).map((k) => `${word(k)} ${labour[k]}`).join(', ') || '0';
 }

@@ -1058,6 +1058,8 @@ export interface CivText {
   burning: string;
   /** What the town calls the people it holds in bondage. */
   bonded: { one: string; many: string };
+  /** What the advisor's labour line calls the town's own sector. */
+  cityWord: string;
   /** The gods of the four slots, and the words around them. */
   gods: GodText;
 }
@@ -1106,6 +1108,7 @@ const ROME_TEXT: CivText = {
   mapLabel: 'Map of Lusitania and its neighbours',
   posts: { engineer: "an engineer's post", prefecture: 'a prefecture' },
   bonded: { one: 'enslaved person', many: 'enslaved people' },
+  cityWord: 'City',
   sickHigh: 'Sickness is near. A clinic or baths within reach, with water and staff, send doctors and attendants round: a doctor clears the risk, baths halve it.',
   burning: 'On fire! A prefect must reach it before it falls.',
   gods: ROME_GODS,
@@ -1401,6 +1404,7 @@ const NORSE_TEXT: CivText = {
   mapLabel: 'Map of the North and its neighbours',
   posts: { engineer: "a wright's post", prefecture: "a watchman's post" },
   bonded: { one: 'thrall', many: 'thralls' },
+  cityWord: 'Steading',
   sickHigh: 'Sickness is near. A healer or bathhouse within reach, with staff, send healers and attendants round: a healer clears the risk, a bathhouse halves it.',
   burning: 'On fire! A watchman must reach it before it falls.',
   gods: NORSE_GODS,

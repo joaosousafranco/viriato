@@ -3,7 +3,7 @@ import { buildingAt, canPlace, paint, place } from '../../src/sim/build';
 import { spawnRaid, stepDefence } from '../../src/sim/defence';
 import { stepMoney } from '../../src/sim/economy';
 import { civById } from '../../src/sim/civs';
-import { LEVELS as EVERY_LEVEL, createLevel, goalLines, goalsMet, levelById, levelOf, nextLevels, offers, rankOf, unlocked } from '../../src/sim/levels';
+import { LEVELS as EVERY_LEVEL, createLevel, goalLines, goalsMet, levelById, levelOf, nextLevels, offers, rankOf, unlocked, createValley } from '../../src/sim/levels';
 import { Building, GameState, KINDS, Kind, LevelId, TICKS_PER_MONTH } from '../../src/sim/types';
 
 /** `n` fed, lived-in houses along the entry road. */
@@ -122,26 +122,22 @@ describe('what each land can produce', () => {
     expect(missing('valley')).toEqual([]);
   });
 
-  it('lacks some raw materials further on, which then have to be bought', () => {
-    expect(missing('estuary')).toEqual(['mine', 'olivegrove', 'vineyard']);
-    // and a dock only where water leads to another town
-    expect(missing('plain')).toEqual(['dock', 'lumberyard', 'mine']);
-    expect(missing('mountain')).toEqual(['dock', 'olivegrove', 'vineyard']);
-    // Mirobriga has a harbour, but no iron
-    expect(missing('mirobriga')).toEqual(['mine']);
-    // Balsa has a harbour on the lagoon, but no timber or iron
-    expect(missing('balsa')).toEqual(['lumberyard', 'mine']);
-    // Vipasca is inland, with no town to reach by water, and no olives or vines
-    expect(missing('vipasca')).toEqual(['dock', 'olivegrove', 'vineyard']);
-    // Aeminium and Emerita are on rivers that ships can climb and have everything; Bracara has no olives
+  it('offers each level its own list, and lacks what the land cannot supply', () => {
+    // the ladder of lists in `levels.ts`: later levels offer more, and what the land lacks has to be bought
+    expect(missing('estuary')).toEqual(["amphitheatre","arch","circus","cryptoporticus","curia","fort","greattheatre","library","mine","oilpress","olivegrove","pigfarm","smithy","vineyard","winery"]);
+    expect(missing('plain')).toEqual(["arch","circus","cryptoporticus","dock","fort","greattheatre","lumberyard","mine","smithy"]);
+    expect(missing('mountain')).toEqual(["amphitheatre","arch","circus","cryptoporticus","dock","greattheatre","library","oilpress","olivegrove","vineyard","winery"]);
+    expect(missing('mirobriga')).toEqual(["arch","circus","cryptoporticus","greattheatre","mine"]);
+    expect(missing('balsa')).toEqual(["arch","cryptoporticus","fort","greattheatre","lumberyard","mine"]);
+    expect(missing('vipasca')).toEqual(["arch","circus","cryptoporticus","dock","greattheatre","olivegrove","vineyard"]);
     expect(missing('aeminium')).toEqual([]);
-    expect(missing('bracara')).toEqual(['olivegrove']);
+    expect(missing('bracara')).toEqual(["circus","greattheatre","olivegrove"]);
     expect(missing('emerita')).toEqual([]);
   });
 
   it('will not let a building be placed where the land cannot support it', () => {
     const s = createLevel('estuary');
-    expect(canPlace(s, 'vineyard', 8, 27)).toBe('locked');
+    expect(canPlace(s, 'vineyard', 8, 27)).toBe('level');
     expect(place(s, 'vineyard', 8, 27)).toBe(false);
     expect(s.funds).toBe(levelById('estuary').funds);
     expect(canPlace(s, 'well', 8, 27)).toBeNull();
@@ -203,7 +199,7 @@ describe('difficulty', () => {
 
   it('sends smaller bands of raiders on gentle and larger ones on hard', () => {
     const band = (difficulty: 'gentle' | 'normal' | 'hard') => {
-      const s = createLevel('valley', difficulty);
+      const s = createValley(difficulty);
       people(s, 10);
       s.tick = s.nextRaid;
       stepDefence(s);
@@ -229,7 +225,7 @@ describe('goals', () => {
   });
 
   it('asks the Valley for 150 people and nothing else', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     people(s, 10);
     expect(goalLines(s)).toEqual([{ id: 'people', have: 150, need: 150 }]);
     expect(goalsMet(s)).toBe(true);
@@ -276,7 +272,7 @@ describe('goals', () => {
   it('sends raiders as often as the level says', () => {
     for (const level of LEVELS) {
       // a town on the Valley's ground, under this level's rules for raids
-      const s = createLevel('valley');
+      const s = createValley();
       people(s, 10);
       s.level = level.id;
       s.nextRaid = level.firstRaid;
@@ -318,7 +314,7 @@ describe('where a level is entered and raided from', () => {
   };
 
   it('comes in from the west at the middle and is raided from north and south by default', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     expect(s.entry).toEqual({ x: 0, y: 30 });
     expect(s.occ[30 * 60 + 5]).toBe(-1);
     s.raids = 0;
@@ -332,7 +328,7 @@ describe('where a level is entered and raided from', () => {
 
   it('can come in from the north, with its road laid inwards from there', () => {
     withLevel({ entry: { x: 20, y: 0, side: 'north' } }, () => {
-      const s = createLevel('valley');
+      const s = createValley();
       expect(s.entry).toEqual({ x: 20, y: 0 });
       for (let y = 0; y < 6; y++) expect(s.occ[y * 60 + 20]).toBe(-1);
       expect(s.occ[30 * 60 + 0]).toBe(0);
@@ -341,7 +337,7 @@ describe('where a level is entered and raided from', () => {
 
   it('can be raided from the east only', () => {
     withLevel({ raidFrom: ['east'] }, () => {
-      const s = createLevel('valley');
+      const s = createValley();
       for (let i = 0; i < 10; i++) {
         s.raids = i;
         s.raiders = [];

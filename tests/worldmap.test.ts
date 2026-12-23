@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PARTNERS } from '../src/sim/partners';
 import { S, placeText } from '../src/ui/strings';
-import { LEVELS, createLevel } from '../src/sim/levels';
+import { LEVELS, createLevel, createValley } from '../src/sim/levels';
 import { Box, FINGER_PX, MAP_H, MAP_W, OFF_MAP, PinSpec, SITES, TOWNS, at, pinAt, pinsOf, placeLabels, regionOf } from '../src/ui/worldmap';
 
 describe('the world map', () => {
@@ -88,7 +88,7 @@ describe('the pins of the world map', () => {
     }
   });
   it('lets a tap beyond a finger of every pin choose nothing', () => {
-    const pins = pinsOf(createLevel('valley'));
+    const pins = pinsOf(createValley());
     expect(pinAt(pins, 0, 0, 5)).toBeNull();
   });
   it.each(sets)('on %s no two marks sit on top of each other', (_, pins) => {

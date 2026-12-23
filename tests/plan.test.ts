@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createRig } from '../src/render/cameras';
 import { place } from '../src/sim/build';
-import { createLevel } from '../src/sim/levels';
+import { createLevel, createValley } from '../src/sim/levels';
 import { T, TICKS_PER_MONTH, idx } from '../src/sim/types';
 import { PLAN, planColours, townLine } from '../src/ui/plan';
 
 describe('the small plan of a town', () => {
   it('shows the lie of the land and what the player has built on it', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     place(s, 'house', 8, 29);
     place(s, 'granary', 10, 31);
     place(s, 'wall', 5, 34);
@@ -33,7 +33,7 @@ describe('the small plan of a town', () => {
 
 describe('what the front page says about a saved town', () => {
   it('gives its people, money and date in a sentence', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     expect(townLine(s)).toBe('0 people and 3000 denarii in Jan, year 1.');
     s.tick = TICKS_PER_MONTH * 26;
     s.funds = 12.7;
@@ -44,7 +44,7 @@ describe('what the front page says about a saved town', () => {
   });
 
   it('says when the goal has been reached or the town has gone under', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     s.wonOnce = true;
     expect(townLine(s)).toContain('Goal reached.');
     s.status = 'lost';

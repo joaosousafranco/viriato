@@ -7,7 +7,7 @@ import { createLevel, goalLines } from '../../src/sim/levels';
 import { cultureNow } from '../../src/sim/ratings';
 import { GameState, Building, Good, TICKS_PER_MONTH, WORKS, WorkKind } from '../../src/sim/types';
 import { canStartStage, startStage, stepWorks } from '../../src/sim/works';
-import { beside, run, settled, town } from './helpers';
+import { beside, offerEverything, run, settled, town } from './helpers';
 import oldSave from '../fixtures/save-before-groundwork.json';
 
 const memory = (): Store => {
@@ -254,6 +254,7 @@ describe('the old-save fixture (W-9)', () => {
   it('a work may be placed in a loaded old town and begins as a site', () => {
     const r = loadGame('estuary', fixtureStore());
     if (!r.ok) throw new Error('no load');
+    offerEverything(r.state);
     r.state.funds = 1e5;
     const before = r.state.buildings.length;
     let placed = false;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, Store } from '../../src/save/save';
 import { wageBill, workerShare } from '../../src/sim/economy';
-import { createLevel } from '../../src/sim/levels';
+import { createValley } from '../../src/sim/levels';
 import { createSandbox } from '../../src/sim/sandbox';
 import { report } from '../../src/sim/step';
 import { KINDS, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKER_SHARES } from '../../src/sim/types';
@@ -11,7 +11,7 @@ const year = TICKS_PER_MONTH * 12;
 
 describe('tax and wage steps', { timeout: 30_000 }, () => {
   it('start at Fair and Standard in a new town, and the tables are as designed', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     expect([s.tax, s.wages]).toEqual([1, 1]);
     expect(TAX_STEPS).toEqual([0.5, 1, 1.5, 2]);
     expect(WAGE_STEPS).toEqual([0.8, 1, 1.25]);
@@ -55,7 +55,7 @@ describe('tax and wage steps', { timeout: 30_000 }, () => {
   });
 
   it('old saves without the settings load as Fair and Standard', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     const raw = JSON.parse(JSON.stringify(s));
     delete raw.tax;
     delete raw.wages;
@@ -65,7 +65,7 @@ describe('tax and wage steps', { timeout: 30_000 }, () => {
   });
 
   it('a stored setting outside the table is brought back inside it', () => {
-    const raw = { ...JSON.parse(JSON.stringify(createLevel('valley'))), tax: 9, wages: -3 };
+    const raw = { ...JSON.parse(JSON.stringify(createValley())), tax: 9, wages: -3 };
     const store: Store = { getItem: () => JSON.stringify(raw), setItem: () => {}, removeItem: () => {} };
     const r = loadGame('valley', store);
     expect(r.ok && [r.state.tax, r.state.wages]).toEqual([3, 0]);

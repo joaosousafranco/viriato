@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, saveGame, Store } from '../../src/save/save';
-import { LEVELS, createLevel } from '../../src/sim/levels';
+import { LEVELS, createLevel, createValley } from '../../src/sim/levels';
 import { SALARY, maxSalary } from '../../src/sim/purse';
 
 function memory(): Store {
@@ -13,7 +13,7 @@ describe('the highest pay the council offers', () => {
     for (const id of ['valley', 'estuary', 'plain', 'mountain'] as const) {
       expect(SALARY[maxSalary(createLevel(id))], id).toBe(20);
     }
-    expect(maxSalary(createLevel('valley'))).toBe(4);
+    expect(maxSalary(createValley())).toBe(4);
   });
 
   it('opens higher pay only with the rung: the rung of the level once it passes 4, never past the table', () => {
@@ -27,7 +27,7 @@ describe('the highest pay the council offers', () => {
 describe('a loaded salary', () => {
   it.each([[-3, 0], [99, SALARY.length - 1], [2.7, 2], [3, 3]])('clamps %s to %s', (given, want) => {
     const store = memory();
-    const s = createLevel('valley');
+    const s = createValley();
     s.salary = given;
     saveGame(s, store);
     const r = loadGame('valley', store);

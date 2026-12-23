@@ -1,3 +1,4 @@
+import { openAllSteps } from '../../src/sim/availability';
 import { describe, expect, it } from 'vitest';
 import { paint, place } from '../../src/sim/build';
 import { BURN_TICKS, population, wageBill } from '../../src/sim/economy';
@@ -582,7 +583,7 @@ describe('(h) with an empty pool, every Roman level plays ten years as it did be
   /** FNV-1a over the town's JSON without the slavery bookkeeping, as in compat.test.ts. */
   const digest = (s: GameState): string => {
     const text = JSON.stringify(s, function (this: unknown, k: string, v: unknown) {
-      return this === s && ['enslaved', 'voyages', 'closed', 'feud', 'raidedAt'].includes(k) ? undefined : v;
+      return this === s && ['enslaved', 'voyages', 'closed', 'feud', 'raidedAt', 'opened', 'archesEarned'].includes(k) ? undefined : v;
     });
     let h = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
@@ -590,6 +591,7 @@ describe('(h) with an empty pool, every Roman level plays ten years as it did be
   };
   function decade(id: LevelId): string {
     const s = createLevel(id);
+    openAllSteps(s);
     s.funds = 1e6;
     s.enslaved.people = 0;
     s.enslaved.kinds = [];

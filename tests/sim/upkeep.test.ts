@@ -33,7 +33,9 @@ describe('upkeep and government', () => {
     run(plain, TICKS_PER_MONTH);
     const withCuria = town();
     const [b] = settled(withCuria, 4);
+    const forum = beside(withCuria, 'forum', 20); // a curia may only be placed once a forum stands; take the forum away again so only the curia differs
     beside(withCuria, 'curia', 14);
+    withCuria.buildings.splice(withCuria.buildings.indexOf(forum), 1);
     run(withCuria, 20);
     b.tax = 0;
     const start = withCuria.tick;
@@ -54,6 +56,7 @@ describe('upkeep and government', () => {
 
   it('a triumphal arch lifts the surroundings', () => {
     const s = town();
+    s.archesEarned = 1;
     const [h] = settled(s, 1, 20, 6);
     const dy = h.y < 30 ? -2 : 1;
     expect(place(s, 'arch', h.x, h.y + dy)).toBe(true);

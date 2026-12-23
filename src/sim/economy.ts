@@ -192,10 +192,19 @@ export function warehouseTakes(s: GameState, w: Building, g: Good, load: number)
   return stored(w) + load + kept <= WAREHOUSE_CAP;
 }
 
+function clearStall(b: Building): void {
+  delete b.stalled;
+  delete b.noStore;
+}
+
 /** Send a full load on its way: food to a granary; goods to a workshop that uses them, else to a warehouse. */
 function ship(s: GameState, b: Building, road: number, made: Good | 'food'): void {
   const load = made === 'food' ? CART_LOAD : GOODS_LOAD;
-  if (b.food < load || hasWalker(s, b.id, 'cart')) return;
+  // not a full load yet, or a cart already out: nothing is held back
+  if (b.food < load || hasWalker(s, b.id, 'cart')) {
+    clearStall(b);
+    return;
+  }
   b.cooldown = 20;
   let dest: { b: Building; path: number[] } | null;
   if (made === 'food') dest = nearest(s, road, (o) => o.kind === 'granary' && o.staffed && o.food + CART_LOAD <= GRANARY_CAP);
@@ -206,7 +215,15 @@ function ship(s: GameState, b: Building, road: number, made: Good | 'food'): voi
     if (!dest && !held && made === 'arms') dest = nearest(s, road, (o) => o.kind === 'fort' && o.staffed && (o.goods.arms ?? 0) + load <= FORT_ARMS_CAP);
     if (!dest) dest = nearest(s, road, (o) => o.kind === 'warehouse' && o.staffed && warehouseTakes(s, o, made, load));
   }
-  if (!dest) return;
+  if (!dest) {
+    // a full load and nowhere to put it: the stores are full, or there are none on this road
+    b.stalled = true;
+    const anyStore = nearest(s, road, (o) => o.staffed && (made === 'food' ? o.kind === 'granary' : o.kind === 'warehouse'));
+    if (anyStore) delete b.noStore;
+    else b.noStore = true;
+    return;
+  }
+  clearStall(b);
   b.food = 0;
   spawn(s, 'cart', b, road, { target: dest.b.id, path: dest.path, cargo: load, good: made === 'food' ? undefined : made });
 }
@@ -298,16 +315,23 @@ export function stepServices(s: GameState): void {
       if (b.level >= 1) b.tax = Math.min(b.tax + (b.pop * taxRate) / TICKS_PER_MONTH, b.pop * taxRate * TAX_CAP_MONTHS);
       continue;
     }
-    // a stage under way fetches its goods even while builders are still being found
-    if (!b.staffed && !b.build?.started) continue;
     const made = makesIn(s.civ, b.kind);
+    // a stage under way fetches its goods even while builders are still being found; a stood-down workshop ships nothing,
+    // even in the ticks before the next staffing pass sends its crew home
+    if ((!b.staffed && !b.build?.started) || (made && s.idled.includes(made as Good))) {
+      clearStall(b);
+      continue;
+    }
     if (made && !isBlighted(s, b)) grow(s, b, made);
     if (b.cooldown > 0) {
       b.cooldown--;
       continue;
     }
     const road = roadNextTo(s, b);
-    if (road === null) continue;
+    if (road === null) {
+      clearStall(b);
+      continue;
+    }
     if (b.build?.started) {
       sendForGoods(s, b, road);
       b.cooldown = 20;

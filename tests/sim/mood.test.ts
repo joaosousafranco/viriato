@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, Store } from '../../src/save/save';
 import { createLevel } from '../../src/sim/levels';
-import { moodParts, settlerBand, townMood } from '../../src/sim/mood';
+import { moodParts, settlerBand, settlerBandOf, townMood } from '../../src/sim/mood';
 import { GameState, PRESSURE_MIN_POP, TICKS_PER_MONTH } from '../../src/sim/types';
 import { population } from '../../src/sim/economy';
 import { S } from '../../src/ui/strings';
@@ -188,5 +188,37 @@ describe('the 150 floor', () => {
     expect(population(s)).toBe(151);
     run(s, TICKS_PER_MONTH);
     expect(population(s)).toBe(150);
+  });
+});
+
+describe('a young town under Heavy tax', () => {
+  /** Heavy tax, hungry and idle: mood 5 on the whole, 30 on tax and wages alone. */
+  function heavy(n: number): GameState {
+    const s = town();
+    const hs = settled(s, n);
+    for (const h of hs) h.food = 0;
+    s.tax = 2;
+    return s;
+  }
+
+  it('below the pressure size still draws a few settlers, by tax and wages alone', () => {
+    const s = heavy(5); // 75 people
+    expect(population(s)).toBeLessThan(PRESSURE_MIN_POP);
+    expect(townMood(s)).toBeLessThan(15);
+    expect(settlerBandOf(s)).toBe('few');
+  });
+
+  it('at the pressure size and above, a mood below 15 still draws no one', () => {
+    const s = heavy(11); // 165 people
+    expect(population(s)).toBeGreaterThan(PRESSURE_MIN_POP);
+    expect(townMood(s)).toBeLessThan(15);
+    expect(settlerBandOf(s)).toBe('none');
+  });
+
+  it('above the floor people still leave as before', () => {
+    const s = heavy(20);
+    s.grace = 0;
+    run(s, TICKS_PER_MONTH * 2);
+    expect(homeless(s).some((w) => w.leaving)).toBe(true);
   });
 });

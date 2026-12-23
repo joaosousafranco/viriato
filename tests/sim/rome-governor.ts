@@ -752,6 +752,9 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       const small = KINDS[k].size === 1;
       if (put(k, k === 'baths' && townRes ? townRes.x : h.x, k === 'baths' && townRes ? townRes.y : h.y, small ? 'houses' : 'civic', !small)) built++;
     }
+    // a plain town (see `keep`) that falls short on culture sets up the schooling and plays its goal asks for, whatever the houses lack
+    if (opts.keep && p > 200 && level.goal.culture && s.ratings.culture < level.goal.culture + 4)
+      for (const k of ['school', 'theatre', 'library'] as Kind[]) if (opts.keep.includes(k) && can(k) && count(k) < (CAP[k]?.(p) ?? 1) && put(k, C.x, C.y, 'civic')) break;
     // goods in proportion to the houses that use them
     for (const g of Object.values(GOOD_OF)) {
       if ((!opts.keep || opts.keep.includes(SHOP[g]!.shop)) && shopsWanted(g) > count(SHOP[g]!.shop) && hasSpare(SHOP[g]!.shop)) moreOf(g);

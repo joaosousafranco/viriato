@@ -88,14 +88,29 @@ Their quotas are for the engineer to set and balance.
 | 3 war | `mountain` → display **"Mons Herminius"** (Serra da Estrela) | Crags and passes | as today, hold 8 years | Walls, towers, forts | Raids every 12 months | as today | as today |
 | 4 | `mirobriga` (Mirobriga, Santiago do Cacém) | Hills near the coast, a sanctuary town | 400 people, culture 55, prosperity 50, peace 40, favour 50, **every god's mood ≥ 50** | **Gods and festivals** (Slice 2) | Raids every 18 months from month 30, god wrath | ebora, myrtilis, gades, olisipo | mine |
 | 5 peace | `balsa` (Balsa, Ria Formosa lagoon) | Coastal lagoon, fish, salt marsh, little farmland | 500 people, culture 60, prosperity 60, peace 40, favour 55, **18-year limit** | **Taxes, wages and the yearly ledger** (Slice 3), **sickness** (Slice 6: marsh fevers) | Light raids, sickness | gades, olisipo, myrtilis, corduba, hispalis | lumberyard, mine |
-| 5 war | `vipasca` (Metallum Vipascense, Aljustrel) | Dry rocky hills full of ore | 400 people, culture 40, prosperity 45, peace 65, favour 50, **hold 10 years** | **Commanding troops** (Slice 5) | Raids every 10 months from month 12, bands up to 14 | myrtilis, corduba, ebora, gades | olivegrove, vineyard |
+| 5 war | `vipasca` (Metallum Vipascense, Aljustrel) | Dry rocky hills full of ore | 400 people, culture 40, prosperity 45, peace 65, favour 35, **hold 10 years** | **Commanding troops** (Slice 5) | Raids every 10 months from month 12, bands up to 14 (`bandBonus` 4) | myrtilis, corduba, ebora, scallabis | olivegrove, vineyard |
 | 6 peace | `aeminium` (Aeminium, above the Mondego) | Hill town over a river bend | 650 people, culture 70, prosperity 65, peace 45, favour 60, **finish the Cryptoporticus** | **Great works in stages** (Slice 4) | Raids every 20 months | conimbriga, scallabis, olisipo, portuscale | none |
-| 6 war | `bracara` (Bracara Augusta) | Wet green northern hills, forests | 600 people, culture 50, prosperity 55, peace 70, favour 55, **hold 12 years** | Troops against bigger bands, with walls, and sickness in a wet climate | Raids every 9 months, up to 16 | portuscale, conimbriga, scallabis | olivegrove |
-| 7 | `emerita` (Emerita Augusta, on the Anas) | Broad river plain, the capital of Lusitania | 900 people, culture 75, prosperity 70, peace 60, favour 70, gods ≥ 60, **finish the Great Theatre**, **25-year limit** | Everything together | Raids every 15 months, wrath, sickness | corduba, hispalis, ebora, myrtilis, olisipo, gades, ostia | none |
+| 6 war | `bracara` (Bracara Augusta) | Wet green northern hills, forests | 600 people, culture 50, prosperity 50, peace 60, favour 45, **hold 12 years** | Troops against bigger bands, with walls, and sickness in a wet climate | Raids every 12 months from month 18, bands up to 16 (`bandBonus` 6) | portuscale, conimbriga, scallabis | olivegrove |
+| 7 | `emerita` (Emerita Augusta, on the Anas) | Broad river plain, the capital of Lusitania | 900 people, culture 75, prosperity 70, peace 60, favour 60, gods ≥ 60, **finish the Great Theatre**, **25-year limit** | Everything together | Raids every 15 months, wrath, sickness | corduba, hispalis, ebora, myrtilis, olisipo, gades, ostia | none |
+
+**Where these numbers come from.** The table matches the level definitions in `src/sim/levels.ts` as
+of 2026-12-23, and `levels.ts` wins wherever the two differ. The win proofs (PR #18) were made against
+`levels.ts`. Numbers that were tuned in balance work rather than set here:
+- Vipasca's favour goal is 35 (lowered from 50 in the "gentler goals" change, with Viriato's requests
+  every 20 months), and Scallabis replaces Gades as a partner because no sea reaches its hills.
+- Bracara's goals are prosperity 50, peace 60 and favour 45, and its raids come every 12 months from
+  month 18. These were set when the level was built.
+- Emerita's favour goal is 60. This was set when the level was built.
+- The win-proof work (PR #18) made Vipasca's and Bracara's raid bands bigger on purpose: up to 14
+  (`bandBonus` 4) and up to 16 (`bandBonus` 6). Walls and towers are the answer to them.
+
+Two open tasks are still changing Rome numbers: "Rebalance Aeminium and Emerita" (their funds and
+goals) and "House appeal check, Balsa rebalance". When they land, the Aeminium, Emerita and Balsa
+rows and the starting funds below must be updated to match.
 
 **Starting funds.** Rungs 4 to 7 start with 5000, 5500, 5000, 6000, 6000 and 8000 (in table order,
-both levels of a fork included). Request cadence tightens with each rung: `requests.first` from 12 to
-20 months, `every` from 12 to 18. The engineer balances all of these with the 10-year sandbox run
+both levels of a fork included). Request cadence tightens with each rung: `requests.first` from 14 to
+20 months, `every` from 16 to 20. The engineer balances all of these with the 10-year sandbox run
 (CLAUDE.md).
 
 **Ranks and salary for rungs 0 to 7.**

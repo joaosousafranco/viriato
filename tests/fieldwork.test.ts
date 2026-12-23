@@ -117,11 +117,14 @@ describe('a fort whose cohort is out', () => {
     expect(fieldWorkers(s, 0, () => 0).length).toBeGreaterThan(0);
   });
 
-  it('shows an empty yard once every man is out or hurt', () => {
+  it('shows a single soldier on watch, not an empty yard, once every man is out or hurt', () => {
     const { s } = fortTown();
+    const full = fieldWorkers(s, 0, () => 0).length;
     s.troops[0].men[0].state = 'out';
     s.troops[0].men[1].state = 'wounded';
-    expect(fieldWorkers(s, 0, () => 0)).toEqual([]);
+    const watch = fieldWorkers(s, 0, () => 0);
+    expect(watch).toHaveLength(1);
+    expect(full).toBeGreaterThan(1);
   });
 });
 

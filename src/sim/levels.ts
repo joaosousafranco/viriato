@@ -61,7 +61,10 @@ export interface Entry {
   y: number;
   side: Side;
 }
-/** The highest rung of the ladder: the Rome campaign climbs seven. Pay and rank names exist for every rung. */
+/**
+ * A guard constant, not a rule: the highest rung the Rome campaign climbs (seven). The game itself reads the rungs from the
+ * levels (`step`) and the pay from `SALARY`; the tests hold this to both, so a rung added without pay or a rank name fails.
+ */
 export const TOP_RANK = 7;
 /** The highest rung a civilization's campaign climbs: Rome's seven, and the Norse six (the coast levels are the sixth). */
 export const topRank = (civ: CivId): number => (civ === 'norse' ? 6 : TOP_RANK);

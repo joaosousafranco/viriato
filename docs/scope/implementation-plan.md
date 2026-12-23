@@ -459,4 +459,5 @@ ledger identity (2.3), grace period (3.2, 4.1), already-won-keeps-win (3.6, 6.5)
 
 1. Salary values for rungs 5–8 (proposed 30, 45, 60, 80) and the rank names: owner may reword.
 2. Ostia on the world map: an off-map arrow east, or extend the map frame to show Italy's coast? Assumed arrow.
-3. Whether gods should feed town mood later (D2 leaves it out for now).
+3. Whether gods should feed town mood later (D2 leaves it out for now). **Decided: no**, see
+   [adr-gods-and-mood.md](adr-gods-and-mood.md).

@@ -4,6 +4,7 @@ import { sickCounts } from '../sim/sickness';
 import { report } from '../sim/step';
 import { GameState, TICKS_PER_MONTH } from '../sim/types';
 import { council, councilKey } from './council';
+import { feudLines } from './feud';
 import { raidTip, raidWarning } from './raidwarn';
 import { S, howGoal, patronTab, textOf } from './strings';
 
@@ -74,6 +75,7 @@ function townTab(s: GameState, body: HTMLElement): void {
     row(S.advisorLines.trade, `${s.tradeIncome} / ${s.tradeSpent}`),
     row(S.advisorLines.raids, `${s.raids} / ${s.raidersSlain}`),
   );
+  body.append(...feudLines(s));
   const tips = el('ul', 'tips');
   const tip = (n: number, text: string): void => {
     if (n > 0) tips.append(el('li', '', `${n} ${text}`));

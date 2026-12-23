@@ -1,4 +1,4 @@
-import { Building, GameState, Good, Stock } from './types';
+import { Building, GameState, Good, Stock, TICKS_PER_MONTH } from './types';
 import { PartnerId } from './partners';
 
 /** Ships a boat shed can hold at its berths, at home or building. */
@@ -33,3 +33,10 @@ export function shipToFetch(s: GameState, b: Building, good: Good): number {
   const onTheWay = s.walkers.reduce((n, w) => (w.home === b.id && w.role === 'porter' && w.good === good ? n + (w.returning ? w.cargo : 8) : n), 0);
   return need.need - need.have - onTheWay;
 }
+
+/** Whole months until a shut route reopens (rounded up), or 0 when it is open. */
+export const reopensIn = (s: GameState, id: PartnerId): number => (routeClosed(s, id) ? Math.ceil(((s.closed[id] ?? 0) - s.tick) / TICKS_PER_MONTH) : 0);
+
+/** The routes shut after raids, the soonest to reopen first. */
+export const closedRoutes = (s: GameState): { id: PartnerId; months: number }[] =>
+  (Object.keys(s.closed) as PartnerId[]).filter((id) => routeClosed(s, id)).map((id) => ({ id, months: reopensIn(s, id) })).sort((a, b) => a.months - b.months);

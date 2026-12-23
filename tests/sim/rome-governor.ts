@@ -959,7 +959,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     const food: Kind = can('farm') ? 'farm' : can('pigfarm') ? 'pigfarm' : 'fishery';
     const farms = count('farm') + count('pigfarm') + count('fishery') + count('orchard');
     if (farms < Math.max(2, Math.ceil(p / (opts.perFarm ?? 75)))) {
-      put(food, C.x, C.y, 'out', true) ?? put('fishery', C.x, C.y, 'out', true) ?? put('pigfarm', C.x, C.y, 'out', true);
+      put(food, C.x, C.y, 'out') ?? put('fishery', C.x, C.y, 'out') ?? put('pigfarm', C.x, C.y, 'out');
     }
     if (count('granary') < Math.ceil(farms / (opts.farmsPerGranary ?? 7))) put('granary', C.x, count('granary') % 2 ? LOW.civic : TOP.civic, 'civic');
     if (count('market') < Math.min(opts.markets ?? 8, 1 + Math.floor(p / 90))) put('market', C.x + ((count('market') >> 1) % 3 - 1) * 6, count('market') % 2 ? LOW.market : TOP.market, 'houses');

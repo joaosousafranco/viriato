@@ -3,9 +3,12 @@ import { governor } from './rome-governor';
 import { FOOD_PER_PERSON_MONTH } from '../../src/sim/houses';
 import { ROAD, TICKS_PER_MONTH, WALL } from '../../src/sim/types';
 
-// Can Emerita be fed at 900 people and more? Its walls leave no fertile ground inside them, so the plain governor stops at 5 farms, 2 pig farms and 4
-// fisheries: about 800 food a month against the 950 or more eaten, and a fifth of the people without food. A town that also sets its farms and fisheries on
-// the open land beyond the walls (the map has room for 63 farm sites) and keeps a granary to every three food buildings makes more than it eats.
+// Can Emerita be fed at 900 people and more? Its walls leave no fertile ground inside them, so the plain governor stops at about 785 food made a month against
+// the 1050 or so eaten, and a quarter of the people without food. House appeal makes a house want gardens to keep its level, so the town also needs them; with
+// them it eats more, and the farms must grow with it. Three things together fix it: farms and fisheries set on the open land beyond the walls (the map has room
+// for 63 farm sites), a granary to every three food buildings, and one farm per 65 people with two gardens in the plan. Neither the farms nor the gardens
+// are enough alone: a farm per 65 people alone leaves a quarter of the people hungry and a town that does not reach 900 for long, and gardens alone make
+// 952 food a month against the 965 eaten.
 // This test is about food only: it does not ask the town to win (the prosperity goal, 70, is out of reach in 25 years whether the town is fed or not).
 it('emerita can be fed above 900 people: food made a month at least what its people eat, with few of them hungry', () => {
   const g = governor('emerita', { maxHouses: 48, passes: true, spread: true, towerBase: 1, towerCap: 9, per: { theatre: 230 }, plan: true, shopUsers: 150, early: 600, fieldsOutside: true, farmsPerGranary: 3, gardens: 2, perFarm: 65 });

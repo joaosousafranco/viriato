@@ -5,6 +5,7 @@ import { SLOT_LEVEL, goodsCap, houseCapacity, larderCap } from './houses';
 import { visit } from './gods';
 import { onVisit } from './sickness';
 import { callAt } from './trade';
+import { warehouseTakes } from './economy';
 import { distanceTo, neighbours, roadNear, roadNextTo, roadPath } from './paths';
 import { Building, GameState, HOUSE_SLOTS, MAP_SIZE, PASS_GROUPS, ROAD, Walker, WalkerRole, hash, idx } from './types';
 
@@ -254,8 +255,50 @@ function arrive(s: GameState, w: Walker, cur: number): boolean {
     return false;
   }
   if (w.role === 'cart') {
-    if (target && w.good) target.goods[w.good] = (target.goods[w.good] ?? 0) + w.cargo;
-    else if (target) target.food = Math.min(GRANARY_CAP, target.food + w.cargo);
+    // a load that found no room comes home: a post keeps its goods, a workshop its output
+    const refund = (): void => {
+      const home = byId(s, w.home);
+      if (home && w.good && (home.kind === 'tradepost' || home.kind === 'dock')) home.goods[w.good] = (home.goods[w.good] ?? 0) + w.cargo;
+      else if (home) home.food += w.cargo;
+    };
+    if (w.returning) {
+      refund();
+      return false;
+    }
+    let to = target;
+    if (to && w.good && to.kind === 'warehouse' && !warehouseTakes(s, to, w.good, w.cargo)) {
+      // other carts got there first: try another warehouse, else take the load back
+      const good = w.good;
+      let best: { b: Building; path: number[] } | null = null;
+      for (const o of s.buildings) {
+        if (o.kind !== 'warehouse' || !o.staffed || o.id === to.id || !warehouseTakes(s, o, good, w.cargo)) continue;
+        const door = roadNextTo(s, o);
+        const path = door === null ? null : roadPath(s, cur, door);
+        if (path && (!best || path.length < best.path.length)) best = { b: o, path };
+      }
+      if (best) {
+        w.target = best.b.id;
+        to = best.b;
+        if (best.path.length) {
+          w.path = best.path;
+          return true;
+        }
+      } else {
+        const home = byId(s, w.home);
+        const door = home ? roadNextTo(s, home) : null;
+        const back = door === null ? null : roadPath(s, cur, door);
+        if (!back) return false;
+        w.returning = true;
+        if (!back.length) {
+          refund();
+          return false;
+        }
+        w.path = back;
+        return true;
+      }
+    }
+    if (to && w.good) to.goods[w.good] = (to.goods[w.good] ?? 0) + w.cargo;
+    else if (to) to.food = Math.min(GRANARY_CAP, to.food + w.cargo);
     return false;
   }
   if (w.role === 'caravan') {

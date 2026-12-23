@@ -254,6 +254,7 @@ export const LEVELS: Level[] = [
     goal: { people: 400, culture: 40, prosperity: 45, peace: 65, favour: 35, years: 10 },
     firstRaid: months(12),
     raidEvery: months(10),
+    bandBonus: 4, // a ridge-town under siege: the top band is fourteen
     requests: { first: 20, every: 20 },
     market: [
       { month: 10, good: 'arms', price: 2 },
@@ -303,6 +304,7 @@ export const LEVELS: Level[] = [
     goal: { people: 600, culture: 50, prosperity: 50, peace: 60, favour: 45, years: 12 },
     firstRaid: months(18),
     raidEvery: months(12),
+    bandBonus: 6, // the northern war level: the top band is sixteen
     requests: { first: 20, every: 20 },
     market: [
       { month: 12, good: 'arms', price: 2 },

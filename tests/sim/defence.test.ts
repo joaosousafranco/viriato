@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CIVS, civById } from '../../src/sim/civs';
-import { levelById } from '../../src/sim/levels';
+import { createLevel, levelById } from '../../src/sim/levels';
 import { canPlace, demolish, place } from '../../src/sim/build';
 import { RAID_MIN_POP, raidersOf, spawnRaid } from '../../src/sim/defence';
 import { MAP_SIZE, ROAD, WALL, hash, idx } from '../../src/sim/types';
@@ -151,5 +151,22 @@ describe('raid edge', () => {
       const south = hash(raids, 31) < 0.5;
       expect(s.raiders[0].y, `raids ${raids}`).toBe(south ? MAP_SIZE - 1 : 0);
     }
+  });
+});
+
+describe('the bands of the Roman war levels', () => {
+  /** The size of the eighth band on a level, on normal difficulty, with the town big enough to be raided. */
+  function eighth(id: 'vipasca' | 'bracara'): number {
+    const s = createLevel(id);
+    settled(s, 10, 7, 3);
+    s.raids = 7;
+    s.nextRaid = s.tick + 1;
+    run(s, 2);
+    return s.raiders.length;
+  }
+
+  it('Vipasca sends fourteen in its eighth band and Bracara Augusta sixteen', () => {
+    expect(eighth('vipasca')).toBe(14);
+    expect(eighth('bracara')).toBe(16);
   });
 });

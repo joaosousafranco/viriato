@@ -32,6 +32,23 @@ describe('markets keep themselves stocked', () => {
     expect(carried.sort()).toEqual(['oil', 'pots']);
   });
 
+  it('never has two goods buyers out for the same good, over a long run', () => {
+    const s = town();
+    settled(s, 8);
+    const w = beside(s, 'warehouse', 20);
+    const m = beside(s, 'market', 24);
+    w.goods.pots = 400;
+    w.goods.oil = 400;
+    let sent = 0;
+    run(s, 1500, () => {
+      const goods = s.walkers.filter((x) => x.role === 'buyer' && x.home === m.id && x.good).map((x) => x.good);
+      sent = Math.max(sent, goods.length);
+      expect(new Set(goods).size, `buyers out: ${goods.join(',')}`).toBe(goods.length);
+      return false;
+    });
+    expect(sent).toBeGreaterThan(0);
+  });
+
   it('walks past a granary that is nearly empty to one that can fill the basket', () => {
     const s = town();
     settled(s, 8);

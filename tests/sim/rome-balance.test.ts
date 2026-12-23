@@ -12,6 +12,8 @@ import { romeRun } from './rome-compare';
 // appeal there. Before, such a house rose to 5, was dropped to 4 at once and rose again (1241 and 886 downgrades in ten years),
 // so a snapshot found it at 5 by luck. Now it stays at 4, which is what its surroundings allow (60 and 75 downgrades). The mean
 // level cannot pass (9×5 + 15×4)/24 = 4.375, under the 4.5 bar of "low months", so those months are fixed by the layout.
+// Valley (4 of 24 houses with negative appeal, none of them at level 5; 151 downgrades against 378) is only partly traced: those 4
+// would cap it at 20, yet it holds 11, and the rest of its drop (17→11, low months 18→50) is UNTRACED: not yet looked into.
 // Only the plain level got better (level 5 3→6, population 302→334).
 const BEFORE: Record<string, { level5: number; pop: number; lowMonths: number; downgrades: number }> = {
   valley: { level5: 17, pop: 636, lowMonths: 18, downgrades: 378 },
@@ -19,6 +21,9 @@ const BEFORE: Record<string, { level5: number; pop: number; lowMonths: number; d
   plain: { level5: 3, pop: 302, lowMonths: 105, downgrades: 267 },
   mountain: { level5: 14, pop: 604, lowMonths: 61, downgrades: 886 },
 };
+// Absolute ceilings, about twice what the rule gives now (valley 151, estuary 60, plain 83, mountain 75), so a partial return of the flicker fails
+// even where it stays under half of BEFORE.
+const MAX_DOWNGRADES: Record<string, number> = { valley: 300, estuary: 120, plain: 170, mountain: 150 };
 const MAIN: Record<string, { houses: number; level5: number; pop: number; lowMonths: number; empty: Record<string, number> }> = {
   valley: { houses: 24, level5: 11, pop: 616, lowMonths: 50, empty: { pots: 9.32, oil: 14.78, furniture: 21.92, wine: 21.92 } },
   estuary: { houses: 24, level5: 4, pop: 556, lowMonths: 119, empty: { pots: 5.76, oil: 21.91, furniture: 21.91, wine: 21.91 } },
@@ -43,6 +48,7 @@ describe('Rome over ten years is no worse for the warehouse rule', () => {
       expect(r.lostHouses).toBeLessThanOrEqual(11);
       // the flicker is gone: a house below the appeal it needs stays where it is instead of rising and falling again
       expect(r.downgrades, `${id} downgrades`).toBeLessThan(BEFORE[id].downgrades / 2);
+      expect(r.downgrades, `${id} downgrades, absolute`).toBeLessThanOrEqual(MAX_DOWNGRADES[id]);
       // the Valley's MAIN row was taken while the harness left its workshops shut (0 houses at level 5); with the steps open it reaches 17
       if (id === 'valley') expect(r.byLevel[5] ?? 0).toBeGreaterThanOrEqual(10);
     }, 120_000);

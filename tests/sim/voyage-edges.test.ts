@@ -54,19 +54,20 @@ describe('the shed is lost while the crew board or land', () => {
     expect(h.s.buildings.some((b) => b.kind === 'boatshed')).toBe(false);
   });
 
-  it('ruined by fire or raiders while they land: the ship is in, the goods are taken ashore, there is no berth to give her', () => {
+  it('ruined by fire or raiders while they land: the ship was in and sold already, and nobody is drawn', () => {
     const h = ready();
+    const income = h.s.tradeIncome;
     const v = voyageTo(h, 'landing');
+    expect(h.s.tradeIncome).toBeGreaterThan(income); // she docked, and sold, the day she came in
+    expect(h.s.news).toContain('voyageHome');
     run(h.s, 3);
     ruin(h.s, h.shed, 'raid');
     expect(() => crewShow(h.s, 0)).not.toThrow();
     expect(crewShow(h.s, 0)).toEqual([]);
-    const income = h.s.tradeIncome;
+    const booked = h.s.tradeIncome;
     run(h.s, LAND_TICKS + 2);
     expect(h.s.voyages).not.toContain(v);
-    expect(h.s.tradeIncome).toBeGreaterThan(income);
-    expect(h.s.news).toContain('shipLostAtHome');
-    expect(h.s.news).not.toContain('voyageHome');
+    expect(h.s.tradeIncome).toBe(booked); // nothing is sold twice
     expect(crewAway(h.s)).toBe(0);
   });
 

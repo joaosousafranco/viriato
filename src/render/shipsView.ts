@@ -135,7 +135,7 @@ export async function createShipsView(scene: THREE.Scene, art = 'models'): Promi
       };
       const season = sailing(s.tick);
       for (const v of s.voyages) {
-        if (v.phase === 'away') continue;
+        if (v.phase === 'away' || v.phase === 'landing') continue; // a landing ship is already in her berth
         let x = v.x;
         let z = v.y;
         if (v.path.length && s.speed && v.phase !== 'boarding') {

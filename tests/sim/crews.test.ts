@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { crewAway } from '../../src/sim/fleet';
 import { stepStaffing } from '../../src/sim/economy';
 import { openRoute } from '../../src/sim/trade';
 import { BOARD_TICKS, LAND_TICKS, sail } from '../../src/sim/voyages';
@@ -30,7 +31,7 @@ describe('the crew go aboard before the ship sails and come ashore when she dock
     expect({ x: v.x, y: v.y }).toEqual(at);
     expect(phaseAfter(s, 4)).toBe('out');
   });
-  it('a ship home waits at her quay while the crew come ashore, and only then is in her berth', () => {
+  it('a ship home is in her berth the day she docks, while the crew still walk ashore, drawn for LAND_TICKS', () => {
     const { s, shed } = ready();
     openRoute(s, 'ribe_p');
     const v = sail(s, shed, 'trade', 'ribe_p')!;
@@ -39,11 +40,13 @@ describe('the crew go aboard before the ship sails and come ashore when she dock
     expect(v.phase).toBe('landing');
     const ships = shed.fleet!.ships;
     expect(s.voyages).toContain(v);
+    expect(shed.fleet!.ships).toBe(1); // the berth has her at once, as on main
+    expect(crewAway(s)).toBe(0); // and her crew are not counted away
     run(s, LAND_TICKS - 2);
     expect(s.voyages).toContain(v);
-    expect(shed.fleet!.ships).toBe(ships);
+    expect(shed.fleet!.ships).toBe(1);
     run(s, 4);
     expect(s.voyages).not.toContain(v);
-    expect(shed.fleet!.ships).toBe(ships + 1);
+    expect(shed.fleet!.ships).toBe(1);
   });
 });

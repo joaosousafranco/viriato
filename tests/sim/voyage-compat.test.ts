@@ -48,13 +48,15 @@ describe('a voyage still brings home what it did before the crew boarded and lan
     expect(h.shed.fleet!.ships).toBe(1);
   });
 
-  it('a raid shuts the route and raises the feud only when she is in, then for the same 24 months from that day', () => {
+  it('a raid shuts the route and raises the feud on the day she is in, as on main, for 24 months from that day', () => {
     const h = ready();
     const v = sail(h.s, h.shed, 'raid', PLACE.raid)!;
     v.lost = false;
     run(h.s, MONTHS3, () => v.phase === 'landing');
     expect(v.phase).toBe('landing');
-    expect([h.s.feud, routeClosed(h.s, PLACE.raid), h.s.enslaved.people]).toEqual([0, false, 0]);
+    // the crew still walk ashore, but the silver, the feud and the captives land with the ship
+    expect(h.s.feud).toBe(1);
+    expect(routeClosed(h.s, PLACE.raid)).toBe(true);
     run(h.s, LAND_TICKS);
     expect(h.s.voyages).toHaveLength(0);
     expect(h.s.feud).toBe(1);
@@ -72,14 +74,14 @@ describe('ten Fjord years under one policy, against main', () => {
     expect(r.carriedOut).toBe(m.carriedOut); // the yearly allowance, not the ship, limits the cargo
     expect(Math.abs(r.income - m.income) / m.income).toBeLessThan(0.1);
     expect(r.status).toBe('playing');
-    expect(r).toMatchObject({ sailed: { trade: 52, raid: 4 }, lost: 2, income: 1698, carriedOut: 480, raids: 6 }); // pinned: this branch
+    expect(r).toMatchObject({ sailed: { trade: 51, raid: 4 }, lost: 3, income: 1644, carriedOut: 480, raids: 6 }); // pinned: this branch
   }, 120000);
-  it('sending a ship only on the first tick of a month: one due on the boundary now misses that month', () => {
+  it('sending a ship only on the first tick of a month: the ship is in on the same day as on main, so no month is missed', () => {
     const r = tenYears('month');
     const m = golden.tenMonth;
-    // main a88bb64: 47 trade voyages and 5 raids. Here she is in 24 ticks after the boundary, so she waits a month for the next look.
+    // main a88bb64: 47 trade voyages and 5 raids. Walking ashore is only drawn, so she is ready on the same tick.
     expect(m.sailed).toEqual({ trade: 47, raid: 5 });
-    expect(r.sailed).toEqual({ trade: 32, raid: 5 });
+    expect(r.sailed).toEqual({ trade: 47, raid: 5 });
     expect(r.carriedOut).toBe(m.carriedOut);
   }, 120000);
 });

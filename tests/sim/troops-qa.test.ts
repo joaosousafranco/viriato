@@ -415,10 +415,11 @@ describe('ten years at Bracara with one fort', () => {
     expect(commanded.lost).toBeLessThan(patrol.lost);
     // Measured on this scenario: with a full fort (before 773428c) patrol 13 slain / 8 lost, commanded 15 / 3; with a fort that
     // fell silent once its cohort marched out, patrol 13 / 8 and commanded 11 / 7; with the small watch it keeps now (a volley on
-    // every second beat), patrol 13 / 8 and commanded 15 / 4. Pinned to the measured run.
-    expect(patrol.slain).toBe(13);
-    expect(patrol.lost).toBe(8);
-    expect(commanded.slain).toBe(15);
+    // every second beat), patrol 13 / 8 and commanded 15 / 4. With Bracara's bigger war bands (bandBonus 6, bands of up to sixteen) the
+    // measured decade is patrol 23 slain / 13 lost, commanded 7 / 4: the commanded fort still loses about a third as much. Pinned to the measured run.
+    expect(patrol.slain).toBe(23);
+    expect(patrol.lost).toBe(13);
+    expect(commanded.slain).toBe(7);
     expect(commanded.lost).toBe(4);
   }, 60_000);
 

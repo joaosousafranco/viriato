@@ -7,8 +7,8 @@ import { TICKS_PER_MONTH, PRESSURE_MIN_POP } from '../../src/sim/types';
 const YEAR = TICKS_PER_MONTH * 12;
 
 /** Play `years` and read the people and the funds at each year's turn. */
-function play(opts: { tax?: number; wages?: number }, years: number) {
-  const g = governor('balsa', { tax: opts.tax });
+function play(opts: { tax?: number; wages?: number; spread?: boolean }, years: number) {
+  const g = governor('balsa', { tax: opts.tax, spread: opts.spread });
   const r = g.run(years, () => {
     if (opts.wages !== undefined) g.s.wages = opts.wages;
     return g.s.status === 'won';
@@ -60,8 +60,11 @@ describe('Balsa under each tax step', () => {
 
 describe('Balsa on Fair tax under each wage step', () => {
   // wages are held at one step for the whole game (the governor otherwise moves between Fair and Generous)
-  it('Generous wages: still won on normal, inside the 18 years, with the purse never below zero', () => {
-    const w = play({ tax: 1, wages: 2 }, 18);
+  // A warehouse takes at most 48 of a raw good such as clay (the Vikings warehouse rule), so one store stalls the clay pits of
+  // Balsa's pottery chain and the town stays small: the governor with a single store, Generous wages, loses on time. A player
+  // who sees the idle pits builds stores beside the markets (`spread`) and still wins: measured won in year 8.5 (before the rule, 8.2).
+  it('Generous wages: still won on normal, inside the 18 years, with the purse never below zero, with stores beside the markets', () => {
+    const w = play({ tax: 1, wages: 2, spread: true }, 18);
     expect(w.g.s.status).toBe('won');
     expect(w.g.s.tick).toBeLessThanOrEqual(12 * YEAR);
     expect(w.lowest).toBeGreaterThan(0);

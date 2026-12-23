@@ -211,7 +211,7 @@ describe('when the standing warning goes quiet', () => {
 });
 
 describe('the words follow the civilization (Rome and Norse)', () => {
-  it.each([['valley', 'rome'], ['fjord', 'norse']] as const)('%s: the open line names that civilization\'s wall, gate and tower', (lv) => {
+  it.each(['valley', 'fjord'] as const)('%s: the open line names that civilization\'s wall, gate and tower', (lv) => {
     const s = lv === 'valley' ? town() : createLevel('fjord');
     beside(s, 'house');
     const t = textOf(s.civ);
@@ -248,7 +248,7 @@ describe('the warning never changes how a raid goes', () => {
         if (ask && t % 25 === 0) { raidWarning(s); exposure(s); }
         stepDefence(s);
       }
-      return JSON.stringify([s.raiders, s.ruins, s.raidersSlain, s.buildings.length, s.peace]);
+      return JSON.stringify([s.raiders, s.ruins, s.raidersSlain, s.buildings.length, s.ratings.peace]);
     };
     expect(run(true)).toBe(run(false));
   }, 30000);

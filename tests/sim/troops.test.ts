@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { spawnRaid } from '../../src/sim/defence';
+import { VOLLEY_TICKS, spawnRaid, stepDefence } from '../../src/sim/defence';
 import { COHORT_MAX, STANDARD_RANGE, canSetStandard, cohortSize, muster, recall, setStandard, troopOf } from '../../src/sim/troops';
 import { MAP_SIZE, T, idx } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
@@ -141,5 +141,34 @@ describe('with no standard set', () => {
     spawnRaid(s, 2);
     run(s, 1500);
     expect(troopOf(s, fort.id)!.men.every((m) => m.state === 'home')).toBe(true);
+  });
+});
+
+describe('a fort whose cohort is out in the field', () => {
+  /** One volley beat with a raider at the fort's gate; the raider's hit points after. */
+  function volleyAt(out: boolean): { hp: number; start: number } {
+    const { s, fort } = withFort();
+    run(s, 20);
+    spawnRaid(s, 1);
+    const r = s.raiders[0];
+    r.x = fort.x + 2;
+    r.y = fort.y + 2;
+    r.work = 0;
+    r.path = [];
+    if (out) for (const m of troopOf(s, fort.id)!.men) m.state = 'out';
+    s.tick = Math.ceil(s.tick / VOLLEY_TICKS) * VOLLEY_TICKS;
+    const start = r.hp;
+    stepDefence(s);
+    return { hp: r.hp, start };
+  }
+
+  it('strikes with its men at home', () => {
+    const v = volleyAt(false);
+    expect(v.hp).toBeLessThan(v.start);
+  });
+
+  it('does not loose volleys while no man of it is at home', () => {
+    const v = volleyAt(true);
+    expect(v.hp).toBe(v.start);
   });
 });

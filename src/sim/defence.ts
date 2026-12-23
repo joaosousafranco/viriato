@@ -124,6 +124,11 @@ function volleys(s: GameState): void {
   if (s.tick % VOLLEY_TICKS !== 0 || !s.raiders.length) return;
   for (const b of s.buildings) {
     if ((b.kind !== 'tower' && b.kind !== 'fort') || !b.staffed) continue;
+    // a fort whose cohort has all marched out has no man left on its walls
+    if (b.kind === 'fort') {
+      const men = s.troops.find((t) => t.fort === b.id)?.men ?? [];
+      if (men.length && men.every((m) => m.state !== 'home')) continue;
+    }
     const range = b.kind === 'tower' ? TOWER_RANGE : FORT_RANGE;
     let mark: Raider | null = null;
     let best = Infinity;

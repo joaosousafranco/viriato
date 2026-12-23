@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { governor } from './rome-governor';
+import { goalLines } from '../../src/sim/levels';
 import { TICKS_PER_MONTH, PRESSURE_MIN_POP } from '../../src/sim/types';
 
 // Balsa on normal difficulty, the same honest governor and the same build each time, one tax step at a time.
@@ -7,8 +8,8 @@ import { TICKS_PER_MONTH, PRESSURE_MIN_POP } from '../../src/sim/types';
 const YEAR = TICKS_PER_MONTH * 12;
 
 /** Play `years` and read the people and the funds at each year's turn. */
-function play(opts: { tax?: number; wages?: number; spread?: boolean }, years: number) {
-  const g = governor('balsa', { tax: opts.tax, spread: opts.spread });
+function play(opts: { tax?: number; wages?: number; spread?: boolean; paySalary?: boolean }, years: number) {
+  const g = governor('balsa', { tax: opts.tax, spread: opts.spread, paySalary: opts.paySalary });
   const r = g.run(years, () => {
     if (opts.wages !== undefined) g.s.wages = opts.wages;
     return g.s.status === 'won';
@@ -73,4 +74,21 @@ describe('Balsa on Fair tax under each wage step', () => {
   it('Fair and Low wages still grow the town past the 500 people of the goal within four years', () => {
     for (const wages of [0, 1]) expect(play({ tax: 1, wages }, 4).at(4).pop, `wages ${wages}`).toBeGreaterThan(500);
   }, 60_000);
+});
+
+describe('Balsa on the new-game settings (Fair tax, Fair wages), held all game', () => {
+  // A new player who keeps the starting settings must be able to win. The test sets wages to Fair every tick, apart from a
+  // one-tick rise to Generous in some months; tax stays at Fair throughout.
+  // Measured on main at 9518b48: default governor won in year 6.3 (lowest funds 264; culture 60, prosperity 60, peace 72, 924 people);
+  // with `paySalary` (the real new-game default, Viriato draws his salary) won in year 5.7 (lowest funds 569).
+  // Asserted with slack: won inside 10 years, not on the exact tick.
+  for (const [name, paySalary] of [['the governor draws no salary', false], ['Viriato draws his salary (paySalary)', true]] as const) {
+    it(`Fair tax and Fair wages: won on normal, ${name}, with the purse above zero and every goal met`, () => {
+      const w = play({ tax: 1, wages: 1, paySalary }, 18);
+      expect(w.g.s.status).toBe('won');
+      expect(w.g.s.tick).toBeLessThanOrEqual(10 * YEAR);
+      expect(w.lowest).toBeGreaterThan(0);
+      for (const l of goalLines(w.g.s)) expect(l.have, l.id).toBeGreaterThanOrEqual(l.need);
+    }, 120_000);
+  }
 });

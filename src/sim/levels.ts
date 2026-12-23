@@ -76,12 +76,17 @@ export const DEFAULT_RAID_FROM: readonly Side[] = ['south', 'north']; // order m
  * Level ids are save keys (each level has its own save slot and its own win record): never rename or remove
  * one. Adding a level is safe.
  */
+/** The look of a land: ground, trees, sky and light. Only the renderer reads it. */
+export type BiomeId = 'iberian' | 'atlantic' | 'italic' | 'nordic' | 'northsea';
+
 export interface Level {
   id: LevelId;
   /** The civilization whose land this is. */
   civ: CivId;
   /** Which map the world map draws for it. Defaults from the civilization: Lusitania for Rome, the North for the Norse, Italy for Italia. */
   region?: 'lusitania' | 'north' | 'italia';
+  /** The look of the land (ground, trees, sky, light). Defaults from the region, then the civilization. Renderer only; never saved. */
+  biome?: BiomeId;
   /** Civilizations that may raid here besides its own. */
   raiders?: CivId[];
   /** Rung of the campaign, from 1. */
@@ -347,6 +352,7 @@ export const LEVELS: Level[] = [
   {
     id: 'bracara',
     civ: 'rome',
+    biome: 'atlantic',
     builds: EVERY.filter((k) => k !== 'circus' && k !== 'greattheatre'),
     step: 6,
     war: true,
@@ -630,6 +636,7 @@ export const LEVELS: Level[] = [
     // The first Norse level: it trades with Kaupang by road and with Ribe, Hedeby and Birka by sea; Birka buys thralls.
     id: 'fjord',
     civ: 'norse',
+    biome: 'nordic',
     step: 1,
     partners: ['kaupang_p', 'ribe_p', 'hedeby_p', 'birka_p'],
     funds: 3000,
@@ -677,6 +684,7 @@ export const LEVELS: Level[] = [
     // Rung 3, peace: a market on a bay with soapstone in the hills. It lacks nothing, and asks more of culture instead.
     id: 'kaupang',
     civ: 'norse',
+    biome: 'nordic',
     step: 3,
     partners: ['ribe_p', 'hedeby_p', 'dyflin_p', 'birka_p'],
     funds: 4500,
@@ -724,6 +732,7 @@ export const LEVELS: Level[] = [
     // Rung 4: a trading island in a lake. Ships leave by the river to the north, so the town has a dock but no sea edge.
     id: 'birka',
     civ: 'norse',
+    biome: 'nordic',
     step: 4,
     raidFrom: ['north', 'south'],
     partners: ['hedeby_p', 'kaupang_p', 'ribe_p', 'dyflin_p', 'aldeigja_p'],

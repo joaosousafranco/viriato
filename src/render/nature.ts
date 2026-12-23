@@ -116,9 +116,9 @@ function tuftTexture(): THREE.CanvasTexture {
     const x = 14 + r() * 100;
     const h = 22 + r() * 40;
     const lean = (r() - 0.5) * 30;
-    const v = 150 + r() * 100;
+    const v = 205 + r() * 50;
     g.strokeStyle = `rgb(${v},${v},${v * 0.86})`;
-    g.lineWidth = 2.6;
+    g.lineWidth = 3.2;
     g.lineCap = 'round';
     g.beginPath();
     g.moveTo(x, 66);
@@ -346,13 +346,16 @@ export interface TreeModel {
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
-/** kind 0: umbrella pine, 1: evergreen oak, 2: cypress. */
-export function treeModel(kind: 0 | 1 | 2, seed: number): TreeModel {
-  const r = rng(900 + seed * 31 + kind * 7);
+export type ModelKind = 'stonepine' | 'broadleaf' | 'cypress' | 'holmoak' | 'olive' | 'spruce' | 'birch' | 'reeds';
+
+/** Stone pine (umbrella), broadleaf (evergreen oak), cypress, holm oak, olive, spruce, birch, and a clump of reeds. */
+export function treeModel(kind: ModelKind, seed: number): TreeModel {
+  const kinds: ModelKind[] = ['stonepine', 'broadleaf', 'cypress', 'holmoak', 'olive', 'spruce', 'birch', 'reeds'];
+  const r = rng(900 + seed * 31 + kinds.indexOf(kind) * 7);
   const j = (k: number): number => (r() - 0.5) * k;
   const wood: THREE.BufferGeometry[] = [];
   let leaves: THREE.BufferGeometry;
-  if (kind === 0) {
+  if (kind === 'stonepine') {
     const top = V(j(0.1), 0.92, j(0.1));
     wood.push(limb([V(0, 0, 0), V(j(0.08), 0.32, j(0.08)), V(j(0.1), 0.64, j(0.1)), top], 0.05, 0.03));
     for (let i = 0; i < 5; i++) {
@@ -362,7 +365,7 @@ export function treeModel(kind: 0 | 1 | 2, seed: number): TreeModel {
     }
     leaves = canopy({ centre: V(top.x, 1.16, top.z), radii: V(0.5, 0.14, 0.5), cards: 46, size: 0.36, style: 0, pine: true }, r);
     leaves = merge([leaves, canopy({ centre: V(top.x, 1.15, top.z), radii: V(0.46, 0.12, 0.46), cards: 16, size: 0.3, style: 1, pine: true }, r)]);
-  } else if (kind === 1) {
+  } else if (kind === 'broadleaf') {
     const fork = V(j(0.08), 0.34, j(0.08));
     wood.push(limb([V(0, 0, 0), V(j(0.06), 0.16, j(0.06)), fork], 0.06, 0.04));
     for (let i = 0; i < 4; i++) {
@@ -370,13 +373,61 @@ export function treeModel(kind: 0 | 1 | 2, seed: number): TreeModel {
       wood.push(limb([fork, V(fork.x + Math.cos(a) * 0.12, 0.5, fork.z + Math.sin(a) * 0.12), V(fork.x + Math.cos(a) * 0.22, 0.68, fork.z + Math.sin(a) * 0.22)], 0.028, 0.01, 5));
     }
     leaves = canopy({ centre: V(fork.x, 0.68, fork.z), radii: V(0.4, 0.3, 0.4), cards: 54, size: 0.32, style: 1, pine: false }, r);
-  } else {
+  } else if (kind === 'cypress') {
     wood.push(limb([V(0, 0, 0), V(0, 0.3, 0)], 0.035, 0.03, 5));
     leaves = canopy({ centre: V(0, 0.78, 0), radii: V(0.12, 0.64, 0.12), cards: 46, size: 0.2, style: 2, pine: false }, r);
+  } else if (kind === 'holmoak') {
+    // short, thick trunk under a low, dense, dark dome
+    const fork = V(j(0.06), 0.22, j(0.06));
+    wood.push(limb([V(0, 0, 0), V(j(0.04), 0.1, j(0.04)), fork], 0.075, 0.055));
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * 6.283 + j(0.8);
+      wood.push(limb([fork, V(fork.x + Math.cos(a) * 0.1, 0.36, fork.z + Math.sin(a) * 0.1), V(fork.x + Math.cos(a) * 0.24, 0.48, fork.z + Math.sin(a) * 0.24)], 0.035, 0.012, 5));
+    }
+    leaves = canopy({ centre: V(fork.x, 0.5, fork.z), radii: V(0.46, 0.26, 0.46), cards: 64, size: 0.3, style: 1, pine: false }, r);
+  } else if (kind === 'olive') {
+    // a twisted, split trunk and a thin, airy crown
+    const lean = j(0.1);
+    wood.push(limb([V(0, 0, 0), V(lean, 0.1, j(0.08)), V(lean * 1.5, 0.2, j(0.1))], 0.07, 0.05));
+    const tops: THREE.Vector3[] = [];
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * 6.283 + j(0.8);
+      const t = V(lean * 1.5 + Math.cos(a) * 0.26, 0.58 + j(0.1), Math.sin(a) * 0.26);
+      tops.push(t);
+      wood.push(limb([V(lean * 1.5, 0.2, 0), V(lean * 1.5 + Math.cos(a) * 0.08 + j(0.05), 0.36, Math.sin(a) * 0.08 + j(0.05)), t], 0.035, 0.014, 5));
+    }
+    leaves = canopy({ centre: V(lean * 1.5, 0.6, 0), radii: V(0.38, 0.2, 0.38), cards: 40, size: 0.26, style: 2, pine: false }, r);
+  } else if (kind === 'spruce') {
+    // a straight trunk and stacked cone tiers, wide below and narrow above
+    wood.push(limb([V(0, 0, 0), V(0, 0.4, 0), V(j(0.03), 0.9, j(0.03))], 0.04, 0.012, 5));
+    const tiers = 4 + (seed % 2);
+    const parts: THREE.BufferGeometry[] = [];
+    for (let t = 0; t < tiers; t++) {
+      const f = t / (tiers - 1);
+      parts.push(canopy({ centre: V(0, 0.28 + f * 0.78, 0), radii: V(0.3 * (1 - f * 0.78), 0.1, 0.3 * (1 - f * 0.78)), cards: 14, size: 0.24 * (1 - f * 0.35), style: 0, pine: true }, r));
+    }
+    leaves = merge(parts);
+  } else if (kind === 'birch') {
+    // a thin pale trunk and a small, loose crown
+    wood.push(limb([V(0, 0, 0), V(j(0.06), 0.35, j(0.06)), V(j(0.1), 0.7, j(0.1))], 0.026, 0.014, 5));
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * 6.283 + j(0.8);
+      wood.push(limb([V(0, 0.5, 0), V(Math.cos(a) * 0.1, 0.68, Math.sin(a) * 0.1), V(Math.cos(a) * 0.17, 0.82, Math.sin(a) * 0.17)], 0.012, 0.006, 4));
+    }
+    leaves = canopy({ centre: V(0, 0.82, 0), radii: V(0.26, 0.3, 0.26), cards: 38, size: 0.26, style: 1, pine: false }, r);
+  } else {
+    // reeds: thin upright cards in a clump, no wood
+    leaves = canopy({ centre: V(0, 0.2, 0), radii: V(0.14, 0.2, 0.14), cards: 22, size: 0.1, style: 2, pine: true }, r);
   }
-  const w = merge(wood);
-  setDetail(w, LAYER.timber, 5);
+  const w = wood.length ? merge(wood) : emptyGeometry();
+  if (wood.length) setDetail(w, LAYER.timber, 5);
   return { wood: w, leaves };
+}
+
+function emptyGeometry(): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
+  return g;
 }
 
 // ---- water

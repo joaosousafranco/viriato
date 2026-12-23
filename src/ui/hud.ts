@@ -937,7 +937,12 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     },
     modalOpen: () => sheetKind !== null,
     closeModal() {
-      if (sheetKind && sheetKind !== 'end') closeSheet();
+      if (sheetKind && sheetKind !== 'end') {
+        const wasAdvisor = sheetKind === 'advisor';
+        closeSheet();
+        // the button that opened the advisor is where focus belongs again
+        if (wasAdvisor) advisorBtn.focus({ preventScroll: true });
+      }
     },
     reset() {
       closeSheet();

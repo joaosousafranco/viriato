@@ -415,6 +415,12 @@ export const S = {
     raids: 'Raids met / raiders slain',
     // the remedy is named in each civilization's own words (palisade or wall, watchtower), on every raided level
     raidStanding: (wall: string, tower: string) => `Raiders will come. Raise a ${wall.toLowerCase()} and man a ${tower.toLowerCase()} before they do.`,
+    // some building can be walked up to from where raiders come in: say how many, and name the gap's remedies
+    raidOpen: (n: number, wall: string, gate: string, tower: string) =>
+      `${n} ${n === 1 ? 'building lies' : 'buildings lie'} open to raiders. Close the gap with a ${wall.toLowerCase()} and a ${gate.toLowerCase()}, and man a ${tower.toLowerCase()}.`,
+    // nothing is open to raiders, but no manned tower has the wall in range
+    raidWhere: 'Select this line to see where.',
+    raidUnwatched: (tower: string) => `No manned ${tower.toLowerCase()} has the wall in range. Man a ${tower.toLowerCase()} within reach of it.`,
     raidSoon: (wall: string, tower: string) => `Scouts report raiders gathering. Close the ${wall.toLowerCase()} and man your ${tower.toLowerCase()}s.`,
     raidNow: 'Raiders are in the valley!',
     tipGoods: 'houses want goods they cannot get. You need workshops, a warehouse and a market.',

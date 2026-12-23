@@ -141,7 +141,7 @@ describe('the partners', () => {
     expect(PARTNERS.filter((p) => p.civ === 'andalus').map((p) => p.id)).toEqual(moors);
   });
   it('every partner deals only in goods of its own civilization, and of the Norse (who trade with it)', () => {
-    for (const p of PARTNERS.filter((x) => x.civ !== 'rome'))
+    for (const p of PARTNERS.filter((x) => x.civ !== 'rome' && x.civ !== 'italia'))
       for (const g of [...Object.keys(p.sells), ...Object.keys(p.buys)] as (keyof typeof PRICES)[]) {
         expect(civById(p.civ).goods, `${p.id} ${g}`).toContain(g);
         expect(civById('norse').goods, `${p.id} ${g}`).toContain(g);

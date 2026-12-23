@@ -14,7 +14,8 @@ describe('the world map', () => {
   it('draws the North for the Fjord and Lusitania for the Valley', () => {
     expect(regionOf('fjord')).toBe('north');
     expect(regionOf('valley')).toBe('lusitania');
-    for (const l of LEVELS) expect(regionOf(l.id), l.id).toBe(l.region ?? (l.civ === 'norse' ? 'north' : 'lusitania'));
+    expect(regionOf('palatium')).toBe('italia');
+    for (const l of LEVELS) expect(regionOf(l.id), l.id).toBe(l.region ?? (l.civ === 'norse' ? 'north' : l.civ === 'italia' ? 'italia' : 'lusitania'));
   });
   it('puts every partner of every level on its level\'s map, or at its edge', () => {
     const onMap = (p: [number, number]) => p[0] > 0 && p[0] < 111 && p[1] > 0 && p[1] < 140;
@@ -53,6 +54,9 @@ describe('the pins of the world map', () => {
     ['rung 5 choice', pinsOf(createLevel('mirobriga'), ['balsa', 'vipasca'])],
     ['rung 6 choice', pinsOf(createLevel('balsa'), ['aeminium', 'bracara'])],
     ['rung 3 choice', pinsOf(createLevel('estuary'), ['plain', 'mountain'])],
+    ['Italia rung 2 choice', pinsOf(createLevel('palatium'), ['tusculum', 'veii'])],
+    ['Italia rung 3 choice', pinsOf(createLevel('tusculum'), ['capua', 'bovianum'])],
+    ['Italia rung 5 choice', pinsOf(createLevel('tarentum'), ['syracusae', 'canusium'])],
   ];
   it.each(sets)('on %s no name covers another name or pin, none leaves the map', (_, pins) => {
     const placed = placeLabels(pins);
@@ -94,5 +98,23 @@ describe('the pins of the world map', () => {
   it.each(sets)('on %s no two marks sit on top of each other', (_, pins) => {
     const spots = pins.map((p) => at(...p.at));
     spots.forEach((a, i) => spots.forEach((b, j) => j > i && expect(Math.hypot(a[0] - b[0], a[1] - b[1]), `${pins[i].id} and ${pins[j].id}`).toBeGreaterThanOrEqual(5)));
+  });
+});
+
+describe('the map of Italy', () => {
+  it('leaves the maps of Lusitania and the North exactly where they were', () => {
+    expect(at(-9.14, 38.72)).toEqual([(-9.14 + 9.9) * 19.5, (41.6 - 38.72) * 25]);
+    expect(at(-4.5, 36.3)).toEqual([(-4.5 + 9.9) * 19.5, (41.6 - 36.3) * 25]);
+    expect(at(10.3, 59.1)).toEqual([(10.3 + 10) * 3.7, (62 - 59.1) * 14]);
+  });
+  it('puts every Italian town and site on the Italian map, inside its bounds', () => {
+    for (const id of ['praeneste', 'cumae', 'brundisium', 'ariminum', 'massilia', 'carthago'] as const) {
+      const [x, y] = at(...TOWNS[id]);
+      expect(x, id).toBeGreaterThan(0);
+      expect(x, id).toBeLessThan(MAP_W);
+      expect(y, id).toBeGreaterThan(0);
+      expect(y, id).toBeLessThan(MAP_H);
+    }
+    for (const l of LEVELS.filter((x) => x.civ === 'italia')) expect(regionOf(l.id), l.id).toBe('italia');
   });
 });

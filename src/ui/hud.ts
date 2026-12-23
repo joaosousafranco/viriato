@@ -505,6 +505,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       head.append(el('h2', '', level.heading));
       const list = el('ol');
       for (const s of level.steps) list.append(el('li', '', s));
+      if (level.history) body.append(el('p', 'history', level.history));
       const aims = levelById(latest?.level ?? 'valley');
       const goal = `${S.home.aim(aims.goal, aims.limit)} ${S.goals.always}`;
       body.append(list, el('p', 'goal', goal), el('p', 'note', coarse ? S.intro.controlsTouch : S.intro.controlsMouse));

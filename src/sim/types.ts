@@ -30,7 +30,9 @@ export const HOUSE_CAPACITY = [0, 5, 9, 15, 22, 30, 40, 50, 60];
 export const MAX_HOUSE_LEVEL = 8;
 
 /** The places a town can be founded. Their maps and rules are in `levels.ts`. */
-export type LevelId = 'valley' | 'estuary' | 'plain' | 'mountain' | 'mirobriga' | 'balsa' | 'vipasca' | 'aeminium' | 'bracara' | 'emerita' | 'fjord' | 'ribe' | 'kaupang' | 'hedeby' | 'birka' | 'dyflin' | 'jorvik' | 'tagus' | 'qabtil';
+export type LevelId = 'valley' | 'estuary' | 'plain' | 'mountain' | 'mirobriga' | 'balsa' | 'vipasca' | 'aeminium' | 'bracara' | 'emerita' | 'fjord' | 'ribe' | 'kaupang' | 'hedeby' | 'birka' | 'dyflin' | 'jorvik' | 'tagus' | 'qabtil' | ItaliaLevelId;
+/** The ten levels of the Italia campaign. */
+export type ItaliaLevelId = 'palatium' | 'tusculum' | 'veii' | 'capua' | 'bovianum' | 'tarentum' | 'syracusae' | 'canusium' | 'aquileia' | 'roma';
 /** How hard the game is overall, whatever the level. */
 export type Difficulty = 'gentle' | 'normal' | 'hard';
 

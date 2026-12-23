@@ -8,6 +8,7 @@ import { hasSlavery } from '../sim/slavery';
 import { IMPORT_MARKUP, LIMIT_MAX, LIMIT_STEP, costOf, left, openRoute, partnersOf, setTrade, townStock } from '../sim/trade';
 import { GOODS, GameState, Good, Kind, LevelId, PRICES } from '../sim/types';
 import { dealLines } from './labour';
+import { ITALY_HILLS, ITALY_LAND, ITALY_RIVERS } from './italyMap';
 import { S, placeText, textOf } from './strings';
 
 export interface WorldOptions {
@@ -20,13 +21,16 @@ export interface WorldOptions {
   onChange?(): void;
 }
 
-export type Region = 'lusitania' | 'north';
+export type Region = 'lusitania' | 'north' | 'italia';
 /** Which map a level's world map draws. */
-export const regionOf = (id: LevelId): Region => levelById(id).region ?? (levelById(id).civ === 'norse' ? 'north' : 'lusitania');
+export const regionOf = (id: LevelId): Region => levelById(id).region ?? (levelById(id).civ === 'norse' ? 'north' : levelById(id).civ === 'italia' ? 'italia' : 'lusitania');
 /** The north of Europe spans lon -10 to 20 and lat 52 to 62; Lusitania never rises above lat 42, so the latitude says which map a point is on. */
 const NORTH_FROM = 50;
-/** Longitude and latitude to map units, on whichever of the two maps the latitude belongs to. */
-export const at = (lon: number, lat: number): [number, number] => (lat > NORTH_FROM ? [(lon + 10) * 3.7, (62 - lat) * 14] : [(lon + 9.9) * 19.5, (41.6 - lat) * 25]);
+/** Italy spans lon 4 to 19 and lat 36 to 46.4; Lusitania never reaches east of lon -4, so the longitude says a point is on Italy's map. */
+const ITALY_FROM = 3;
+/** Longitude and latitude to map units, on whichever of the three maps the point belongs to. */
+export const at = (lon: number, lat: number): [number, number] =>
+  lat > NORTH_FROM ? [(lon + 10) * 3.7, (62 - lat) * 14] : lon > ITALY_FROM ? [(lon - 4) * 7.2, (46.4 - lat) * 13.8] : [(lon + 9.9) * 19.5, (41.6 - lat) * 25];
 const path = (points: [number, number][], close = false): string => `M${points.map((p) => at(...p).map((v) => v.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}`;
 
 const COAST: [number, number][] = [
@@ -77,6 +81,13 @@ export const TOWNS: Record<PartnerId, [number, number]> = {
   ushbuna: [-9.14, 38.72],
   qadis: [-6.28, 36.52],
   qurtuba: [-4.78, 37.88],
+  // Italy
+  praeneste: [13.7, 42.3],
+  cumae: [13.5, 40.5],
+  brundisium: [18.4, 40.9],
+  ariminum: [12.57, 44.06],
+  massilia: [5.37, 43.3],
+  carthago: [10.32, 36.85],
 };
 
 /** Up the Anas from the sea off its mouth, past the capes to the south coast. */
@@ -125,6 +136,17 @@ export const SITES: Record<LevelId, [number, number]> = {
   jorvik: [-1.08, 53.96],
   tagus: [-9.45, 38.78],
   qabtil: [-6.1, 37.15],
+  // Italia. Sites are spread a little further apart than the towns were, so that names of one rung can be read together.
+  palatium: [12.5, 41.88],
+  tusculum: [12.95, 41.55],
+  veii: [12.1, 42.15],
+  capua: [14.2, 41.05],
+  bovianum: [14.5, 41.7],
+  tarentum: [16.9, 40.5],
+  syracusae: [15.29, 37.07],
+  canusium: [16.07, 41.22],
+  aquileia: [13.37, 45.77],
+  roma: [12.4, 41.95],
 };
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -272,6 +294,15 @@ const home = (): SVGElement => svg('path', { class: 'mark', d: 'M-2.6 2.4V-0.8L0
 function land(civ: CivId, region: Region): SVGSVGElement {
   const map = svg('svg', { viewBox: '0 0 111 140', class: 'country', role: 'group', 'aria-label': textOf(civ).mapLabel });
   map.append(svg('rect', { class: 'sea', width: 111, height: 140 }));
+  if (region === 'italia') {
+    for (const shore of ITALY_LAND) map.append(svg('path', { class: 'land', d: path(shore, true) }));
+    for (const r of ITALY_RIVERS) map.append(svg('path', { class: 'river', d: path(r) }));
+    for (const h of ITALY_HILLS) {
+      const [x, y] = at(...h);
+      map.append(svg('path', { class: 'hill', d: `M${x - 2.4} ${y + 1.4}L${x} ${y - 1.6}L${x + 2.4} ${y + 1.4}` }));
+    }
+    return map;
+  }
   if (region === 'north') {
     for (const shore of NORTH_LAND) map.append(svg('path', { class: 'land', d: path(shore, true) }));
     return map;
@@ -401,6 +432,7 @@ export function worldMap(o: WorldOptions): HTMLElement {
         civLine(level.civ),
         el('h3', '', S.levelTitle(level.step, textOf(level.civ).levels[site].name)),
         el('p', '', textOf(level.civ).levels[site].line),
+        ...(textOf(level.civ).levels[site].history ? [el('p', 'history', textOf(level.civ).levels[site].history)] : []),
         el('p', 'aim', S.home.aim(level.goal, level.limit)),
         button('go', S.world.startHere, () => o.onChoose?.(go)),
       );

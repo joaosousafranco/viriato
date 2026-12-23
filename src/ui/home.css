@@ -123,8 +123,11 @@
 }
 
 /* the civilizations to pick from: two banner cards, side by side where there is room and stacked on a narrow phone */
-.civ-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.civ-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 16px; }
 @media (max-width: 519px) { .civ-cards { grid-template-columns: 1fr; } }
+#home .civ-cards .card.locked { opacity: 0.8; border-style: dashed; }
+.civ-cards .opens { font-size: 13px; font-weight: 650; color: var(--ink-soft); }
+.place .history { font-size: 13px; font-style: italic; color: var(--ink-soft); }
 #home .civ-cards .card {
   display: flex;
   align-items: center;

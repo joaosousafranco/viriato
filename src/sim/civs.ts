@@ -2,7 +2,7 @@ import { CONSUMES, Good, NORSE_GOODS, HOUSE_SLOTS, HouseSlot, KINDS, Kind, Level
 import type { GameState } from './types';
 
 /** The civilizations of the game. Rome and the Norse can be played; al-Andalus only trades and raids. */
-export type CivId = 'rome' | 'norse' | 'andalus';
+export type CivId = 'rome' | 'norse' | 'andalus' | 'italia';
 
 /** Years as integers, negative before Christ; there is no year 0. */
 export interface Span {
@@ -32,6 +32,10 @@ export interface Civ extends Span {
   pipedBaths: boolean;
   /** 0xRRGGBB multiplied into Rome's models while this civilization has no art of its own. Rome is white: unchanged. */
   tint: number;
+  /** The civilization whose people these are kin of: they share its buildings and goods, trade freely and never raid each other. */
+  kin?: CivId;
+  /** A new game of this civilization may start on `first` only once this level has been won. */
+  opensAfter?: LevelId;
 }
 
 /**
@@ -62,9 +66,13 @@ const NORSE_USES: Civ['uses'] = { oilpress: 'wool', winery: 'honey', pottery: 's
 /** What al-Andalus deals in with the Norse. It never makes anything in a town of the player's. */
 const ANDALUS_GOODS: Good[] = ['cloth', 'silver', 'beads', 'ivory', 'furs', 'amber', 'ore', 'timber', 'arms'];
 
+// From the Romans landing in Hispania to the Suebi, Vandals and Alans crossing the Pyrenees.
+const ROME: Civ = { id: 'rome', from: -218, to: 409, kinds: (Object.keys(KINDS) as Kind[]).filter((k) => k !== 'fishrack' && k !== 'boatshed' && k !== 'jarlshall'), goods: ROMAN_GOODS, makes: PRODUCES, uses: CONSUMES, houseGoods: ['pots', 'oil', 'furniture', 'wine'], art: 'models', playable: true, first: 'valley', pipedBaths: true, tint: 0xffffff };
+
 export const CIVS: Civ[] = [
-  // From the Romans landing in Hispania to the Suebi, Vandals and Alans crossing the Pyrenees.
-  { id: 'rome', from: -218, to: 409, kinds: (Object.keys(KINDS) as Kind[]).filter((k) => k !== 'fishrack' && k !== 'boatshed' && k !== 'jarlshall'), goods: ROMAN_GOODS, makes: PRODUCES, uses: CONSUMES, houseGoods: ['pots', 'oil', 'furniture', 'wine'], art: 'models', playable: true, first: 'valley', pipedBaths: true, tint: 0xffffff },
+  ROME,
+  // Italy under Rome, from the huts on the Palatine to the fall of the western empire: Rome's own wars. Kin of Rome: its buildings, goods and models are the same.
+  { id: 'italia', from: -753, to: 476, kinds: ROME.kinds, goods: ROME.goods, makes: ROME.makes, uses: ROME.uses, houseGoods: ROME.houseGoods, art: ROME.art, playable: true, first: 'palatium', pipedBaths: true, tint: 0xffffff, kin: 'rome', opensAfter: 'valley' },
   // From Lindisfarne to Stamford Bridge. Until their own goods arrive they hold only what Rome's land also gives.
   { id: 'norse', from: 793, to: 1066, kinds: NORSE_KINDS, goods: [...NORSE_GOODS, 'timber', 'ore', 'arms'], makes: NORSE_MAKES, uses: NORSE_USES, houseGoods: ['ware', 'cloth', 'mead', 'brooches'], art: 'models/norse', playable: true, first: 'fjord', pipedBaths: false, tint: 0xc4cfdc },
   // Al-Andalus, from the crossing at Gibraltar to the fall of the caliphate: a neighbour to trade with and be raided by, never played.
@@ -108,6 +116,7 @@ export const FOREIGN_ROUTE_FAVOUR = -2;
 /** Null when they never lived at the same time. */
 export function relation(a: Civ, b: Civ): Relation | null {
   if (a.id === b.id) return { trade: true, raids: false, favourPerRoute: 0 };
+  if (a.kin === b.id || b.kin === a.id || (a.kin && a.kin === b.kin)) return { trade: true, raids: false, favourPerRoute: 0 };
   if (!overlaps(a, b)) return null;
   return { trade: true, raids: true, favourPerRoute: FOREIGN_ROUTE_FAVOUR };
 }

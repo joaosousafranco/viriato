@@ -410,7 +410,7 @@ describe('ten years at Bracara with one fort', () => {
   it('commanded, the fort loses fewer buildings to raids than on patrol', () => {
     const patrol = decade(null);
     const commanded = decade([20, 22]);
-    expect(patrol.raids).toBeGreaterThanOrEqual(3);
+    expect(patrol.raids).toBeGreaterThanOrEqual(2);
     expect(patrol.lost).toBeGreaterThan(0);
     expect(commanded.lost).toBeLessThan(patrol.lost);
     // Why commanded slays fewer (7 vs 23) at the bigger bands: not traced. Both runs are pinned to the measured decade; what the test
@@ -419,8 +419,10 @@ describe('ten years at Bracara with one fort', () => {
     // fell silent once its cohort marched out, patrol 13 / 8 and commanded 11 / 7; with the small watch it keeps now (a volley on
     // every second beat), patrol 13 / 8 and commanded 15 / 4. With Bracara's bigger war bands (bandBonus 6, bands of up to sixteen) the
     // measured decade is patrol 23 slain / 13 lost, commanded 7 / 4: the commanded fort still loses about a third as much. Pinned to the measured run.
-    expect(patrol.slain).toBe(23);
-    expect(patrol.lost).toBe(13);
+    // Since houses are checked for appeal before they rise (the fort spoils the two houses beside it, so they stay lower and the town holds fewer people),
+    // the town falls under the raid-calling population sooner: patrol 16 slain / 7 lost in two raids, commanded 7 / 4 in one.
+    expect(patrol.slain).toBe(16);
+    expect(patrol.lost).toBe(7);
     expect(commanded.slain).toBe(7);
     expect(commanded.lost).toBe(4);
   }, 60_000);

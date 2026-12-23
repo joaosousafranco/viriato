@@ -8,11 +8,13 @@ import { romeRun } from './rome-compare';
 // re-measured there after the Rome availability change moved them; and so are the empty-slot means).
 // Rome must come out no worse; where it moved, the move is for the better.
 const MAIN: Record<string, { houses: number; level5: number; pop: number; lowMonths: number; empty: Record<string, number> }> = {
-  valley: { houses: 24, level5: 0, pop: 528, lowMonths: 108, empty: { pots: 21.93, oil: 21.93, furniture: 21.93, wine: 21.93 } },
-  estuary: { houses: 24, level5: 18, pop: 584, lowMonths: 35, empty: { pots: 6.34, oil: 21.92, furniture: 21.92, wine: 21.92 } },
-  plain: { houses: 13, level5: 4, pop: 302, lowMonths: 108, empty: { pots: 12.6, oil: 17.03, furniture: 19.35, wine: 19.35 } },
-  mountain: { houses: 24, level5: 0, pop: 528, lowMonths: 90, empty: { pots: 16.28, oil: 21.92, furniture: 21.92, wine: 21.92 } },
+  valley: { houses: 24, level5: 11, pop: 616, lowMonths: 50, empty: { pots: 9.32, oil: 14.78, furniture: 21.92, wine: 21.92 } },
+  estuary: { houses: 24, level5: 4, pop: 556, lowMonths: 119, empty: { pots: 5.76, oil: 21.91, furniture: 21.91, wine: 21.91 } },
+  plain: { houses: 13, level5: 6, pop: 334, lowMonths: 108, empty: { pots: 12.38, oil: 16.18, furniture: 19.35, wine: 19.35 } },
+  mountain: { houses: 24, level5: 4, pop: 560, lowMonths: 119, empty: { pots: 9.67, oil: 21.96, furniture: 21.96, wine: 21.96 } },
 };
+// Re-measured when a house began to be checked for appeal before it rises to level 5 (houses.ts, APPEAL_FROM_LEVEL): the harness stands
+// warehouses and mines among the houses, so level-5 houses beside them no longer flicker up and down; they stay below level 5 (estuary, mountain).
 
 describe('Rome over ten years is no worse for the warehouse rule', () => {
   for (const id of Object.keys(MAIN) as LevelId[]) {

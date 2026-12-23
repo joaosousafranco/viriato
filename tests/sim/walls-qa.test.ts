@@ -197,7 +197,7 @@ describe("A-7/A-9: the town's own people cross a gate, raiders never stand on on
 });
 
 describe('A-14: the same run twice is the same', () => {
-  const fingerprint = (s: GameState): string => JSON.stringify({ t: s.tick, d: s.wallDamage, g: s.gates, r: s.ruins, a: s.raiders.map((r) => [r.x, r.y, r.hp, r.prey]), p: s.peace, k: s.raidersSlain });
+  const fingerprint = (s: GameState): string => JSON.stringify({ t: s.tick, d: s.wallDamage, g: s.gates, r: s.ruins, a: s.raiders.map((r) => [r.x, r.y, r.hp, r.prey]), p: s.ratings.peace, k: s.raidersSlain });
   const once = (): string => {
     const { s } = towered();
     spawnRaid(s, 9);

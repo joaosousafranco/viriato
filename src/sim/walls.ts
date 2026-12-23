@@ -1,5 +1,5 @@
 import { seek } from './ground';
-import { neighbours, roadPath } from './paths';
+import { neighbours } from './paths';
 import { GameState, MAP_SIZE, ROAD, WALL, idx, inMap } from './types';
 
 /**
@@ -135,17 +135,37 @@ export function callToWall(s: GameState, road: number, range: number): { tile: n
     .map(Number)
     .filter((i) => isBarrier(s, i) && !taken.has(i) && !underAttack(s, i))
     .sort((a, b) => damageOf(s, b) / hpOf(s, b) - damageOf(s, a) / hpOf(s, a) || a - b);
-  for (const tile of hurt.slice(0, 6)) {
-    let best: number[] | null = null;
+  if (!hurt.length || s.occ[road] !== ROAD) return null;
+  // One walk over the streets from the engineer's own, no further than `range` tiles.
+  const prev = new Map<number, number>([[road, road]]);
+  const dist = new Map<number, number>([[road, 0]]);
+  const queue = [road];
+  for (let h = 0; h < queue.length; h++) {
+    const cur = queue[h];
+    const d = dist.get(cur) as number;
+    if (d >= range) continue;
+    for (const n of neighbours(cur)) {
+      if (prev.has(n) || s.occ[n] !== ROAD) continue;
+      prev.set(n, cur);
+      dist.set(n, d + 1);
+      queue.push(n);
+    }
+  }
+  for (const tile of hurt) {
+    let bestRoad = -1;
     const tx = tile % MAP_SIZE;
     const ty = Math.floor(tile / MAP_SIZE);
     for (let dy = -MEND_REACH; dy <= MEND_REACH; dy++)
       for (let dx = -MEND_REACH; dx <= MEND_REACH; dx++) {
-        if (!inMap(tx + dx, ty + dy) || s.occ[idx(tx + dx, ty + dy)] !== ROAD) continue;
-        const path = roadPath(s, road, idx(tx + dx, ty + dy));
-        if (path && path.length <= range && (!best || path.length < best.length)) best = path;
+        if (!inMap(tx + dx, ty + dy)) continue;
+        const r = idx(tx + dx, ty + dy);
+        const d = dist.get(r);
+        if (d !== undefined && (bestRoad < 0 || d < (dist.get(bestRoad) as number))) bestRoad = r;
       }
-    if (best) return { tile, path: best };
+    if (bestRoad < 0) continue;
+    const path: number[] = [];
+    for (let c = bestRoad; c !== road; c = prev.get(c) as number) path.push(c);
+    return { tile, path: path.reverse() };
   }
   return null;
 }

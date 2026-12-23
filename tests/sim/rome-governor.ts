@@ -164,7 +164,6 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     const e = canPlace(s, 'road', i % N, Math.floor(i / N));
     return e === null || e === 'funds';
   };
-  /** Lay the cheapest road from the network to any of the goal tiles, bridges where it must cross water. */
   /** Lay a street from the network to one of `goals`; `dry` only asks whether the street can run. */
   const connect = (goals: number[], avoid?: Set<number>, dry = false): boolean => {
     const goal = new Set(goals.filter((g) => roadable(g) && !avoid?.has(g)));

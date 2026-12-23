@@ -57,6 +57,12 @@ describe('a remedy is on offer before its risk turns red', () => {
       for (const k of ['prefecture', 'engineer'] as Kind[]) expect(onOffer(s, k), `${l.id} ${k}`).toBeNull();
     }
   });
+  it('every Norse level offers the fire watch and the wrights from its first tick, since the Norse reuse those kinds', () => {
+    for (const l of LEVELS.filter((x) => x.civ === 'norse')) {
+      const s = createLevel(l.id);
+      for (const k of ['prefecture', 'engineer'] as Kind[]) expect(onOffer(s, k), `${l.id} ${k}`).toBeNull();
+    }
+  });
   it('the wall, gate and tower the standing raid warning names are open from the first tick', () => {
     for (const l of ROME) for (const k of ['wall', 'gate', 'tower'] as Kind[]) expect(onOffer(createLevel(l.id), k), `${l.id} ${k}`).toBeNull();
   });

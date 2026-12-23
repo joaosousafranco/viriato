@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exposure, outside, wallWatched } from '../../src/sim/exposure';
-import { createLevel } from '../../src/sim/levels';
-import { place } from '../../src/sim/build';
+import { createLevel, levelOf } from '../../src/sim/levels';
+import { buildingAt, place } from '../../src/sim/build';
 import { KINDS, GameState, MAP_SIZE, T, WALL, idx } from '../../src/sim/types';
 import { raidWarning } from '../../src/ui/raidwarn';
 import { textOf } from '../../src/ui/strings';
@@ -60,6 +60,62 @@ describe('where the town lies open to raiders', () => {
     const e = exposure(s);
     expect(e.exposed).toBe(1);
     expect(e.gap).toBe(ring[0]);
+  });
+
+  describe('with two openings in the ring, one north of the house and one south', () => {
+    function twoOpenings() {
+      const s = createLevel('valley');
+      place(s, 'house', 20, 20);
+      const h = buildingAt(s, 20, 20)!;
+      const size = KINDS.house.size;
+      for (let x = h.x - 1; x <= h.x + size; x++)
+        for (let y = h.y - 1; y <= h.y + size; y++) {
+          const inside = x >= h.x && x < h.x + size && y >= h.y && y < h.y + size;
+          const corner = (x < h.x || x >= h.x + size) && (y < h.y || y >= h.y + size);
+          if (!inside && !corner) s.occ[idx(x, y)] = WALL;
+        }
+      const north = idx(h.x, h.y - 1);
+      const south = idx(h.x, h.y + size);
+      s.occ[north] = 0;
+      s.occ[south] = 0;
+      return { s, north, south };
+    }
+    const from = (s: GameState, sides: ('north' | 'south')[], run: () => void) => {
+      const lv = levelOf(s);
+      const saved = lv.raidFrom;
+      lv.raidFrom = sides;
+      try {
+        run();
+      } finally {
+        lv.raidFrom = saved;
+      }
+    };
+    it('marks the one nearer a northern entry', () => {
+      const { s, north } = twoOpenings();
+      from(s, ['north'], () => expect(exposure(s).gap).toBe(north));
+    });
+    it('marks the one nearer a southern entry', () => {
+      const { s, south } = twoOpenings();
+      from(s, ['south'], () => expect(exposure(s).gap).toBe(south));
+    });
+    it('with raiders from both sides, still marks one of them, the same each time', () => {
+      const { s, north, south } = twoOpenings();
+      from(s, ['north', 'south'], () => {
+        const a = exposure(s);
+        expect([north, south]).toContain(a.gap);
+        expect(exposure(s)).toEqual(a);
+        expect(a.exposed).toBe(1);
+      });
+    });
+  });
+
+  it('reports a wall laid afterwards at once, with no tick passing', () => {
+    const { s, ring } = ringed('valley', 0);
+    const tick = s.tick;
+    expect(exposure(s).gap).toBe(ring[0]);
+    s.occ[ring[0]] = WALL;
+    expect(s.tick).toBe(tick);
+    expect(exposure(s)).toEqual({ exposed: 0, gap: null });
   });
 
   it('treats one lone wall tile as no protection', () => {

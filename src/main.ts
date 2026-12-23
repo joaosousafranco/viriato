@@ -564,6 +564,7 @@ if (!sandbox && !(arrival && arrived?.ok)) showHome(saved);
 
 const activity = createActivityLayer(view.scene);
 whenGapShown((tile) => {
+  if (rig.mode === 'street') setCamera(leaveStreet());
   rig.centre((tile % MAP_SIZE) + 0.5, Math.floor(tile / MAP_SIZE) + 0.5);
   hud.closeModal();
 });

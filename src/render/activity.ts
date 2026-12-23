@@ -120,6 +120,8 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
   const mark = make(new THREE.BoxGeometry(0.05, 2.2, 0.05).translate(0, 1.1, 0), new THREE.MeshLambertMaterial({ color: '#4b3a28' }), 1);
   const pennant = make(new THREE.PlaneGeometry(0.9, 0.5).translate(0.45, 0, 0), new THREE.MeshBasicMaterial({ color: '#c8382a', side: THREE.DoubleSide, toneMapped: false }), 1);
   let gapTick = -1;
+  let gapSecond = -1;
+  let gapState: GameState | null = null;
   let gapAt: number | null = null;
   const cut = new Set<number>();
   let looked = -1;
@@ -218,9 +220,12 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
         cut.clear();
         for (const d of s.buildings) if (d.kind === 'dock' && !berthOf(s, d)) cut.add(d.id);
       }
-      // the ring's open end: asked once a tick, not once a frame
-      if (s.tick !== gapTick) {
+      // the ring's open end: asked once a tick or second, not once a frame
+      // (and once a second besides, so a wall laid while the game is paused is seen at once)
+      if (s !== gapState || s.tick !== gapTick || Math.floor(seconds) !== gapSecond) {
+        gapState = s;
         gapTick = s.tick;
+        gapSecond = Math.floor(seconds);
         gapAt = exposure(s).gap;
       }
       if (gapAt === null) mark.count = pennant.count = 0;

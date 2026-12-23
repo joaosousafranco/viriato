@@ -44,9 +44,9 @@ each) take most of a level's net: Kaupang's four sea routes cost 1,650 and net 6
 
 | Run | pool | risk peak | flights | revolts | net money |
 |---|---|---|---|---|---|
-| No slavery | 0 | 0 | 0 | 0 | -17.6k |
-| Start pool of 16, three farms | 16 | 0 | 0 | 0 | -15.5k |
-| Buys full yearly allowance (28), three farms | 44 to 128 | 100 | 7 | 0 | -47.8k (31.6k of it bought people) |
+| No slavery | 0 | 0 | 0 | 0 | -16.3k |
+| Start pool of 16, three farms | 16 | 0 | 0 | 0 | -13.9k |
+| Buys full yearly allowance (28), three farms | 44 to 128 | 100 | 7 | 0 | -45.9k (31.6k of it bought people) |
 | Same, six farms | 44 to 156 | 100 | 6 | 0 | -48.1k |
 
 The start holds: risk 0 for ten years with farms; 34 at year ten with no farms; 57 in an 8-house town with no farms (never at 70).

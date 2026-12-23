@@ -368,6 +368,7 @@ export const S = {
     appeal: 'Surroundings',
     finer: 'finer surroundings (gardens, statues, plazas)',
     plain: 'Its surroundings are too plain for the next step. Set gardens, statues, plazas, fountains or temples within a few tiles, and keep granaries, warehouses, pig farms, mines and other rough works away.',
+    fallsBack: 'Its surroundings are too plain to keep its level, and it will fall back. Set gardens, statues, plazas, fountains or temples within a few tiles, or move granaries, warehouses, pig farms and mines away.',
     road: 'Road',
     wantsNext: 'To grow it needs',
     fire: 'Fire risk',

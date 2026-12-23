@@ -661,13 +661,17 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       // surroundings count from the level that first asks for them, and a house beside rough works can fall short even of nothing
       const looks = upTo >= APPEAL_FROM_LEVEL && b.level >= 1;
       const plain = looks && n.appeal < LEVEL_APPEAL[upTo];
-      if (looks) chip(`${S.info.appeal} ${n.appeal} / ${LEVEL_APPEAL[upTo]}`, !plain);
+      // a house already below what it needs to hold its own level is about to fall; the chip shows only when it asks for something or falls short
+      const falling = b.level >= APPEAL_FROM_LEVEL && n.appeal < LEVEL_APPEAL[b.level];
+      if (looks && (LEVEL_APPEAL[upTo] > 0 || plain)) chip(`${S.info.appeal} ${n.appeal} / ${LEVEL_APPEAL[upTo]}`, !plain);
       info.append(chips);
+      // the warn line carries the advice for surroundings, so the wants list names only goods unless nothing else is left to name
       const wants = b.level < MAX_HOUSE_LEVEL ? levelNeeds(s.civ, upTo).map((k) => needLabel(s.civ, k).toLowerCase()) : [];
-      if (b.level < MAX_HOUSE_LEVEL && plain) wants.push(S.info.finer);
+      if (b.level < MAX_HOUSE_LEVEL && plain && !wants.length) wants.push(S.info.finer);
       const next = wants.join(', ');
       info.append(el('p', 'note', b.level >= MAX_HOUSE_LEVEL ? S.info.top : b.level === 0 ? textOf(s.civ).help.house : `${S.info.wantsNext}: ${next}.`));
-      if (plain && b.level < MAX_HOUSE_LEVEL) info.append(el('p', 'warn', S.info.plain));
+      if (falling) info.append(el('p', 'warn', S.info.fallsBack));
+      else if (plain && b.level < MAX_HOUSE_LEVEL) info.append(el('p', 'warn', S.info.plain));
     } else {
       info.append(el('p', 'note', textOf(s.civ).help[b.kind]));
       const def = KINDS[b.kind];

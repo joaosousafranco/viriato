@@ -28,6 +28,7 @@ export const SLOT: Record<string, number> = {
   dyflin_p: 5 / 12,
   ishbiliya: 1 / 2,
   ushbuna: 7 / 12,
+  aldeigja_p: 3 / 4,
   qadis: 5 / 6,
 };
 const SEA = PARTNERS.filter((p) => p.sea);

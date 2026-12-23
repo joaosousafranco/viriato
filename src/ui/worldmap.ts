@@ -51,8 +51,8 @@ const RIVERS: [number, number][][] = [
 ];
 const HILLS: [number, number][] = [[-7.75, 40.45], [-7.45, 40.52], [-7.3, 40.28], [-7.1, 40.42], [-8.1, 39.95], [-6.2, 39.35], [-5.8, 39.45], [-6.0, 38.15], [-5.45, 38.28], [-4.9, 38.45], [-4.8, 39.45], [-4.45, 39.35], [-8.55, 37.33], [-8.15, 37.35]];
 
-/** Towns beyond the map are drawn as an arrow on its edge, pointing the way to them. Ostia lies far to the east, over the sea. */
-export const OFF_MAP: Partial<Record<PartnerId, true>> = { ostia: true };
+/** Towns beyond the map are drawn as an arrow on its edge, pointing the way to them. Ostia lies far to the east, over the sea; so does Aldeigja, beyond the Baltic. */
+export const OFF_MAP: Partial<Record<PartnerId, true>> = { ostia: true, aldeigja_p: true };
 
 export const TOWNS: Record<PartnerId, [number, number]> = {
   // the North
@@ -61,6 +61,7 @@ export const TOWNS: Record<PartnerId, [number, number]> = {
   hedeby_p: [9.5, 54.5],
   birka_p: [17.5, 59.3],
   dyflin_p: [-6.2, 53.35],
+  aldeigja_p: [19, 60.2],
   // al-Andalus, on the map of Lusitania
   scallabis: [-8.68, 39.23],
   conimbriga: [-8.49, 40.1],

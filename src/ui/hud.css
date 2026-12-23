@@ -196,7 +196,7 @@
 .confirm.warning { white-space: normal; width: min(92vw, 440px); border-radius: 22px; }
 .confirm.warning span { flex: 1; font-weight: 600; line-height: 1.3; font-variant-numeric: normal; }
 .confirm.warning button { flex: none; }
-#hud .confirm.demolish .ok { background: #b8651a; }
+#hud .confirm.demolish .ok { background: #a85a14; }
 .hint.hushed { opacity: 0; }
 #hud .confirm .no { background: var(--red); color: #fff; }
 
@@ -348,7 +348,7 @@
 }
 /* a wide screen with the strip along the bottom (a tablet, or a touch screen): the card keeps a card's width, at the right */
 @media (min-width: 700px) {
-  .info { left: auto; right: calc(10px + var(--sar)); width: min(440px, calc(100% - 20px)); }
+  .info { left: auto; right: calc(106px + var(--sar)); width: min(440px, calc(100% - 126px)); }
 }
 @media (max-width: 560px) {
   .speeds { display: none; }

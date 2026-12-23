@@ -134,7 +134,7 @@ export function createAdvisor(start: string, update: () => void): Advisor {
   tabs.addEventListener(
     'wheel',
     (e) => {
-      if (!e.deltaY || e.deltaX || tabs.scrollWidth <= tabs.clientWidth) return;
+      if (!e.deltaY || e.deltaX || e.ctrlKey || tabs.scrollWidth <= tabs.clientWidth) return;
       tabs.scrollLeft += e.deltaY;
       e.preventDefault();
     },

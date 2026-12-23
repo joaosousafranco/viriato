@@ -1,5 +1,6 @@
 import { CIVS } from '../sim/civs';
 import { berthModel } from './berths';
+import { norsePieces, pieceFor } from './norsePieces';
 import { sailing } from '../sim/seasons';
 import { ROME_ART, fallbackFolders, modelUrl } from './modelUrl';
 import * as THREE from 'three';
@@ -389,6 +390,20 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   // bridge: deck sides and parapets along the way, a pier down into the water
   piece('bridge', mergeGeometries([box(1, 0.1, 0.07, 0, 0.03, 0.47), box(1, 0.1, 0.07, 0, 0.03, -0.47), box(1, 0.06, 0.94, 0, -0.045, 0), box(0.24, 0.6, 0.7, 0, -0.36, 0)]), stone, 256);
 
+  // a Norse town raises the same works in timber: a palisade of stakes, a gatehouse tower, a plank bridge. They join as the stone ones do.
+  const norse = art.endsWith('/norse');
+  if (norse) {
+    const n = norsePieces();
+    const stakes = new THREE.MeshStandardMaterial({ color: '#8a6a45', roughness: 0.95 });
+    const deck = new THREE.MeshStandardMaterial({ color: '#7a5a3a', roughness: 0.95 });
+    const turf = new THREE.MeshStandardMaterial({ color: '#5a6a38', roughness: 1 });
+    piece('wallPostN', n.wallPostN, stakes, 1024);
+    piece('wallArmN', n.wallArmN, stakes, 4096);
+    piece('gateN', n.gateN, timber, 64);
+    piece('gateRoofN', n.gateRoofN, turf, 64);
+    piece('bridgeN', n.bridgeN, deck, 256);
+  }
+
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
@@ -498,17 +513,18 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     const walled = (i: number): boolean => i >= 0 && (s.occ[i] === WALL || s.gates.includes(i) || (s.occ[i] > 0 && s.buildings.some((b) => b.id === s.occ[i] && (b.kind === 'tower' || b.kind === 'fort'))));
     for (let i = 0; i < s.occ.length; i++) {
       if (s.occ[i] === WALL) {
-        put('wallPost', i, 0);
-        for (const [d, a] of sides) if (walled(beside(i, d))) put('wallArm', i, a);
+        put(pieceFor(norse, 'wallPost'), i, 0);
+        for (const [d, a] of sides) if (walled(beside(i, d))) put(pieceFor(norse, 'wallArm'), i, a);
       } else if (s.occ[i] === ROAD && s.tiles[i] === T.water) {
         const along = s.occ[beside(i, 1)] === ROAD || s.occ[beside(i, -1)] === ROAD;
-        put('bridge', i, along ? 0 : Math.PI / 2);
+        put(pieceFor(norse, 'bridge'), i, along ? 0 : Math.PI / 2);
       }
     }
     for (const i of s.gates) {
       // stand across the road: the opening faces along it
       const along = s.occ[beside(i, 1)] === ROAD || s.occ[beside(i, -1)] === ROAD;
-      put('gate', i, along ? Math.PI / 2 : 0);
+      put(pieceFor(norse, 'gate'), i, along ? Math.PI / 2 : 0);
+      if (norse) put('gateRoofN', i, along ? Math.PI / 2 : 0);
       put('gateDoors', i, along ? Math.PI / 2 : 0);
     }
     for (const [name, mesh] of pieces) {

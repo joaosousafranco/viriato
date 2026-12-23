@@ -637,7 +637,7 @@ export function detailTexture(): THREE.DataArrayTexture {
  * - a slow, world-sized variation breaks up repetition between neighbours,
  * - walls pick up grime and damp near the ground.
  */
-export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, opts: { gain?: number; bump?: number; grime?: number; sway?: number; walk?: boolean; world?: boolean; edgeMask?: THREE.Texture; maskSize?: number; plain?: boolean } = {}): M {
+export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, opts: { gain?: number; bump?: number; grime?: number; sway?: number; walk?: boolean; world?: boolean; edgeMask?: THREE.Texture; maskSize?: number; plain?: boolean; wear?: { mask: THREE.Texture; size: number; color: THREE.Color } } = {}): M {
   const gain = opts.gain ?? 1.36;
   const bump = opts.bump ?? 0.14;
   const sway = opts.sway ?? 1;
@@ -681,6 +681,11 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
     shader.uniforms.detailGrime = { value: grime };
     shader.uniforms.detailSway = { value: sway };
     shader.uniforms.detailTime = detailClock;
+    if (opts.wear) {
+      shader.uniforms.wearMask = { value: opts.wear.mask };
+      shader.uniforms.wearSize = { value: opts.wear.size };
+      shader.uniforms.wearColor = { value: opts.wear.color };
+    }
     if (opts.edgeMask) {
       shader.uniforms.edgeMask = { value: opts.edgeMask };
       shader.uniforms.edgeMaskSize = { value: opts.maskSize ?? 1 };
@@ -724,6 +729,7 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
         uniform float detailBump;
         uniform float detailGrime;
         uniform float detailTime;
+        ${opts.wear ? 'uniform sampler2D wearMask;\n        uniform float wearSize;\n        uniform vec3 wearColor;' : ''}
         ${opts.edgeMask ? 'uniform sampler2D edgeMask;\n        uniform float edgeMaskSize;' : ''}
         varying vec3 vDetail;
         varying vec4 vDetailWorld;
@@ -748,6 +754,20 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
           // cloud shadows drifting across the valley
           float cloud = texture(detailMap, vec3(vDetailWorld.xz * 0.018 + detailTime * vec2(0.011, 0.005), 13.0)).g;
           diffuseColor.rgb *= mix(0.84, 1.03, smoothstep(0.12, 0.5, cloud));
+          ${
+            opts.wear
+              ? `// trodden earth round what is built, fading into the meadow; a little shade where it meets the ground
+          {
+            vec2 wuv2 = vDetailWorld.xz / wearSize;
+            float inside = step(0.0, wuv2.x) * step(wuv2.x, 1.0) * step(0.0, wuv2.y) * step(wuv2.y, 1.0);
+            float w = texture2D(wearMask, wuv2).r * inside;
+            float n = texture(detailMap, vec3(vDetailWorld.xz * 0.6, 13.0)).g + 0.5 * texture(detailMap, vec3(vDetailWorld.xz * 2.3 + 0.2, 13.0)).g;
+            float apron = smoothstep(0.08, 0.6, w + (n - 0.75) * 0.28) * 0.6;
+            diffuseColor.rgb = mix(diffuseColor.rgb, wearColor * (0.85 + 0.3 * n), apron);
+            diffuseColor.rgb *= 1.0 - 0.15 * smoothstep(0.3, 0.55, w) * (1.0 - smoothstep(0.55, 0.85, w));
+          }`
+              : ''
+          }
           ${
             opts.edgeMask
               ? `// where the surface meets open ground it breaks up: earth shows between the last stones
@@ -782,7 +802,7 @@ export function applyDetail<M extends THREE.MeshStandardMaterial>(material: M, o
         }`,
       );
   };
-  material.customProgramCacheKey = () => `detail:${gain}:${bump}:${grime}:${opts.walk ? 1 : 0}:${opts.world ? 1 : 0}:${opts.edgeMask ? 1 : 0}:${opts.plain ? 1 : 0}`;
+  material.customProgramCacheKey = () => `detail:${gain}:${bump}:${grime}:${opts.walk ? 1 : 0}:${opts.world ? 1 : 0}:${opts.edgeMask ? 1 : 0}:${opts.plain ? 1 : 0}:${opts.wear ? 1 : 0}`;
   material.needsUpdate = true;
   return material;
 }

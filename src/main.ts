@@ -18,7 +18,7 @@ import { lossAt } from './sim/works';
 import { civById } from './sim/civs';
 import { recall } from './sim/troops';
 import { berthOf } from './sim/sea';
-import { createLevel, levelById, rankOf } from './sim/levels';
+import { LEVELS, createLevel, levelById, rankOf } from './sim/levels';
 import { menuLock } from './sim/availability';
 import { createSandbox } from './sim/sandbox';
 import { step } from './sim/step';
@@ -549,6 +549,10 @@ if (sandbox) {
   state = createSandbox();
   // ?civ=norse shows the test town in the Norse art (its kinds are still Rome's: roles)
   if (new URLSearchParams(location.search).get('civ') === 'norse') state.civ = 'norse';
+  // ?look=<level> draws the land of that level (ground, trees, sky) round the same test town
+  const lookId = new URLSearchParams(location.search).get('look');
+  const lookLevel = LEVELS.find((l) => l.id === lookId);
+  if (lookLevel) view.setLook(lookLevel);
   playing = true;
 } else if (arrival && arrived?.ok) {
   state = arrived.state;
@@ -578,7 +582,7 @@ let troopsOnMap: Awaited<ReturnType<typeof createTroopsView>>;
 // Models load once, for the town's civilization; a different civilization needs a reload.
 const art = civById(state.civ).art;
 try {
-  [layer, walkers, ships, godsOnMap, troopsOnMap] = await Promise.all([createBuildingLayer(view.scene, view.occupancy, art), createWalkersView(view.scene, art, !!levelById(state.level).raiders?.includes('andalus')), createShipsView(view.scene, art), createGodsView(view.scene, art), createTroopsView(view.scene, art)]);
+  [layer, walkers, ships, godsOnMap, troopsOnMap] = await Promise.all([createBuildingLayer(view.scene, view.occupancy, art, state.civ), createWalkersView(view.scene, art, !!levelById(state.level).raiders?.includes('andalus')), createShipsView(view.scene, art), createGodsView(view.scene, art), createTroopsView(view.scene, art)]);
 } catch (err) {
   console.error(err);
   home.hide();
@@ -681,7 +685,7 @@ function tick(now: number): void {
     activity.sync(state, carry / 100, now / 1000);
     godsOnMap.sync(state, now / 1000);
     troopsOnMap.sync(state, now / 1000);
-    view.renderer.render(view.scene, rig.camera);
+    view.render(rig.camera);
   }
 
   hudClock += elapsed;

@@ -1,6 +1,8 @@
-import { CIVS } from '../sim/civs';
+import { CIVS, type CivId } from '../sim/civs';
+import { roadStyleOf } from './biome';
 import { berthModel } from './berths';
 import { norsePieces, pieceFor } from './norsePieces';
+import { romanPieces } from './romanPieces';
 import { sailing } from '../sim/seasons';
 import { ROME_ART, fallbackFolders, modelUrl } from './modelUrl';
 import * as THREE from 'three';
@@ -197,7 +199,7 @@ export function facing(s: GameState, b: Building): number {
   return rx > 0 ? 1 : 3;
 }
 
-export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.Texture, art = 'models'): Promise<BuildingLayer> {
+export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.Texture, art = 'models', civ: CivId = 'rome'): Promise<BuildingLayer> {
   const geos = new Map<string, THREE.BufferGeometry>();
   // A model that fails to load must not take the whole town down with it: show rubble in its place.
   const rubble = await loadModel('rubble', art);
@@ -221,8 +223,10 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   const meshes = new Map<string, THREE.InstancedMesh>();
   const roadGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   // Roads use the same worn flagstone pattern as courtyards, lit with relief.
-  const roadMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#a8a296', roughness: 0.95, transparent: true }), { bump: 0.2, grime: 0, sway: 0, world: true, edgeMask: occupancy, maskSize: MAP_SIZE });
-  setDetail(roadGeo, LAYER.paving, 4.6);
+  // Paved for Rome and Italia; beaten earth for the Norse. The layer is rebuilt per level, so the civilization is read once.
+  const earth = roadStyleOf(civ) === 'earth';
+  const roadMat = applyDetail(new THREE.MeshStandardMaterial({ color: earth ? '#85725a' : '#a8a296', roughness: earth ? 1 : 0.95, transparent: true }), { bump: earth ? 0.05 : 0.2, grime: 0, sway: 0, world: true, edgeMask: occupancy, maskSize: MAP_SIZE });
+  setDetail(roadGeo, earth ? LAYER.soil : LAYER.paving, earth ? 3.2 : 4.6);
   geos.set('road', roadGeo);
 
   function ensure(name: string, count: number): THREE.InstancedMesh {
@@ -257,9 +261,10 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
 
   // Things built tile by tile. Each piece is drawn pointing along +x and turned to suit its neighbours.
   const box = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-  const stone = new THREE.MeshStandardMaterial({ color: '#b3a892', roughness: 0.95 });
-  const darkStone = new THREE.MeshStandardMaterial({ color: '#8f8676', roughness: 0.95 });
+  const stone = applyDetail(new THREE.MeshStandardMaterial({ color: '#b3a892', roughness: 0.95 }), { sway: 0 });
+  const darkStone = applyDetail(new THREE.MeshStandardMaterial({ color: '#8f8676', roughness: 0.95 }), { sway: 0 });
   const timber = new THREE.MeshStandardMaterial({ color: '#6b4a2f', roughness: 0.9 });
+  const doorTimber = applyDetail(new THREE.MeshStandardMaterial({ color: '#6b4a2f', roughness: 0.9 }), { sway: 0 });
   const pieces = new Map<string, THREE.InstancedMesh>();
   const piece = (name: string, geo: THREE.BufferGeometry, mat: THREE.Material, max: number): void => {
     const mesh = new THREE.InstancedMesh(geo, mat, max);
@@ -371,52 +376,21 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   for (const n of ['joinWaterIn', 'joinWaterOut', 'tankWater']) pieces.get(n)!.castShadow = false;
   piece('pipeWater', new THREE.PlaneGeometry(1, 0.145).rotateX(-Math.PI / 2).translate(0, DECK + 0.07, 0), flowMat, 2048);
   pieces.get('pipeWater')!.castShadow = false;
-  // town wall: a square pier with merlons on every wall tile, and a curtain reaching to each neighbour
-  const merlons = [-0.15, 0.15].flatMap((a) => [-0.15, 0.15].map((b) => box(0.12, 0.09, 0.12, a, 0.665, b)));
-  piece('wallPost', mergeGeometries([box(0.46, 0.62, 0.46, 0, 0.31, 0), ...merlons]), stone, 1024);
-  piece('wallArm', mergeGeometries([box(0.5, 0.52, 0.3, 0.25, 0.26, 0), box(0.5, 0.08, 0.06, 0.25, 0.56, 0.12), box(0.5, 0.08, 0.06, 0.25, 0.56, -0.12)]), darkStone, 4096);
-  // gate: two towers either side of the road, an arch over it and doors folded back
-  piece(
-    'gate',
-    mergeGeometries([
-      box(0.3, 0.86, 0.5, -0.36, 0.43, 0),
-      box(0.3, 0.86, 0.5, 0.36, 0.43, 0),
-      box(0.5, 0.3, 0.42, 0, 0.66, 0),
-      ...[-0.44, -0.28, 0.28, 0.44].flatMap((a) => [-0.17, 0.17].map((b) => box(0.1, 0.09, 0.12, a, 0.905, b))),
-    ]),
-    stone,
-    64,
-  );
-  piece('gateDoors', mergeGeometries([box(0.03, 0.46, 0.2, -0.19, 0.24, 0.3), box(0.03, 0.46, 0.2, 0.19, 0.24, 0.3)]), timber, 64);
-  // damage: the stone posts crack (stage 1) and crumble (stage 2), the curtain is notched or gone, a gate loses a crenel and a door, then a tower
-  const merlonAt = (a: number, b: number): THREE.BufferGeometry => box(0.12, 0.09, 0.12, a, 0.665, b);
-  piece('wallPost1', mergeGeometries([box(0.2, 0.62, 0.46, -0.13, 0.31, 0), box(0.2, 0.5, 0.46, 0.13, 0.25, 0), box(0.06, 0.34, 0.46, 0, 0.17, 0), merlonAt(-0.15, -0.15), merlonAt(-0.15, 0.15)]), darkStone, 1024);
-  piece(
-    'wallPost2',
-    mergeGeometries([box(0.46, 0.34, 0.46, 0, 0.17, 0).rotateZ(0.14), box(0.14, 0.07, 0.12, 0.2, 0.035, 0.18), box(0.1, 0.06, 0.1, -0.2, 0.03, 0.2), box(0.12, 0.05, 0.14, 0.16, 0.025, -0.22), box(0.08, 0.05, 0.08, -0.22, 0.025, -0.16)]),
-    darkStone,
-    1024,
-  );
-  piece('wallArm1', mergeGeometries([box(0.18, 0.52, 0.3, 0.09, 0.26, 0), box(0.1, 0.26, 0.3, 0.25, 0.13, 0), box(0.16, 0.5, 0.3, 0.42, 0.25, 0), box(0.18, 0.08, 0.06, 0.09, 0.56, 0.12), box(0.16, 0.08, 0.06, 0.42, 0.56, -0.12)]), darkStone, 4096);
-  // broken: the curtain is a low run of rubble, and a gate's doors lie as a barrier of planks, so a tile the raiders have not yet brought down still reads as shut
-  piece('wallArm2', mergeGeometries([box(0.2, 0.14, 0.3, 0.1, 0.07, 0), box(0.12, 0.08, 0.28, 0.27, 0.04, 0.02), box(0.16, 0.11, 0.3, 0.42, 0.055, -0.02), box(0.1, 0.05, 0.1, 0.2, 0.025, 0.2)]), darkStone, 4096);
-  piece('gateDoors2', mergeGeometries([box(0.46, 0.05, 0.1, 0, 0.12, 0.28).rotateZ(0.12), box(0.4, 0.05, 0.1, 0, 0.04, 0.2).rotateZ(-0.05), box(0.1, 0.05, 0.38, 0.1, 0.03, 0.3)]), timber, 64);
-  const gateMerlons = [-0.44, -0.28, 0.28, 0.44].flatMap((a) => [-0.17, 0.17].map((b) => ({ a, b })));
-  piece(
-    'gate1',
-    mergeGeometries([
-      box(0.3, 0.86, 0.5, -0.36, 0.43, 0),
-      box(0.3, 0.86, 0.5, 0.36, 0.43, 0),
-      box(0.5, 0.3, 0.42, 0, 0.66, 0),
-      ...gateMerlons.filter((m) => !(m.a === 0.28 && m.b === 0.17) && !(m.a === -0.44)).map((m) => box(0.1, 0.09, 0.12, m.a, 0.905, m.b)),
-    ]),
-    darkStone,
-    64,
-  );
-  piece('gateDoors1', mergeGeometries([box(0.03, 0.46, 0.2, -0.19, 0.24, 0.3).rotateY(0.5), box(0.03, 0.4, 0.2, 0.19, 0.2, 0.3).rotateZ(0.3)]), timber, 64);
-  piece('gate2', mergeGeometries([box(0.3, 0.38, 0.5, -0.36, 0.19, 0), box(0.3, 0.7, 0.5, 0.36, 0.35, 0).rotateZ(-0.06), box(0.14, 0.07, 0.12, -0.1, 0.035, 0.2), box(0.1, 0.06, 0.1, 0.1, 0.03, -0.2)]), darkStone, 64);
-  // bridge: deck sides and parapets along the way, a pier down into the water
-  piece('bridge', mergeGeometries([box(1, 0.1, 0.07, 0, 0.03, 0.47), box(1, 0.1, 0.07, 0, 0.03, -0.47), box(1, 0.06, 0.94, 0, -0.045, 0), box(0.24, 0.6, 0.7, 0, -0.36, 0)]), stone, 256);
+  // town wall, gate and bridge: stone with a block texture, built in romanPieces.ts
+  const r = romanPieces();
+  piece('wallPost', r.wallPost, stone, 1024);
+  piece('wallArm', r.wallArm, darkStone, 4096);
+  piece('gate', r.gate, stone, 64);
+  piece('gateDoors', r.gateDoors, doorTimber, 64);
+  piece('wallPost1', r.wallPost1, darkStone, 1024);
+  piece('wallPost2', r.wallPost2, darkStone, 1024);
+  piece('wallArm1', r.wallArm1, darkStone, 4096);
+  piece('wallArm2', r.wallArm2, darkStone, 4096);
+  piece('gateDoors2', r.gateDoors2, doorTimber, 64);
+  piece('gate1', r.gate1, darkStone, 64);
+  piece('gateDoors1', r.gateDoors1, doorTimber, 64);
+  piece('gate2', r.gate2, darkStone, 64);
+  piece('bridge', r.bridge, stone, 256);
 
   // a Norse town raises the same works in timber: a palisade of stakes, a gatehouse tower, a plank bridge. They join as the stone ones do.
   const norse = art.endsWith('/norse');

@@ -196,6 +196,8 @@
 .confirm.warning { white-space: normal; width: min(92vw, 440px); border-radius: 22px; }
 .confirm.warning span { flex: 1; font-weight: 600; line-height: 1.3; font-variant-numeric: normal; }
 .confirm.warning button { flex: none; }
+#hud .confirm.demolish .ok { background: #b8651a; }
+.hint.hushed { opacity: 0; }
 #hud .confirm .no { background: var(--red); color: #fff; }
 
 /* ---------- info card */
@@ -344,6 +346,10 @@
   /* full width above the build strip, but stopping short of the camera buttons: they end 100px below the top bar */
   .info { left: 10px; right: 10px; top: auto; bottom: calc(92px + var(--sab)); width: auto; max-height: calc(100% - var(--top-h) - var(--sat) - var(--sab) - 200px); }
 }
+/* a wide screen with the strip along the bottom (a tablet, or a touch screen): the card keeps a card's width, at the right */
+@media (min-width: 700px) {
+  .info { left: auto; right: calc(10px + var(--sar)); width: min(440px, calc(100% - 20px)); }
+}
 @media (max-width: 560px) {
   .speeds { display: none; }
   #hud .speed.cycle { display: grid; font-size: 14px; }
@@ -370,6 +376,20 @@
   .stats .stat { box-sizing: border-box; height: 23px; font-size: 12px; }
   .stats .stat .icon { width: 13px; height: 13px; }
   .stats .stat .bar { bottom: 1px; height: 2px; }
+}
+/* the narrowest phones (320): the people counter, with its goal, must show whole beside the five buttons */
+@media (max-width: 340px) {
+  .topbar { padding-left: calc(4px + var(--sal)); padding-right: calc(4px + var(--sar)); gap: 3px; }
+  .actions { gap: 3px; }
+  #hud .action, #hud .speed.cycle { min-width: 40px; width: 40px; }
+  .stats { flex: none; overflow: visible; }
+  .stats .stat { padding: 0 5px; gap: 3px; font-size: 11px; }
+  .stats .stat .icon { width: 11px; height: 11px; }
+  .stat .bar { left: 5px; right: 5px; }
+  /* one column of goals: two would run under the camera buttons, which start 96px from the edge */
+  .board { max-width: calc(100% - 124px); }
+  .goals { min-width: 0; }
+  .goals.open { grid-template-columns: minmax(0, 1fr); }
 }
 .confirm.short span { color: #a5321f; }
 
@@ -423,6 +443,10 @@
 #hud .sheet header .tabs { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; }
 #hud .sheet header .tabs::-webkit-scrollbar { display: none; }
 #hud .sheet header .tabs button { flex: 1 0 auto; min-width: 88px; min-height: 44px; padding: 0 14px; white-space: nowrap; touch-action: manipulation; font: inherit; font-weight: 650; border-radius: 6px; background: var(--parchment); color: var(--ink); border: 1px solid var(--line); cursor: pointer; }
+/* room to spare (a computer): every tab shows, in as many rows as it takes, rather than a row to scroll */
+@media (min-width: 700px) and (min-height: 481px) {
+  #hud .sheet header .tabs { flex-wrap: wrap; overflow-x: visible; }
+}
 #hud .sheet header .tabs button[aria-selected='true'] { background: var(--red); border-color: var(--red-dark); color: var(--parchment); }
 .council { display: flex; flex-direction: column; gap: 8px; }
 .council h3 { margin-bottom: 0; }
@@ -491,7 +515,7 @@
   /* a card stands beside the camera buttons and may cover the build strip */
   .info { left: auto; right: calc(106px + var(--sar)); width: min(360px, calc(100% - 130px)); top: calc(var(--top-h) + var(--sat) + 6px); bottom: auto; max-height: calc(100% - var(--top-h) - var(--sat) - var(--sab) - 12px); }
   .sheet > header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
-  .sheet h2 { font-size: 19px; }
+  .sheet h2 { font-size: 19px; flex: none; }
   #hud .sheet header .tabs { flex: 1; margin-top: 0; }
   .sheet .body { padding: 8px 14px; }
   .sheet > footer { position: sticky; bottom: 0; padding: 8px 14px; background: var(--parchment); border-top: 1px solid var(--line); }

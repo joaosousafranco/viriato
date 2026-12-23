@@ -816,6 +816,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       doorBtn.querySelector('.label')!.textContent = label;
     },
     setCommand(text) {
+      hint.classList.toggle('hushed', text !== null);
       confirm.classList.toggle('open', text !== null);
       confirm.classList.toggle('command', text !== null);
       if (text !== null) {
@@ -827,6 +828,15 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       confirm.classList.remove('command');
       confirm.classList.toggle('open', !!p);
       confirm.classList.toggle('warning', !!p && !!warning);
+      // the bar stands where the tool's help would show through it
+      hint.classList.toggle('hushed', !!p);
+      // pulling down is not building: its own word, in a warning colour
+      const demolishing = !!p && tool === 'demolish';
+      confirm.classList.toggle('demolish', demolishing);
+      const word = demolishing ? S.confirmDemolish : S.confirm;
+      ok.setAttribute('aria-label', word);
+      ok.title = word;
+      ok.querySelector('.label')!.textContent = word;
       if (p) {
         confirmText.textContent = warning ?? (p.cost ? `${p.count} × · ${p.cost}` : `${p.count} ×`);
         ok.disabled = p.count === 0 || !p.affordable;

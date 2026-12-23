@@ -52,6 +52,7 @@ export const S = {
   menu: 'Menu',
   build: 'Build',
   confirm: 'Build',
+  confirmDemolish: 'Demolish',
   cancel: 'Cancel',
   close: 'Close',
   tools: {

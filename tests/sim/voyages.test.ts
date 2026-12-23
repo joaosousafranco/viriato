@@ -296,7 +296,8 @@ describe('the same run twice', () => {
   };
   it('gives identical states for ten years', () => {
     expect(JSON.stringify(play())).toBe(JSON.stringify(play()));
-  });
+    // two ten-year plays: ~0.8 s alone but 2 s or more beside the whole suite, so the 5 s default is too close; allow what the other decade tests allow
+  }, 60_000);
 });
 
 describe('old saves', () => {

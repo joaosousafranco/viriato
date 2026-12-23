@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, saveGame, Store } from '../../src/save/save';
-import { buildingAt, demolish, place } from '../../src/sim/build';
+import { buildingAt, canPlace, demolish, place } from '../../src/sim/build';
 import { ruin, stepFire } from '../../src/sim/economy';
 import { INCOME, SPENDING, LedgerLine } from '../../src/sim/ledger';
 import { createLevel, goalLines } from '../../src/sim/levels';
@@ -308,4 +308,83 @@ describe('a warehouse right beside a work (task 187d14aa)', () => {
     expect(loaded).toBeGreaterThan(0);
     expect(Object.values(w.build!.got).some((n) => (n ?? 0) > 0) || w.build!.worked > 0).toBe(true);
   });
+});
+
+describe('porters per work stay capped through a long run', () => {
+  it('no work ever has more porters out than it may send, even with the handover wait', () => {
+    const s = town();
+    s.funds = 1e6;
+    settled(s, 12, 11);
+    place(s, 'cryptoporticus', 20, ROAD_Y - 3);
+    const w = buildingAt(s, 20, ROAD_Y - 3)!;
+    place(s, 'warehouse', 20, ROAD_Y + 1);
+    buildingAt(s, 20, ROAD_Y + 1)!.goods = { timber: 4000, clay: 4000, ore: 4000 };
+    run(s, 40);
+    startStage(s, w);
+    let most = 0;
+    for (let i = 0; i < 3000; i++) {
+      run(s, 1);
+      most = Math.max(most, s.walkers.filter((p) => p.home === w.id && p.role === 'porter').length);
+    }
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThanOrEqual(3); // WORK_PORTERS in economy.ts
+  }, 60_000);
+});
+
+describe('the porter handover beside a work, over a long run', () => {
+  /** A cryptoporticus straight across the road from a warehouse, and a second work further along fed from the same store. */
+  function twoWorks() {
+    const s = town();
+    s.funds = 1e6;
+    settled(s, 12, 11);
+    place(s, 'cryptoporticus', 20, ROAD_Y - 3);
+    const near = buildingAt(s, 20, ROAD_Y - 3)!;
+    place(s, 'warehouse', 20, ROAD_Y + 1);
+    const store = buildingAt(s, 20, ROAD_Y + 1)!;
+    // a town may raise only one of each great work, so the second is the theatre, wherever it fits along the road
+    let far: Building | undefined;
+    for (let x = 7; x <= 26 && !far; x++)
+      for (const y of [ROAD_Y - 5, ROAD_Y + 1])
+        if (!far && canPlace(s, 'greattheatre', x, y) === null) {
+          place(s, 'greattheatre', x, y);
+          far = buildingAt(s, x, y)!;
+        }
+    if (!far) throw new Error('no room for the second work');
+    store.goods = { timber: 4000, clay: 4000, ore: 4000 };
+    run(s, 40);
+    return { s, near, far };
+  }
+
+  it('does not stall the work beside it or the one further off: both go up a stage', () => {
+    const { s, near, far } = twoWorks();
+    startStage(s, near);
+    startStage(s, far);
+    run(s, months(WORKS.greattheatre[0].months * 3), () => near.build!.stage > 0 && far.build!.stage > 0);
+    expect(near.build!.stage).toBeGreaterThan(0);
+    expect(far.build!.stage).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('never leaves a porter standing longer than the handover', () => {
+    const { s, near, far } = twoWorks();
+    startStage(s, near);
+    startStage(s, far);
+    let worst = 0;
+    for (let i = 0; i < 3000; i++) {
+      run(s, 1);
+      for (const p of s.walkers) if (p.role === 'porter' && p.work) worst = Math.max(worst, p.work);
+    }
+    expect(worst).toBeGreaterThan(0);
+    expect(worst).toBeLessThanOrEqual(HANDOVER_TICKS);
+  }, 60_000);
+
+  it('gives the same state twice with the handover in play', () => {
+    const play = (): string => {
+      const { s, near, far } = twoWorks();
+      startStage(s, near);
+      startStage(s, far);
+      run(s, months(24));
+      return JSON.stringify(s);
+    };
+    expect(play()).toBe(play());
+  }, 60_000);
 });

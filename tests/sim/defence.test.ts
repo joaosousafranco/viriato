@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CIVS, civById } from '../../src/sim/civs';
-import { createLevel, levelById } from '../../src/sim/levels';
+import { LEVELS, createLevel, levelById } from '../../src/sim/levels';
 import { canPlace, demolish, place } from '../../src/sim/build';
 import { RAID_MIN_POP, raidersOf, spawnRaid } from '../../src/sim/defence';
 import { MAP_SIZE, ROAD, WALL, hash, idx } from '../../src/sim/types';
@@ -168,5 +168,25 @@ describe('the bands of the Roman war levels', () => {
   it('Vipasca sends fourteen in its eighth band and Bracara Augusta sixteen', () => {
     expect(eighth('vipasca')).toBe(14);
     expect(eighth('bracara')).toBe(16);
+  });
+});
+
+describe('the eighth band on every level', () => {
+  // Only Vipasca (4) and Bracara Augusta (6) were changed by the Rome win proofs; every other level keeps the band it always sent.
+  const EXPECTED: Record<string, number> = {
+    valley: 10, estuary: 10, plain: 10, mountain: 10, mirobriga: 10, balsa: 10, vipasca: 14, aeminium: 10, bracara: 16, emerita: 10,
+    fjord: 10, ribe: 10, kaupang: 10, hedeby: 15, birka: 10, dyflin: 10, jorvik: 23, tagus: 10, qabtil: 12,
+  };
+
+  it('is ten on a normal level, and only the war levels send more', () => {
+    expect(LEVELS.map((l) => l.id).sort()).toEqual(Object.keys(EXPECTED).sort());
+    for (const l of LEVELS) {
+      const s = createLevel(l.id);
+      settled(s, 10, 7, 3);
+      s.raids = 7;
+      s.nextRaid = s.tick + 1;
+      run(s, 2);
+      expect(s.raiders.length, l.id).toBe(EXPECTED[l.id]);
+    }
   });
 });

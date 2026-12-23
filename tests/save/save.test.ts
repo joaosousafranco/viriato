@@ -117,6 +117,21 @@ describe('a saved town for every level', () => {
     return r.ok ? r.state.funds : r.reason;
   };
 
+  it('round-trips Vipasca and Bracara Augusta, whose raid bands are set by the level, not the save', () => {
+    for (const id of ['vipasca', 'bracara'] as const) {
+      const store = memory();
+      const s = createLevel(id);
+      s.funds = 4321;
+      s.raids = 7;
+      saveGame(s, store);
+      const r = loadGame(id, store);
+      expect(r.ok && r.state.level).toBe(id);
+      expect(r.ok && r.state.funds).toBe(4321);
+      expect(r.ok && r.state.raids).toBe(7);
+      expect(JSON.stringify(s)).not.toContain('bandBonus');
+    }
+  });
+
   it('keeps each level apart, so starting one never costs another', () => {
     const store = memory();
     const valley = createValley();

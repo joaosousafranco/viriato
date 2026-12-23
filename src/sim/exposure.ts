@@ -23,30 +23,38 @@ function entries(s: GameState): number[] {
   return out;
 }
 
-/**
- * Which buildings raiders could reach today: a flood from every entry tile over what they can walk on (walls and gates
- * stop them; water, rock and buildings too). Read only, and the same answer for the same town. It changes nothing about how
- * raiders move; it is the question the warning asks.
- */
-export function exposure(s: GameState): Exposure {
+/** The flood raiders make: 1 on every tile they can walk to from an entry, 0 elsewhere. Walls, gates, water, rock and buildings stop them. */
+export function outside(s: GameState): Uint8Array {
   const seen = new Uint8Array(MAP_SIZE * MAP_SIZE);
   const queue: number[] = [];
   for (const i of entries(s)) {
     seen[i] = 1;
     queue.push(i);
   }
+  for (let head = 0; head < queue.length; head++)
+    for (const n of neighbours(queue[head]))
+      if (!seen[n] && passable(s, n)) {
+        seen[n] = 1;
+        queue.push(n);
+      }
+  return seen;
+}
+
+/**
+ * Which buildings raiders could reach today: the flood `outside` makes, and every building it touches. Read only, and the
+ * same answer for the same town. It changes nothing about how raiders move; it is the question the warning asks.
+ */
+export function exposure(s: GameState): Exposure {
+  const seen = outside(s);
   const ids = new Set<number>();
   let gap: number | null = null;
-  for (let head = 0; head < queue.length; head++) {
-    const cur = queue[head];
+  for (let cur = 0; cur < seen.length; cur++) {
+    if (!seen[cur]) continue;
     for (const n of neighbours(cur)) {
       const b = s.occ[n] > 0 ? byId(s, s.occ[n]) : undefined;
       if (b && !PASSIVE.includes(b.kind)) {
         ids.add(b.id);
         if (gap === null) gap = cur;
-      } else if (!seen[n] && passable(s, n)) {
-        seen[n] = 1;
-        queue.push(n);
       }
     }
   }

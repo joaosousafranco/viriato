@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exposure, wallWatched } from '../../src/sim/exposure';
+import { exposure, outside, wallWatched } from '../../src/sim/exposure';
 import { createLevel } from '../../src/sim/levels';
 import { place } from '../../src/sim/build';
 import { KINDS, GameState, MAP_SIZE, T, WALL, idx } from '../../src/sim/types';
@@ -150,5 +150,19 @@ describe('the raid warning tells the truth', () => {
   it('can still be built against: a wall tile placed in the real game counts', () => {
     const s = town();
     expect(place(s, 'wall', 12, 27)).toBe(true);
+  });
+});
+
+describe('outside: the tiles raiders can walk on', () => {
+  it('reaches the edge tiles and the open tile beside an open house, but not the inside of a ring', () => {
+    const open = town();
+    const oh = beside(open, 'house');
+    const flood = outside(open);
+    expect(flood[idx(0, 0)] || flood[idx(0, 1)] || flood[idx(1, 0)]).toBeTruthy();
+    expect(flood[idx(oh.x - 1, oh.y)] || flood[idx(oh.x, oh.y - 1)]).toBeTruthy();
+    const { s, h } = ringed('valley');
+    const f = outside(s);
+    expect(f[idx(h.x - 1, h.y)]).toBe(0); // a wall tile itself is not walkable
+    expect(f.length).toBe(MAP_SIZE * MAP_SIZE);
   });
 });

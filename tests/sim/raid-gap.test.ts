@@ -190,9 +190,12 @@ describe('the raid warning tells the truth', () => {
     expect(line).not.toMatch(/\d+ building/);
   });
 
-  it.each(['valley', 'fjord'] as const)('%s: goes quiet only when the ring is closed and a manned tower covers it', (lv) => {
+  it.each(['valley', 'fjord'] as const)('%s: goes quiet only when the ring is closed and two manned towers cover it', (lv) => {
     const { s, ring } = ringed(lv);
-    tower(s, ring.map((i) => i % MAP_SIZE)[0] - 2, Math.floor(ring[0] / MAP_SIZE));
+    const [x, y] = [ring.map((i) => i % MAP_SIZE)[0] - 2, Math.floor(ring[0] / MAP_SIZE)];
+    tower(s, x, y);
+    if (lv === 'valley') expect(raidWarning(s), 'one tower is not enough').not.toBeNull(); // fjord starts with a tower of its own
+    tower(s, x, y + 2);
     expect(raidWarning(s)).toBeNull();
   });
 

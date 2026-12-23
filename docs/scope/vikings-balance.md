@@ -130,7 +130,7 @@ wall, so in these runs a breach is permanent, as it was before.
 Four defences, the same town:
 
 - **two towers**: the town's two watchtowers in its centre, as before. In every closed run, a gate of the ring has no manned tower in
-  reach, so the raid warning says "The east gate is unwatched: man a watchtower near it."
+  reach, so the raid warning said, until the two-tower rule below, "The east gate is unwatched: man a watchtower near it."
 - **no towers**: none.
 - **two + one a gate**: the two centre towers and one tower on the road at each end of the town, inside the ring (four towers).
   This is the warning taken literally: every gate has a manned tower in reach, and the warning goes quiet.
@@ -246,3 +246,42 @@ What the tables say:
 - `bandBonus` is as it was (Vipasca 4, Bracara 6, Hedeby 5, Jorvik 13, Qabtil 2), and asserted in `walls-balance.test.ts`.
 - Vipasca's ring cannot be closed (rock and the map edge leave a way round), so it stays open and the warning names the open
   tile rather than a gate; it is not in the comparison.
+
+
+## Walls hold: two towers a gate
+
+Owner decision, 2026-12-23: a gate is watched only when **two** manned towers or forts each reach every open tile outside it
+(`GATE_WATCHERS` in `src/sim/exposure.ts`). A fort counts as one watcher, not two: it is one building with one cohort, and a
+fort and a tower side by side is a sound pair. An unmanned tower counts for nothing. The warning says "The west gate is
+unwatched: man two watchtowers near it." with none, and "The west gate has only one watchtower: man a second near it." with one
+(Norse words from `textOf`); the direction, the pennant and the advisor button are as before.
+
+Measured with `pnpm vitest run walls-balance --reporter=verbose` (same town, levels and rules as above; 18 closed levels).
+Two layouts replace the old "two + one a gate" and "three a gate":
+
+- **two + two a gate**: the two centre towers, and two towers at each end of the road inside the ring.
+- **two a gate** (heeded): no centre towers; two at each end, and where the warning still names a gate, another raised on the
+  inside of the ring within reach of it (`heedGates` in `walled-run.ts`: the player doing what the line says).
+
+| level | before | two towers (centre) | two + two a gate | two a gate |
+|---|---|---|---|---|
+| valley, estuary, plain | 9, 0, 9 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| mountain | 9 | 14 | 0 | 0 |
+| mirobriga | 6 | 9 | 3 | 0 |
+| balsa | 11 | 11 | 0 | 0 |
+| aeminium, bracara, emerita | 12, 2, 9 | 1, 1, 0 | 0, 0, 0 | 0, 0, 0 |
+| fjord, ribe, kaupang, hedeby, birka | 0 each | 0 each | 0 each | 0 each |
+| dyflin | 9 | 2 | 0 | 0 |
+| **jorvik** | 5 | 0 | **6** | **8** |
+| tagus | 0 | 0 | 0 | 0 |
+| qabtil | 12 | 17 | 0 | 0 |
+| **all 18** | 93 | 55 | 9 | 8 |
+
+- Two towers at a gate do what one could not: Mountain, Qabtil and Fjord, which one tower per gate left above before (11, 14, 1),
+  are now at 0, and no level has a gate unwatched. The old "+2 over" allowance for the literal layout is gone.
+- **Jorvik is the one level still over, and keeps a named allowance** (`HEEDED_MORE` 3, `TWO_PLUS_MORE` 1 in
+  `walls-balance.test.ts`; all other levels are held to "no more than before"). It has the biggest bands (`bandBonus` 13, nine
+  raids, 173 slain): in years 7 to 9 they break a wall tile near the east end and raze the houses and the two towers there. It
+  still sacks more than before. Not
+  changed: tuning Jorvik's bands or walls would move the golden record and the win proofs, which this change leaves alone.
+- Golden record of unwalled towns, `bandBonus` and the win proofs are unchanged.

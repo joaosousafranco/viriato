@@ -70,21 +70,36 @@ export function exposure(s: GameState): Exposure {
 const reaches = (b: GameState['buildings'][number], i: number): boolean =>
   (b.kind === 'tower' || b.kind === 'fort') && b.staffed && distanceTo(b, i % MAP_SIZE, Math.floor(i / MAP_SIZE)) <= (b.kind === 'tower' ? TOWER_RANGE : FORT_RANGE);
 
+/** Manned towers and forts a gate needs in reach before it counts as watched (owner decision, 2026-12-23). A fort is one of them, not two. */
+export const GATE_WATCHERS = 2;
+
+/** The open tiles beside a gate on the outside, where raiders stand to strike it; the gate's own tile when no raider can reach it. */
+function stands(s: GameState, g: number, out: Uint8Array): number[] {
+  const stand = neighbours(g).filter((n) => out[n]);
+  return stand.length ? stand : [g];
+}
+
+/** How many manned towers or forts reach every tile raiders stand on to strike this gate (a tower or fort counts once). */
+export function gateWatchers(s: GameState, g: number): number {
+  const stand = stands(s, g, outside(s));
+  return s.buildings.filter((b) => stand.every((i) => reaches(b, i))).length;
+}
+
 /**
- * The gates (tile indexes, in the order they were built) that no manned tower or fort covers. A gate is covered only when the
- * open tiles beside it on the outside, where raiders stand to strike it, are in range: not just the gate tile itself. A gate
- * no raider can reach (nothing open outside it) is judged on its own tile.
+ * The gates (tile indexes, in the order they were built) that fewer than two manned towers or forts cover. A gate is covered by
+ * a building only when the open tiles beside the gate on the outside, where raiders stand to strike it, are all in range: not
+ * just the gate tile itself. A gate no raider can reach (nothing open outside it) is judged on its own tile.
  */
 export function unwatchedGates(s: GameState): number[] {
   if (!s.gates.length) return [];
   const out = outside(s);
   return s.gates.filter((g) => {
-    const stand = neighbours(g).filter((n) => out[n]);
-    return !(stand.length ? stand : [g]).every((i) => s.buildings.some((b) => reaches(b, i)));
+    const stand = stands(s, g, out);
+    return s.buildings.filter((b) => stand.every((i) => reaches(b, i))).length < GATE_WATCHERS;
   });
 }
 
-/** Is every gate in reach of a manned tower or fort, and a manned one has a wall or gate tile in range? */
+/** Is every gate in reach of two manned towers or forts, and a manned one has a wall or gate tile in range? */
 export function wallWatched(s: GameState): boolean {
   const barrier: number[] = s.gates.slice();
   for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === WALL) barrier.push(i);

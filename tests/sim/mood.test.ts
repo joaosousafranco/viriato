@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, Store } from '../../src/save/save';
-import { createLevel, createValley } from '../../src/sim/levels';
+import { createValley } from '../../src/sim/levels';
 import { moodParts, settlerBand, settlerBandOf, townMood } from '../../src/sim/mood';
 import { GameState, PRESSURE_MIN_POP, TICKS_PER_MONTH } from '../../src/sim/types';
 import { population } from '../../src/sim/economy';

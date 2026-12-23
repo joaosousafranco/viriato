@@ -189,3 +189,29 @@ What the two tables say:
   1500 and 2250 each lose one or two. It is a narrow window, so `WALL_HP` stays at 600 and the gate is set at two thirds of it.
   Treat any change to it as a change to those proofs.
 - `bandBonus` is as it was (Vipasca 4, Bracara 6, Hedeby 5, Jorvik 13, Qabtil 2), and asserted in `walls-balance.test.ts`.
+
+### Why mountain, mirobriga and qabtil sack more with a ring (traced 2026-12-23, after merging main)
+
+Traced raid by raid with a throwaway test (not kept): the same town with the old code (a ring that only delays) and the new.
+
+- **What decides the count is where the first breach lands, not how strong the wall is.** A breach is permanent in these runs, so from the
+  first raid on the ring is a hole and the town plays like an open one with the hole where the first band made it. That is why `WALL_HP` from 150 to 3000 gives
+  the same numbers.
+- **The old code broke the wall tile nearest where the band came on**, and in these towns that tile stood by the watchtowers (Mountain: the first
+  band came on at x 15 from the south, hit the wall at x 17, four tiles from a tower, and all three died there; no house lost). The new code
+  sends the band to the nearest *gate*; the gates stand at the two ends of the one road, 12 to 20 tiles from the towers (both towers sit at
+  the west end). The band stands at the gate out of reach, breaks it, walks in along the road and sacks the east-end houses one by one: Mountain 3, 4 and 3
+  houses in the first three raids against 0, 4 and 5 before; later raids, on a road already open, take one house each at the edge of tower reach.
+  Mirobriga and Qabtil are the same: gate at the far end, east-end houses first.
+- **Ruled out by experiment** (each over all 18 levels): the band stringing out or not at the breach (no change); each raider picking his own nearest tile
+  with no shared point (identical to "nearest tile" below); rebuilding fallen tiles between raids (161 sacked in all, far worse, since every raid then has to
+  break the unwatched gate again); a free gate guard firing on raiders within three tiles (93 in all, but chaotic: mirobriga and balsa fall; valley, estuary,
+  plain, kaupang and dyflin rise, because a gate that holds the small early bands is broken in the end by a bigger one).
+- **"Nearest tile of any kind" gives the old numbers exactly on 15 levels** (120 in all), but estuary, kaupang and tagus then sack 9 each where gate-first sacks 0. Neither rule is
+  below the other on all 18 levels. Gate-first takes the total from 93 to 55.
+- **For the owner:** a wall saves a house only when raiders stand within reach of a manned tower while they work at the breach. Which rule puts the band
+  there depends on where the towers stand against the gates and against the first tile the band meets, so no wall strength and no rule of choice gives "never more than
+  before" on every town; a rule that chose the breach with the towers in mind would be a cleverer raider, which is ruled out. What the player can do is put a manned tower by
+  each gate. The raid warning (`wallWatched`) is satisfied by a tower reaching any one wall tile and does not say the gates are unwatched; changing that is the one change
+  left that makes the defence right, and it is not made here.
+

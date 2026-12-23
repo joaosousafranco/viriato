@@ -152,9 +152,9 @@ describe('the Norse and their neighbours (slice 2)', () => {
     expect(r.raids).toBe(true);
     expect(r.favourPerRoute).toBe(-2);
   });
-  it('only Rome and the Norse can be played', async () => {
+  it('only Rome, Italia (its kin) and the Norse can be played', async () => {
     const { playableCivs } = await import('../../src/sim/civs');
-    expect(playableCivs().map((c) => c.id)).toEqual(['rome', 'norse']);
+    expect(playableCivs().map((c) => c.id)).toEqual(['rome', 'italia', 'norse']);
   });
   it('every playable civilization starts on its own step-1 level; the others start nowhere', () => {
     for (const c of CIVS) {

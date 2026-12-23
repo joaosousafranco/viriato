@@ -18,3 +18,4 @@ export { DYFLIN_RUBBLE, dyflinTiles } from './dyflin';
 export { jorvikRiver, jorvikTiles } from './jorvik';
 export { qabtilTiles } from './qabtil';
 export { tagusTiles } from './tagus';
+export { aquileiaTiles, aufidusRiver, bovianumTiles, canusiumTiles, capuaRiver, capuaTiles, palatiumTiles, romaTiles, syracusaeTiles, tarentumTiles, tiberRiver, tusculumTiles, veiiRiver, veiiTiles } from './italia';

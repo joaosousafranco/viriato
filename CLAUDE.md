@@ -52,7 +52,7 @@ These came out of building the game with its owner. Hold to them unless told oth
 | `src/sim/` | The whole game as pure, deterministic TypeScript. No DOM, no Three.js, no `Math.random` (use `hash`). |
 | `src/sim/types.ts` | `KINDS` (size, cost, workers, wage), goods, `GameState`, constants. Start here. |
 | `src/sim/step.ts` | One tick: staffing, immigration, services, walkers, ships, defence, houses, fire and wear, ratings, favour, purse, market, money. |
-| `src/sim/levels.ts` | The campaign: each level's land, goals, funds, raids, missing buildings and trade partners; difficulty. |
+| `src/sim/levels.ts` | The campaigns: each level's land, goals, funds, raids, missing buildings and trade partners; difficulty. Lusitania (`civ: 'rome'`, its id kept for saves) and Italia (`civ: 'italia'`, kin of Rome: same buildings and goods, own text, opens after the Valley; see `docs/decisions/0001-campaigns-as-kin-civilizations.md`) and the Vikings. |
 | `src/sim/ratings.ts`, `trade.ts`, `partners.ts` | Culture, prosperity and peace; routes, yearly limits and what caravans and ships buy and sell; the towns to trade with. |
 | `src/sim/sea.ts`, `ships.ts` | Where water leads off the map and where a dock can stand; the ships that sail to it. |
 | `src/sim/favour.ts`, `purse.ts`, `market.ts` | Viriato's requests and anger; salary, savings and gifts; changes in prices and demand. |

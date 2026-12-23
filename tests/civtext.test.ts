@@ -56,7 +56,7 @@ describe('nothing reads a civilization-owned name except through textOf', () => 
       lines.forEach((line: string, i: number) => {
         if (!banned.test(line)) return;
         const inStrings = file.endsWith('/ui/strings.ts');
-        const allowed = inStrings && (/^\s*rome:\s*\{/.test(line) || /typeof S\./.test(line) || /^\s*(tools|goods|levels|ranks|currency|help|houseLevels|places|gods):\s/.test(line) || /\.\.\.\(?S\./.test(line) || /\bS\.(errors|goals)/.test(line) || /^\s*(intro|names|domains|blessing|wrath|taken):\s*S\.gods\./.test(line));
+        const allowed = inStrings && (/^\s*rome:\s*\{/.test(line) || /typeof S\./.test(line) || /^\s*(tools|goods|levels|ranks|currency|help|houseLevels|places|gods):\s/.test(line) || /\.\.\.\(?S\./.test(line) || /\bS\.(errors|goals)/.test(line) || /LUSITANIA_HISTORY/.test(line) || /^\s*(intro|names|domains|blessing|wrath|taken):\s*S\.gods\./.test(line));
         if (!allowed) offenders.push(`${file}:${i + 1}: ${line.trim()}`);
       });
     }

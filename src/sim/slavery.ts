@@ -17,6 +17,7 @@ export const ENSLAVED_WORK: Record<CivId, readonly Kind[]> = {
   // thralls of the steading: the barley fields, the fish racks, the timber camp, the soapstone quarry and the bog-iron pit
   norse: ['farm', 'fishrack', 'lumberyard', 'claypit', 'mine'],
   andalus: [],
+  italia: ['farm', 'olivegrove', 'vineyard', 'pigfarm', 'claypit', 'lumberyard', 'mine'],
 };
 
 /** Kinds of work that weigh harder on the people doing it: the unrest they cause counts one and a half times. */

@@ -134,7 +134,7 @@ describe('slice 2 (d): where a new game may start', () => {
   });
   it('the Valley is the only Roman start, and al-Andalus cannot be started', () => {
     expect(civById('rome').first).toBe('valley');
-    expect(playableCivs().map((c) => c.id)).toEqual(['rome', 'norse']);
+    expect(playableCivs().map((c) => c.id)).toEqual(['rome', 'italia', 'norse']);
     expect(CIVS.find((c) => c.id === 'andalus')!.first).toBeNull();
     expect(LEVELS.filter((l) => l.civ === 'andalus' && unlocked(l, []))).toEqual([]);
   });

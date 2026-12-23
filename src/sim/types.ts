@@ -480,7 +480,9 @@ export interface Voyage {
   /** Trade: what it carried out and sells. */
   cargo: Stock;
   /** On the map's water going out or coming home, or off the map. */
-  phase: 'out' | 'away' | 'home';
+  phase: 'boarding' | 'out' | 'away' | 'home' | 'landing';
+  /** The tick she docked, while her crew come ashore. */
+  landed?: number;
   x: number;
   y: number;
   path: number[];

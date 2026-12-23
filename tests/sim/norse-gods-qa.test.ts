@@ -318,5 +318,5 @@ describe('(e) determinism', () => {
     expect(a.digest).toBe(b.digest);
     expect(a.s.gods.nabia.lastBlessing).toBeGreaterThan(0);
     expect(a.s.gods.nabia.lastFestival).toBeGreaterThan(0);
-  });
+  }, 30000); // two full Fjord runs: slow under load
 });

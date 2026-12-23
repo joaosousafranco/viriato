@@ -1,4 +1,4 @@
-import { Building, GameState, Good, Stock } from './types';
+import { Building, GameState, Good, Stock, TICKS_PER_MONTH } from './types';
 import { PartnerId } from './partners';
 
 /** Ships a boat shed can hold at its berths, at home or building. */
@@ -12,7 +12,7 @@ export const FEUD_SOONER = 3;
 export const MIN_RAID_GAP = 6;
 
 /** People of the town who are away at sea, and so not at work. */
-export const crewAway = (s: GameState): number => s.voyages.reduce((n, v) => n + v.crew, 0);
+export const crewAway = (s: GameState): number => s.voyages.reduce((n, v) => (v.phase === 'landing' ? n : n + v.crew), 0);
 
 /** Is the town's route to this partner shut, after a raid on it? */
 export const routeClosed = (s: GameState, id: PartnerId): boolean => (s.closed[id] ?? 0) > s.tick;
@@ -24,7 +24,7 @@ export function shipNeeds(b: Building): { good: Good; have: number; need: number
 }
 
 /** Does this shed have an empty berth to build for? */
-export const wantsShip = (s: GameState, b: Building): boolean => (b.fleet?.ships ?? 0) + s.voyages.filter((x) => x.shed === b.id).length < BERTHS;
+export const wantsShip = (s: GameState, b: Building): boolean => (b.fleet?.ships ?? 0) + s.voyages.filter((x) => x.shed === b.id && x.phase !== 'landing').length < BERTHS;
 
 /** Goods for the next ship still to be carried to the shed: what it needs less what has come, and what a porter is bringing. */
 export function shipToFetch(s: GameState, b: Building, good: Good): number {
@@ -33,3 +33,10 @@ export function shipToFetch(s: GameState, b: Building, good: Good): number {
   const onTheWay = s.walkers.reduce((n, w) => (w.home === b.id && w.role === 'porter' && w.good === good ? n + (w.returning ? w.cargo : 8) : n), 0);
   return need.need - need.have - onTheWay;
 }
+
+/** Whole months until a shut route reopens (rounded up), or 0 when it is open. */
+export const reopensIn = (s: GameState, id: PartnerId): number => (routeClosed(s, id) ? Math.ceil(((s.closed[id] ?? 0) - s.tick) / TICKS_PER_MONTH) : 0);
+
+/** The routes shut after raids, the soonest to reopen first. */
+export const closedRoutes = (s: GameState): { id: PartnerId; months: number }[] =>
+  (Object.keys(s.closed) as PartnerId[]).filter((id) => routeClosed(s, id)).map((id) => ({ id, months: reopensIn(s, id) })).sort((a, b) => a.months - b.months);

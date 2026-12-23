@@ -2,7 +2,7 @@
 // it never touches a house's timers, never builds what a level does not offer (a 'locked' answer is queued for next month) and never
 // staffs more posts than the town has hands. It lays a compact core: a block of houses with markets among them, a civic strip with the
 // granary, services and temples, and the farms and workshops outside, with road blockers on every road that leaves the core.
-import { canPlace, clearLand, place, setPass } from '../../src/sim/build';
+import { canPlace, clearLand, demolish, place, setPass } from '../../src/sim/build';
 import { civById } from '../../src/sim/civs';
 import { setTax } from '../../src/sim/economy';
 import { sendRequest } from '../../src/sim/favour';
@@ -39,6 +39,19 @@ export interface GovOpts {
   keep?: Kind[];
   /** People one farm feeds (75 by default). */
   perFarm?: number;
+  /** Stores beside the markets and workshops beside the stores, so goods travel short ways. */
+  spread?: boolean;
+  /** Most markets the town keeps (8 by default), most stores beside them, and stores per market. */
+  markets?: number;
+  /** Towers to every stretch of wall from the start (2), and most towers in all (16). */
+  towerBase?: number;
+  towerCap?: number;
+  /** Road blockers on the roads that leave the core (on by default). */
+  blocks?: boolean;
+  /** People one of these services is kept for, instead of the plain governor's own measure. */
+  per?: Partial<Record<Kind, number>>;
+  stores?: number;
+  storeShare?: number;
 }
 
 /** A rectangle of the map, inclusive. */
@@ -399,7 +412,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     if (!at && zone === 'civic') at = findSpot(kind, tx, ty, 'houses', needRoad);
     if (!at && zone === 'houses' && KINDS[kind].size > 1) at = findSpot(kind, tx, ty, 'civic', needRoad);
     // and a service with no room anywhere in the core is set at its edge, where the houses beside it are in reach
-    if (!at && zone !== 'out' && KINDS[kind].size > 1 && KINDS[kind].workers > 0 && !FARM_LIKE.has(kind)) at = findSpot(kind, tx, ty, 'out', needRoad);
+    if (!at && zone !== 'out' && KINDS[kind].size > 1 && KINDS[kind].workers > 0 && !FARM_LIKE.has(kind)) return put(kind, tx, ty, 'out', needRoad, god, eager);
     if (!at && needRoad && zone === 'out') {
       const loose = findSpot(kind, tx, ty, zone, false);
       if (loose && connect(perimeter(loose.x, loose.y, KINDS[kind].size), new Set(footprint(loose.x, loose.y, KINDS[kind].size)))) at = canPlace(s, kind, loose.x, loose.y) === null ? loose : null;
@@ -486,6 +499,50 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     return true;
   };
 
+  /** A wet reservoir within a bath's reach of this house, laying a new one with its aqueduct from the nearest wet pipe when there is none. */
+  const waterNear = (h: Building): Building | null => {
+    const wet = [...fullReservoirs(s)];
+    const near = wet.find((r) => dist(r.x, r.y, h.x, h.y) <= 5);
+    if (near) return near;
+    if (!opts.spread || wet.length >= 5) return wet.sort((a, b) => dist(a.x, a.y, h.x, h.y) - dist(b.x, b.y, h.x, h.y))[0] ?? null;
+    const at = findSpot('reservoir', h.x, h.y, 'civic', false);
+    if (!at) return null;
+    const dst = new Set(footprint(at.x, at.y, 3));
+    const goalT = new Set(perimeter(at.x, at.y, 3));
+    const prev = new Map<number, number>();
+    const q: number[] = [];
+    // the water runs on from any wet reservoir, over the streets' own pipes
+    for (const r of wet) for (const i of perimeter(r.x, r.y, 3)) if (s.tiles[i] !== T.water && !prev.has(i) && (s.pipes.includes(i) || canPlace({ ...s, funds: 1e6 } as GameState, 'aqueduct', i % N, Math.floor(i / N)) === null)) [prev.set(i, -1), q.push(i)];
+    let hit = -1;
+    for (let k = 0; k < q.length && hit < 0; k++) {
+      if (goalT.has(q[k])) {
+        hit = q[k];
+        break;
+      }
+      for (const [dx, dy] of DIRS) {
+        const x = (q[k] % N) + dx;
+        const y = Math.floor(q[k] / N) + dy;
+        if (!inMap(x, y)) continue;
+        const j = idx(x, y);
+        if (prev.has(j) || dst.has(j) || !insideRing(x, y)) continue;
+        if (!goalT.has(j) && !s.pipes.includes(j) && canPlace({ ...s, funds: 1e6 } as GameState, 'aqueduct', x, y) !== null) continue;
+        prev.set(j, q[k]);
+        q.push(j);
+      }
+    }
+    if (hit < 0) return null;
+    const path: number[] = [];
+    for (let i = hit; i >= 0; i = prev.get(i)!) path.push(i);
+    const bill = KINDS.reservoir.cost + path.filter((i) => !s.pipes.includes(i)).length * KINDS.aqueduct.cost;
+    if (s.funds - bill < cushion() + 200) return null;
+    if (!place(s, 'reservoir', at.x, at.y)) return null;
+    const r = s.buildings[s.buildings.length - 1];
+    for (const i of path) if (!s.pipes.includes(i)) place(s, 'aqueduct', i % N, Math.floor(i / N));
+    wanted.push({ kind: 'reservoir', x: r.x, y: r.y });
+    notes.push(`y${yr()}: another reservoir at (${r.x},${r.y}), ${fullReservoirs(s).has(r) ? 'wet' : 'DRY'}`);
+    return fullReservoirs(s).has(r) ? r : null;
+  };
+
   // ---------- trade and goods ----------
   const RAW: Partial<Record<Good, Kind>> = { clay: 'claypit', olives: 'olivegrove', timber: 'lumberyard', grapes: 'vineyard', ore: 'mine' };
   const SHOP: Partial<Record<Good, { shop: Kind; raw: Good }>> = { pots: { shop: 'pottery', raw: 'clay' }, oil: { shop: 'oilpress', raw: 'olives' }, furniture: { shop: 'carpenter', raw: 'timber' }, wine: { shop: 'winery', raw: 'grapes' } };
@@ -507,6 +564,15 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const warehouse = (): void => {
     const stores = s.buildings.filter((b) => b.kind === 'warehouse');
     const full = stores.length > 0 && stores.every((b) => Object.values(b.goods).reduce((n, v) => n + (v ?? 0), 0) > 240);
+    if (opts.spread) {
+      // a store beside every second market, so no buyer walks the town for a basket of pots
+      const markets = s.buildings.filter((b) => b.kind === 'market');
+      if (stores.length < Math.min(opts.stores ?? 5, Math.max(2, Math.ceil(markets.length * (opts.storeShare ?? 0.5))), 2 + Math.floor(Math.max(0, pop() - 300) / 150)) && markets.length) {
+        const m = markets[(stores.length * 2) % markets.length];
+        put('warehouse', m.x, m.y, 'civic') ?? put('warehouse', m.x, m.y, 'out');
+      }
+      return;
+    }
     if (!stores.length || (full && stores.length < 4)) put('warehouse', C.x, stores.length % 2 ? LOW.civic : TOP.civic, stores.length < 2 ? 'civic' : 'out') ?? put('warehouse', C.x, C.y, 'out');
   };
   /** One more producer of a house good, by making it, or by buying the raw material or the good in. */
@@ -517,8 +583,23 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       warehouse();
       const shops = count(ch.shop);
       const raws = count(rawK);
-      if (raws <= shops) return !!put(rawK, C.x, C.y, 'out');
-      return !!put(ch.shop, C.x, C.y, 'out');
+      // the workshops stand by the stores in turn, so what they make is carried only a short way
+      const stores = s.buildings.filter((b) => b.kind === 'warehouse');
+      const at = opts.spread && stores.length ? stores[(shops + raws) % stores.length] : { x: C.x, y: C.y };
+      if (raws <= shops) {
+        if (put(rawK, at.x, at.y, 'out')) return true;
+        // no ground for it (the fields have the fertile land): the raw material is bought in and the workshop stands without it
+        if (!opts.spread) return false;
+        if (!importing.has(ch.raw)) {
+          if (!openFor(ch.raw, 'buy')) return false;
+          setTrade(s, ch.raw, 'import');
+          s.tradeLimit[ch.raw] = 32;
+          importing.add(ch.raw);
+          warehouse();
+        }
+        if (count(ch.shop) >= 3) return false;
+      }
+      return !!put(ch.shop, at.x, at.y, 'out');
     }
     if (can(ch.shop)) {
       if (!importing.has(ch.raw) && openFor(ch.raw, 'buy')) {
@@ -627,7 +708,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     const towers = count('tower');
     if (passes) {
       // towers behind the stretches of wall: two to each from the start, then the rest where the raiders keep coming
-      const budget = Math.min(16, 3 + Math.floor(p / 55));
+      const budget = Math.min(opts.towerCap ?? 16, 3 + Math.floor(p / 55));
       const share = stretchList.map((w) => 1 + w.broken * 2);
       const total = share.reduce((n, v) => n + v, 0);
       const per = stretchList.map(() => 0);
@@ -642,10 +723,10 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       let pick = -1;
       let worst = 1e9;
       stretchList.forEach((w, k) => {
-        const want = per[k] < 2 ? 2 : Math.round((budget * share[k]) / total);
+        const want = per[k] < (opts.towerBase ?? 2) ? (opts.towerBase ?? 2) : Math.round((budget * share[k]) / total);
         if (per[k] < want && per[k] / want < worst) [pick, worst] = [k, per[k] / want];
       });
-      if (pick >= 0 && towers < Math.max(budget, 2 * stretchList.length)) {
+      if (pick >= 0 && towers < Math.max(budget, (opts.towerBase ?? 2) * stretchList.length)) {
         const w = stretchList[pick];
         const have = per[pick];
         // the tower stands where the stretch needs it; the street that lets prefects and engineers reach it follows
@@ -674,7 +755,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   // ---------- the monthly turn ----------
   const turn = (): void => {
     if (passes && !safe) layPasses();
-    if (s.tick % (TICKS_PER_MONTH * 3) === 0) blockSpurs();
+    if (opts.blocks !== false && s.tick % (TICKS_PER_MONTH * 3) === 0) blockSpurs();
     sendRequest(s);
     const p = pop();
     // a town with money to spare pays the better wage, and half its people come to work
@@ -701,7 +782,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     const farms = count('farm') + count('pigfarm') + count('fishery') + count('orchard');
     if (farms < Math.max(2, Math.ceil(p / (opts.perFarm ?? 75)))) put(food, C.x, C.y, 'out') ?? put('fishery', C.x, C.y, 'out') ?? put('pigfarm', C.x, C.y, 'out');
     if (count('granary') < Math.ceil(farms / 7)) put('granary', C.x, count('granary') % 2 ? LOW.civic : TOP.civic, 'civic');
-    if (count('market') < Math.min(8, 1 + Math.floor(p / 90))) put('market', C.x + ((count('market') >> 1) % 3 - 1) * 6, count('market') % 2 ? LOW.market : TOP.market, 'houses');
+    if (count('market') < Math.min(opts.markets ?? 8, 1 + Math.floor(p / 90))) put('market', C.x + ((count('market') >> 1) % 3 - 1) * 6, count('market') % 2 ? LOW.market : TOP.market, 'houses');
     // running the town
     const watch = p < 300 ? 1 : p < 650 ? 2 : 3;
     if (count('prefecture') < watch) put('prefecture', C.x + (count('prefecture') % 2 ? 5 : -5), count('prefecture') % 2 ? LOW.market : TOP.market, 'houses');
@@ -726,7 +807,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       if (key === 'road') continue;
       if (key === 'food' || (GOOD_OF[key] && hs.length > 3 && townStock(s, GOOD_OF[key]) > 16)) {
         const near = s.buildings.filter((b) => b.kind === 'market').some((m) => dist(m.x, m.y, h.x, h.y) <= 5);
-        if (!near && count('market') < 8 && put('market', h.x, h.y, 'houses')) {
+        if (!near && count('market') < (opts.markets ?? 8) && put('market', h.x, h.y, 'houses')) {
           built++;
           continue;
         }
@@ -747,10 +828,11 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       }
       const k = SERVICE_OF[key];
       if (!k || !can(k) || (opts.keep && !opts.keep.includes(k))) continue;
-      if (count(k) >= (CAP[k]?.(p) ?? 99)) continue;
+      if (count(k) >= (opts.per?.[k] ? Math.ceil(p / opts.per[k]!) : CAP[k]?.(p) ?? 99)) continue;
       if (k === 'baths' && !waterworks()) continue;
       const small = KINDS[k].size === 1;
-      if (put(k, k === 'baths' && townRes ? townRes.x : h.x, k === 'baths' && townRes ? townRes.y : h.y, small ? 'houses' : 'civic', !small)) built++;
+      const wet = k === 'baths' && townRes ? (waterNear(h) ?? townRes) : null;
+      if (put(k, wet ? wet.x : h.x, wet ? wet.y : h.y, small ? 'houses' : 'civic', !small)) built++;
     }
     // a plain town (see `keep`) that falls short on culture sets up the schooling and plays its goal asks for, whatever the houses lack
     if (opts.keep && p > 200 && level.goal.culture && s.ratings.culture < level.goal.culture + 4)
@@ -784,6 +866,15 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         if (canStartStage(s, b) === null) startStage(s, b);
       }
     }
+    // a heap of raw material that nothing uses fills the stores and blocks the goods the houses need: the yard that makes it is pulled down
+    if (opts.spread)
+      for (const [kind, good, keepN] of [['mine', 'ore', 0], ['lumberyard', 'timber', 1 + count('carpenter')], ['claypit', 'clay', count('pottery') + 1]] as [Kind, Good, number][]) {
+        const yard = s.buildings.filter((b) => b.kind === kind);
+        if (townStock(s, good) > 150 && yard.length > keepN) {
+          const b = yard[yard.length - 1];
+          if (demolish(s, b.x, b.y)) wanted.splice(wanted.findIndex((w) => w.x === b.x && w.y === b.y), 1);
+        }
+      }
     // sell the surplus
     for (const g of ['pots', 'oil', 'furniture', 'wine', 'ore', 'arms', 'timber', 'clay'] as Good[]) {
       if (s.trade[g] === 'import') continue;

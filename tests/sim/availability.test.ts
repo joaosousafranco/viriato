@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { onOffer, lockOf, inMenu, menuKey, menuLock, opensAt, offeredAll, openAllSteps, stepUnlocks } from '../../src/sim/availability';
 import { canPlace, place } from '../../src/sim/build';
 import { LEVELS, createLevel, levelById, offers } from '../../src/sim/levels';
-import { CONSUMES, FIRST_RAID, Kind, MAX_FORTS, TICKS_PER_MONTH } from '../../src/sim/types';
+import { CONSUMES, Kind, MAX_FORTS, TICKS_PER_MONTH } from '../../src/sim/types';
 import { partnerById } from '../../src/sim/partners';
 import { CATEGORIES } from '../../src/ui/categories';
 import { loadGame, saveGame, slotKey, Store } from '../../src/save/save';
@@ -11,7 +11,7 @@ import { createSandbox } from '../../src/sim/sandbox';
 import { beside, run, settled, town } from './helpers';
 
 const ALL = civById('rome').kinds as Kind[];
-const START: Kind[] = ['road', 'bridge', 'roadblock', 'house', 'well', 'farm', 'granary', 'market', 'shrine', 'garden', 'plaza', 'prefecture', 'engineer', 'forum'];
+const START: Kind[] = ['road', 'bridge', 'roadblock', 'house', 'well', 'farm', 'granary', 'market', 'shrine', 'garden', 'plaza', 'prefecture', 'engineer', 'forum', 'wall', 'gate', 'tower'];
 
 function memory(): Store {
   const data: Record<string, string> = {};
@@ -56,6 +56,9 @@ describe('a remedy is on offer before its risk turns red', () => {
       const s = createLevel(l.id);
       for (const k of ['prefecture', 'engineer'] as Kind[]) expect(onOffer(s, k), `${l.id} ${k}`).toBeNull();
     }
+  });
+  it('the wall, gate and tower the standing raid warning names are open from the first tick', () => {
+    for (const l of ROME) for (const k of ['wall', 'gate', 'tower'] as Kind[]) expect(onOffer(createLevel(l.id), k), `${l.id} ${k}`).toBeNull();
   });
   it('the forum, which the first tip asks for, is open from the first tick too', () => {
     for (const l of ROME) expect(onOffer(createLevel(l.id), 'forum'), l.id).toBeNull();
@@ -121,15 +124,6 @@ describe('layer 3: steps in the Valley', () => {
     hs.forEach((h) => (h.pop = 0));
     stepUnlocks(s);
     expect(onOffer(s, 'fountain')).toBeNull();
-  });
-  it('walls open before the first raid', () => {
-    const s = createLevel('valley');
-    s.tick = FIRST_RAID - TICKS_PER_MONTH * 7;
-    stepUnlocks(s);
-    expect(s.opened).not.toContain('wall');
-    s.tick = FIRST_RAID - TICKS_PER_MONTH * 5;
-    stepUnlocks(s);
-    expect(s.opened).toEqual(expect.arrayContaining(['wall', 'gate', 'tower']));
   });
   it('a Valley of 120 people with a forum has opened every building but the unearned arch', () => {
     const s = createLevel('valley');

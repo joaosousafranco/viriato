@@ -131,13 +131,13 @@ const EVERY = Object.keys(KINDS) as Kind[];
 
 /**
  * The Valley teaches the buildings one at a time, each opening when the town first needs it.
- * What answers a risk (prefecture, engineer) and what collects the taxes (forum) is never held back:
+ * What answers a risk (prefecture, engineer, and the wall, gate and tower against raiders, which the standing raid warning
+ * names from the first day) and what collects the taxes (forum) is never held back:
  * a remedy must be on offer long before its risk turns red, so those open with the town. Clinics and baths
  * answer sickness, which begins past 150 people, and open by 80.
  */
 const VALLEY_STEPS: Step[] = [
   { when: { people: 40 }, kinds: ['fountain', 'reservoir', 'aqueduct', 'orchard', 'pigfarm', 'fishery', 'clinic', 'barber'] },
-  { when: { month: FIRST_RAID / TICKS_PER_MONTH - 6 }, kinds: ['wall', 'gate', 'tower'] },
   { when: { people: 80 }, kinds: ['school', 'theatre', 'temple', 'statue', 'baths', 'warehouse', 'tradepost', 'dock', 'claypit', 'pottery', 'lumberyard', 'carpenter', 'olivegrove', 'oilpress', 'vineyard', 'winery'] },
   { when: { people: 120, built: 'forum' }, kinds: ['library', 'amphitheatre', 'curia', 'mine', 'smithy', 'fort', 'circus', 'arch', 'cryptoporticus', 'greattheatre'] },
 ];

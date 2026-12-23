@@ -88,17 +88,18 @@ export function fieldWorkers(s: GameState, t: number, turnsOf: (b: Building) => 
   for (const b of s.buildings) {
     const def = KINDS[b.kind];
     if (!def.workers || !b.staffed || b.workers <= 0 || b.burn > 0) continue;
-    // a fort whose cohort has marched out stands with an empty yard
+    // a fort whose cohort has marched out keeps one soldier on watch, not a full yard
+    let watch = false;
     if (b.kind === 'fort') {
       const men = s.troops.find((t) => t.fort === b.id)?.men ?? [];
-      if (men.length && men.every((m) => m.state !== 'home')) continue;
+      watch = men.length > 0 && men.every((m) => m.state !== 'home');
     }
     // in the fields where there are fields; otherwise to and fro along the front of the building
     const half = def.size / 2;
     const reach = def.size === 1 ? 0.2 : half - 0.3;
     const line = ROUNDS[b.kind] ?? [[-reach, 0.07 - half], [reach, 0.07 - half]];
     const most = ROUNDS[b.kind] ? MAX_HANDS : def.size === 1 ? 1 : 2;
-    const count = Math.max(1, Math.min(most, Math.round((b.workers / def.workers) * most)));
+    const count = watch ? 1 : Math.max(1, Math.min(most, Math.round((b.workers / def.workers) * most)));
     let length = 0;
     for (let i = 0; i + 1 < line.length; i++) length += Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]);
     const a = (turnsOf(b) * Math.PI) / 2;

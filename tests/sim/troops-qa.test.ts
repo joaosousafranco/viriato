@@ -412,13 +412,13 @@ describe('ten years at Bracara with one fort', () => {
     expect(patrol.raids).toBeGreaterThanOrEqual(3);
     expect(patrol.lost).toBeGreaterThan(0);
     expect(commanded.lost).toBeLessThan(patrol.lost);
-    // Measured on this scenario: before the fort stopped volleying with its cohort out (773428c^) patrol 13 slain / 8 lost and
-    // commanded 15 slain / 3 lost; after it, patrol 13 / 8 and commanded 11 slain / 7 lost. Pinned to the measured run,
-    // so any further drop in the field's kills, or any more losses, fails.
+    // Measured on this scenario: with a full fort (before 773428c) patrol 13 slain / 8 lost, commanded 15 / 3; with a fort that
+    // fell silent once its cohort marched out, patrol 13 / 8 and commanded 11 / 7; with the small watch it keeps now (a volley on
+    // every second beat), patrol 13 / 8 and commanded 15 / 4. Pinned to the measured run.
     expect(patrol.slain).toBe(13);
     expect(patrol.lost).toBe(8);
-    expect(commanded.slain).toBeGreaterThanOrEqual(11);
-    expect(commanded.lost).toBeLessThanOrEqual(7);
+    expect(commanded.slain).toBe(15);
+    expect(commanded.lost).toBe(4);
   }, 60_000);
 
   it('the same run twice gives the same result', () => {

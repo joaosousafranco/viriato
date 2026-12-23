@@ -124,10 +124,10 @@ function volleys(s: GameState): void {
   if (s.tick % VOLLEY_TICKS !== 0 || !s.raiders.length) return;
   for (const b of s.buildings) {
     if ((b.kind !== 'tower' && b.kind !== 'fort') || !b.staffed) continue;
-    // a fort whose cohort has all marched out has no man left on its walls
+    // a fort whose cohort has all marched out keeps a small watch on its walls: a volley on every second beat only
     if (b.kind === 'fort') {
       const men = s.troops.find((t) => t.fort === b.id)?.men ?? [];
-      if (men.length && men.every((m) => m.state !== 'home')) continue;
+      if (men.length && men.every((m) => m.state !== 'home') && (s.tick / VOLLEY_TICKS) % 2 !== 0) continue;
     }
     const range = b.kind === 'tower' ? TOWER_RANGE : FORT_RANGE;
     let mark: Raider | null = null;

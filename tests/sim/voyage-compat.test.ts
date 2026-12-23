@@ -66,16 +66,15 @@ describe('a voyage still brings home what it did before the crew boarded and lan
 });
 
 describe('ten Fjord years under one policy, against main', () => {
-  it('sending a ship the tick she is in: the same raids, the same cargo, trade voyages within three', () => {
+  it('sending a ship the tick she is in: the same raids, the same cargo, trade voyages within two', () => {
     const r = tenYears('tick');
     const m = golden.tenTick;
     expect(r.sailed.raid).toBe(m.sailed.raid);
-    // three, not two: a prefecture's stated reach was shortened (PREFECT_RANGE), which moves the order the town's walkers get their ids in, and so the weather of every later draw
-    expect(Math.abs(r.sailed.trade - m.sailed.trade)).toBeLessThanOrEqual(3);
+    expect(Math.abs(r.sailed.trade - m.sailed.trade)).toBeLessThanOrEqual(2);
     expect(r.carriedOut).toBe(m.carriedOut); // the yearly allowance, not the ship, limits the cargo
     expect(Math.abs(r.income - m.income) / m.income).toBeLessThan(0.1);
     expect(r.status).toBe('playing');
-    expect(r).toMatchObject({ sailed: { trade: 48, raid: 4 }, lost: 5, income: 1638, carriedOut: 480, raids: 6 }); // pinned: this branch
+    expect(r).toMatchObject({ sailed: { trade: 51, raid: 4 }, lost: 3, income: 1644, carriedOut: 480, raids: 6 }); // pinned: this branch
   }, 120000);
   it('sending a ship only on the first tick of a month: the ship is in on the same day as on main, so no month is missed', () => {
     const r = tenYears('month');

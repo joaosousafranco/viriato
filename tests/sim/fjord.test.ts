@@ -2,6 +2,7 @@ import { openAllSteps } from '../../src/sim/availability';
 import { describe, expect, it } from 'vitest';
 import { Store, loadGame, saveGame } from '../../src/save/save';
 import { canPlace, demolish, paint, place } from '../../src/sim/build';
+import { FIRE_SAVE_RANGE } from '../../src/sim/economy';
 import { roadNextTo } from '../../src/sim/paths';
 import { civById, playableCivs } from '../../src/sim/civs';
 import { LEVELS, createLevel, nextLevels, offers, unlocked } from '../../src/sim/levels';
@@ -90,7 +91,7 @@ describe('the remedy rule in the Fjord', () => {
   });
   it('Rome keeps its own wording', () => {
     const t = textOf('rome');
-    expect(S.info.fireHigh(t)).toBe('Close to catching fire: it needs a prefecture within about 45 tiles by road.');
+    expect(S.info.fireHigh(t)).toBe(`Close to catching fire: it needs a prefecture with workers within about ${FIRE_SAVE_RANGE} tiles by road.`);
     expect(S.info.wearHigh(t)).toBe("Close to collapse: it needs an engineer's post within about 45 tiles by road.");
   });
 });

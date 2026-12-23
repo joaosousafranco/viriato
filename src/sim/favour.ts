@@ -46,13 +46,45 @@ export function holding(s: GameState, want: Want): number {
   return Math.floor(s.buildings.reduce((n, b) => (b.kind === 'granary' ? n + b.food : n), 0));
 }
 
-export const canSend = (s: GameState): boolean => !!s.request && holding(s, s.request.want) >= s.request.amount;
-
-/** A cart setting out from a building for the edge of the map, if there is a road all the way. */
-function convoy(s: GameState, from: Building, good: Good | undefined, load: number): void {
+/** The way out of a building for a cart: the road it touches, and the road to the edge of the map. Null when there is none. */
+function wayOut(s: GameState, from: Building): { road: number; path: number[] } | null {
   const road = roadNextTo(s, from);
   const path = road === null ? null : roadPath(s, road, idx(s.entry.x, s.entry.y));
-  if (road !== null && path?.length) spawn(s, 'envoy', from, road, { path, cargo: load, good, returning: true });
+  return road !== null && path?.length ? { road, path } : null;
+}
+
+/** Whether a cart could set out from this building for the edge of the map. */
+export const canLeave = (s: GameState, from: Building): boolean => wayOut(s, from) !== null;
+
+const keeps = (want: Want, b: Building): boolean =>
+  want === 'money' ? b.kind === 'curia' || b.kind === 'forum' : want === 'food' ? b.kind === 'granary' : b.kind === 'warehouse' || b.kind === 'tradepost' || b.kind === 'dock';
+
+/** How much of a good lies in stores a cart can leave; this is all that can be sent. */
+export function leavingStock(s: GameState, good: Good): number {
+  let n = 0;
+  for (const b of s.buildings) if (keeps(good, b) && canLeave(s, b)) n += b.goods[good] ?? 0;
+  return n;
+}
+
+/** How much of what is asked can actually go out: stock in stores with a road to the edge, food likewise, money if its hall can send a cart. */
+export function sendable(s: GameState, want: Want): number {
+  if (want === 'money') {
+    const halls = s.buildings.filter((b) => keeps('money', b));
+    return halls.length && !halls.some((h) => canLeave(s, h)) ? 0 : holding(s, 'money');
+  }
+  if (want !== 'food') return Math.floor(leavingStock(s, want));
+  return Math.floor(s.buildings.reduce((n, b) => (keeps('food', b) && canLeave(s, b) ? n + b.food : n), 0));
+}
+
+export const canSend = (s: GameState): boolean => !!s.request && sendable(s, s.request.want) >= s.request.amount;
+
+/** The town holds enough of what is asked, but no road leads from it to the edge of the map, so it cannot be sent. */
+export const noRoad = (s: GameState): boolean => !!s.request && holding(s, s.request.want) >= s.request.amount && !canSend(s);
+
+/** A cart setting out from a building for the edge of the map; the caller has seen that there is a road all the way. */
+export function convoy(s: GameState, from: Building, good: Good | undefined, load: number): void {
+  const way = wayOut(s, from);
+  if (way) spawn(s, 'envoy', from, way.road, { path: way.path, cargo: load, good, returning: true });
 }
 
 export function sendRequest(s: GameState): boolean {
@@ -61,14 +93,14 @@ export function sendRequest(s: GameState): boolean {
   if (r.want === 'money') {
     s.funds -= r.amount;
     book(s, 'requests', r.amount);
-    const hall = s.buildings.find((b) => b.kind === 'curia' || b.kind === 'forum');
+    const hall = s.buildings.find((b) => keeps('money', b) && canLeave(s, b));
     if (hall) convoy(s, hall, undefined, r.amount);
   } else {
     const want = r.want;
     let left = r.amount;
     for (const b of s.buildings) {
       if (left <= 0) break;
-      if (want === 'food' ? b.kind !== 'granary' : b.kind !== 'warehouse' && b.kind !== 'tradepost' && b.kind !== 'dock') continue;
+      if (!keeps(want, b) || !canLeave(s, b)) continue;
       const had = want === 'food' ? b.food : (b.goods[want] ?? 0);
       const take = Math.min(had, left);
       if (take <= 0) continue;

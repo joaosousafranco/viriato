@@ -6,6 +6,10 @@ import {
 import { createLevel, goalLines, levelById, createValley } from '../../src/sim/levels';
 import { FAVOUR_START, GameState, TICKS_PER_MONTH } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
+import { buildingAt, canPlace, place } from '../../src/sim/build';
+import { roadNextTo } from '../../src/sim/paths';
+import { noRoad } from '../../src/sim/favour';
+import { Building } from '../../src/sim/types';
 
 const months = (n: number): number => TICKS_PER_MONTH * n;
 
@@ -202,5 +206,50 @@ describe('favour', () => {
     expect(goalLines(createValley()).map((g) => g.id)).not.toContain('favour');
     const s = createLevel('estuary');
     expect(goalLines(s).find((g) => g.id === 'favour')).toEqual({ id: 'favour', have: FAVOUR_START, need: levelById('estuary').goal.favour });
+  });
+});
+
+/** A warehouse with no road touching it, so nothing can be carried out of it. */
+function cutOff(s: GameState): Building {
+  for (let y = 4; y < 12; y++)
+    for (let x = 7; x < 30; x++)
+      if (canPlace(s, 'warehouse', x, y) === null) {
+        place(s, 'warehouse', x, y);
+        const b = buildingAt(s, x, y)!;
+        if (roadNextTo(s, b) === null) return b;
+      }
+  throw new Error('no cut-off spot');
+}
+
+describe('a request while no road leads out', () => {
+  it('cannot be answered from a store the cart cannot leave: goods and favour stay, and the card says why', () => {
+    const s = asked();
+    for (const b of s.buildings) if (b.kind === 'warehouse') b.goods.pots = 0;
+    const w = cutOff(s);
+    w.goods.pots = 40;
+    wants(s, 'pots', 24);
+    expect(canSend(s)).toBe(false);
+    expect(noRoad(s)).toBe(true);
+    expect(sendRequest(s)).toBe(false);
+    expect(w.goods.pots).toBe(40);
+    expect(s.favour).toBe(FAVOUR_START);
+    expect(s.request).not.toBeNull();
+  });
+
+  it('takes the goods only from stores a cart can leave, and refuses if they hold too little', () => {
+    const s = asked();
+    for (const b of s.buildings) if (b.kind === 'warehouse') b.goods.pots = 0;
+    const open = beside(s, 'warehouse', 14);
+    const shut = cutOff(s);
+    open.goods.pots = 30;
+    shut.goods.pots = 30;
+    wants(s, 'pots', 40);
+    expect(canSend(s)).toBe(false);
+    wants(s, 'pots', 24);
+    expect(canSend(s)).toBe(true);
+    expect(noRoad(s)).toBe(false);
+    expect(sendRequest(s)).toBe(true);
+    expect([open.goods.pots, shut.goods.pots]).toEqual([6, 30]);
+    expect(s.walkers.some((v) => v.role === 'envoy')).toBe(true);
   });
 });

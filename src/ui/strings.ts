@@ -3,6 +3,8 @@ import type { Service } from '../sim/houses';
 import type { Goal } from '../sim/levels';
 import { partnerById, type PartnerId } from '../sim/partners';
 import { houseGoodOf, type CivId } from '../sim/civs';
+import { CALL_RANGE, FIRE_SAVE_RANGE } from '../sim/economy';
+import { FINE_GIFT } from '../sim/fine';
 
 /** All player-facing text. */
 const S_year = (y: number): string => (y < 0 ? `${-y} BC` : `AD ${y}`);
@@ -83,6 +85,7 @@ export const S = {
   confirmDemolish: 'Demolish',
   cancel: 'Cancel',
   close: 'Close',
+  compass: { north: 'north', south: 'south', east: 'east', west: 'west' },
   tools: {
     road: 'Road',
     house: 'Housing',
@@ -148,7 +151,7 @@ export const S = {
     farm: 'Grows wheat. Only on dark, fertile land near the river.',
     granary: 'Stores food from farms, orchards, pig farms and fishing wharves.',
     market: 'Fetches food from a granary and goods from a warehouse, and sells them along nearby roads.',
-    prefecture: 'Prefects patrol nearby roads to prevent fires, go straight to any building at high fire risk within about 45 tiles by road, and run to put out fires that start.',
+    prefecture: `Prefects patrol nearby roads to prevent fires and go straight to buildings at high fire risk. A staffed prefecture can always save a burning building within about ${FIRE_SAVE_RANGE} tiles by road.`,
     shrine: 'Priests visit nearby houses. Needed for villas.',
     forum: 'Tax collectors gather denarii from nearby houses.',
     baths: 'Bath attendants visit nearby houses. Needs piped water from a full reservoir within eight tiles. Needed for town houses.',
@@ -185,7 +188,7 @@ export const S = {
     reservoir: 'Fills when it stands beside water, or when an aqueduct joins it to a full reservoir. Feeds fountains and baths within eight tiles.',
     aqueduct: 'Carries water from a full reservoir to another. Drag to lay it; it can cross a road.',
     curia: 'The town council. While it works, houses owe a quarter more tax.',
-    engineer: 'Engineers patrol nearby roads and mend every building, houses included, before it collapses. They go straight to any building at high risk within about 45 tiles by road.',
+    engineer: `Engineers patrol nearby roads and mend every building, houses included, before it collapses. They go straight to any building at high risk within about ${CALL_RANGE} tiles by road.`,
     arch: 'A grand monument that makes houses within five tiles far more pleasant.',
     bridge: 'Carries a road over water. Drag across the river.',
     wall: 'Keeps raiders out until they break through. Drag to lay it.',
@@ -351,8 +354,8 @@ export const S = {
     games: 'Games',
     races: 'Races',
     wear: 'Collapse risk',
-    wearHigh: (t: CivText) => `Close to collapse: it needs ${t.posts.engineer} within about 45 tiles by road.`,
-    fireHigh: (t: CivText) => `Close to catching fire: it needs ${t.posts.prefecture} within about 45 tiles by road.`,
+    wearHigh: (t: CivText) => `Close to collapse: it needs ${t.posts.engineer} within about ${CALL_RANGE} tiles by road.`,
+    fireHigh: (t: CivText) => `Close to catching fire: it needs ${t.posts.prefecture} with workers within about ${FIRE_SAVE_RANGE} tiles by road.`,
     ready: 'Ready to cart',
     crop: 'Fields',
     cropStage: ['Just harvested', 'Sprouting', 'Growing', 'Ripe for harvest'],
@@ -382,6 +385,13 @@ export const S = {
     ruinUnknown: 'Nobody remembers what stood here.',
     rebuild: 'Rebuild',
     clearRuin: 'Clear the rubble',
+    /** The card of a wall or gate tile. */
+    wallStrength: 'Strength',
+    wallStage: 'Condition',
+    wallStages: ['Whole', 'Cracked', 'Broken'],
+    wallStagesNorse: ['Whole', 'Splintered', 'Broken'],
+    wallAttack: 'Under attack',
+    wallRemedy: (engineers: string) => `${engineers} patrol the roads and mend walls and gates within two tiles of them, but not while raiders are at the tile. A gate that falls must be built again.`,
     blockHelp: 'Choose which patrols may walk on past this blocker. Carts, settlers and anyone with a destination always pass.',
     passes: 'Passes',
     stopped: 'Turned back',
@@ -415,12 +425,17 @@ export const S = {
     raids: 'Raids met / raiders slain',
     // the remedy is named in each civilization's own words (palisade or wall, watchtower), on every raided level
     raidStanding: (wall: string, tower: string) => `Raiders will come. Raise a ${wall.toLowerCase()} and man a ${tower.toLowerCase()} before they do.`,
+    // the ring is closed, but raiders have hurt it: it holds only as long as it is mended
+    raidDamaged: (n: number, engineers: string) => `${n} ${n === 1 ? 'stretch of the ring is' : 'stretches of the ring are'} damaged. ${engineers} mend walls and gates within two tiles of their roads, if the raiders have gone.`,
     // some building can be walked up to from where raiders come in: say how many, and name the gap's remedies
     raidOpen: (n: number, wall: string, gate: string, tower: string) =>
       `${n} ${n === 1 ? 'building lies' : 'buildings lie'} open to raiders. Close the gap with a ${wall.toLowerCase()} and a ${gate.toLowerCase()}, and man a ${tower.toLowerCase()}.`,
     // nothing is open to raiders, but no manned tower has the wall in range
     raidWhere: 'Select this line to see where.',
     raidUnwatched: (tower: string) => `No manned ${tower.toLowerCase()} has the wall in range. Man a ${tower.toLowerCase()} within reach of it.`,
+    // the ring is closed, but a gate has fewer than two manned towers in reach: say which way it lies, and how many more
+    raidGateUnwatched: (way: string, gate: string, tower: string, more: number, have: number) =>
+      `The ${way} ${gate.toLowerCase()} ${have === 0 ? `is unwatched: man two ${tower.toLowerCase()}s near it.` : `has only one ${tower.toLowerCase()}: man a second near it.`}${more > 0 ? ` ${more} more ${gate.toLowerCase()}${more === 1 ? '' : 's'} need${more === 1 ? 's' : ''} watching too.` : ''}`,
     raidSoon: (wall: string, tower: string) => `Scouts report raiders gathering. Close the ${wall.toLowerCase()} and man your ${tower.toLowerCase()}s.`,
     raidNow: 'Raiders are in the valley!',
     tipGoods: 'houses want goods they cannot get. You need workshops, a warehouse and a market.',
@@ -939,6 +954,16 @@ export const S = {
     payNote: (rank: string) => `Paid from the treasury into your savings. What you hold when you win goes with you to your next town. Your rank here is ${rank}: taking more costs his favour each year, taking less earns a little.`,
     giftHead: 'Send him a gift',
     giftLine: (t: CivText, cost: number, worth: number) => (worth > 0 ? `${cost} ${coin(t)}, favour +${worth}` : 'Enough for this year'),
+    fineHead: 'Send him fine goods',
+    fineNote: `An envoy carries up to ${FINE_GIFT} of one good to the edge of the map. It wins more favour than silver of the same worth, once a year.`,
+    fineSend: 'Send fine goods',
+    fineAmount: (n: number, good: string) => `${n} ${good.toLowerCase()}`,
+    fineFavour: (n: number) => `favour +${n}`,
+    fineNone: (goods: string[]) => `Nothing to send: the warehouses hold no ${goods.slice(0, -1).join(', ')} or ${goods[goods.length - 1]}.`,
+    fineNoRoad: 'No road leads from your stores to the edge of the land, so an envoy cannot set out. Join them to the road that leaves the map.',
+    fineFull: 'His favour is already full; keep the goods.',
+    noRoad: 'No road leads from your stores to the edge of the land, so nothing can be sent. Join them to the road that leaves the map.',
+    fineWait: (months: number) => `Sent this year. The next gift can go in ${plural(months, 'month')}.`,
     giveSome: (n: number) => `Give ${n} to the town`,
     giveAll: 'Give it all to the town',
   },
@@ -1191,7 +1216,7 @@ const NORSE_HELP: Partial<Record<Kind, string>> = {
   farm: 'Grows barley. Only on dark, fertile land on the shelf by the fjord.',
   granary: 'Stores food from fields, byres and fishing huts.',
   market: 'Fetches food from a storehouse and goods from a store barn, and sells them along nearby roads.',
-  prefecture: 'Watchmen patrol nearby roads to prevent fires, go straight to any building at high fire risk within about 45 tiles by road, and run to put out fires that start.',
+  prefecture: `Watchmen patrol nearby roads to prevent fires and go straight to buildings at high fire risk. A staffed watchman's post can always save a burning building within about ${FIRE_SAVE_RANGE} tiles by road.`,
   shrine: `Priests visit nearby houses. Needed for ${NORSE_HOUSES[4].toLowerCase()}s.`,
   forum: "The steward's hall: stewards gather silver from nearby houses.",
   baths: `Attendants visit nearby houses. The stones are heated on the spot, so it needs no pipes. Needed for ${NORSE_HOUSES[5].toLowerCase()}s.`,
@@ -1214,7 +1239,7 @@ const NORSE_HELP: Partial<Record<Kind, string>> = {
   tradepost: 'Where traders call. Open trade routes on the world map, and choose what to sell and buy.',
   dock: 'A jetty where ships call. Set one whole side on the fjord or the sea, and leave the water open to the edge of the map.',
   curia: 'The Thing stead, where free men meet to speak the law. While it stands, houses owe a quarter more tax.',
-  engineer: 'Wrights patrol nearby roads and mend every building, houses included, before it collapses. They go straight to any building at high risk within about 45 tiles by road.',
+  engineer: `Wrights patrol nearby roads and mend every building, houses included, before it collapses. They go straight to any building at high risk within about ${CALL_RANGE} tiles by road.`,
   arch: 'A picture stone that makes houses within five tiles far more pleasant.',
   wall: 'A palisade that keeps raiders out until they break through. Drag to lay it.',
   gate: 'Closes a road to raiders while letting your people pass. Place it on a road, in line with the palisade.',

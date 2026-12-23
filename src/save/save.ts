@@ -158,6 +158,12 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
     if (typeof b.goods !== 'object' || b.goods === null) b.goods = {};
   }
   for (const k of ['pipes', 'gates'] as const) if (!numbers(data[k])) data[k] = [];
+  // Saves from before walls could be hurt: every tile whole. Entries that are not finite numbers of zero or more are dropped.
+  const hurt: Record<number, number> = {};
+  if (typeof data.wallDamage === 'object' && data.wallDamage !== null && !Array.isArray(data.wallDamage))
+    for (const [k, v] of Object.entries(data.wallDamage as Record<string, unknown>)) if (isNum(v) && v >= 0 && Number.isInteger(Number(k))) hurt[Number(k)] = v;
+  data.wallDamage = hurt;
+  for (const w of data.walkers) if (!isNum(w.mend)) delete w.mend;
   if (!Array.isArray(data.raiders)) data.raiders = [];
   if (!Array.isArray(data.troops)) data.troops = [];
   if (!Array.isArray(data.ships)) data.ships = [];
@@ -187,6 +193,8 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   for (const k of ['requests', 'anger', 'warband', 'warbands'] as const) if (!isNum(data[k])) data[k] = 0;
   // A town saved before there were salaries goes on paying none.
   for (const k of ['salary', 'savings', 'gifts', 'lastGift'] as const) if (!isNum(data[k])) data[k] = 0;
+  // A fine gift is sent once a year; a missing, future or broken tick means none has been.
+  if (!isNum(data.lastFine) || data.lastFine < 0 || data.lastFine > data.tick) data.lastFine = -1;
   // A stored wage must be a rung of the table, whole.
   data.salary = Math.max(0, Math.min(SALARY.length - 1, Math.floor(data.salary)));
   // A town saved before tax and wage steps pays the old rates: Fair and Standard.

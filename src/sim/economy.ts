@@ -8,10 +8,11 @@ import { roadNear, roadNextTo, roadPath } from './paths';
 import { PARTNERS } from './partners';
 import { worksHere } from './slavery';
 import { stageNeeds, stillToFetch } from './works';
+import { callToWall } from './walls';
 import { crewAway, routeClosed, shipNeeds, shipToFetch, wantsShip } from './fleet';
 import { POST_CAP, TRADE_YEAR, exportable } from './trade';
-import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, HOUSE_GOOD_ROOM, WAREHOUSE_CAP, WAREHOUSE_GOOD_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
-import { Building, GameState, Good, KINDS, Kind, LOSE_FUNDS, PASSIVE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKER_SHARES, WalkerRole, News, Ruin, hash, idx, isWorkKind } from './types';
+import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, DOUSE_TICKS, WALK_SPEED, HOUSE_GOOD_ROOM, WAREHOUSE_CAP, WAREHOUSE_GOOD_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
+import { Building, GameState, Good, KINDS, Kind, LOSE_FUNDS, MAP_SIZE, PASSIVE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKER_SHARES, WalkerRole, News, Ruin, hash, idx, isWorkKind } from './types';
 
 export const FARM_GROW_TICKS = 200;
 export const TAX_PER_PERSON_MONTH = 0.9;
@@ -21,12 +22,21 @@ export const FIRE_PER_TICK = 0.012;
 export const FIRE_CHANCE = 0.0004;
 /** Risk at which a post sends its man straight to the building, and how far by road he will go. */
 export const CALL_AT = 60;
+/** How far by road an engineer's or prefect's post will send a man to a building at high risk (wear or fire). What the cards promise for fire is the shorter FIRE_SAVE_RANGE. */
 export const CALL_RANGE = 45;
 export const WALKER_COOLDOWN = 60;
 /** Large buildings wear out over about thirteen years unless an engineer looks in. */
 export const WEAR_PER_TICK = 0.004;
 /** How long a building burns before it falls: time for a prefect to get there. */
 export const BURN_TICKS = 320;
+/** Slack: ticks left unused on purpose, beyond the walk and the dousing, so a prefect who has to wait for the road or for his post to send him still arrives in time. */
+export const FIRE_MARGIN_TICKS = 60;
+/**
+ * How far by road a prefecture promises to save a burning building: the tiles a prefect can walk in what a
+ * burning building has left once the dousing and the slack are taken off (27 tiles). Prefects still go further
+ * than this to buildings at high fire risk (CALL_RANGE), but nothing is promised there.
+ */
+export const FIRE_SAVE_RANGE = Math.floor((BURN_TICKS - DOUSE_TICKS - FIRE_MARGIN_TICKS) * WALK_SPEED);
 export const CURIA_TAX_BONUS = 1.25;
 export const FORT_ARMS_CAP = 24;
 export const CARAVAN_INTERVAL = TICKS_PER_MONTH * 2;
@@ -350,7 +360,10 @@ export function stepServices(s: GameState): void {
       // baths with no water in the pipes have nothing to offer
       if (hasWalker(s, b.id, roamer) || (b.kind === 'baths' && b.water <= 0 && civById(s.civ).pipedBaths)) continue;
       const call = b.kind === 'engineer' ? callOut(s, road, 'wear') : b.kind === 'prefecture' ? callOut(s, road, 'fire') : null;
+      // buildings at risk come first; an engineer with none to see to goes to a hurt wall
+      const wall = !call && b.kind === 'engineer' ? callToWall(s, road, CALL_RANGE) : null;
       if (call) spawn(s, roamer, b, road, { steps: ROAM_STEPS >> 1, site: call.b.id, path: call.path });
+      else if (wall) spawn(s, roamer, b, road, { steps: ROAM_STEPS >> 1, mend: wall.tile, path: wall.path });
       else spawn(s, roamer, b, road, { steps: ROAM_STEPS });
       b.cooldown = Math.round(WALKER_COOLDOWN / crew(b));
     } else if (made) ship(s, b, road, made);
@@ -388,18 +401,30 @@ export function tell(s: GameState, what: News): void {
 function callOut(s: GameState, road: number, risk: 'wear' | 'fire'): { b: Building; path: number[] } | null {
   const role = risk === 'wear' ? 'engineer' : 'prefect';
   const taken = new Set(s.walkers.filter((w) => w.role === role && w.site).map((w) => w.site));
-  const worst = s.buildings.filter((b) => b[risk] >= CALL_AT && !(b.burn > 0) && !taken.has(b.id)).sort((x, y) => y[risk] - x[risk]);
-  for (const b of worst.slice(0, 6)) {
-    const to = roadNextTo(s, b) ?? roadNear(s, b);
-    const path = to === null ? null : roadPath(s, road, to);
+  // a building can only be in reach if it is no further off than CALL_RANGE straight lines of road: those further off are not even tried, so they never shadow a nearer one
+  const manhattan = (to: number): number => Math.abs((to % MAP_SIZE) - (road % MAP_SIZE)) + Math.abs(Math.floor(to / MAP_SIZE) - Math.floor(road / MAP_SIZE));
+  const worst = s.buildings
+    .filter((b) => b[risk] >= CALL_AT && !(b.burn > 0) && !taken.has(b.id))
+    .map((b) => ({ b, to: roadNextTo(s, b) ?? roadNear(s, b) }))
+    .filter((c): c is { b: Building; to: number } => c.to !== null && manhattan(c.to) <= CALL_RANGE)
+    .sort((x, y) => y.b[risk] - x.b[risk]);
+  for (const { b, to } of worst.slice(0, 6)) {
+    const path = roadPath(s, road, to);
     if (path && path.length <= CALL_RANGE) return { b, path };
   }
   return null;
 }
 
-/** Send a prefect running from the nearest working prefecture, unless one is already on the way. */
+/**
+ * Send a prefect running from the nearest working prefecture to a burning building. One already on the way
+ * is enough, unless he is further off than the nearest post would be: a prefect sent from afar before the
+ * fire broke out must not keep a near post from sending one, so then one more is sent (and no more, for after
+ * that the nearest is on the way). One already dousing the fire settles it.
+ */
 function callPrefect(s: GameState, b: Building): void {
-  if (s.walkers.some((w) => w.site === b.id && w.role === 'prefect')) return;
+  const coming = s.walkers.filter((w) => w.site === b.id && w.role === 'prefect');
+  if (coming.some((w) => w.work)) return;
+  const left = coming.length ? Math.min(...coming.map((w) => w.path.length)) : Infinity;
   const to = roadNextTo(s, b) ?? roadNear(s, b);
   if (to === null) return;
   let best: { from: Building; road: number; path: number[] } | null = null;
@@ -409,7 +434,7 @@ function callPrefect(s: GameState, b: Building): void {
     const path = road === null ? null : roadPath(s, road, to);
     if (road !== null && path && (!best || path.length < best.path.length)) best = { from: p, road, path };
   }
-  if (best) spawn(s, 'prefect', best.from, best.road, { site: b.id, path: best.path });
+  if (best && best.path.length < left) spawn(s, 'prefect', best.from, best.road, { site: b.id, path: best.path });
 }
 
 export function stepFire(s: GameState): void {

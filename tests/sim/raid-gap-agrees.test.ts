@@ -162,7 +162,10 @@ describe('when the standing warning goes quiet', () => {
     tower(s, (ring[0] % MAP_SIZE) + 20, Math.floor(ring[0] / MAP_SIZE) + 20);
     expect(wallWatched(s)).toBe(false);
     const line = raidWarning(s)!;
-    expect(line).toBe(S.advisorLines.raidUnwatched(textOf(s.civ).tools.tower));
+    // the ring has a gate, and no tower has it in range: the gate is named, with the tower as the remedy
+    expect(line).toContain(textOf(s.civ).tools.gate.toLowerCase());
+    expect(line).toContain(textOf(s.civ).tools.tower.toLowerCase());
+    expect(line).toMatch(/unwatched/);
   });
 
   it('an unmanned tower in range does not count; a manned one does', () => {
@@ -170,8 +173,9 @@ describe('when the standing warning goes quiet', () => {
     const x = (ring[0] % MAP_SIZE) - 2;
     const y = Math.floor(ring[0] / MAP_SIZE);
     tower(s, x, y, false);
+    tower(s, x, y + 2);
     expect(raidWarning(s)).not.toBeNull();
-    s.buildings[s.buildings.length - 1].staffed = true;
+    s.buildings[s.buildings.length - 2].staffed = true;
     expect(raidWarning(s)).toBeNull();
   });
 
@@ -180,6 +184,7 @@ describe('when the standing warning goes quiet', () => {
     // far enough that only a fort reaches: walk a tower away from the whole barrier until a tower no longer covers it
     const y = Math.floor(ring[0] / MAP_SIZE);
     let x = ring.reduce((m, i) => Math.min(m, i % MAP_SIZE), MAP_SIZE) - 2;
+    tower(s, x + 2, y + 2, true, 'tower'); // the second watcher, always in reach
     tower(s, x, y, true, 'tower');
     while (wallWatched(s)) s.buildings[s.buildings.length - 1].x = --x;
     expect(wallWatched(s), 'out of a tower\'s reach').toBe(false);
@@ -197,6 +202,7 @@ describe('when the standing warning goes quiet', () => {
     const g = idx(h.x - 1, h.y);
     s.gates.push(g);
     tower(s, h.x - 3, h.y);
+    tower(s, h.x - 3, h.y + 2);
     expect(wallWatched(s)).toBe(true);
   });
 

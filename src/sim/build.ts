@@ -3,6 +3,7 @@ import { onOffer, placeLimit, Lock } from './availability';
 import { roadNear } from './paths';
 import { berthOf } from './sea';
 import { evict } from './walkers';
+import { forget } from './walls';
 import { Building, God, GameState, KINDS, Kind, MAP_SIZE, PIPE, PassGroup, ROAD, Ruin, SITE, T, WALL, idx, inMap, isWorkKind } from './types';
 
 export type PlaceError = Lock | 'locked' | 'bounds' | 'terrain' | 'occupied' | 'funds' | 'needsFertile' | 'needsRoad' | 'needsWater' | 'needsForest' | 'needsRock' | 'needsSea' | 'standard' | 'once';
@@ -124,6 +125,7 @@ export function place(s: GameState, kind: Kind, x: number, y: number, opts: Plac
   book(s, 'building', def.cost);
   const here = idx(x, y);
   if (kind === 'roadblock' || kind === 'gate') {
+    if (kind === 'gate') forget(s, here);
     (kind === 'gate' ? s.gates : s.blocks).push(here);
     return true;
   }
@@ -135,6 +137,7 @@ export function place(s: GameState, kind: Kind, x: number, y: number, opts: Plac
   if (kind === 'bridge' || kind === 'wall') {
     const open = kind === 'bridge' ? s.buildings.filter((b) => b.kind === 'dock' && berthOf(s, b)) : [];
     s.occ[here] = kind === 'wall' ? WALL : ROAD;
+    if (kind === 'wall') forget(s, here);
     // a dock the ships can no longer reach is told of at once, while the bridge is fresh in mind
     if (open.some((b) => !berthOf(s, b))) s.news.length < 12 && s.news.push('shipsBlocked');
     const r = s.rubble.indexOf(here);
@@ -265,6 +268,7 @@ export function demolish(s: GameState, x: number, y: number): boolean {
       if (k < 0) continue;
       list.splice(k, 1);
       if (list === s.blocks) delete s.passes[i];
+      if (list === s.gates) forget(s, i);
       return true;
     }
     s.occ[i] = 0;
@@ -273,6 +277,7 @@ export function demolish(s: GameState, x: number, y: number): boolean {
   if (s.occ[i] === PIPE || s.occ[i] === WALL) {
     const k = s.pipes.indexOf(i);
     if (k >= 0) s.pipes.splice(k, 1);
+    if (s.occ[i] === WALL) forget(s, i);
     s.occ[i] = 0;
     return true;
   }

@@ -362,6 +362,7 @@ export interface Walker {
   seen?: number[]; // road tiles already walked on this round, so a patrol tries new streets first
   work?: number; // ticks left standing at a job: dousing a fire, mending a building
   site?: number; // the building being worked on, or run to
+  mend?: number; // the wall or gate tile an engineer stands to mend
   partner?: PartnerId; // the town a caravan comes from
   leaving?: boolean; // homeless people driven out: they make for the edge of the map, not for another house
 }
@@ -516,6 +517,7 @@ export interface GameState {
   passes: Record<number, PassGroup[]>; // by blocker tile: the patrols it lets through all the same
   pipes: number[]; // aqueduct tiles
   gates: number[]; // road tiles closed to raiders
+  wallDamage: Record<number, number>; // wall and gate tiles raiders have hurt, by tile: the points lost (none: whole)
   raiders: Raider[];
   troops: Troop[]; // one cohort per fort
   nextRaid: number; // tick the next band sets out
@@ -552,6 +554,7 @@ export interface GameState {
   savings: number; // the governor's own money
   gifts: number; // given in the present run
   lastGift: number; // tick of the last one
+  lastFine: number; // tick the last fine gift went to the Jarl, -1 if none has
   deadline: number; // tick by which the goals must be met, 0 for no limit
   tax: number; // step of TAX_STEPS
   wages: number; // step of WAGE_STEPS

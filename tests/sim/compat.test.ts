@@ -9,7 +9,7 @@ import { LevelId } from '../../src/sim/types';
 import oldSave from '../fixtures/save-before-groundwork.json';
 
 /** Fields of the town itself added since the goldens were taken: a setting at its default, or a record of what happened. They do not change play. */
-const BOOKKEEPING = ['tax', 'wages', 'grace', 'ledger', 'gods', 'lastGod', 'sickFrom', 'troops', 'voyages', 'closed', 'feud', 'raidedAt', 'enslaved', 'opened', 'archesEarned'];
+const BOOKKEEPING = ['tax', 'wages', 'grace', 'ledger', 'gods', 'lastGod', 'sickFrom', 'troops', 'voyages', 'closed', 'feud', 'raidedAt', 'enslaved', 'opened', 'archesEarned', 'wallDamage', 'lastFine'];
 
 /** FNV-1a (32 bit) over the JSON text, as 8 hex digits: pure TypeScript, so no Node typings are needed. */
 const digest = (s: unknown): string => {

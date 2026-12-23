@@ -31,6 +31,8 @@ import { noteFor } from './council';
 import { CIVS, civById, makesIn, usesIn, type CivId } from '../sim/civs';
 import { S, needLabel, placeText, textOf, type CivText } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
+import { wallCard } from './wallcard';
+import { isBarrier } from '../sim/walls';
 
 export interface HudHandlers {
   onTool(tool: Tool): void;
@@ -79,6 +81,8 @@ export interface Hud {
   showBlock(s: GameState, tile: number): void;
   /** The card of the rubble on a tile: what it was, and the choice to rebuild or clear it. */
   showRuin(s: GameState, tile: number): void;
+  /** The card of a wall or gate tile: its strength and condition, and who mends it. */
+  showWall(s: GameState, tile: number): void;
   /** `rank` is the player's, after a win. */
   showEnd(status: 'won' | 'lost', rank?: number): void;
   showIntro(): void;
@@ -155,6 +159,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   let tool: Tool = null;
   let latest: GameState | null = null;
   let infoId = 0;
+  let wallTile = -1; // the wall or gate tile whose card is open, -1 for none
   let sheetKind: 'advisor' | 'menu' | 'intro' | 'end' | 'world' | null = null;
   let rank = 0;
   let worldOptions: Omit<WorldOptions, 'state' | 'onChange'> = {};
@@ -441,6 +446,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     sheetKind = kind;
     // a building card under a sheet would paint across it: the sheet has the screen
     infoId = 0;
+    wallTile = -1;
     info.classList.remove('open');
     sheet.textContent = '';
     sheet.classList.toggle('wide-sheet', kind === 'world');
@@ -600,6 +606,20 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     if (ruin) acts.append(act(S.info.rebuild, rebuildCost(s, ruin), 'primary', () => rebuild(s, ruin)));
     acts.append(act(S.info.clearRuin, tiles.length * CLEAR_COST, 'plain', () => tiles.forEach((i) => clearLand(s, i % MAP_SIZE, Math.floor(i / MAP_SIZE)))));
     info.append(acts);
+  }
+
+  // ---- wall and gate card
+  function fillWall(s: GameState, tile: number): void {
+    info.textContent = '';
+    const c = wallCard(s, tile);
+    const head = el('header');
+    head.append(el('h3', '', c.title), button('x', S.close, () => api.showInfo(s, null), 'exit'));
+    info.append(head);
+    const strength = row(S.info.wallStrength, c.strength);
+    if (c.red) strength.classList.add('danger');
+    info.append(strength, row(S.info.wallStage, c.stage));
+    if (c.attack) info.append(el('p', 'warn', c.attack));
+    info.append(el('p', 'note', c.remedy));
   }
 
   // ---- road blocker card
@@ -824,6 +844,13 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         b.classList.toggle('poor', s.funds < cost);
       }
       if (sheetKind === 'advisor') fillAdvisor();
+      if (wallTile >= 0 && !pressing) {
+        if (isBarrier(s, wallTile)) {
+          const at = info.scrollTop;
+          fillWall(s, wallTile);
+          info.scrollTop = at;
+        } else api.showInfo(s, null);
+      }
       if (infoId && !pressing) {
         const b = s.buildings.find((x) => x.id === infoId);
         if (b) fillInfo(s, b);
@@ -903,18 +930,27 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       const now = toasts.push(msg);
       if (now !== null) showToast(now);
     },
+    showWall(s, tile) {
+      infoId = 0;
+      wallTile = tile;
+      info.classList.add('open');
+      fillWall(s, tile);
+    },
     showRuin(s, tile) {
       infoId = 0;
+      wallTile = -1;
       info.classList.add('open');
       fillRuin(s, tile);
     },
     showBlock(s, tile) {
       infoId = 0;
+      wallTile = -1;
       info.classList.add('open');
       fillBlock(s, tile);
     },
     showInfo(s, b) {
       infoId = b ? b.id : 0;
+      wallTile = -1;
       info.classList.toggle('open', !!b);
       if (b) fillInfo(s, b);
     },
@@ -947,6 +983,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     reset() {
       closeSheet();
       infoId = 0;
+      wallTile = -1;
       info.classList.remove('open');
       toasts.clear();
       window.clearTimeout(toastTimer);

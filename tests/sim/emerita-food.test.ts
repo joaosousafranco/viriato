@@ -8,7 +8,7 @@ import { ROAD, TICKS_PER_MONTH, WALL } from '../../src/sim/types';
 // the open land beyond the walls (the map has room for 63 farm sites) and keeps a granary to every three food buildings makes more than it eats.
 // This test is about food only: it does not ask the town to win (the prosperity goal, 70, is out of reach in 25 years whether the town is fed or not).
 it('emerita can be fed above 900 people: food made a month at least what its people eat, with few of them hungry', () => {
-  const g = governor('emerita', { maxHouses: 48, passes: true, spread: true, towerBase: 1, towerCap: 9, per: { theatre: 230 }, plan: true, shopUsers: 150, early: 600, fieldsOutside: true, farmsPerGranary: 3 });
+  const g = governor('emerita', { maxHouses: 48, passes: true, spread: true, towerBase: 1, towerCap: 9, per: { theatre: 230 }, plan: true, shopUsers: 150, early: 600, fieldsOutside: true, farmsPerGranary: 3, gardens: 2, perFarm: 65 });
   const s = g.s;
   const made = new Map<number, number>();
   let months = 0;

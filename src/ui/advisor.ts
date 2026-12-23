@@ -1,3 +1,4 @@
+import { offeredAll } from '../sim/availability';
 import { goalLines } from '../sim/levels';
 import { ratingGaps } from '../sim/ratings';
 import { sickCounts } from '../sim/sickness';
@@ -89,12 +90,13 @@ function townTab(s: GameState, body: HTMLElement): void {
   tip(r.needs.food, S.advisorLines.tipFood);
   tip(r.needs.shrine, S.advisorLines.tipShrine);
   tip(r.needs.comforts, S.advisorLines.tipComforts);
-  tip(r.needs.goods, S.advisorLines.tipGoods);
+  // a tip that names buildings waits until they are on offer
+  if (offeredAll(s, ['warehouse', 'market'])) tip(r.needs.goods, S.advisorLines.tipGoods);
   const sick = sickCounts(s);
   tip(sick.sick, S.advisorLines.tipSickNow);
-  tip(sick.atRisk, S.advisorLines.tipSick);
+  if (offeredAll(s, ['clinic', 'baths'])) tip(sick.atRisk, S.advisorLines.tipSick);
   if (r.workers < r.jobs) tips.append(el('li', '', S.advisorLines.tipWorkers));
-  if (r.pop > 20 && !s.buildings.some((b) => b.kind === 'forum')) tips.append(el('li', '', S.advisorLines.tipForum));
+  if (r.pop > 20 && offeredAll(s, ['forum']) && !s.buildings.some((b) => b.kind === 'forum')) tips.append(el('li', '', S.advisorLines.tipForum));
   if (!tips.children.length) tips.append(el('li', 'good', S.advisorLines.allGood));
   body.append(el('h3', '', S.advisorLines.needs), tips);
 }

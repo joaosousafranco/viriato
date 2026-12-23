@@ -118,6 +118,9 @@
 #hud .tool:hover { background: var(--parchment-dark); }
 #hud .tool[hidden], #hud .group[hidden] { display: none; }
 #hud .tool.on { background: var(--red); color: var(--parchment); border-color: var(--red-dark); }
+#hud .tool.locked { opacity: 0.55; }
+#hud .tool.locked .pic { filter: grayscale(0.8); }
+#hud .tool.locked .cost { font-style: italic; }
 #hud .tool.poor .cost { color: #b3402f; }
 #hud .tool.poor .pic { opacity: 0.45; filter: grayscale(0.7); }
 .tool .pic { width: 40px; height: 40px; flex: none; display: grid; place-items: center; }

@@ -9,7 +9,8 @@ import { partnerById } from '../sim/partners';
 import { berthOf } from '../sim/sea';
 import { CATEGORIES, CategoryId, categoryOf } from './categories';
 import { LEVEL_APPEAL, levelNeeds, houseCapacity, needs } from '../sim/houses';
-import { goalLines, levelById, nextLevels, offers } from '../sim/levels';
+import { goalLines, levelById, nextLevels } from '../sim/levels';
+import { inMenu, menuKey, menuLock, opensAt } from '../sim/availability';
 import { SICK_FROM_LEVEL, SICK_WARN, sickNow } from '../sim/sickness';
 import { date } from '../sim/step';
 import { calendarMonth } from '../sim/seasons';
@@ -156,7 +157,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   let sheetKind: 'advisor' | 'menu' | 'intro' | 'end' | 'world' | null = null;
   let rank = 0;
   let worldOptions: Omit<WorldOptions, 'state' | 'onChange'> = {};
-  let levelShown: LevelId | null = null;
+  let levelShown: string | null = null;
   let civShown: CivId | null = null;
   const civText = (): CivText => textOf(latest?.civ ?? CIVS[0].id);
 
@@ -714,12 +715,12 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         if (v >= 70) r.classList.add('danger');
         return r;
       };
-      info.append(risk(S.info.fire, b.fire));
-      info.append(risk(S.info.wear, b.wear));
+      info.append(risk(S.info.fire, b.fire), el('p', 'note', S.availability.remedy.fire(textOf(s.civ))));
+      info.append(risk(S.info.wear, b.wear), el('p', 'note', S.availability.remedy.wear(textOf(s.civ))));
       if (b.wear >= 70) info.append(el('p', 'warn', S.info.wearHigh(textOf(s.civ))));
       if (b.fire >= 70 && !(b.burn > 0)) info.append(el('p', 'warn', S.info.fireHigh(textOf(s.civ))));
       if (b.kind === 'house' && b.level >= SICK_FROM_LEVEL) {
-        info.append(risk(S.info.sickness, b.sick?.risk ?? 0));
+        info.append(risk(S.info.sickness, b.sick?.risk ?? 0), el('p', 'note', S.availability.remedy.sickness(textOf(s.civ))));
         if (sickNow(s, b)) info.append(el('p', 'warn', S.info.sickNow(Math.max(1, Math.ceil((b.sick!.until - s.tick) / TICKS_PER_MONTH)))));
         else if ((b.sick?.risk ?? 0) >= SICK_WARN) info.append(el('p', 'warn', S.info.sickHigh(textOf(s.civ))));
       }
@@ -728,6 +729,24 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
     if (way === 'open') {
       info.append(button('primary enter', S.inside.enter, () => h.onEnter(b), undefined, S.inside.enter));
     } else if (way === 'closed' && !(b.kind === 'house' && b.level === 0) && !(b.build && !b.build.started)) info.append(el('p', 'note closed', b.kind === 'house' ? S.inside.empty : S.inside.closed));
+  }
+
+  /** A locked button is dimmed and says in its cost slot when it opens; its title says why. */
+  function showLock(s: GameState, kind: Kind, btn: HTMLButtonElement): void {
+    const lock = menuLock(s, kind);
+    btn.classList.toggle('locked', !!lock);
+    btn.setAttribute('aria-disabled', lock ? 'true' : 'false');
+    const note = btn.querySelector('.cost')!;
+    const when = lock === 'later' ? opensAt(s, kind) : null;
+    const A = S.availability.opensAt;
+    note.textContent = lock === 'earned' ? A.earned
+      : when ? (when.people !== undefined && when.built ? A.peopleBuilt(when.people, textOf(s.civ).tools[when.built])
+        : when.people !== undefined ? A.people(when.people)
+        : when.built ? A.built(textOf(s.civ).tools[when.built])
+        : A.month(when.month ?? 0))
+      : String(KINDS[kind].cost || '—');
+    if (lock) btn.title = S.errors[lock];
+    else btn.title = textOf(s.civ).help[kind] ?? '';
   }
 
   let toastTimer = 0;
@@ -744,14 +763,17 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         for (const [t, node] of toolNames) node.textContent = textOf(s.civ).tools[t as keyof CivText['tools']];
         for (const [t, node] of toolHelpers) node.title = textOf(s.civ).help[t as keyof CivText['help']];
       }
-      if (levelShown !== s.level) {
-        levelShown = s.level;
+      const shown = menuKey(s);
+      if (levelShown !== shown) {
+        levelShown = shown;
         for (const c of CATEGORIES) {
           let any = false;
           for (const t of c.tools) {
-            const here = t === 'clear' || t === 'demolish' || offers(s.level, t);
-            toolButtons.get(t)!.hidden = !here;
+            const here = t === 'clear' || t === 'demolish' || inMenu(s, t);
+            const btn = toolButtons.get(t)!;
+            btn.hidden = !here;
             any ||= here;
+            if (t !== 'clear' && t !== 'demolish') showLock(s, t as Kind, btn);
           }
           groups.get(c.id)!.hidden = !any;
         }

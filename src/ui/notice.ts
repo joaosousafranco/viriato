@@ -8,6 +8,8 @@ type GodNews = keyof typeof S.gods.news;
 
 /** The sentence a piece of news is told in. */
 export function noticeText(s: GameState, news: News): string {
+  const opened = /^opened:(\d+)$/.exec(news);
+  if (opened) return S.notices.opened((levelOf(s).steps?.[Number(opened[1])]?.kinds ?? []).map((k) => textOf(s.civ).tools[k]).join(', '));
   const god = /^(angry|smitten|blessed|festival):(.+)$/.exec(news);
   if (god) return S.gods.news[god[1] as GodNews](god[2] as God, textOf(s.civ).gods);
   const thralls = /^thralls:(\d+)$/.exec(news);
@@ -15,7 +17,7 @@ export function noticeText(s: GameState, news: News): string {
   const own = s.civ === 'norse' ? norseNews(news) : null;
   if (own) return typeof own === 'function' ? own(textOf(s.civ)) : own;
   if (!news.startsWith('market:')) {
-    const line = S.notices[news as Exclude<News, `market:${number}` | `thralls:${number}` | `${GodNews}:${God}`>];
+    const line = S.notices[news as Exclude<News, `market:${number}` | `opened:${number}` | `thralls:${number}` | `${GodNews}:${God}`>];
     return typeof line === 'function' ? line(textOf(s.civ)) : line;
   }
   const e = levelOf(s).market[Number(news.slice('market:'.length))];

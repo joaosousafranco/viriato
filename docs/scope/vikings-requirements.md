@@ -117,3 +117,54 @@ Whole game
   (not playable).
 - Reuse Rome's kinds as roles vs new kinds: the tech lead decides in an ADR (recommendation: roles).
 - Great work: assumed the Jarl's Hall.
+
+## Delivery status and follow-ups (2026-12-23)
+
+All nine slices are on main and live: PRs #1–#9, with the last one, the ladder and coast, at a88bb64. The floor
+director's audit for the owner listed what was not yet finished. Each item below is either fixed, in progress on a
+named branch, or deferred with its reason.
+
+**Fixed on main**
+- The ladder was red (coast-qa failures and type errors): fixed by merging the coast fixes; 1627 tests green at a88bb64.
+- Birka's lake reached the map edge: the lake now stops short, so ships leave by the north river. The forest is gone
+  from Birka's entry road.
+- A test asserts that Dyflin offers the Jarl's Hall. The war rungs have pinned raid, slain and loss ranges, with
+  war > peace measured by year-5 losses and first-loss month. The ladder-run timeout is 30 s.
+- The coast tests use the real dyflin, jorvik and birka levels, with no stubs.
+- Hedeby's text no longer promises raiders at all three rampart gaps. The spawn scan is unchanged, because changing it
+  would move every level.
+- The tone of the slavery and thrall text was reviewed by the PO: plain, people-first, no goods or reward words. No
+  change was needed.
+
+**In progress**
+- Visibility (office/vikings-visible):
+  - the feud in the advisor, and the reopening date on the world map;
+  - crews walking to the ship, and berth models;
+  - a Norse palisade, gatehouse and bridge;
+  - buying and selling people also on the trade card;
+  - `topRank(civ)` in the UI in place of one TOP_RANK.
+- Balance on real chains (office/vikings-balance):
+  - the Jarl's Hall without hand-fed warehouses;
+  - the Norse and al-Andalus partner numbers;
+  - Vipasca's ten-year slavery run;
+  - the Norse gods' wrath in a live town.
+- Browser pass at phone width and on desktop, for the screens nobody has seen in the browser yet:
+  - house cards at level 5 and above, ships moving out, captives, flight and revolt;
+  - Jarl's Hall porters, Norse scaffolding and ruins, raiders in motion;
+  - world-map pins.
+
+**Decided, recorded here with the reason**
+- `Level.war` is not read by the simulation. War rungs are harder through their own raid data and `Level.bandBonus`
+  (default 0). Making `war` act would move every Rome war level at once.
+- Qabtil on hard defeats a town with only four towers. That is intended: a war level asks the player to scale the
+  defence. Eight towers, or four towers and two forts, hold it.
+- Ribe stays gentle as the second rung. An early level should forgive mistakes.
+- A bought thrall loses money at every pool size, the same as an enslaved worker in Rome. Raids, which are free, and
+  selling to Birka are what pay. This avoids rewarding the purchase of people.
+- The people trade stays on the Labour tab, and is also shown on the trade card. See "In progress".
+- All partner and slavery numbers are first estimates until office/vikings-balance reports.
+
+**Waiting for the owner**
+- Walls barely matter: raiders walk round any gap and through forest. Making walls count is a change to how raids
+  work on every level, Rome included, so it is the owner's call.
+- Birka has no eastern partner for furs and silver. Adding one means a new town with its own text and map site.

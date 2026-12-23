@@ -1,4 +1,5 @@
 import { canPlace, clearLand, place } from '../../src/sim/build';
+import { openAllSteps } from '../../src/sim/availability';
 import { houseGoodsOf } from '../../src/sim/civs';
 import { createLevel } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
@@ -71,6 +72,8 @@ export interface DyflinRun {
 /** Build a town on a level the way a player would: roads, then the buildings of the chain, no goods handed over. */
 export function realTown(id: LevelId, opts: { reserve?: number;  houses?: number; hall?: boolean; chain?: Chain; level?: number; funds?: number; markets?: number; warehouses?: number; raids?: boolean; towers?: number; routes?: GameState['routes']; imports?: Good[]; exports?: Good[] } = {}) {
   const s = createLevel(id);
+  // the Roman levels open workshops and mines in steps (VALLEY_STEPS); a harness town is built whole, as the sandbox is
+  if (s.civ === 'rome') openAllSteps(s);
   if (opts.funds) s.funds = opts.funds;
   s.wonOnce = true;
   const chain = opts.chain ?? NORSE_CHAIN;

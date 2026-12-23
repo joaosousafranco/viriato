@@ -1,4 +1,6 @@
-import { GameState, WALL } from './types';
+import { seek } from './ground';
+import { neighbours } from './paths';
+import { GameState, MAP_SIZE, WALL, idx, inMap } from './types';
 
 /**
  * How strong a wall or gate tile is. Walls and gates are tiles, not buildings, so a tile's damage lives in
@@ -36,4 +38,62 @@ export function strike(s: GameState, i: number, hit: number): boolean {
   const lost = damageOf(s, i) + hit;
   s.wallDamage[i] = lost;
   return lost >= hpOf(s, i);
+}
+
+/** At most this many raiders work at one wall or gate tile; the next takes a tile beside it. */
+export const ASSAULT_PER_TILE = 6;
+
+/** Living raiders who have set out to break this tile (walking up to it or at it). */
+const attackers = (s: GameState, i: number): number => s.raiders.filter((r) => r.hp > 0 && r.prey === i).length;
+
+/** Is a living raider standing beside this tile with it as his target? */
+export function underAttack(s: GameState, i: number): boolean {
+  return s.raiders.some((r) => r.hp > 0 && r.prey === i && neighbours(i).includes(idx(Math.round(r.x), Math.round(r.y))));
+}
+
+/** The way, without `from`, to an open tile beside `tile`; null if there is none. */
+const standBeside = (s: GameState, from: number, tile: number): number[] | null => seek(s, from, (i) => neighbours(i).includes(tile));
+
+/** The eight tiles around one. */
+function around(i: number): number[] {
+  const x = i % MAP_SIZE;
+  const y = (i - x) / MAP_SIZE;
+  const out: number[] = [];
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && inMap(x + dx, y + dy)) out.push(idx(x + dx, y + dy));
+  return out;
+}
+
+/**
+ * Where a raider who can reach no building breaks in, and the way to an open tile beside it. The whole band goes to one
+ * point: a tile some raider is already at, or on his way to (the busiest, lowest tile first); if that tile already has
+ * ASSAULT_PER_TILE attackers, the wall or gate beside it with the fewest. A band that has not chosen yet goes for the nearest
+ * gate it can reach, and for the nearest wall when no gate faces it. Kept to this one function so the choice can be changed
+ * on its own (it is the owner's open question whether raiders prefer gates).
+ */
+export function pickBreach(s: GameState, from: number): { tile: number; stand: number[] } | null {
+  const chosen = new Set<number>();
+  for (const r of s.raiders) if (r.hp > 0 && r.prey >= 0 && isBarrier(s, r.prey)) chosen.add(r.prey);
+  const busiest = [...chosen].sort((a, b) => attackers(s, b) - attackers(s, a) || a - b);
+  for (const tile of busiest) {
+    const tries = attackers(s, tile) < ASSAULT_PER_TILE ? [tile] : around(tile).filter((n) => isBarrier(s, n)).sort((a, b) => attackers(s, a) - attackers(s, b) || a - b);
+    for (const t of tries) {
+      if (attackers(s, t) >= ASSAULT_PER_TILE) continue;
+      const stand = standBeside(s, from, t);
+      if (stand) return { tile: t, stand };
+    }
+  }
+  for (const kind of ['gate', 'wall'] as const) {
+    let tile = -1;
+    const stand = seek(s, from, (i) => {
+      for (const n of neighbours(i))
+        if (kind === 'gate' ? s.gates.includes(n) : s.occ[n] === WALL) {
+          tile = n;
+          return true;
+        }
+      return false;
+    });
+    if (stand) return { tile, stand };
+  }
+  return null;
 }

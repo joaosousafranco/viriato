@@ -11,7 +11,7 @@ import { PEACE_LOSS_BREACH, PEACE_LOSS_SACKED, breakPeace } from './ratings';
 import { hasSlavery } from './slavery';
 import { FEUD_SOONER, MIN_RAID_GAP } from './fleet';
 import { GameState, MAP_SIZE, PASSIVE, Raider, TICKS_PER_MONTH, hash, idx } from './types';
-import { forget, isBarrier, strike } from './walls';
+import { forget, isBarrier, pickBreach, strike } from './walls';
 
 /** Raiders leave small settlements alone. */
 export const RAID_MIN_POP = 120;
@@ -46,29 +46,25 @@ const isBuilding = (s: GameState, i: number): boolean => {
 
 /** Pick the nearest building the raider can walk up to; if walls keep him from all of them, the nearest wall or gate. */
 function hunt(s: GameState, r: Raider, cur: number): boolean {
-  let barrier = -1;
-  let barrierAt = -1;
   let prey = -1;
   const path = seek(s, cur, (i) => {
-    for (const n of neighbours(i)) {
+    for (const n of neighbours(i))
       if (isBuilding(s, n)) {
         prey = n;
         return true;
       }
-      if (barrier < 0 && isBarrier(s, n)) {
-        barrier = n;
-        barrierAt = i;
-      }
-    }
     return false;
   });
   if (path) {
     r.path = path;
     r.prey = prey;
-  } else if (barrier >= 0) {
-    r.path = seek(s, cur, (i) => i === barrierAt) ?? [];
-    r.prey = barrier;
-  } else return false;
+  } else {
+    // walls keep him from every building: the band breaks in at one point
+    const breach = pickBreach(s, cur);
+    if (!breach) return false;
+    r.path = breach.stand;
+    r.prey = breach.tile;
+  }
   r.work = 0;
   return true;
 }

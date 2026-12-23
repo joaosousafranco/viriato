@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { loadGame, saveGame, Store } from '../../src/save/save';
 import { demolish, place } from '../../src/sim/build';
 import { createLevel } from '../../src/sim/levels';
-import { GATE_HP, WALL_HP, damageOf, forget, hpOf, isBarrier, strengthOf, wallStage } from '../../src/sim/walls';
-import { stepDefence, breachHit } from '../../src/sim/defence';
+import { ASSAULT_PER_TILE, GATE_HP, WALL_HP, damageOf, forget, hpOf, isBarrier, pickBreach, strengthOf, underAttack, wallStage } from '../../src/sim/walls';
+import { stepDefence, breachHit, spawnRaid } from '../../src/sim/defence';
+import { exposure, outside } from '../../src/sim/exposure';
 import { GATE_CURSE_SPEED } from '../../src/sim/gods';
 import { GameState, MAP_SIZE, ROAD, WALL, idx } from '../../src/sim/types';
-import { town } from './helpers';
+import { beside, town } from './helpers';
+import { Ring, ringTown } from './ring';
 
 function memory(): Store {
   const data: Record<string, string> = {};
@@ -189,5 +191,126 @@ describe('damage belongs to the wall, and a bigger band breaks it sooner (task 3
     const { s, wall } = withWallAndGate();
     bandAt(s, 1, idx(20, 19), wall);
     expect(until(s, wall)).toBeGreaterThan(WALL_HP - 5);
+  });
+});
+
+/** A valley town with a house or two, ringed in tight: walls all round, a gate at each end of the road. */
+function ringed(houses = 2): { s: GameState; ring: Ring } {
+  const s = town();
+  s.funds = 1e7;
+  for (let i = 0; i < houses; i++) beside(s, 'house');
+  return { s, ring: ringTown(s) };
+}
+const sacked = (s: GameState): number => s.ruins.filter((r) => r.cause === 'raid' && r.kind !== 'wall').length;
+const attackers = (s: GameState, i: number): number => s.raiders.filter((r) => r.hp > 0 && r.prey === i).length;
+
+describe('the whole band attacks one point (task 4)', () => {
+  it('the ring the tests use really does close the town in', () => {
+    const { s } = ringed();
+    expect(exposure(s).exposed).toBe(0);
+  });
+
+  it('A-1: a band at a closed ring stays on the outside until the first breach', () => {
+    const { s } = ringed();
+    spawnRaid(s, 6);
+    let breached = false;
+    for (let t = 0; t < 3000 && !breached; t++) {
+      const flood = outside(s);
+      for (const r of s.raiders) expect(flood[idx(Math.round(r.x), Math.round(r.y))], `raider at ${r.x},${r.y} on tick ${t}`).toBe(1);
+      stepDefence(s);
+      breached = s.news.includes('breach');
+    }
+    expect(breached).toBe(true);
+  });
+
+  it('A-2: with one wall tile left out the raiders go through the gap and break no wall', () => {
+    const s = town();
+    s.funds = 1e7;
+    beside(s, 'house');
+    beside(s, 'house');
+    ringTown(s, 2);
+    expect(exposure(s).exposed).toBeGreaterThan(0);
+    spawnRaid(s, 6);
+    for (let t = 0; t < 3000 && !sacked(s); t++) stepDefence(s);
+    expect(sacked(s)).toBeGreaterThan(0);
+    expect(s.ruins.some((r) => r.kind === 'wall')).toBe(false);
+    expect(Object.keys(s.wallDamage)).toEqual([]);
+  });
+
+  it('A-4: all six go for the same tile or one beside it, the same tile in two runs', () => {
+    const prey: number[][] = [];
+    for (let run = 0; run < 2; run++) {
+      const { s } = ringed();
+      spawnRaid(s, 6);
+      const seen: number[] = [];
+      for (let t = 0; t < 1500 && seen.length < 6; t++) {
+        stepDefence(s);
+        const set = s.raiders.filter((r) => r.prey >= 0).map((r) => r.prey);
+        if (set.length === 6) seen.push(...set);
+      }
+      expect(seen).toHaveLength(6);
+      const first = seen[0];
+      for (const p of seen) expect(Math.max(Math.abs((p % MAP_SIZE) - (first % MAP_SIZE)), Math.abs(Math.floor(p / MAP_SIZE) - Math.floor(first / MAP_SIZE)))).toBeLessThanOrEqual(1);
+      prey.push(seen);
+    }
+    expect(prey[1]).toEqual(prey[0]);
+  });
+
+  it('a tile holds at most ASSAULT_PER_TILE attackers, however big the band', () => {
+    const { s } = ringed();
+    spawnRaid(s, 9);
+    let most = 0;
+    for (let t = 0; t < 400; t++) {
+      stepDefence(s);
+      for (const r of s.raiders) if (r.prey >= 0) most = Math.max(most, attackers(s, r.prey));
+    }
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThanOrEqual(ASSAULT_PER_TILE);
+  });
+
+  it('raiders go for a gate they can reach before a wall, and for the wall when no gate faces them', () => {
+    const { s, ring } = ringed();
+    const from = idx(2, 2);
+    expect(ring.gates.length).toBeGreaterThan(0);
+    expect(s.gates).toContain(pickBreach(s, from)!.tile);
+    for (const g of ring.gates) s.gates.splice(s.gates.indexOf(g), 1);
+    const wall = pickBreach(s, from)!.tile;
+    expect(s.occ[wall]).toBe(WALL);
+  });
+
+  it('pickBreach follows the band: a tile some raider is already at is chosen, and a full one gives way to a neighbour', () => {
+    const { s, ring } = ringed();
+    const target = ring.walls[Math.floor(ring.walls.length / 2)];
+    bandAt(s, 1, idx(2, 2), target);
+    expect(pickBreach(s, idx(2, 2))!.tile).toBe(target);
+    bandAt(s, ASSAULT_PER_TILE - 1, idx(2, 2), target);
+    expect(pickBreach(s, idx(2, 2))!.tile).not.toBe(target);
+  });
+
+  it('pickBreach finds nothing when nothing is walled', () => {
+    const s = town();
+    expect(pickBreach(s, idx(2, 2))).toBeNull();
+  });
+
+  it('A-13: a closed ring and no towers: the first building falls before the next raid is due', () => {
+    const { s } = ringed();
+    spawnRaid(s, 6);
+    const due = s.nextRaid; // the next band is not due until the level's own timetable says
+    for (let t = 0; t < 4000 && !sacked(s); t++) {
+      s.tick++;
+      stepDefence(s);
+    }
+    expect(sacked(s)).toBeGreaterThan(0);
+    expect(s.tick).toBeLessThan(due);
+  });
+
+  it('underAttack is true while a raider stands at the tile with it as his prey', () => {
+    const { s, ring } = ringed();
+    const w = ring.walls[3];
+    expect(underAttack(s, w)).toBe(false);
+    bandAt(s, 1, idx(2, 2), w);
+    expect(underAttack(s, w)).toBe(false); // still walking up
+    [s.raiders[0].x, s.raiders[0].y] = [(w % MAP_SIZE) + 1, Math.floor(w / MAP_SIZE)];
+    expect(underAttack(s, w)).toBe(true);
   });
 });

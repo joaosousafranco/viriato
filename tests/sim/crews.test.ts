@@ -38,7 +38,6 @@ describe('the crew go aboard before the ship sails and come ashore when she dock
     v.lost = false;
     run(s, 40 * 24 * 30, () => v.phase === 'landing');
     expect(v.phase).toBe('landing');
-    const ships = shed.fleet!.ships;
     expect(s.voyages).toContain(v);
     expect(shed.fleet!.ships).toBe(1); // the berth has her at once, as on main
     expect(crewAway(s)).toBe(0); // and her crew are not counted away

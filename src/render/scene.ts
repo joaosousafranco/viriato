@@ -1,9 +1,14 @@
 import * as THREE from 'three';
 import { daylight, hourOf } from './daylight';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
-import { fbm, foliageMaterial, treeModel, tuftGeometry, tuftMaterial, waterMaterial } from './nature';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { fbm, foliageMaterial, treeModel, tuftGeometry, tuftMaterial, waterMaterial, type ModelKind } from './nature';
+import { BIOMES, biomeOf, marsh, meadow as meadowRgb, msaaSamples, newFrameWatch, pickWeighted, reedsGrow, treeCumulative, watchFrame, type Biome } from './biome';
 import { LAYER, applyDetail, detailClock, setDetail } from './textures';
-import { Land, levelOf } from '../sim/levels';
+import { Land, Level, levelOf } from '../sim/levels';
 import { GameState, MAP_SIZE, T, hash, idx, inMap, KINDS } from '../sim/types';
 
 export interface View {
@@ -12,6 +17,8 @@ export interface View {
   resize(): void;
   /** Rebuild terrain, trees and rocks. Call on load and after clearing land. */
   setTerrain(s: GameState): void;
+  /** Developer switch (?sandbox&look=<level>): draw the land of another level. `null` goes back to the level's own. */
+  setLook(level: Level | null): void;
   tileAt(clientX: number, clientY: number, cam: THREE.Camera): { x: number; y: number } | null;
   groundAt(clientX: number, clientY: number, cam: THREE.Camera): THREE.Vector3 | null;
   /** Keep the shadow area centred on what the camera looks at. */
@@ -22,20 +29,17 @@ export interface View {
   setLamp(on: boolean): void;
   /** One texel per tile: white where something is built. */
   occupancy: THREE.Texture;
+  /** Draw the town: through ambient occlusion on a computer, straight to the screen on a phone. */
+  render(camera: THREE.Camera): void;
   /** Fog start and end distance from the camera. */
   setFog(near: number, far: number): void;
 }
 
-const hex = (h: string): THREE.Color => new THREE.Color(h);
-const LUSH = hex('#6c8a45');
-const DRY = hex('#9c9a62');
-const DARK = hex('#55773a');
-const FERTILE = hex('#587c30');
-const FOREST = hex('#556a37');
-const ROCK = hex('#8f8672');
-const SAND = hex('#b7a67e');
-const MUD = hex('#5b5943');
-const PARCHED = hex('#b8a45e');
+const SUN_BASE = new THREE.Color('#ffe9c4');
+const HAZE_BASE = new THREE.Color('#c3d0d6');
+const hemiSky = new THREE.Color();
+const hemiGround = new THREE.Color();
+const mixTo = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const WATER_LEVEL = -0.07;
 /** Tiles of landscape drawn beyond each map edge at full detail. */
 const MARGIN = 10;
@@ -44,15 +48,6 @@ const RIVER_HALF = 2.3;
 function smooth(a: number, b: number, x: number): number {
   const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
   return t * t * (3 - 2 * t);
-}
-
-/** Meadow colour at a world position: lush, dry and clover-dark patches, browned in dry country. */
-function meadow(x: number, z: number, dryness: number, out: THREE.Color): THREE.Color {
-  const n1 = fbm(x * 0.07, z * 0.07, 5);
-  const n2 = fbm(x * 0.23, z * 0.23, 9, 3);
-  out.copy(LUSH).lerp(DRY, smooth(0.4, 0.68, n1) * 0.85);
-  out.lerp(DARK, smooth(0.5, 0.8, n2) * 0.5);
-  return out.lerp(PARCHED, dryness * (0.45 + 0.4 * smooth(0.35, 0.65, n1)));
 }
 
 function blur(a: Float32Array, n: number, r: number): void {
@@ -104,6 +99,20 @@ export function createView(canvas: HTMLCanvasElement): View {
 
   const WATER_ZENITH = new THREE.Color('#3f74b5');
   const WATER_HORIZON = new THREE.Color('#c9dbe6');
+  // the look of the land being drawn: set by `applyBiome` whenever the level (or the look switch) changes
+  let biome: Biome = BIOMES.iberian;
+  let isMarsh = false;
+  let look: Level | null = null;
+  const pal = {} as Record<keyof Biome['ground'], THREE.Color>;
+  const tmpRgb = { r: 0, g: 0, b: 0 };
+  const sunTint = new THREE.Color();
+  const tuftTint = new THREE.Color();
+  const hazeShift = new THREE.Color();
+  /** Meadow colour (linear) at a world position in the current biome. */
+  const meadow = (x: number, z: number, dryness: number, out: THREE.Color): THREE.Color => {
+    meadowRgb(x, z, dryness, biome.ground, tmpRgb);
+    return out.setRGB(tmpRgb.r, tmpRgb.g, tmpRgb.b);
+  };
   const sunDir = new THREE.Vector3(-0.62, 0.66, 0.42).normalize();
   const sky = new Sky();
   sky.scale.setScalar(550);
@@ -127,24 +136,85 @@ export function createView(canvas: HTMLCanvasElement): View {
   sun.shadow.radius = 2.5;
   scene.add(sun, sun.target);
 
+  // Soft shading in corners and under eaves, on computers only: a coarse pointer never builds the composer, so phones pay nothing.
+  const noAO = new URLSearchParams(location.search).has('noao');
+  /** Things the AO pass must not see: sky, water, leaf cards and grass tufts. */
+  const aoNear: THREE.Object3D[] = []; // rebuilt with the terrain
+  const aoFar: THREE.Object3D[] = []; // rebuilt with the distant landscape
+  const AO_SCALE = 2;
+  /** the composer draws at most this much per CSS pixel, however sharp the screen */
+  const AO_MAX_RATIO = 1.5;
+  let aoSamples = 4;
+  let frames = newFrameWatch();
+  let lastFrame = 0;
+  const aoRatio = (): number => Math.min(renderer.getPixelRatio(), AO_MAX_RATIO);
+  const aoSamplesNow = (): 2 | 4 => msaaSamples(window.innerWidth * window.innerHeight * aoRatio() ** 2);
+  let composer: EffectComposer | null = null;
+  let renderPass: RenderPass | null = null;
+  let ao: GTAOPass | null = null;
+  function makeComposer(camera: THREE.Camera): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    // multisampled targets keep the edges smooth: `antialias` on the renderer does not reach the composer's own buffers
+    const pr = aoRatio();
+    aoSamples = aoSamplesNow();
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: aoSamples }));
+    renderPass = new RenderPass(scene, camera);
+    ao = new GTAOPass(scene, camera, w, h);
+    // the occlusion is soft, so it is computed at half size and blended up: a quarter of the pixels
+    const aoSetSize = ao.setSize.bind(ao);
+    ao.setSize = (pw: number, ph: number): void => aoSetSize(Math.ceil(pw / AO_SCALE), Math.ceil(ph / AO_SCALE));
+    ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1, scale: 1, samples: 8 });
+    ao.blendIntensity = 0.6;
+    // GTAO redraws the scene with a plain normal material, which ignores leaf cut-outs and sway and would draw cards as solid
+    // quads; the sky and water are not solid ground either. Keep them out of its depth and normal pass.
+    const aoRender = ao.render.bind(ao);
+    ao.render = (...a: Parameters<GTAOPass['render']>): void => {
+      const hidden = [sky, ...aoNear, ...aoFar].filter((o) => o.visible);
+      for (const o of hidden) o.visible = false;
+      aoRender(...a);
+      for (const o of hidden) o.visible = true;
+    };
+    composer.addPass(renderPass);
+    composer.addPass(ao);
+    composer.addPass(new OutputPass());
+    composer.setPixelRatio(pr);
+    composer.setSize(w, h);
+  }
+
   const terrain = new THREE.Group();
   scene.add(terrain);
 
-  const landMat = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), { gain: 1.3, bump: 0.05, grime: 0, sway: 0 });
-  const barkMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#7a6450', roughness: 1 }), { grime: 0, sway: 0, bump: 0.5 });
-  const leafMat = foliageMaterial();
-  const rockMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#a59c8b', roughness: 1 }), { grime: 0, bump: 0.5 });
-  const waterMat = waterMaterial(sunDir);
   const occData = new Uint8Array(MAP_SIZE * MAP_SIZE);
   const occTex = new THREE.DataTexture(occData, MAP_SIZE, MAP_SIZE, THREE.RedFormat);
   occTex.magFilter = THREE.LinearFilter;
   occTex.minFilter = THREE.LinearFilter;
   occTex.needsUpdate = true;
+  // the same map, blurred: the soft patch of trodden earth round every building and beside every road
+  const wearData = new Uint8Array(MAP_SIZE * MAP_SIZE);
+  const wearTex = new THREE.DataTexture(wearData, MAP_SIZE, MAP_SIZE, THREE.RedFormat);
+  wearTex.magFilter = THREE.LinearFilter;
+  wearTex.minFilter = THREE.LinearFilter;
+  wearTex.needsUpdate = true;
+  const wearColor = new THREE.Color('#a88a5c');
+  const landMat = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), { gain: 1.3, bump: 0.05, grime: 0, sway: 0, wear: { mask: wearTex, size: MAP_SIZE, color: wearColor } });
+  const barkMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#7a6450', roughness: 1 }), { grime: 0, sway: 0, bump: 0.5 });
+  const leafMat = foliageMaterial();
+  const rockMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#a59c8b', roughness: 1 }), { grime: 0, bump: 0.5 });
+  const waterMat = waterMaterial(sunDir);
   const tuftMat = tuftMaterial(occTex, MAP_SIZE);
   const tuftGeo = tuftGeometry();
 
-  const TREE_KINDS: (0 | 1 | 2)[] = [0, 0, 1, 1, 2];
-  const treeModels = TREE_KINDS.map((k, i) => treeModel(k, i));
+  // Tree shapes: only the kinds the biome grows are built (two variants each), so a land costs no more draw calls than it needs.
+  interface Tree {
+    kind: ModelKind;
+    model: ReturnType<typeof treeModel>;
+    /** Running total of the biome's weights up to and including this one. */
+    upTo: number;
+  }
+  let treeModels: Tree[] = [];
+  let treeUpTo: number[] = [];
+  let reedModel: Tree | null = null;
   const rockGeo = new THREE.IcosahedronGeometry(0.5, 2);
   {
     const p = rockGeo.attributes.position;
@@ -172,13 +242,68 @@ export function createView(canvas: HTMLCanvasElement): View {
     cragGeo.computeVertexNormals();
   }
   setDetail(cragGeo, LAYER.marble, 1.5);
-  const shared = new Set<THREE.BufferGeometry>([rockGeo, cragGeo, tuftGeo, ...treeModels.flatMap((t) => [t.wood, t.leaves])]);
+  const shared = new Set<THREE.BufferGeometry>([rockGeo, cragGeo, tuftGeo]);
+  const TINT: Record<ModelKind, { hue: number; sat: number; light: number; spread: number }> = {
+    stonepine: { hue: 0.22, sat: 0.38, light: 0.62, spread: 0.16 },
+    broadleaf: { hue: 0.22, sat: 0.38, light: 0.62, spread: 0.16 },
+    cypress: { hue: 0.22, sat: 0.4, light: 0.42, spread: 0.16 },
+    holmoak: { hue: 0.25, sat: 0.3, light: 0.4, spread: 0.14 },
+    olive: { hue: 0.2, sat: 0.2, light: 0.66, spread: 0.12 },
+    spruce: { hue: 0.3, sat: 0.34, light: 0.36, spread: 0.12 },
+    birch: { hue: 0.17, sat: 0.5, light: 0.64, spread: 0.16 },
+    reeds: { hue: 0.17, sat: 0.4, light: 0.6, spread: 0.16 },
+  };
+  const BIRCH_BARK = new THREE.Color(1.9, 1.85, 1.75);
+  /** A tree's leaf tint: a hue near the land's own green, by kind. `far` darkens the distant woods a little. */
+  function leafTint(kind: ModelKind, u: number, v: number, far = false): THREE.Color {
+    const t = TINT[kind];
+    const lush = pal.lush.getHSL({ h: 0, s: 0, l: 0 });
+    return new THREE.Color().setHSL(t.hue + (lush.h - 0.22) * 0.5 + u * 0.08, t.sat, (t.light + v * t.spread) * (far ? 0.9 : 1));
+  }
+  /** One of the biome's trees, by weight: `u` in 0..1 picks. */
+  function pickTree(u: number): Tree {
+    return treeModels[pickWeighted(treeUpTo, u)];
+  }
+  function applyBiome(b: Biome, wet: boolean): void {
+    biome = b;
+    isMarsh = wet;
+    for (const k of Object.keys(b.ground) as (keyof Biome['ground'])[]) (pal[k] ??= new THREE.Color()).set(b.ground[k]);
+    // trees
+    for (const t of [...treeModels, ...(reedModel ? [reedModel] : [])]) {
+      shared.delete(t.model.wood);
+      shared.delete(t.model.leaves);
+      t.model.wood.dispose();
+      t.model.leaves.dispose();
+    }
+    treeModels = [];
+    // each kind in two variants; the weight is split between them
+    treeModels = treeCumulative(b.trees).map(({ kind, upTo }, i) => ({ kind, model: treeModel(kind, i % 2), upTo }));
+    treeUpTo = treeModels.map((t) => t.upTo);
+    reedModel = wet ? { kind: 'reeds', model: treeModel('reeds', 0), upTo: 0 } : null;
+    for (const t of [...treeModels, ...(reedModel ? [reedModel] : [])]) {
+      shared.add(t.model.wood);
+      shared.add(t.model.leaves);
+    }
+    // light, sky, water and rock
+    const su = sky.material.uniforms;
+    su.turbidity.value = b.sky.turbidity;
+    su.rayleigh.value = b.sky.rayleigh;
+    rockMat.color.set(b.rock);
+    tuftTint.set(b.tuft);
+    wearColor.set(b.ground.worn);
+    WATER_ZENITH.set(b.water.zenith);
+    WATER_HORIZON.set(b.water.horizon);
+    // the daylight table is written for the south: what the biome changes is worked out against it
+    sunTint.set(b.sun.color);
+    hazeShift.set(b.sky.haze);
+  }
 
   // ---- distant landscape: drawn again only when the level changes
   const distant = new THREE.Group();
   scene.add(distant);
   let drawnLevel = '';
   function drawDistant(land: Land): void {
+    aoFar.length = 0;
     for (const c of distant.children.slice()) {
       distant.remove(c);
       const mesh = c as THREE.Mesh;
@@ -190,7 +315,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     const pos = new Float32Array((N + 1) * (N + 1) * 3);
     const col = new Float32Array((N + 1) * (N + 1) * 3);
     const c = new THREE.Color();
-    const woods = hex('#4d6638');
+    const woods = pal.forest.clone().multiplyScalar(0.9);
     for (let j = 0; j <= N; j++)
       for (let i = 0; i <= N; i++) {
         const x = x0 + i * CELL;
@@ -202,7 +327,7 @@ export function createView(canvas: HTMLCanvasElement): View {
         pos[o + 2] = z;
         meadow(x, z, land.dryness, c);
         c.lerp(woods, smooth(0.5, 0.62, fbm(x * 0.03, z * 0.03, 41, 3)) * smooth(0.5, 4, h) * 0.8 * (1 - 0.6 * land.dryness));
-        c.lerp(ROCK, smooth(15, 26, h) * 0.6);
+        c.lerp(pal.rock, smooth(15, 26, h) * 0.6);
         col[o] = c.r;
         col[o + 1] = c.g;
         col[o + 2] = c.b;
@@ -239,24 +364,26 @@ export function createView(canvas: HTMLCanvasElement): View {
       const z = MAP_SIZE / 2 + Math.sin(a) * rad;
       const h = farHeight(x, z, land);
       if (h < 0.3 || h > 20 || fbm(x * 0.03, z * 0.03, 41, 3) < 0.5) continue;
-      const m = Math.floor(hash(k, 3, 301) * treeModels.length);
+      const m = treeModels.indexOf(pickTree(hash(k, 3, 301)));
       const sc = 1.6 + hash(k, 4, 301) * 1.6;
       q.setFromAxisAngle(up, hash(k, 5, 301) * 6.283);
       lists[m].push(new THREE.Matrix4().compose(new THREE.Vector3(x, h - 0.05, z), q, new THREE.Vector3(sc, sc, sc)));
-      tints[m].push(new THREE.Color().setHSL(0.24 + hash(k, 6, 301) * 0.08, 0.4, 0.5 + hash(k, 7, 301) * 0.16));
+      tints[m].push(leafTint(treeModels[m].kind, hash(k, 6, 301), hash(k, 7, 301), true));
       placed++;
     }
     lists.forEach((list, m) => {
       if (!list.length) return;
-      const lm = new THREE.InstancedMesh(treeModels[m].leaves, leafMat, list.length);
-      const wm = new THREE.InstancedMesh(treeModels[m].wood, barkMat, list.length);
+      const lm = new THREE.InstancedMesh(treeModels[m].model.leaves, leafMat, list.length);
+      const wm = new THREE.InstancedMesh(treeModels[m].model.wood, barkMat, list.length);
       list.forEach((mm, i) => {
         lm.setMatrixAt(i, mm);
         wm.setMatrixAt(i, mm);
         lm.setColorAt(i, tints[m][i]);
+        if (treeModels[m].kind === 'birch') wm.setColorAt(i, BIRCH_BARK);
       });
       lm.frustumCulled = wm.frustumCulled = false;
       distant.add(lm, wm);
+      aoFar.push(lm);
     });
 
     if (land.coast) {
@@ -270,6 +397,7 @@ export function createView(canvas: HTMLCanvasElement): View {
       const sea = new THREE.Mesh(sg, waterMat);
       sea.frustumCulled = false;
       distant.add(sea);
+      aoFar.push(sea);
     }
     const water = land.river;
     if (!water) return;
@@ -298,18 +426,23 @@ export function createView(canvas: HTMLCanvasElement): View {
     const ribbon = new THREE.Mesh(rg, waterMat);
     ribbon.frustumCulled = false;
     distant.add(ribbon);
+    aoFar.push(ribbon);
   }
 
   function setTerrain(s: GameState): void {
+    aoNear.length = 0;
     for (const c of terrain.children.slice()) {
       terrain.remove(c);
       const mesh = c as THREE.Mesh;
       if (!shared.has(mesh.geometry)) mesh.geometry.dispose();
     }
-    const level = levelOf(s);
+    const level = look ?? levelOf(s);
     const { land: country } = level;
-    if (level.id !== drawnLevel) {
-      drawnLevel = level.id;
+    const wantBiome = biomeOf(level);
+    const key = `${level.id}:${wantBiome.id}:${marsh(level)}`;
+    if (key !== drawnLevel) {
+      drawnLevel = key;
+      applyBiome(wantBiome, marsh(level));
       drawDistant(country);
     }
     const F = coarse ? 2 : 4;
@@ -349,12 +482,12 @@ export function createView(canvas: HTMLCanvasElement): View {
         const i = vy * V + vx;
         wet[i] = w;
         meadow(x, z, country.dryness, c);
-        c.lerp(FERTILE, at(masks[1], vx, vy) * 0.85);
-        c.lerp(FOREST, at(masks[2], vx, vy) * 0.8);
+        c.lerp(pal.fertile, at(masks[1], vx, vy) * 0.85);
+        c.lerp(pal.forest, at(masks[2], vx, vy) * 0.8);
         const rock = at(masks[3], vx, vy);
-        c.lerp(ROCK, smooth(0.25, 0.7, rock + (fbm(x * 0.9, z * 0.9, 77, 2) - 0.5) * 0.4));
-        c.lerp(SAND, smooth(0.22, 0.5, w + (fbm(x * 1.3, z * 1.3, 78, 2) - 0.5) * 0.2));
-        c.lerp(MUD, smooth(0.6, 0.95, w));
+        c.lerp(pal.rock, smooth(0.25, 0.7, rock + (fbm(x * 0.9, z * 0.9, 77, 2) - 0.5) * 0.4));
+        c.lerp(pal.sand, smooth(0.22, 0.5, w + (fbm(x * 1.3, z * 1.3, 78, 2) - 0.5) * 0.2));
+        c.lerp(pal.mud, smooth(0.6, 0.95, w));
         c.multiplyScalar(0.95 + hash(vx, vy, 33) * 0.1);
         pos[i * 3] = x;
         pos[i * 3 + 1] = -0.42 * smooth(0.5, 0.95, w);
@@ -397,6 +530,7 @@ export function createView(canvas: HTMLCanvasElement): View {
     const water = new THREE.Mesh(wgeo, waterMat);
     water.renderOrder = 2;
     terrain.add(water);
+    aoNear.push(water);
 
     // Trees, rocks and grass.
     const treeLists: THREE.Matrix4[][] = treeModels.map(() => []);
@@ -404,6 +538,8 @@ export function createView(canvas: HTMLCanvasElement): View {
     const rocks: THREE.Matrix4[] = [];
     const crags: THREE.Matrix4[] = [];
     const cragTints: THREE.Color[] = [];
+    const reeds: THREE.Matrix4[] = [];
+    const reedTints: THREE.Color[] = [];
     const tufts: THREE.Matrix4[] = [];
     const tuftTints: THREE.Color[] = [];
     const q = new THREE.Quaternion();
@@ -418,11 +554,10 @@ export function createView(canvas: HTMLCanvasElement): View {
             const px = x + 0.15 + hash(x, y, 41 + k) * 0.7;
             const pz = y + 0.15 + hash(x, y, 51 + k) * 0.7;
             const sc = 0.8 + hash(x, y, 61 + k) * 0.5;
-            const m = Math.floor(hash(x, y, 95 + k) * treeModels.length);
+            const m = treeModels.indexOf(pickTree(hash(x, y, 95 + k)));
             q.setFromAxisAngle(up, hash(x, y, 91 + k) * 6.28);
             treeLists[m].push(new THREE.Matrix4().compose(new THREE.Vector3(px, 0, pz), q, new THREE.Vector3(sc, sc * (0.9 + hash(x, y, 63 + k) * 0.25), sc)));
-            const cyp = TREE_KINDS[m] === 2;
-            treeTints[m].push(new THREE.Color().setHSL(0.22 + hash(x, y, 71 + k) * 0.08, cyp ? 0.4 : 0.38, (cyp ? 0.42 : 0.62) + hash(x, y, 81 + k) * 0.16));
+            treeTints[m].push(leafTint(treeModels[m].kind, hash(x, y, 71 + k), hash(x, y, 81 + k)));
           }
         } else if (t === T.rock) {
           // inside a mass of rock the crags stand high; its fringe keeps to ordinary stones
@@ -442,6 +577,12 @@ export function createView(canvas: HTMLCanvasElement): View {
             rocks.push(new THREE.Matrix4().compose(new THREE.Vector3(x + 0.25 + hash(x, y, 47 + k) * 0.5, sc * 0.12, y + 0.25 + hash(x, y, 48 + k) * 0.5), q, new THREE.Vector3(sc, sc * 0.7, sc)));
           }
         }
+        if (reedsGrow(isMarsh, t, [tileOr(x - 1, y), tileOr(x + 1, y), tileOr(x, y - 1), tileOr(x, y + 1)], hash(x, y, 230), T)) {
+          const sc = 0.8 + hash(x, y, 231) * 0.7;
+          q.setFromAxisAngle(up, hash(x, y, 232) * 6.28);
+          reeds.push(new THREE.Matrix4().compose(new THREE.Vector3(x + 0.2 + hash(x, y, 233) * 0.6, 0, y + 0.2 + hash(x, y, 234) * 0.6), q, new THREE.Vector3(sc, sc * (0.8 + hash(x, y, 235) * 0.6), sc)));
+          reedTints.push(leafTint('reeds', hash(x, y, 236), hash(x, y, 237)));
+        }
         if (t === T.water || t === T.rock) continue;
         for (let k = 0; k < perTile; k++) {
           const px = x + hash(x, y, 140 + k);
@@ -455,8 +596,9 @@ export function createView(canvas: HTMLCanvasElement): View {
           q.setFromAxisAngle(up, hash(x, y, 180 + k) * 6.28);
           tufts.push(new THREE.Matrix4().compose(new THREE.Vector3(px, 0, pz), q, new THREE.Vector3(sc, sc * (0.5 + hash(x, y, 190 + k) * 0.6), sc)));
           const tc = meadow(px, pz, country.dryness, new THREE.Color());
-          if (t === T.fertile) tc.lerp(FERTILE, 0.8);
-          if (t === T.forest) tc.lerp(FOREST, 0.7);
+          if (t === T.fertile) tc.lerp(pal.fertile, 0.8);
+          if (t === T.forest) tc.lerp(pal.forest, 0.7);
+          tc.lerp(tuftTint, 0.45);
           tuftTints.push(tc.multiplyScalar(1.2 + hash(x, y, 200 + k) * 0.2));
         }
       }
@@ -471,11 +613,13 @@ export function createView(canvas: HTMLCanvasElement): View {
       im.receiveShadow = true;
       im.frustumCulled = false;
       terrain.add(im);
+      if (mat === leafMat || mat === tuftMat) aoNear.push(im);
     };
     treeModels.forEach((tm, m) => {
-      add(tm.wood, barkMat, treeLists[m]);
-      add(tm.leaves, leafMat, treeLists[m], treeTints[m]);
+      add(tm.model.wood, barkMat, treeLists[m], tm.kind === 'birch' ? treeLists[m].map(() => BIRCH_BARK) : undefined);
+      add(tm.model.leaves, leafMat, treeLists[m], treeTints[m]);
     });
+    if (reedModel) add(reedModel.model.leaves, leafMat, reeds, reedTints, false);
     add(rockGeo, rockMat, rocks);
     add(cragGeo, rockMat, crags, cragTints);
     add(tuftGeo, tuftMat, tufts, tuftTints, false);
@@ -490,6 +634,11 @@ export function createView(canvas: HTMLCanvasElement): View {
     for (let i = 0; i < s.occ.length; i++) occData[i] = s.occ[i] !== 0 ? 255 : 0;
     for (const i of s.rubble) occData[i] = 255;
     occTex.needsUpdate = true;
+    const soft = new Float32Array(MAP_SIZE * MAP_SIZE);
+    for (let i = 0; i < soft.length; i++) soft[i] = occData[i] / 255;
+    blur(soft, MAP_SIZE, 2);
+    for (let i = 0; i < soft.length; i++) wearData[i] = Math.min(255, Math.round(soft[i] * 255 * 1.6));
+    wearTex.needsUpdate = true;
   }
 
   const ray = new THREE.Raycaster();
@@ -561,11 +710,38 @@ export function createView(canvas: HTMLCanvasElement): View {
     renderer,
     scene,
     occupancy: occTex,
+    render(camera) {
+      if (coarse || noAO || frames.off) return renderer.render(scene, camera);
+      const now = performance.now();
+      if (lastFrame) frames = watchFrame(frames, now - lastFrame);
+      lastFrame = now;
+      if (frames.off) {
+        // too slow on this screen: leave AO for the rest of the session and free its buffers
+        composer?.dispose();
+        composer = null;
+        return renderer.render(scene, camera);
+      }
+      if (!composer) makeComposer(camera);
+      renderPass!.camera = camera;
+      ao!.camera = camera;
+      composer!.render();
+    },
     setTerrain,
+    setLook(level) {
+      look = level;
+    },
     groundAt,
     resize() {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(window.innerWidth, window.innerHeight, false);
+      if (composer && aoSamplesNow() !== aoSamples) {
+        // the sample count is fixed when the buffers are made: crossing the pixel budget makes them again, on the next frame
+        composer.dispose();
+        composer = null;
+        return;
+      }
+      composer?.setPixelRatio(aoRatio());
+      composer?.setSize(window.innerWidth, window.innerHeight);
     },
     tileAt(clientX, clientY, cam) {
       const p = groundAt(clientX, clientY, cam);
@@ -594,8 +770,8 @@ export function createView(canvas: HTMLCanvasElement): View {
     },
     setFog(near, far) {
       const fog = scene.fog as THREE.Fog;
-      fog.near = near;
-      fog.far = far;
+      fog.near = near * (biome.sky.fogNear / 70);
+      fog.far = far * (biome.sky.fogFar / 190);
     },
     setLamp(on) {
       lamp = on;
@@ -605,16 +781,23 @@ export function createView(canvas: HTMLCanvasElement): View {
       waterMat.uniforms.uTime.value = time;
       // Time of day: move the sun (or moon), and recolour the light, sky and haze to match.
       const d = daylight(hourOf(tick), lamp);
-      sunDir.set(d.light.x, d.light.y, d.light.z);
-      su.sunPosition.value.set(d.sun.x, d.sun.y, d.sun.z);
-      sun.color.setRGB(d.lightColor.r, d.lightColor.g, d.lightColor.b);
-      sun.intensity = d.intensity;
-      hemi.color.setRGB(d.skyColor.r, d.skyColor.g, d.skyColor.b);
-      hemi.groundColor.setRGB(d.groundColor.r, d.groundColor.g, d.groundColor.b);
-      hemi.intensity = d.ambient;
-      haze.setRGB(d.haze.r, d.haze.g, d.haze.b);
+      // the table is for the south; the biome bends it by day and leaves the night alone
+      const day = 1 - d.night;
+      const lowSun = 1 - smooth(0.1, 0.5, d.sun.y);
+      const lift = d.sun.y > 0 ? biome.sun.elevation : 1;
+      sunDir.set(d.light.x, Math.max(d.light.y * lift, 0.2), d.light.z).normalize();
+      su.sunPosition.value.set(d.sun.x, d.sun.y * lift, d.sun.z).normalize();
+      sun.color.setRGB(d.lightColor.r * mixTo(1, sunTint.r / SUN_BASE.r, day), d.lightColor.g * mixTo(1, sunTint.g / SUN_BASE.g, day), d.lightColor.b * mixTo(1, sunTint.b / SUN_BASE.b, day));
+      sun.intensity = d.intensity * mixTo(1, biome.sun.intensity / 3.1, day);
+      hemiSky.set(biome.hemi.sky);
+      hemiGround.set(biome.hemi.ground);
+      hemi.color.setRGB(d.skyColor.r, d.skyColor.g, d.skyColor.b).lerp(hemiSky, day * 0.5);
+      hemi.groundColor.setRGB(d.groundColor.r, d.groundColor.g, d.groundColor.b).lerp(hemiGround, day * 0.5);
+      hemi.intensity = d.ambient * mixTo(1, biome.hemi.intensity / 1.15, day);
+      const k = day * (1 - 0.6 * lowSun);
+      haze.setRGB(d.haze.r + (hazeShift.r - HAZE_BASE.r) * k, d.haze.g + (hazeShift.g - HAZE_BASE.g) * k, d.haze.b + (hazeShift.b - HAZE_BASE.b) * k);
       (scene.fog as THREE.Fog).color.copy(haze);
-      renderer.toneMappingExposure = d.exposure;
+      renderer.toneMappingExposure = d.exposure + (biome.exposure - 0.92) * day;
       const wu = waterMat.uniforms;
       wu.uSun.value.copy(sunDir);
       const dim = 1 - 0.86 * d.night;

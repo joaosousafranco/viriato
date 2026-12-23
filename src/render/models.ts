@@ -1,4 +1,5 @@
-import { CIVS } from '../sim/civs';
+import { CIVS, type CivId } from '../sim/civs';
+import { roadStyleOf } from './biome';
 import { berthModel } from './berths';
 import { norsePieces, pieceFor } from './norsePieces';
 import { sailing } from '../sim/seasons';
@@ -197,7 +198,7 @@ export function facing(s: GameState, b: Building): number {
   return rx > 0 ? 1 : 3;
 }
 
-export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.Texture, art = 'models'): Promise<BuildingLayer> {
+export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.Texture, art = 'models', civ: CivId = 'rome'): Promise<BuildingLayer> {
   const geos = new Map<string, THREE.BufferGeometry>();
   // A model that fails to load must not take the whole town down with it: show rubble in its place.
   const rubble = await loadModel('rubble', art);
@@ -221,8 +222,10 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   const meshes = new Map<string, THREE.InstancedMesh>();
   const roadGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   // Roads use the same worn flagstone pattern as courtyards, lit with relief.
-  const roadMat = applyDetail(new THREE.MeshStandardMaterial({ color: '#a8a296', roughness: 0.95, transparent: true }), { bump: 0.2, grime: 0, sway: 0, world: true, edgeMask: occupancy, maskSize: MAP_SIZE });
-  setDetail(roadGeo, LAYER.paving, 4.6);
+  // Paved for Rome and Italia; beaten earth for the Norse. The layer is rebuilt per level, so the civilization is read once.
+  const earth = roadStyleOf(civ) === 'earth';
+  const roadMat = applyDetail(new THREE.MeshStandardMaterial({ color: earth ? '#85725a' : '#a8a296', roughness: earth ? 1 : 0.95, transparent: true }), { bump: earth ? 0.05 : 0.2, grime: 0, sway: 0, world: true, edgeMask: occupancy, maskSize: MAP_SIZE });
+  setDetail(roadGeo, earth ? LAYER.soil : LAYER.paving, earth ? 3.2 : 4.6);
   geos.set('road', roadGeo);
 
   function ensure(name: string, count: number): THREE.InstancedMesh {

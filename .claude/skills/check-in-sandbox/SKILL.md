@@ -51,3 +51,5 @@ open a card for a tile (a road blocker, a ruin).
 Say plainly which things were seen on screen, which are covered only by tests, and which
 were not tried (touch controls and phone speed usually are not). A still screenshot does
 not prove an animation moves.
+
+`?sandbox&look=<levelId>` draws the sandbox town on that level's land (ground, trees, sky, light), e.g. `?sandbox&look=fjord&civ=norse`. Add `&noao` to turn off desktop ambient occlusion when comparing frame times.

@@ -1341,7 +1341,7 @@ const NORSE_TEXT: CivText = {
       heading: 'Hold the winter camp on the Guadalquivir',
       steps: [
         'Extend the road, place housing plots, wells and a market.',
-        'Riders of al-Andalus may come after a year and a half, and every year after, from the north and the east. They are the soldiers of the emir, defending their own land.',
+        'Riders of al-Andalus may come after fifteen months, and every ten months after, from the north and the east. They are the soldiers of the emir, defending their own land.',
         'Raise a palisade across the open ground, close the roads with gatehouses, and man a watchtower behind them. A ring fort sends warriors out to meet them.',
         'Peace grows only while the raiders do no damage. Hold out ten years.',
         'Trade with Qadis, Ishbiliya, Ushbuna and Qurtuba: they buy arms and amber.',

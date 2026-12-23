@@ -334,6 +334,8 @@ export interface Building {
    * and on every ordinary building.
    */
   build?: { stage: number; got: Stock; worked: number; started: boolean };
+  /** A farm or workshop holding a full load that no granary, workshop, fort or warehouse on its road will take. Set and cleared each time it tries to ship; not saved as a rule, absent means not stalled. */
+  stalled?: boolean;
   /** How many of `workers` are enslaved people from the town's pool. Absent means none. */
   enslaved?: number;
   /** A boat shed: the longships lying at its berths, what has come for the next one and the ticks of work done on it. Absent means none. */

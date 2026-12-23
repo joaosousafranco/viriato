@@ -670,6 +670,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       if (roadNextTo(s, b) === null && !PASSIVE.includes(b.kind)) info.append(el('p', 'warn', S.info.noRoad));
       else if (def.workers && s.idled.some((g) => g === makesIn(s.civ, b.kind))) info.append(el('p', 'warn', S.info.stoodDown));
       else if (def.workers && !(b.build && !b.build.started)) {
+        const made = makesIn(s.civ, b.kind);
+        if (b.stalled && made) info.append(el('p', 'warn', made === 'food' ? S.info.stalledGranary : S.info.stalledStores));
         const full = b.workers >= def.workers;
         info.append(el('p', full ? 'fine' : 'warn', full ? S.info.staffed : b.workers > 0 ? S.info.shortStaffed : S.info.unstaffed));
       }

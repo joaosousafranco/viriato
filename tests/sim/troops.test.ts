@@ -171,4 +171,60 @@ describe('a fort whose cohort is out in the field', () => {
     const v = volleyAt(true);
     expect(v.hp).toBe(v.start);
   });
+
+  /** A volley beat with the fort's men put into the given states; the raider's hit points before and after. */
+  function volleyWith(shape: (men: { state: 'home' | 'out' | 'wounded' }[], fortId: number, s: ReturnType<typeof town>) => void, staffed = true) {
+    const { s, fort } = withFort();
+    run(s, 20);
+    spawnRaid(s, 1);
+    const r = s.raiders[0];
+    r.x = fort.x + 2;
+    r.y = fort.y + 2;
+    r.work = 0;
+    r.path = [];
+    shape(troopOf(s, fort.id)!.men, fort.id, s);
+    fort.staffed = staffed;
+    s.tick = Math.ceil(s.tick / VOLLEY_TICKS) * VOLLEY_TICKS;
+    const start = r.hp;
+    stepDefence(s);
+    return { hp: r.hp, start };
+  }
+
+  it('still strikes while even one man of the cohort is at home', () => {
+    const v = volleyWith((men) => {
+      expect(men.length).toBeGreaterThan(1);
+      men.forEach((m, i) => (m.state = i === 0 ? 'home' : 'out'));
+    });
+    expect(v.hp).toBeLessThan(v.start);
+  });
+
+  it('strikes while some are wounded, if others are at home', () => {
+    const v = volleyWith((men) => men.forEach((m, i) => (m.state = i % 2 ? 'wounded' : 'home')));
+    expect(v.hp).toBeLessThan(v.start);
+  });
+
+  it('does not strike when every man is either out or wounded', () => {
+    const v = volleyWith((men) => men.forEach((m, i) => (m.state = i % 2 ? 'wounded' : 'out')));
+    expect(v.hp).toBe(v.start);
+  });
+
+  it('strikes when its cohort is empty (no men are mustered, so none can have marched out)', () => {
+    const v = volleyWith((men, id, s) => {
+      men.length = 0;
+      expect(troopOf(s, id)!.men).toHaveLength(0);
+    });
+    expect(v.hp).toBeLessThan(v.start);
+  });
+
+  it('does not strike when the fort has no crew, whatever its men do', () => {
+    const v = volleyWith(() => undefined, false);
+    expect(v.hp).toBe(v.start);
+  });
+
+  it('a fort with every man out strikes again once one comes home', () => {
+    const out = volleyWith((men) => men.forEach((m) => (m.state = 'out')));
+    expect(out.hp).toBe(out.start);
+    const back = volleyWith((men) => men.forEach((m, i) => (m.state = i === 0 ? 'home' : 'out')));
+    expect(back.hp).toBeLessThan(back.start);
+  });
 });

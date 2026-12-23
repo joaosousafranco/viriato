@@ -14,8 +14,8 @@ import { canHoldFestival, holdFestival, targetMood } from '../../src/sim/gods';
 import { LEVEL_APPEAL, houseCapacity, levelNeeds, needs } from '../../src/sim/houses';
 import { createLevel, goalLines, levelOf, offers } from '../../src/sim/levels';
 import { quotaOf } from '../../src/sim/market';
-import { giftCost, giftWorth, giveGift } from '../../src/sim/purse';
 import { partnerById } from '../../src/sim/partners';
+import { giftCost, giftWorth, giveGift } from '../../src/sim/purse';
 import { step } from '../../src/sim/step';
 import { GOODS_LOAD, WAREHOUSE_GOOD_CAP } from '../../src/sim/walkers';
 import { canSetStandard, setStandard, troopOf } from '../../src/sim/troops';
@@ -71,12 +71,10 @@ export interface GovOpts {
   lateMonths?: number;
   /** With the plan: when the civic band has no room for the town's reservoir (a late start lets other services fill it), set it among the houses or outside the core instead of leaving the baths unbuilt. */
   waterRoom?: boolean;
-  /** Give Viriato a gift from the savings his salary builds whenever one is worth favour, so a council that draws its pay keeps his favour up. */
+  /** Spends savings every month: give Viriato a gift from the savings his salary builds whenever one is worth favour, so a council that draws its pay keeps his favour up. */
   gifts?: boolean;
   /** Posts the eager kinds (farms, stores, temples...) may run ahead of the hands; unset leaves them unchecked. */
   eagerSlack?: number;
-  /** Markets a town may add beyond `markets` for house goods: each market sends one buyer at a time for one good, so goods that sit in the stores reach the houses only as fast as the markets can fetch them. */
-  goodsMarkets?: number;
 }
 
 /** A rectangle of the map, inclusive. */
@@ -914,9 +912,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       const h = hs[Math.floor(hs.length / 2)];
       if (key === 'road') continue;
       if (key === 'food' || (GOOD_OF[key] && hs.length > 3 && townStock(s, GOOD_OF[key]) > 16)) {
-        const more = GOOD_OF[key] ? opts.goodsMarkets ?? 0 : 0;
-        const near = s.buildings.filter((b) => b.kind === 'market').some((m) => dist(m.x, m.y, h.x, h.y) <= (more ? 2 : 5));
-        if (!near && count('market') < (opts.markets ?? 8) + more && put('market', h.x, h.y, 'houses')) {
+        const near = s.buildings.filter((b) => b.kind === 'market').some((m) => dist(m.x, m.y, h.x, h.y) <= 5);
+        if (!near && count('market') < (opts.markets ?? 8) && put('market', h.x, h.y, 'houses')) {
           built++;
           continue;
         }

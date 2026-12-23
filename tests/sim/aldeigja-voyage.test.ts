@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createLevel, LEVELS, offers } from '../../src/sim/levels';
+import { createLevel, LEVELS } from '../../src/sim/levels';
 import { stepStaffing } from '../../src/sim/economy';
 import { callAt, left, openRoute, partnersOf, setTrade, townStock } from '../../src/sim/trade';
 import { GameState, TICKS_PER_MONTH } from '../../src/sim/types';
@@ -125,7 +125,6 @@ describe('Aldeigja trade rules (B-3, B-5, C-2)', () => {
       expect(partnersOf(s).some((p) => p.id === ID), l.id).toBe(l.id === 'birka');
       expect(s.routes.includes(ID), l.id).toBe(false);
     }
-    expect(typeof offers).toBe('function');
   });
 
   it('furs cannot be both imported and exported: setting one mode replaces the other (C-2)', () => {

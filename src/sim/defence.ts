@@ -3,20 +3,21 @@ import { byId } from './build';
 import { CivId, civById, relation } from './civs';
 import { WARBAND_BEATEN, shiftFavour } from './favour';
 import { population, ruin, tell } from './economy';
-import { breachTicksIn } from './gods';
+import { breachHitIn } from './gods';
 import { DEFAULT_RAID_FROM, DIFFICULTIES, Level, levelOf } from './levels';
 import { passable, seek } from './ground';
 import { distanceTo, neighbours } from './paths';
 import { PEACE_LOSS_BREACH, PEACE_LOSS_SACKED, breakPeace } from './ratings';
 import { hasSlavery } from './slavery';
 import { FEUD_SOONER, MIN_RAID_GAP } from './fleet';
-import { GameState, MAP_SIZE, PASSIVE, Raider, TICKS_PER_MONTH, WALL, hash, idx } from './types';
+import { GameState, MAP_SIZE, PASSIVE, Raider, TICKS_PER_MONTH, hash, idx } from './types';
+import { forget, isBarrier, pickBreach, strike } from './walls';
 
 /** Raiders leave small settlements alone. */
 export const RAID_MIN_POP = 120;
 export const RAIDER_HP = 12;
 export const RAIDER_SPEED = 0.1;
-/** Ticks to sack a building, and to break down a stretch of wall or a gate. */
+/** Ticks to sack a building; and the ticks a band of three needs to break down one wall tile (see `WALL_HP` in walls.ts). */
 export const SACK_TICKS = 60;
 export const BREACH_TICKS = 150;
 export const LOOT = 25;
@@ -26,8 +27,8 @@ export const TOWER_HIT = 3;
 export const FORT_HIT = 3;
 export const VOLLEY_TICKS = 10;
 
-/** Ticks to break down a wall or gate now: Bandua's wrath makes it quicker. */
-export const breachTicks = (s: GameState): number => breachTicksIn(s, BREACH_TICKS);
+/** Points each raider takes off a wall or gate in a tick: Bandua's wrath makes it more. */
+export const breachHit = (s: GameState): number => breachHitIn(s);
 
 export { passable };
 
@@ -42,33 +43,28 @@ const isBuilding = (s: GameState, i: number): boolean => {
   const b = s.occ[i] > 0 ? byId(s, s.occ[i]) : undefined;
   return !!b && !PASSIVE.includes(b.kind);
 };
-const isBarrier = (s: GameState, i: number): boolean => s.occ[i] === WALL || s.gates.includes(i);
 
 /** Pick the nearest building the raider can walk up to; if walls keep him from all of them, the nearest wall or gate. */
 function hunt(s: GameState, r: Raider, cur: number): boolean {
-  let barrier = -1;
-  let barrierAt = -1;
   let prey = -1;
   const path = seek(s, cur, (i) => {
-    for (const n of neighbours(i)) {
+    for (const n of neighbours(i))
       if (isBuilding(s, n)) {
         prey = n;
         return true;
       }
-      if (barrier < 0 && isBarrier(s, n)) {
-        barrier = n;
-        barrierAt = i;
-      }
-    }
     return false;
   });
   if (path) {
     r.path = path;
     r.prey = prey;
-  } else if (barrier >= 0) {
-    r.path = seek(s, cur, (i) => i === barrierAt) ?? [];
-    r.prey = barrier;
-  } else return false;
+  } else {
+    // walls keep him from every building: the band breaks in at one point
+    const breach = pickBreach(s, cur);
+    if (!breach) return false;
+    r.path = breach.stand;
+    r.prey = breach.tile;
+  }
   r.work = 0;
   return true;
 }
@@ -162,18 +158,24 @@ function sack(s: GameState, r: Raider, cur: number): void {
     flee(s, r, cur);
     return;
   }
-  // a wall or gate: knock it down and look again
-  const g = s.gates.indexOf(r.prey);
+}
+
+/** A wall tile or a gate gives way: it is gone, the raiders who were at it look again. */
+function fall(s: GameState, i: number): void {
+  const g = s.gates.indexOf(i);
   if (g >= 0) s.gates.splice(g, 1);
   else {
-    s.occ[r.prey] = 0;
-    s.rubble.push(r.prey);
-    s.ruins.push({ kind: 'wall', x: r.prey % MAP_SIZE, y: Math.floor(r.prey / MAP_SIZE), cause: 'raid', tick: s.tick });
+    s.occ[i] = 0;
+    s.rubble.push(i);
+    s.ruins.push({ kind: 'wall', x: i % MAP_SIZE, y: Math.floor(i / MAP_SIZE), cause: 'raid', tick: s.tick });
   }
+  forget(s, i);
   breakPeace(s, PEACE_LOSS_BREACH);
   tell(s, 'breach');
-  r.prey = -1;
-  r.work = 0;
+  for (const r of s.raiders) if (r.prey === i) {
+    r.prey = -1;
+    r.work = 0;
+  }
 }
 
 export function stepDefence(s: GameState): void {
@@ -226,9 +228,12 @@ export function stepDefence(s: GameState): void {
       if (hasSlavery(s)) s.enslaved.fled++;
       continue;
     }
-    else if (r.prey >= 0 && (isBuilding(s, r.prey) || isBarrier(s, r.prey))) {
+    else if (r.prey >= 0 && isBuilding(s, r.prey)) {
       r.work++;
-      if (r.work >= (isBuilding(s, r.prey) ? SACK_TICKS : breachTicks(s))) sack(s, r, cur);
+      if (r.work >= SACK_TICKS) sack(s, r, cur);
+    } else if (r.prey >= 0 && isBarrier(s, r.prey)) {
+      // every raider at a wall or gate takes strength off the tile itself, so a bigger band breaks it sooner
+      if (strike(s, r.prey, breachHit(s))) fall(s, r.prey);
     } else if (!hunt(s, r, cur)) flee(s, r, cur);
     keep.push(r);
   }

@@ -86,7 +86,7 @@ describe('1. a Norse save made before thralls existed (written by f12ad9f: a lon
     expect(s.voyages.length).toBe(0);
     // the whole town, less the pool's own record, is what f12ad9f made of this save over the same 40 months (voyage lost)
     const text = JSON.stringify(s, function (this: unknown, k, v) {
-      return this === s && (k === 'enslaved' || k === 'opened' || k === 'archesEarned') ? undefined : v;
+      return this === s && (k === 'enslaved' || k === 'opened' || k === 'archesEarned' || k === 'wallDamage') ? undefined : v;
     });
     let h = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
@@ -432,7 +432,7 @@ describe('4. a Rome town is unchanged', () => {
     place(s, 'market', 14, 26);
     place(s, 'farm', 8, 33);
     for (let t = 0; t < TICKS_PER_MONTH * 120; t++) step(s);
-    return fnv(JSON.stringify(s, (k, v) => (k === 'opened' || k === 'archesEarned' ? undefined : v)));
+    return fnv(JSON.stringify(s, (k, v) => (k === 'opened' || k === 'archesEarned' || k === 'wallDamage' ? undefined : v)));
   }
   // Taken by running this same script at origin/main (c566ad2) and at this branch: the two were equal.
   const golden: Record<string, string> = { valley: 'e1816da2', estuary: '9e776d6e' };

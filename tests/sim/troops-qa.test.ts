@@ -55,7 +55,7 @@ const memory = (): Store & { data: Record<string, string> } => {
 // ------------------------------------------- no standard: as before the change
 
 /** FNV-1a over the JSON text of the town, leaving out the fields added since the goldens were taken (as compat.test.ts does). */
-const BOOKKEEPING = ['tax', 'wages', 'grace', 'ledger', 'gods', 'lastGod', 'sickFrom', 'troops', 'voyages', 'closed', 'feud', 'raidedAt', 'enslaved', 'opened', 'archesEarned'];
+const BOOKKEEPING = ['tax', 'wages', 'grace', 'ledger', 'gods', 'lastGod', 'sickFrom', 'troops', 'voyages', 'closed', 'feud', 'raidedAt', 'enslaved', 'opened', 'archesEarned', 'wallDamage'];
 const digest = (s: unknown): string => {
   const text = JSON.stringify(s, function (this: unknown, k: string, v: unknown) {
     return this === s && BOOKKEEPING.includes(k) ? undefined : v;

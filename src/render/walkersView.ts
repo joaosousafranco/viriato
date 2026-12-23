@@ -6,6 +6,7 @@ import { crewShow } from './crewshow';
 import { RAIDER_SPEED } from '../sim/defence';
 import { MELEE_RANGE, SOLDIER_SPEED } from '../sim/troops';
 import { WALK_SPEED } from '../sim/walkers';
+import { isBarrier } from '../sim/walls';
 import { facing, loadModel } from './models';
 import { applyDetail } from './textures';
 
@@ -58,7 +59,20 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
       // the priests of a festival, walking in file; ids below zero cannot clash with any walker's
       GODS.forEach((g, gi) => procession(s, g, s.speed ? alpha : 0).forEach((pr, k) => people.push({ id: -1 - gi * 8 - k, role: 'priest', x: pr.x - 0.5, y: pr.z - 0.5, path: [pr.ahead], speed: 0, free: false })));
       // a raider of al-Andalus in a town that did not load its figure (the level changed in place) is drawn as the plain raider
-      for (const r of s.raiders) people.push({ id: r.id, role: r.civ === 'andalus' && meshes.has('raider_andalus') ? 'raider_andalus' : 'raider', x: r.x, y: r.y, path: r.work < 0 ? [] : r.path, speed: RAIDER_SPEED, free: true });
+      for (const r of s.raiders) {
+        // at a wall or gate he turns to it and strikes, as a soldier does at his foe
+        const atWall = r.work >= 0 && !r.path.length && r.prey >= 0 && isBarrier(s, r.prey);
+        people.push({
+          id: r.id,
+          role: r.civ === 'andalus' && meshes.has('raider_andalus') ? 'raider_andalus' : 'raider',
+          x: r.x,
+          y: r.y,
+          path: r.work < 0 ? [] : r.path,
+          speed: RAIDER_SPEED,
+          free: true,
+          ...(atWall ? { foe: { x: r.prey % MAP_SIZE, y: Math.floor(r.prey / MAP_SIZE) } } : {}),
+        });
+      }
       // the crew of a longship, walking between the shed and her quay
       for (const c of crewShow(s, s.speed ? alpha : 0)) people.push({ id: c.id, role: 'peasant', x: c.x, y: c.y, path: [], speed: 0, free: true, stroll: c.heading });
       // the cohorts in the field: those at home are inside their fort

@@ -47,3 +47,41 @@ describe('the Norse palisade, gatehouse and bridge', () => {
     expect(b.min.y).toBeLessThan(-0.2);
   });
 });
+
+describe('damage stages of walls and gates (task 8)', () => {
+  it('pick a piece by civilization and stage', () => {
+    expect(pieceFor(false, 'wallPost', 2)).toBe('wallPost2');
+    expect(pieceFor(true, 'gate', 1)).toBe('gateN1');
+    expect(pieceFor(true, 'wallArm', 1)).toBe('wallArmN1');
+    expect(pieceFor(false, 'gateDoors', 1)).toBe('gateDoors1');
+    expect(pieceFor(true, 'gateRoof', 2)).toBe('gateRoofN2');
+    expect(pieceFor(true, 'wallPost', 0)).toBe('wallPostN');
+    expect(pieceFor(true, 'wallArm', 2)).toBe('wallArmN2');
+    expect(pieceFor(false, 'wallArm', 2)).toBe('wallArm2');
+    expect(pieceFor(false, 'gateDoors', 2)).toBe('gateDoors2');
+    expect(pieceFor(false, 'bridge', 2)).toBe('bridge'); // only walls and gates are hurt
+  });
+  const p = norsePieces();
+  it('a cracked palisade post and a broken one each lose height, the broken one most, and stay in their tile', () => {
+    expect(box(p.wallPostN2).max.y).toBeLessThan(box(p.wallPostN1).max.y);
+    expect(box(p.wallPostN1).max.y).toBeLessThan(box(p.wallPostN).max.y + 0.001);
+    for (const g of [p.wallPostN1, p.wallPostN2]) {
+      expect(box(g).max.x).toBeLessThanOrEqual(0.5);
+      expect(box(g).min.x).toBeGreaterThanOrEqual(-0.5);
+    }
+  });
+  it('a broken curtain is a low run of stumps along the whole tile edge, so a tile the sim still holds shut still looks shut', () => {
+    const a = box(p.wallArmN2);
+    expect(a.max.y).toBeGreaterThan(0.05);
+    expect(a.max.y).toBeLessThan(box(p.wallArmN).max.y);
+    expect(a.min.x).toBeLessThanOrEqual(0.06);
+    expect(a.max.x).toBeGreaterThanOrEqual(0.45);
+  });
+  it('a damaged gatehouse still leaves the road open under it', () => {
+    for (const g of [p.gateN1, p.gateN2]) {
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getX(i)) < 0.17 && pos.getY(i) < 0.55) throw new Error(`blocked at ${pos.getX(i)},${pos.getY(i)}`);
+    }
+    expect(box(p.gateN2).max.y).toBeLessThan(box(p.gateN).max.y);
+  });
+});

@@ -3,6 +3,7 @@ import { TOWER_RANGE, FORT_RANGE } from './defence';
 import { passable } from './ground';
 import { DEFAULT_RAID_FROM, levelOf } from './levels';
 import { distanceTo, neighbours } from './paths';
+import { isBarrier, wallStage } from './walls';
 import { GameState, MAP_SIZE, PASSIVE, WALL, idx } from './types';
 
 export interface Exposure {
@@ -66,15 +67,39 @@ export function exposure(s: GameState): Exposure {
   return { exposed: ids.size, gap };
 }
 
-/** Does a manned tower or fort have a wall or gate tile in its range? */
+const reaches = (b: GameState['buildings'][number], i: number): boolean =>
+  (b.kind === 'tower' || b.kind === 'fort') && b.staffed && distanceTo(b, i % MAP_SIZE, Math.floor(i / MAP_SIZE)) <= (b.kind === 'tower' ? TOWER_RANGE : FORT_RANGE);
+
+/**
+ * The gates (tile indexes, in the order they were built) that no manned tower or fort covers. A gate is covered only when the
+ * open tiles beside it on the outside, where raiders stand to strike it, are in range: not just the gate tile itself. A gate
+ * no raider can reach (nothing open outside it) is judged on its own tile.
+ */
+export function unwatchedGates(s: GameState): number[] {
+  if (!s.gates.length) return [];
+  const out = outside(s);
+  return s.gates.filter((g) => {
+    const stand = neighbours(g).filter((n) => out[n]);
+    return !(stand.length ? stand : [g]).every((i) => s.buildings.some((b) => reaches(b, i)));
+  });
+}
+
+/** Is every gate in reach of a manned tower or fort, and a manned one has a wall or gate tile in range? */
 export function wallWatched(s: GameState): boolean {
   const barrier: number[] = s.gates.slice();
   for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === WALL) barrier.push(i);
   if (!barrier.length) return false;
-  return s.buildings.some(
-    (b) =>
-      (b.kind === 'tower' || b.kind === 'fort') &&
-      b.staffed &&
-      barrier.some((i) => distanceTo(b, i % MAP_SIZE, Math.floor(i / MAP_SIZE)) <= (b.kind === 'tower' ? TOWER_RANGE : FORT_RANGE)),
-  );
+  if (unwatchedGates(s).length) return false;
+  return s.buildings.some((b) => barrier.some((i) => reaches(b, i)));
+}
+
+/**
+ * The tile the standing warning points at: the open tile when a building can be walked up to, else (the ring closed and not
+ * hurt, which the warning says first) the first gate no manned tower covers. Null when the warning has no place to show.
+ */
+export function warningTile(s: GameState): number | null {
+  const { exposed, gap } = exposure(s);
+  if (exposed > 0) return gap;
+  for (const k of Object.keys(s.wallDamage)) if (isBarrier(s, Number(k)) && wallStage(s, Number(k)) >= 1) return null;
+  return unwatchedGates(s)[0] ?? null;
 }

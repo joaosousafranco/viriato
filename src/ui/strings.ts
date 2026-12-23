@@ -84,6 +84,7 @@ export const S = {
   confirmDemolish: 'Demolish',
   cancel: 'Cancel',
   close: 'Close',
+  compass: { north: 'north', south: 'south', east: 'east', west: 'west' },
   tools: {
     road: 'Road',
     house: 'Housing',
@@ -383,6 +384,13 @@ export const S = {
     ruinUnknown: 'Nobody remembers what stood here.',
     rebuild: 'Rebuild',
     clearRuin: 'Clear the rubble',
+    /** The card of a wall or gate tile. */
+    wallStrength: 'Strength',
+    wallStage: 'Condition',
+    wallStages: ['Whole', 'Cracked', 'Broken'],
+    wallStagesNorse: ['Whole', 'Splintered', 'Broken'],
+    wallAttack: 'Under attack',
+    wallRemedy: (engineers: string) => `${engineers} patrol the roads and mend walls and gates within two tiles of them, but not while raiders are at the tile. A gate that falls must be built again.`,
     blockHelp: 'Choose which patrols may walk on past this blocker. Carts, settlers and anyone with a destination always pass.',
     passes: 'Passes',
     stopped: 'Turned back',
@@ -416,12 +424,17 @@ export const S = {
     raids: 'Raids met / raiders slain',
     // the remedy is named in each civilization's own words (palisade or wall, watchtower), on every raided level
     raidStanding: (wall: string, tower: string) => `Raiders will come. Raise a ${wall.toLowerCase()} and man a ${tower.toLowerCase()} before they do.`,
+    // the ring is closed, but raiders have hurt it: it holds only as long as it is mended
+    raidDamaged: (n: number, engineers: string) => `${n} ${n === 1 ? 'stretch of the ring is' : 'stretches of the ring are'} damaged. ${engineers} mend walls and gates within two tiles of their roads, if the raiders have gone.`,
     // some building can be walked up to from where raiders come in: say how many, and name the gap's remedies
     raidOpen: (n: number, wall: string, gate: string, tower: string) =>
       `${n} ${n === 1 ? 'building lies' : 'buildings lie'} open to raiders. Close the gap with a ${wall.toLowerCase()} and a ${gate.toLowerCase()}, and man a ${tower.toLowerCase()}.`,
     // nothing is open to raiders, but no manned tower has the wall in range
     raidWhere: 'Select this line to see where.',
     raidUnwatched: (tower: string) => `No manned ${tower.toLowerCase()} has the wall in range. Man a ${tower.toLowerCase()} within reach of it.`,
+    // the ring is closed, but a gate has no manned tower in reach: say which way it lies, and how many more
+    raidGateUnwatched: (way: string, gate: string, tower: string, more: number) =>
+      `The ${way} ${gate.toLowerCase()} is unwatched: man a ${tower.toLowerCase()} near it.${more > 0 ? ` ${more} more ${gate.toLowerCase()}${more === 1 ? ' is' : 's are'} unwatched too.` : ''}`,
     raidSoon: (wall: string, tower: string) => `Scouts report raiders gathering. Close the ${wall.toLowerCase()} and man your ${tower.toLowerCase()}s.`,
     raidNow: 'Raiders are in the valley!',
     tipGoods: 'houses want goods they cannot get. You need workshops, a warehouse and a market.',

@@ -11,6 +11,8 @@ describe('risk lines name their remedy, even while its building is locked', () =
   });
   it('the Norse card says it in the Norse words, with no Roman building in it', () => {
     const t = textOf('norse');
+    expect(S.availability.remedy.fire(t)).toMatch(/watch/i);
+    expect(S.availability.remedy.wear(t)).toMatch(/wright/i);
     for (const line of [S.availability.remedy.fire(t), S.availability.remedy.wear(t), S.availability.remedy.sickness(t)]) expect(line).not.toMatch(/prefect|engineer|clinic|baths\b/i);
   });
 });

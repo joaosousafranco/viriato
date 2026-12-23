@@ -22,7 +22,9 @@ export interface Ten {
   status: GameState['status'];
 }
 
-const CENTRE: Kind[] = ['market', 'market', 'warehouse', 'warehouse', 'engineer', 'prefecture', 'tower', 'tower'];
+const CENTRE_ALL: Kind[] = ['market', 'market', 'warehouse', 'warehouse', 'engineer', 'prefecture', 'tower', 'tower'];
+
+const centre = (towers: boolean): Kind[] => (towers ? CENTRE_ALL : CENTRE_ALL.filter((k) => k !== 'tower'));
 
 /** Along the long road, in the first place the kind fits, either side of it. */
 function beside(s: GameState, kind: Kind, from = 7): Building | null {
@@ -41,13 +43,13 @@ function beside(s: GameState, kind: Kind, from = 7): Building | null {
  * prefect and two watchtowers (rebuilt when lost), houses whose services and goods are topped up each month, raids as the level sends
  * them. No trade: the question is what the land, the risk and the raiders do to a town that is looked after.
  */
-export function tenYears(id: LevelId, years = 10): Ten {
+export function startTown(id: LevelId, towers = true): { s: GameState; hs: Building[] } {
   const s = createLevel(id);
   openAllSteps(s); // the Valley's steps are not what this compares: the same town on every level
   s.funds = 1e7;
   s.wonOnce = true;
   paint(s, 'road', Array.from({ length: 49 }, (_, i) => ({ x: 6 + i, y: 30 })).filter(({ x, y }) => x < MAP_SIZE && s.tiles[y * MAP_SIZE + x] !== 2));
-  for (const k of CENTRE) beside(s, k);
+  for (const k of centre(towers)) beside(s, k);
   const hs: Building[] = [];
   for (let i = 0; i < 20; i++) {
     const h = beside(s, 'house');
@@ -59,9 +61,16 @@ export function tenYears(id: LevelId, years = 10): Ten {
     for (const g of houseGoodsOf(s.civ)) h.goods[g] = 6;
   };
   hs.forEach(top);
+  return { s, hs };
+}
+
+/** Let a town of `startTown` live on: each month the centre is rebuilt and the houses are topped up again. */
+export function liveOn(s: GameState, hs: Building[], years = 10, towers = true, monthly?: () => void): void {
+  const CENTRE = centre(towers);
   const have = (k: Kind): number => s.buildings.filter((b) => b.kind === k).length;
   for (let i = 0; i < TICKS_PER_MONTH * 12 * years; i++) {
     if (i % TICKS_PER_MONTH === 0) {
+      monthly?.();
       for (const k of new Set(CENTRE)) for (let n = have(k); n < CENTRE.filter((x) => x === k).length; n++) beside(s, k);
       for (const h of hs) {
         const b = s.buildings.find((x) => x.id === h.id);
@@ -74,6 +83,17 @@ export function tenYears(id: LevelId, years = 10): Ten {
     }
     step(s);
   }
+}
+
+export function townYears(id: LevelId, years = 10): { s: GameState; hs: Building[] } {
+  const { s, hs } = startTown(id);
+  liveOn(s, hs, years);
+  return { s, hs };
+}
+
+/** The same run, counted. */
+export function tenYears(id: LevelId, years = 10): Ten {
+  const { s, hs } = townYears(id, years);
   const lost = { fire: 0, collapse: 0, raid: 0 };
   let housesLost = 0;
   for (const r of s.ruins) if (r.cause !== 'demolished') {

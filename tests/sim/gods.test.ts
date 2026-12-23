@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace, place, buildingAt } from '../../src/sim/build';
-import { BREACH_TICKS, breachTicks } from '../../src/sim/defence';
+import { breachHit } from '../../src/sim/defence';
 import { stepStaffing } from '../../src/sim/economy';
 import { cropStage } from '../../src/sim/crops';
 import { BLESSING_GAP, BLESS_AT, ANGRY_AT, WRATH_AT, WRATH_MONTHS, stepGods } from '../../src/sim/gods';
@@ -282,9 +282,9 @@ describe('an angry god warns, and then falls on the town (G-2)', () => {
       stepGods(s);
     }
     expect(s.gods.bandua.until).toBe(s.tick + YEAR);
-    expect(breachTicks(s)).toBeLessThan(BREACH_TICKS);
+    expect(breachHit(s)).toBeGreaterThan(1);
     s.tick += YEAR + 1;
-    expect(breachTicks(s)).toBe(BREACH_TICKS);
+    expect(breachHit(s)).toBe(1);
   });
 
   it('Endovelicus\'s wrath strikes only houses that can fall sick', () => {

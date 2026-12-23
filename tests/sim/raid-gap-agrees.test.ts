@@ -162,7 +162,10 @@ describe('when the standing warning goes quiet', () => {
     tower(s, (ring[0] % MAP_SIZE) + 20, Math.floor(ring[0] / MAP_SIZE) + 20);
     expect(wallWatched(s)).toBe(false);
     const line = raidWarning(s)!;
-    expect(line).toBe(S.advisorLines.raidUnwatched(textOf(s.civ).tools.tower));
+    // the ring has a gate, and no tower has it in range: the gate is named, with the tower as the remedy
+    expect(line).toContain(textOf(s.civ).tools.gate.toLowerCase());
+    expect(line).toContain(textOf(s.civ).tools.tower.toLowerCase());
+    expect(line).toMatch(/unwatched/);
   });
 
   it('an unmanned tower in range does not count; a manned one does', () => {

@@ -494,7 +494,7 @@ export const LEVELS: Level[] = [
     civ: 'norse',
     step: 4,
     raidFrom: ['north', 'south'],
-    partners: ['hedeby_p', 'kaupang_p', 'ribe_p', 'dyflin_p'],
+    partners: ['hedeby_p', 'kaupang_p', 'ribe_p', 'dyflin_p', 'aldeigja_p'],
     funds: 5000,
     goal: { people: 450, culture: 60, prosperity: 55, peace: 40, favour: 55, gods: 50 },
     limit: 18,

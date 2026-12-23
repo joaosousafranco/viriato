@@ -36,7 +36,8 @@ These came out of building the game with its owner. Hold to them unless told oth
    `.state` and a `.track`): use it, never restyle it for one screen. Buttons side by side share a
    size and lettering. A card never grows past the screen: it scrolls. Everything works by touch as well as mouse. Text is plain English sentences in
    `src/ui/strings.ts`, never inline in code.
-6. **The demo level stays an empty valley that offers every building.**
+6. **The Valley stays an empty valley whose build menu lists every building.** Some open in steps
+   as the town grows, each step with its reason shown, and every building can be opened within the level.
 7. **A new game starts only in the Valley.** Winning a level opens the next. The campaign and
    trade play the way the genre's classics do, with this game's own places, goods and numbers.
 8. **Phone and desktop are both a priority.** Every screen and mechanic must play well with a

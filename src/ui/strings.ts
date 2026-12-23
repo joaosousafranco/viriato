@@ -364,9 +364,15 @@ export const S = {
     piped: 'Piped water',
     noPipe: 'No piped water. It needs a full reservoir within eight tiles.',
     arms: 'Arms in store',
+    stalledStores: 'Stalled: the stores are full. Build a warehouse, or let the goods be used or sold.',
+    stalledNoWarehouse: 'Stalled: no warehouse on its road. Build one.',
+    stalledNoGranary: 'Stalled: no granary on its road. Build one.',
+    stalledGranary: 'Stalled: the granaries are full. Build a granary, or let the food be eaten.',
     stoodDown: 'Stood down. Set its workshops working again on the world map.',
     appeal: 'Surroundings',
     finer: 'finer surroundings (gardens, statues, plazas)',
+    plain: 'Its surroundings are too plain for the next step. Set gardens, statues, plazas, fountains or temples within a few tiles, and keep granaries, warehouses, pig farms, mines and other rough works away.',
+    fallsBack: 'Its surroundings are too plain to keep its level, and it will fall back. Set gardens, statues, plazas, fountains or temples within a few tiles, or move granaries, warehouses, pig farms and mines away.',
     road: 'Road',
     wantsNext: 'To grow it needs',
     fire: 'Fire risk',
@@ -409,6 +415,12 @@ export const S = {
     raids: 'Raids met / raiders slain',
     // the remedy is named in each civilization's own words (palisade or wall, watchtower), on every raided level
     raidStanding: (wall: string, tower: string) => `Raiders will come. Raise a ${wall.toLowerCase()} and man a ${tower.toLowerCase()} before they do.`,
+    // some building can be walked up to from where raiders come in: say how many, and name the gap's remedies
+    raidOpen: (n: number, wall: string, gate: string, tower: string) =>
+      `${n} ${n === 1 ? 'building lies' : 'buildings lie'} open to raiders. Close the gap with a ${wall.toLowerCase()} and a ${gate.toLowerCase()}, and man a ${tower.toLowerCase()}.`,
+    // nothing is open to raiders, but no manned tower has the wall in range
+    raidWhere: 'Select this line to see where.',
+    raidUnwatched: (tower: string) => `No manned ${tower.toLowerCase()} has the wall in range. Man a ${tower.toLowerCase()} within reach of it.`,
     raidSoon: (wall: string, tower: string) => `Scouts report raiders gathering. Close the ${wall.toLowerCase()} and man your ${tower.toLowerCase()}s.`,
     raidNow: 'Raiders are in the valley!',
     tipGoods: 'houses want goods they cannot get. You need workshops, a warehouse and a market.',
@@ -1217,6 +1229,7 @@ const NORSE_PLACES: CivText['places'] = {
   hedeby_p: { name: 'Hedeby', line: 'The great market at the root of Jutland, where the roads of the North meet the sea. Silver and glass beads come in; cloth, brooches and mead go out.' },
   birka_p: { name: 'Birka', line: 'A trading island in the Malar lake, the way to the furs of the north. It pays well for arms and cloth.' },
   dyflin_p: { name: 'Dyflin', line: 'A longphort on the Liffey, across the Irish Sea. It sells silver and cloth, and buys arms and brooches.' },
+  aldeigja_p: { name: 'Aldeigja', line: 'A trading town on the Volkhov, where the river road to the east begins. It sells eastern silver and glass beads, and buys furs, amber, ivory and arms.' },
 };
 
 /** The towns of al-Andalus, in the words the Norse would use of them. */

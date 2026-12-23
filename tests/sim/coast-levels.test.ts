@@ -12,7 +12,7 @@ import { textOf } from '../../src/ui/strings';
 function wallAndTower(s: GameState, staffed: boolean): GameState {
   const t = createLevel(s.level);
   t.occ[idx(20, 20)] = WALL;
-  t.buildings.push({ kind: 'tower', staffed } as never);
+  t.buildings.push({ kind: 'tower', x: 18, y: 20, staffed } as never); // a tower with the wall tile in range
   return t;
 }
 

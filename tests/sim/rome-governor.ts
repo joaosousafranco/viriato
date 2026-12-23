@@ -11,7 +11,7 @@ import { civById } from '../../src/sim/civs';
 import { setTax, setWages } from '../../src/sim/economy';
 import { sendRequest } from '../../src/sim/favour';
 import { canHoldFestival, holdFestival, targetMood } from '../../src/sim/gods';
-import { LEVEL_APPEAL, houseCapacity, levelNeeds, needs } from '../../src/sim/houses';
+import { APPEAL_FROM_LEVEL, LEVEL_APPEAL, houseCapacity, levelNeeds, needs } from '../../src/sim/houses';
 import { createLevel, goalLines, levelOf, offers } from '../../src/sim/levels';
 import { quotaOf } from '../../src/sim/market';
 import { partnerById } from '../../src/sim/partners';
@@ -30,6 +30,8 @@ const dist = (ax: number, ay: number, bx: number, by: number): number => Math.ab
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 export interface GovOpts {
+  /** Houses to a garden set among them as the block grows (none by default). */
+  gardens?: number;
   /** Keep the level's own salary for Viriato instead of drawing none (it costs funds each month). */
   paySalary?: boolean;
   /** Tax step: Fair (1) unless a test is about the tax. */
@@ -747,7 +749,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       const n = needs(s, h);
       for (let l = 1; l <= Math.min(MAX_HOUSE_LEVEL, h.level + 1); l++) {
         const miss = levelNeeds(s.civ, l).find((k) => !n[k]);
-        const appealShort = n.appeal < LEVEL_APPEAL[l] && h.level >= 5;
+        const appealShort = l >= APPEAL_FROM_LEVEL && n.appeal < LEVEL_APPEAL[l];
         if (miss || appealShort) {
           out.push({ key: miss ?? 'appeal', h, up: l > h.level });
           break;
@@ -901,7 +903,11 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     const room = homes().reduce((n, h) => n + houseCapacity(h) - h.pop, 0);
     const lived = homes().filter((h) => h.level >= 1);
     const fedShare = lived.length ? lived.filter((h) => h.food > 0).length / lived.length : 1;
-    if (room < 24 && homes().length < (opts.maxHouses ?? 36) && (fedShare >= 0.85 || p < 150)) for (let k = 0; k < 6; k++) put('house', C.x, C.y, 'houses');
+    if (room < 24 && homes().length < (opts.maxHouses ?? 36) && (fedShare >= 0.85 || p < 150)) for (let k = 0; k < 6; k++) {
+      // a garden for every few houses, set down among them before the block fills, so no house is boxed in with nothing to lift its surroundings
+      if (opts.gardens && k % 3 === 0 && count('garden') * opts.gardens < homes().length + 3) put('garden', C.x, C.y, 'houses', false);
+      put('house', C.x, C.y, 'houses');
+    }
     // what the houses lack, most felt first
     const tally = new Map<string, Building[]>();
     for (const l of lacks()) tally.set(l.key, [...(tally.get(l.key) ?? []), l.h]);

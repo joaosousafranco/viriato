@@ -58,7 +58,10 @@ describe('Vipasca with its enslaved miners, ten years', () => {
     expect(r.peak).toBeLessThan(50);
     expect(r.flights + r.revolts).toBe(0);
     expect(t.s.enslaved.people).toBe(16);
-    expect(atWork(t.s)).toBe(16);
+    // Vipasca's bands are bigger (bandBonus 4, up to fourteen) and in ten years one may raze a mine: the eight set to it come
+    // off the work, not out of the pool (the pool is still 16 above), and wait for a rebuilt mine. Every other crew stays at work.
+    const razedMines = t.s.ruins.filter((u) => u.kind === 'mine' && u.cause === 'raid').length;
+    expect(atWork(t.s)).toBe(16 - 8 * razedMines);
     expect(t.s.buildings.filter((b) => b.kind === 'granary').reduce((n, b) => n + b.food, 0)).toBeGreaterThan(600);
   }, 120_000);
 

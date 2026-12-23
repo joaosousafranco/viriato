@@ -58,10 +58,11 @@ export function settlerBand(mood: number): SettlerBand {
 /**
  * How many settlers the town draws. Tax and wages set it: settlers have always come to a hungry town while
  * there is room, so hunger and idleness alone never turn them back. Only when the whole mood is so low that
- * people are being driven out does no one come.
+ * people are being driven out (a town past `PRESSURE_MIN_POP`) does no one come.
  */
 export function settlerBandOf(s: GameState): SettlerBand {
-  if (settlerBand(townMood(s)) === 'none') return 'none';
+  // a young town cannot be driven out (stepLeaving does nothing below the floor), so it is not turned away either
+  if (population(s) > PRESSURE_MIN_POP && settlerBand(townMood(s)) === 'none') return 'none';
   return settlerBand(clamp(MOOD_BASE + TAX_MOOD[s.tax] + WAGE_MOOD[s.wages]));
 }
 

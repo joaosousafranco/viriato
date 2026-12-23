@@ -304,6 +304,7 @@ export const LEVELS: Level[] = [
     goal: { people: 400, culture: 40, prosperity: 45, peace: 65, favour: 35, years: 10 },
     firstRaid: months(12),
     raidEvery: months(10),
+    bandBonus: 4, // an intended, player-facing balance change: a ridge-town under siege sends bands up to fourteen (walls and towers answer them)
     requests: { first: 20, every: 20 },
     market: [
       { month: 10, good: 'arms', price: 2 },
@@ -355,6 +356,7 @@ export const LEVELS: Level[] = [
     goal: { people: 600, culture: 50, prosperity: 50, peace: 60, favour: 45, years: 12 },
     firstRaid: months(18),
     raidEvery: months(12),
+    bandBonus: 6, // an intended, player-facing balance change: the northern war level sends bands up to sixteen (walls and towers answer them)
     requests: { first: 20, every: 20 },
     market: [
       { month: 12, good: 'arms', price: 2 },

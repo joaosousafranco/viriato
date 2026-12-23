@@ -108,7 +108,7 @@ function purse(s: GameState, changed: () => void): HTMLElement[] {
 function fineGifts(s: GameState, changed: () => void): HTMLElement[] {
   if (s.civ !== 'norse') return [];
   const t = textOf(s.civ);
-  const grid = el('div', 'gifts');
+  const grid = el('div', 'gifts pairs');
   const ready = s.tick >= fineAgain(s);
   const choices = fineChoices(s);
   for (const c of choices) {

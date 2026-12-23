@@ -6,15 +6,16 @@
 // below the pay rung: a legitimate action, but it does help the purse), and `s.tradeLimit` (the same yearly limits the world map's trade card sets).
 // Tests may also set `s.wages` after the fact (balsa-tax). It lays a compact core: a block of houses with markets among them, a civic strip with the
 // granary, services and temples, and the farms and workshops outside, with road blockers on every road that leaves the core.
-import { canPlace, clearLand, demolish, place, setPass } from '../../src/sim/build';
+import { CLEAR_COST, canPlace, clearLand, demolish, place, setPass } from '../../src/sim/build';
 import { civById } from '../../src/sim/civs';
-import { setTax, setWages } from '../../src/sim/economy';
+import { CALL_RANGE, setTax, setWages } from '../../src/sim/economy';
 import { sendRequest } from '../../src/sim/favour';
 import { canHoldFestival, holdFestival, targetMood } from '../../src/sim/gods';
-import { LEVEL_APPEAL, houseCapacity, levelNeeds, needs } from '../../src/sim/houses';
+import { APPEAL_FROM_LEVEL, LEVEL_APPEAL, houseCapacity, levelNeeds, needs } from '../../src/sim/houses';
 import { createLevel, goalLines, levelOf, offers } from '../../src/sim/levels';
 import { quotaOf } from '../../src/sim/market';
 import { partnerById } from '../../src/sim/partners';
+import { roadNear, roadNextTo, roadPath } from '../../src/sim/paths';
 import { step } from '../../src/sim/step';
 import { GOODS_LOAD, WAREHOUSE_GOOD_CAP } from '../../src/sim/walkers';
 import { canSetStandard, setStandard, troopOf } from '../../src/sim/troops';
@@ -29,6 +30,10 @@ const dist = (ax: number, ay: number, bx: number, by: number): number => Math.ab
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 export interface GovOpts {
+  /** Set a prefecture near every tower and farm no post reaches (off by default: the other levels' proofs were set without it). */
+  fireWatch?: boolean;
+  /** Houses to a garden set among them as the block grows (none by default). */
+  gardens?: number;
   /** Keep the level's own salary for Viriato instead of drawing none (it costs funds each month). */
   paySalary?: boolean;
   /** Tax step: Fair (1) unless a test is about the tax. */
@@ -139,8 +144,11 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     return out;
   };
   const onNet = (x: number, y: number, size: number): boolean => perimeter(x, y, size).some((i) => net.has(i));
+  /** While set, a street may be cut through forest (the fire watch does so to reach a tower the plain governor left without one). */
+  let clearing = false;
   const roadable = (i: number): boolean => {
     if (s.occ[i] === ROAD) return true;
+    if (clearing && s.tiles[i] === T.forest && s.occ[i] === 0) return true;
     if (s.tiles[i] === T.water) return s.occ[i] === 0;
     const e = canPlace(s, 'road', i % N, Math.floor(i / N));
     return e === null || e === 'funds';
@@ -175,8 +183,9 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     if (hit < 0) return false;
     const path: number[] = [];
     for (let i = hit; i >= 0 && !net.has(i); i = prev.get(i)!) path.push(i);
-    const cost = path.reduce((n, i) => n + (s.tiles[i] === T.water ? KINDS.bridge.cost : KINDS.road.cost), 0);
+    const cost = path.reduce((n, i) => n + (s.tiles[i] === T.water ? KINDS.bridge.cost : KINDS.road.cost) + (s.tiles[i] === T.forest ? CLEAR_COST : 0), 0);
     if (s.funds - cost < 0) return false;
+    for (const i of path) if (s.tiles[i] === T.forest) clearLand(s, i % N, Math.floor(i / N));
     for (const i of path) if (s.occ[i] !== ROAD) place(s, s.tiles[i] === T.water ? 'bridge' : 'road', i % N, Math.floor(i / N));
     refreshNet();
     return true;
@@ -493,6 +502,58 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     return s.buildings[s.buildings.length - 1];
   };
 
+  /** Most posts of each kind the town keeps beyond its first three, set down where a tower or farm stands out of reach of every one. */
+  const WATCH_MAX = 10;
+  /** Road tiles from a staffed post within which a building counts as watched: a margin inside the call range. */
+  const WATCH_REACH = CALL_RANGE - 8;
+  /** What each post looks after: prefects keep fire from towers and farms; engineers keep wear from them and from the prefectures. */
+  const WATCH_OF: Record<'prefecture' | 'engineer', Kind[]> = { prefecture: ['tower', 'farm'], engineer: ['tower', 'farm', 'prefecture'] };
+  /** A staffed post's road distance to a building, or null when no road joins them. */
+  const watchDistance = (post: Kind, b: Building): number | null => {
+    const to = roadNextTo(s, b) ?? roadNear(s, b);
+    if (to === null) return null;
+    let best: number | null = null;
+    for (const p of s.buildings) {
+      if (p.kind !== post || !p.staffed) continue;
+      const from = roadNextTo(s, p);
+      const path = from === null ? null : roadPath(s, from, to);
+      if (path && (best === null || path.length < best)) best = path.length;
+    }
+    return best;
+  };
+  /** Buildings the watch could not join to the network, and when it tried: left alone for a year before it tries again. */
+  const unjoined = new Map<number, number>();
+  /** One month's watch: the farthest unwatched building gets a street, if it has none, and a post beside it. */
+  const watch1 = (post: 'prefecture' | 'engineer'): void => {
+    // count() includes posts nobody staffs yet, so the watch can set down up to WATCH_MAX unstaffed ones beyond the first three
+    if (!can(post) || count(post) < 1 || count(post) >= 3 + WATCH_MAX) return;
+    let worst: { b: Building; d: number } | null = null;
+    for (const b of s.buildings) {
+      if (!WATCH_OF[post].includes(b.kind) || s.tick - (unjoined.get(b.id) ?? -YEAR) < YEAR) continue;
+      const d = watchDistance(post, b);
+      if ((d === null || d > WATCH_REACH) && (!worst || (d ?? 1e9) > worst.d)) worst = { b, d: d ?? 1e9 };
+    }
+    if (!worst) return;
+    const { b } = worst;
+    if (roadNextTo(s, b) === null && roadNear(s, b) === null) {
+      refreshNet();
+      clearing = true;
+      const joined = connect(perimeter(b.x, b.y, KINDS[b.kind].size), new Set(footprint(b.x, b.y, KINDS[b.kind].size)));
+      clearing = false;
+      // a post beside a building no street reaches would only stand idle
+      if (!joined) {
+        unjoined.set(b.id, s.tick);
+        return;
+      }
+    }
+    // a prefecture is a first answer, set down at once; an engineer waits until the purse and the hands can carry it
+    put(post, b.x, b.y, 'out', true, undefined, post === 'prefecture');
+  };
+  const fireWatch = (): void => {
+    watch1('prefecture');
+    watch1('engineer');
+  };
+
   // ---------- waterworks ----------
   let townRes: Building | null = null;
   /** A reservoir at the water nearest the core, an aqueduct to another one in the civic strip. Only when the whole bill can be paid. */
@@ -735,7 +796,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       const n = needs(s, h);
       for (let l = 1; l <= Math.min(MAX_HOUSE_LEVEL, h.level + 1); l++) {
         const miss = levelNeeds(s.civ, l).find((k) => !n[k]);
-        const appealShort = n.appeal < LEVEL_APPEAL[l] && h.level >= 5;
+        const appealShort = l >= APPEAL_FROM_LEVEL && n.appeal < LEVEL_APPEAL[l];
         if (miss || appealShort) {
           out.push({ key: miss ?? 'appeal', h, up: l > h.level });
           break;
@@ -880,6 +941,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     const watch = p < 300 ? 1 : p < 650 ? 2 : 3;
     if (count('prefecture') < watch) put('prefecture', C.x + (count('prefecture') % 2 ? 5 : -5), count('prefecture') % 2 ? LOW.market : TOP.market, 'houses');
     if (count('engineer') < watch) put('engineer', C.x + (count('engineer') % 2 ? -5 : 5), count('engineer') % 2 ? LOW.market : TOP.market, 'houses');
+    // a prefect comes by road from the nearest post, so every tower and farm gets a prefecture, and an engineer, within CALL_RANGE of it (a sensible player's answer to the cards' "Fire risk" and "Collapse risk")
+    if (opts.fireWatch) fireWatch();
     // taxes: houses owe up to four months and a forum's taxman only walks so far; more forums where the unpaid tax piles up
     const owed = homes().reduce((n, h) => n + h.tax, 0);
     const owedMax = homes().sort((a, b) => b.tax - a.tax)[0];
@@ -888,7 +951,11 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     const room = homes().reduce((n, h) => n + houseCapacity(h) - h.pop, 0);
     const lived = homes().filter((h) => h.level >= 1);
     const fedShare = lived.length ? lived.filter((h) => h.food > 0).length / lived.length : 1;
-    if (room < 24 && homes().length < (opts.maxHouses ?? 36) && (fedShare >= 0.85 || p < 150)) for (let k = 0; k < 6; k++) put('house', C.x, C.y, 'houses');
+    if (room < 24 && homes().length < (opts.maxHouses ?? 36) && (fedShare >= 0.85 || p < 150)) for (let k = 0; k < 6; k++) {
+      // a garden for every few houses, set down among them before the block fills, so no house is boxed in with nothing to lift its surroundings
+      if (opts.gardens && k % 3 === 0 && count('garden') * opts.gardens < homes().length + 3) put('garden', C.x, C.y, 'houses', false);
+      put('house', C.x, C.y, 'houses');
+    }
     // what the houses lack, most felt first
     const tally = new Map<string, Building[]>();
     for (const l of lacks()) tally.set(l.key, [...(tally.get(l.key) ?? []), l.h]);
@@ -1006,11 +1073,16 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   };
   const rows: Record<string, unknown>[] = [];
 
-  /** Play on, one month at a time, until `until` says stop or the years are up. */
-  const run = (years: number, until: () => boolean = () => s.status === 'won'): { lowest: number } => {
+  /** Play on, one month at a time, until `until` says stop or the years are up. `playOn` keeps playing after the level is won. */
+  const run = (years: number, until: () => boolean = () => s.status === 'won', playOn = false): { lowest: number } => {
     let lowest = s.funds;
     const end = YEAR * years;
-    while (s.tick < end && s.status === 'playing' && !until()) {
+    while (s.tick < end && (playOn || s.status === 'playing') && !until()) {
+      if (playOn) {
+        // a win stops the clock; undo it before each tick so the town plays out the whole span, with no extra rows
+        s.status = 'playing';
+        s.wonOnce = true;
+      }
       if (s.tick % TICKS_PER_MONTH === 0) turn();
       if ((s.tick % YEAR === 0 && s.tick > 0)) rows.push(snapshot());
       step(s);

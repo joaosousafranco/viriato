@@ -91,7 +91,7 @@ describe('the remedy rule in the Fjord', () => {
   });
   it('Rome keeps its own wording', () => {
     const t = textOf('rome');
-    expect(S.info.fireHigh(t)).toBe(`Close to catching fire: it needs a prefecture within about ${FIRE_SAVE_RANGE} tiles by road.`);
+    expect(S.info.fireHigh(t)).toBe(`Close to catching fire: it needs a prefecture with workers within about ${FIRE_SAVE_RANGE} tiles by road.`);
     expect(S.info.wearHigh(t)).toBe("Close to collapse: it needs an engineer's post within about 45 tiles by road.");
   });
 });

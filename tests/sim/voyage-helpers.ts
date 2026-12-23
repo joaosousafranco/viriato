@@ -5,7 +5,7 @@ import { Building, GameState, MAP_SIZE, ROAD, idx } from '../../src/sim/types';
 import { ROAD_Y, settled } from './helpers';
 
 /** Lay a road tile by tile (breadth first over open ground) from an existing road tile to one beside `b`. */
-function roadTo(s: GameState, from: number, b: Building): void {
+export function roadTo(s: GameState, from: number, b: Building): void {
   const size = 3;
   const goal = new Set<number>();
   for (let k = 0; k < size; k++) for (const [x, y] of [[b.x + k, b.y - 1], [b.x + k, b.y + size], [b.x - 1, b.y + k], [b.x + size, b.y + k]]) if (x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE) goal.add(idx(x, y));

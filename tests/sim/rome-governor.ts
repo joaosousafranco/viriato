@@ -16,13 +16,14 @@ import { createLevel, goalLines, levelOf, offers } from '../../src/sim/levels';
 import { quotaOf } from '../../src/sim/market';
 import { partnerById } from '../../src/sim/partners';
 import { roadNear, roadNextTo, roadPath } from '../../src/sim/paths';
+import { giftCost, giftWorth, giveGift } from '../../src/sim/purse';
 import { step } from '../../src/sim/step';
 import { GOODS_LOAD, WAREHOUSE_GOOD_CAP } from '../../src/sim/walkers';
 import { canSetStandard, setStandard, troopOf } from '../../src/sim/troops';
 import { openRoute, setTrade, townStock } from '../../src/sim/trade';
 import { fullReservoirs } from '../../src/sim/water';
 import { canStartStage, startStage } from '../../src/sim/works';
-import { Building, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, ROAD, T, TICKS_PER_MONTH, WALL, WORKER_SHARES, idx, inMap } from '../../src/sim/types';
+import { Building, Difficulty, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, ROAD, T, TICKS_PER_MONTH, WALL, WORKER_SHARES, idx, inMap } from '../../src/sim/types';
 
 const N = MAP_SIZE;
 const YEAR = TICKS_PER_MONTH * 12;
@@ -73,6 +74,16 @@ export interface GovOpts {
   plan?: boolean;
   /** With the plan: the funds a town needs before it sets temples and a theatre down early, ahead of its wages (1500 by default). */
   early?: number;
+  /** Difficulty of the new game (normal by default). */
+  difficulty?: Difficulty;
+  /** Months the governor sits idle before it starts building: a player who begins late. */
+  lateMonths?: number;
+  /** With the plan: when the civic band has no room for the town's reservoir (a late start lets other services fill it), set it among the houses or outside the core instead of leaving the baths unbuilt. */
+  waterRoom?: boolean;
+  /** Spends savings every month: give Viriato a gift from the savings his salary builds whenever one is worth favour, so a council that draws its pay keeps his favour up. */
+  gifts?: boolean;
+  /** Posts the eager kinds (farms, stores, temples...) may run ahead of the hands; unset leaves them unchecked. */
+  eagerSlack?: number;
 }
 
 /** A rectangle of the map, inclusive. */
@@ -95,7 +106,7 @@ const CIVIC_ROWS = [8, 12, 16];
 const COLS = [0, 6, 12, 18];
 
 export function governor(id: LevelId, opts: GovOpts = {}) {
-  const s = createLevel(id);
+  const s = createLevel(id, opts.difficulty ?? 'normal');
   setTax(s, opts.tax ?? 1);
   if (!opts.paySalary) s.salary = 0;
   const civ = civById(s.civ);
@@ -470,7 +481,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     queue.delete(kind);
     if (s.funds - KINDS[kind].cost < reserve) return fail(kind, 'funds');
     if (!eager && KINDS[kind].workers && s.funds - KINDS[kind].cost < cushion()) return fail(kind, 'cushion');
-    if (!eager && KINDS[kind].workers && !hasSpare(kind)) return fail(kind, 'hands');
+    if (KINDS[kind].workers && !(eager && (opts.eagerSlack === undefined || posts() + KINDS[kind].workers <= hands() + opts.eagerSlack)) && !hasSpare(kind)) return fail(kind, 'hands');
     let at = findSpot(kind, tx, ty, zone, needRoad);
     // the civic band is small: what does not fit there goes among the houses, and the other way about
     if (!at && zone === 'civic') at = findSpot(kind, tx, ty, 'houses', needRoad);
@@ -597,7 +608,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       notes.push(`y${yr()}: no reservoir site by water`);
       return false;
     }
-    const at = findSpot('reservoir', C.x, C.y, 'civic', false, true);
+    let at = findSpot('reservoir', C.x, C.y, 'civic', false, true);
+    if (!at && opts.waterRoom) at = findSpot('reservoir', C.x, C.y, 'houses', false, true) ?? findSpot('reservoir', C.x, C.y, 'out', false, true);
     if (!at) {
       notes.push(`y${yr()}: no town reservoir site`);
       return false;
@@ -942,6 +954,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     if (passes && !safe) layPasses();
     if (opts.blocks !== false && s.tick % (TICKS_PER_MONTH * 3) === 0) blockSpurs();
     sendRequest(s);
+    if (opts.gifts) for (const g of [2, 1, 0]) if (giftWorth(s, g) > 0 && giftCost(s, g) <= s.savings && s.favour + giftWorth(s, g) <= 100) { giveGift(s, g); break; }
     const p = pop();
     // a town with money to spare pays the better wage, and half its people come to work
     if (opts.tax === undefined && p >= 300) setTax(s, 2);
@@ -1120,7 +1133,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         s.status = 'playing';
         s.wonOnce = true;
       }
-      if (s.tick % TICKS_PER_MONTH === 0) turn();
+      if (s.tick % TICKS_PER_MONTH === 0 && s.tick >= (opts.lateMonths ?? 0) * TICKS_PER_MONTH) turn();
       if ((s.tick % YEAR === 0 && s.tick > 0)) rows.push(snapshot());
       step(s);
       lowest = Math.min(lowest, s.funds);

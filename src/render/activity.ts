@@ -123,6 +123,18 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
   let gapSecond = -1;
   let gapState: GameState | null = null;
   let gapAt: number | null = null;
+
+  // a full crate: a producer holding a full load that no store will take
+  const noRoom = signs(scene, IDLE, (g) => {
+    g.lineWidth = 5;
+    g.strokeRect(18, 22, 28, 26);
+    g.beginPath();
+    g.moveTo(18, 31);
+    g.lineTo(46, 31);
+    g.moveTo(18, 40);
+    g.lineTo(46, 40);
+    g.stroke();
+  });
   const cut = new Set<number>();
   let looked = -1;
 
@@ -240,11 +252,13 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
       }
       let ni = 0;
       let na = 0;
+      let nr = 0;
       for (const b of s.buildings) {
         const def = KINDS[b.kind];
         const y = 0.55 + def.size * 0.3 + Math.sin(seconds * 2 + b.id) * 0.03;
         if (cut.has(b.id) && na < 8) noShips.pos.setXYZ(na++, b.x + def.size / 2, y, b.y + def.size / 2);
         else if (def.workers && !b.staffed && !(b.build && !b.build.started) && ni < IDLE) noWorkers.pos.setXYZ(ni++, b.x + def.size / 2, y, b.y + def.size / 2);
+        else if (b.stalled && b.staffed && nr < IDLE) noRoom.pos.setXYZ(nr++, b.x + def.size / 2, y, b.y + def.size / 2);
       }
       let nc = 0;
       for (const b of s.buildings) {
@@ -266,6 +280,7 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
       cloth.instanceMatrix.needsUpdate = true;
       noWorkers.show(ni);
       noShips.show(na);
+      noRoom.show(nr);
       void alpha;
       flames.count = nf;
       smoke.count = np;

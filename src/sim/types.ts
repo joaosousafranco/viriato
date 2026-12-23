@@ -362,6 +362,7 @@ export interface Walker {
   seen?: number[]; // road tiles already walked on this round, so a patrol tries new streets first
   work?: number; // ticks left standing at a job: dousing a fire, mending a building
   site?: number; // the building being worked on, or run to
+  mend?: number; // the wall or gate tile an engineer stands to mend
   partner?: PartnerId; // the town a caravan comes from
   leaving?: boolean; // homeless people driven out: they make for the edge of the map, not for another house
 }

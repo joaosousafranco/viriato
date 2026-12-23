@@ -7,6 +7,7 @@ import { onVisit } from './sickness';
 import { callAt } from './trade';
 import { warehouseTakes } from './economy';
 import { distanceTo, neighbours, roadNear, roadNextTo, roadPath } from './paths';
+import { MEND_AT, damageOf, hpOf, mend, mendable } from './walls';
 import { Building, GameState, HOUSE_SLOTS, MAP_SIZE, PASS_GROUPS, ROAD, Walker, WalkerRole, hash, idx } from './types';
 
 export const WALK_SPEED = 0.125; // tiles per tick
@@ -114,6 +115,14 @@ export function evict(s: GameState, from: Building, count: number, road: number 
   if (!rehome(s, w, road)) s.walkers.splice(s.walkers.indexOf(w), 1);
 }
 
+/** An engineer sees to the walls and gates in reach: a little damage at once, a lot by stopping to work (never a tile under attack). */
+function seeToWalls(s: GameState, w: Walker, x: number, y: number, stop: boolean): void {
+  for (const i of mendable(s, x, y)) {
+    if (damageOf(s, i) / hpOf(s, i) < MEND_AT) mend(s, i);
+    else if (stop && !w.work) [w.work, w.mend] = [REPAIR_TICKS, i];
+  }
+}
+
 function serve(s: GameState, w: Walker, x: number, y: number): void {
   const home = byId(s, w.home);
   if (w.role === 'soldier') for (const r of s.raiders) if (Math.max(Math.abs(r.x - x), Math.abs(r.y - y)) <= SERVICE_RADIUS) r.hp -= SOLDIER_HIT;
@@ -155,7 +164,7 @@ function serve(s: GameState, w: Walker, x: number, y: number): void {
         home.goods[g] = (home.goods[g] ?? 0) - some;
       }
     }
-  }
+  }  if (w.role === 'engineer') seeToWalls(s, w, x, y, true);
 }
 
 /** Whether a road blocker on this tile turns this patrol back. */
@@ -175,6 +184,8 @@ function finish(s: GameState, w: Walker): void {
   if (w.role === 'engineer') {
     // one stop puts right everything within reach, not just the worst of it
     for (const o of s.buildings) if (distanceTo(o, Math.round(w.x), Math.round(w.y)) <= SERVICE_RADIUS) o.wear = 0;
+    for (const i of mendable(s, Math.round(w.x), Math.round(w.y))) mend(s, i);
+    w.mend = undefined;
     return;
   }
   if (!b) return;
@@ -402,6 +413,7 @@ export function stepWalkers(s: GameState): void {
             if (w.role === 'prefect') b.fire = 0;
             else b.wear = 0;
           }
+          if (w.role === 'engineer') seeToWalls(s, w, tx, ty, false);
         }
       } else {
         w.x += Math.sign(dx) * Math.min(Math.abs(dx), WALK_SPEED);

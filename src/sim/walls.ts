@@ -97,3 +97,22 @@ export function pickBreach(s: GameState, from: number): { tile: number; stand: n
   }
   return null;
 }
+
+/** An engineer mends a tile in passing when it has lost less than this share of its strength; more than that and he stops to work. */
+export const MEND_AT = 0.25;
+/** Tiles from where an engineer stands that he mends: the same reach as for buildings. */
+export const MEND_REACH = 2;
+
+/** The damaged wall and gate tiles within an engineer's reach of (x, y), leaving out any a raider is at: a tile under attack is not mended. */
+export function mendable(s: GameState, x: number, y: number): number[] {
+  const out: number[] = [];
+  for (const key of Object.keys(s.wallDamage)) {
+    const i = Number(key);
+    if (Math.max(Math.abs((i % MAP_SIZE) - x), Math.abs(Math.floor(i / MAP_SIZE) - y)) > MEND_REACH) continue;
+    if (isBarrier(s, i) && !underAttack(s, i)) out.push(i);
+  }
+  return out;
+}
+
+/** An engineer puts a tile right. */
+export const mend = (s: GameState, i: number): void => forget(s, i);

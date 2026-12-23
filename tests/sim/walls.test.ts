@@ -9,8 +9,8 @@ import { roadPath } from '../../src/sim/paths';
 import { step } from '../../src/sim/step';
 import { exposure, outside } from '../../src/sim/exposure';
 import { GATE_CURSE_SPEED } from '../../src/sim/gods';
-import { GameState, MAP_SIZE, ROAD, WALL, idx } from '../../src/sim/types';
-import { beside, town } from './helpers';
+import { GameState, MAP_SIZE, ROAD, TICKS_PER_MONTH, WALL, idx } from '../../src/sim/types';
+import { beside, run, settled, town } from './helpers';
 import { Ring, ringTown } from './ring';
 
 function memory(): Store {
@@ -346,5 +346,75 @@ describe('gates stay one-way (task 5)', () => {
       for (const r of s.raiders) expect(ring.gates).not.toContain(idx(Math.round(r.x), Math.round(r.y)));
     }
     expect(s.gates.length).toBeLessThan(ring.gates.length); // and one gave way in the end
+  });
+});
+
+describe('engineers mend walls, but not under attack (task 6)', () => {
+  /** A staffed engineer post on the long road, four houses, and a wall tile `off` tiles from the road. */
+  function mending(off: number): { s: GameState; wall: number } {
+    const s = town();
+    s.funds = 1e7;
+    settled(s, 4);
+    beside(s, 'engineer', 16);
+    place(s, 'wall', 20, 30 - off);
+    return { s, wall: idx(20, 30 - off) };
+  }
+
+  it('A-8: a wall tile beside a road the engineer walks, at 60% strength, is whole within three months', () => {
+    const { s, wall } = mending(2);
+    s.wallDamage[wall] = WALL_HP * 0.4;
+    expect(wallStage(s, wall)).toBe(1);
+    run(s, 3 * TICKS_PER_MONTH, () => damageOf(s, wall) === 0);
+    expect(damageOf(s, wall)).toBe(0);
+    expect(wallStage(s, wall)).toBe(0);
+    expect(s.wallDamage).toEqual({});
+  });
+
+  it('a gate is mended the same way, since it stands on the road', () => {
+    const { s } = mending(2);
+    const g = idx(22, 30);
+    place(s, 'gate', 22, 30);
+    s.wallDamage[g] = GATE_HP * 0.5;
+    run(s, 3 * TICKS_PER_MONTH, () => damageOf(s, g) === 0);
+    expect(damageOf(s, g)).toBe(0);
+  });
+
+  it('a tile with a raider at it keeps its damage while the engineer passes', () => {
+    const { s, wall } = mending(2);
+    s.wallDamage[wall] = WALL_HP * 0.4;
+    bandAt(s, 1, idx(20, 27), wall);
+    let last = damageOf(s, wall);
+    let ticks = 0;
+    for (; isBarrier(s, wall) && ticks < 3 * TICKS_PER_MONTH; ticks++) {
+      step(s);
+      if (!isBarrier(s, wall)) break;
+      expect(damageOf(s, wall), `tick ${ticks}`).toBeGreaterThanOrEqual(last);
+      last = damageOf(s, wall);
+    }
+    // nobody mended it: the lone raider took the whole of what was left, and the wall fell
+    expect(isBarrier(s, wall)).toBe(false);
+    expect(Math.abs(ticks - WALL_HP * 0.6)).toBeLessThan(20);
+  });
+
+  it('a tile more than the engineer\'s reach from every road he walks is not mended', () => {
+    const { s, wall } = mending(4);
+    s.wallDamage[wall] = WALL_HP * 0.4;
+    run(s, 3 * TICKS_PER_MONTH);
+    expect(damageOf(s, wall)).toBe(WALL_HP * 0.4);
+  });
+
+  it('a save from before engineers mended walls (a walker with no mend) loads', () => {
+    const { s } = mending(2);
+    run(s, 60);
+    expect(s.walkers.length).toBeGreaterThan(0);
+    for (const w of s.walkers) delete w.mend;
+    const store = memory();
+    saveGame(s, store);
+    expect(loadGame('valley', store).ok).toBe(true);
+    const odd = JSON.parse(JSON.stringify(s));
+    odd.walkers[0].mend = 'x';
+    saveGame(odd, store);
+    const r = loadGame('valley', store);
+    expect(r.ok && r.state.walkers[0].mend).toBeUndefined();
   });
 });

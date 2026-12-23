@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace } from '../../src/sim/build';
 import { passable } from '../../src/sim/defence';
-import { DEFAULT_ENTRY, DEFAULT_RAID_FROM, LEVELS, createLevel } from '../../src/sim/levels';
+import { DEFAULT_ENTRY, DEFAULT_RAID_FROM, LEVELS, createLevel, createValley, levelById } from '../../src/sim/levels';
 import { neighbours } from '../../src/sim/paths';
 import { berthOf } from '../../src/sim/sea';
 import { GameState, MAP_SIZE, ROAD, T, idx } from '../../src/sim/types';
@@ -33,7 +33,7 @@ function waterAway(s: GameState): number {
 
 /** Places the ground would take the building, whether or not the level offers it yet. */
 const spots = (town: GameState, kind: Parameters<typeof canPlace>[1]) => {
-  const s: GameState = { ...town, level: 'valley', funds: 1e6 };
+  const s: GameState = { ...town, level: 'valley', funds: 1e6, opened: levelById('valley').steps!.flatMap((x) => x.kinds), archesEarned: 9 };
   let n = 0;
   for (let y = 0; y < MAP_SIZE; y++) for (let x = 0; x < MAP_SIZE; x++) if (canPlace(s, kind, x, y) === null) n++;
   return n;
@@ -74,7 +74,7 @@ describe.each(LEVELS.map((l) => l.id))('the map of %s', (id) => {
 });
 
 describe('what sets the maps apart', () => {
-  const valley = createLevel('valley');
+  const valley = createValley();
   const estuary = createLevel('estuary');
   const plain = createLevel('plain');
   const mountain = createLevel('mountain');
@@ -133,7 +133,7 @@ describe('Mirobriga', () => {
     expect(LEVELS.find((l) => l.id === 'mirobriga')!.raidFrom).toEqual(['north', 'east']);
     // water along the whole western edge, but nowhere near the road in
     for (let y = 0; y < MAP_SIZE; y++) expect(s.tiles[idx(0, y)], `x=0,y=${y}`).toBe(T.water);
-    expect(count(s, T.water)).toBeGreaterThan(count(createLevel('valley'), T.water) * 0.8);
+    expect(count(s, T.water)).toBeGreaterThan(count(createValley(), T.water) * 0.8);
   });
 
   it('has a harbour: docks have somewhere to stand and ships a way in from the edge of the map', () => {
@@ -163,7 +163,7 @@ describe('Balsa', () => {
   it('is a lagoon coast: a lot of water, some marsh pools, and only a narrow band of farmland', () => {
     expect(count(s, T.water)).toBeGreaterThan(count(createLevel('mirobriga'), T.water));
     expect(count(s, T.fertile)).toBeGreaterThan(80);
-    expect(count(s, T.fertile)).toBeLessThan(count(createLevel('valley'), T.fertile));
+    expect(count(s, T.fertile)).toBeLessThan(count(createValley(), T.fertile));
     // the farmland keeps to the band between the hills and the marsh
     const rows = s.tiles.flatMap((t, i) => (t === T.fertile ? [Math.floor(i / MAP_SIZE)] : []));
     expect(Math.min(...rows)).toBeGreaterThanOrEqual(19);
@@ -181,8 +181,8 @@ describe('Vipasca', () => {
   const s = createLevel('vipasca');
 
   it('is dry, rocky hills: little water, a lot of rock for mines, and only patches of farmland', () => {
-    expect(count(s, T.water)).toBeLessThan(count(createLevel('valley'), T.water) * 0.25);
-    expect(count(s, T.rock)).toBeGreaterThan(count(createLevel('valley'), T.rock) * 2);
+    expect(count(s, T.water)).toBeLessThan(count(createValley(), T.water) * 0.25);
+    expect(count(s, T.rock)).toBeGreaterThan(count(createValley(), T.rock) * 2);
     expect(count(s, T.fertile)).toBeGreaterThan(60);
     // passes level 'valley' so canPlace judges only the ground, not Vipasca's own list of available buildings
     expect(spots({ ...s, level: 'valley' } as GameState, 'mine')).toBeGreaterThan(20);

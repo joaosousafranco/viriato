@@ -17,7 +17,8 @@ import { lossAt } from './sim/works';
 import { civById } from './sim/civs';
 import { recall } from './sim/troops';
 import { berthOf } from './sim/sea';
-import { createLevel, levelById, offers, rankOf } from './sim/levels';
+import { createLevel, levelById, rankOf } from './sim/levels';
+import { menuLock } from './sim/availability';
 import { createSandbox } from './sim/sandbox';
 import { step } from './sim/step';
 import { Difficulty, GameState, KINDS, Kind, LevelId, MAP_SIZE, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
@@ -227,7 +228,8 @@ function endCommand(): boolean {
 
 function setTool(t: Tool): void {
   endCommand();
-  if (t && t !== 'clear' && t !== 'demolish' && !offers(state.level, t)) return hud.toast(S.errors.locked);
+  const locked = t && t !== 'clear' && t !== 'demolish' ? menuLock(state, t) : null;
+  if (locked) return hud.toast(S.errors[locked]);
   tool = t;
   clearPreview();
   hud.setTool(t);

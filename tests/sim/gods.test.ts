@@ -6,7 +6,7 @@ import { cropStage } from '../../src/sim/crops';
 import { BLESSING_GAP, BLESS_AT, ANGRY_AT, WRATH_AT, WRATH_MONTHS, stepGods } from '../../src/sim/gods';
 import { CART_LOAD, SHRINE_TICKS } from '../../src/sim/walkers';
 import { GOD_STEP, godOf } from '../../src/sim/gods';
-import { createLevel } from '../../src/sim/levels';
+import { createValley } from '../../src/sim/levels';
 import { SHIP_INTERVAL } from '../../src/sim/ships';
 import { GODS, God, GameState, MAP_SIZE, T, TICKS_PER_MONTH, idx } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
@@ -26,7 +26,7 @@ function withShrines(gods: God[]) {
 
 describe('a god is a dedication on a shrine or temple', () => {
   it('a new town has every god at 50 and nothing held for them', () => {
-    const s = createLevel('valley');
+    const s = createValley();
     for (const g of GODS) expect(s.gods[g]).toMatchObject({ mood: 50, lastFestival: 0, low: 0, lastBlessing: 0, until: 0, glow: 0, warned: false, ward: false });
     expect(s.lastGod).toBe('ataegina');
   });

@@ -1,6 +1,7 @@
 import { buildingAt, canPlace, place } from './build';
+import { openAllSteps } from './availability';
 import { createValley, levelById } from './levels';
-import { GameState, KINDS, Kind, MAP_SIZE, TILE_KINDS, T, idx } from './types';
+import { Building, GameState, KINDS, Kind, MAP_SIZE, TILE_KINDS, T, idx } from './types';
 
 /** Kinds laid along a line or on top of a road rather than set down as a building. */
 const NOT_BUILDINGS: Kind[] = ['house', ...TILE_KINDS];
@@ -16,6 +17,8 @@ export const NORSE_ONLY: Kind[] = ['fishrack', 'boatshed', 'jarlshall'];
 export function createSandbox(): GameState {
   const s = createValley();
   s.funds = 1e6;
+  openAllSteps(s);
+  s.archesEarned = 99;
   for (let y = 0; y < MAP_SIZE; y++)
     for (let x = 0; x < 30; x++) {
       // forest along the west edge, rock along the north, fertile soil in the upper rows
@@ -60,8 +63,12 @@ export function createSandbox(): GameState {
   dock();
   for (const kind of [...choosy, ...kinds]) {
     if (kind === 'reservoir' || kind === 'dock') continue;
+    // the sandbox lays everything out in one order; a curia stands only beside a forum, so a stand-in forum is lent for that one placement
+    const lent = kind === 'curia' ? ({ kind: 'forum' } as Building) : null;
+    if (lent) s.buildings.push(lent);
     const at = spot(kind);
     if (at) place(s, kind, at.x, at.y);
+    if (lent) s.buildings.splice(s.buildings.indexOf(lent), 1);
   }
   for (let n = 0; n < 90; n++) {
     const at = spot('house', rows.slice(3));

@@ -12,7 +12,7 @@ const LAST = ['aeminium', 'bracara', 'emerita'] as const;
 /** A footprint of this size that is dry, buildable and has water on one side. */
 function berths(s: GameState): number {
   let n = 0;
-  const town: GameState = { ...s, level: 'valley', funds: 1e6 };
+  const town: GameState = { ...s, level: 'valley', funds: 1e6, opened: levelById('valley').steps!.flatMap((x) => x.kinds), archesEarned: 9 };
   for (let y = 0; y < MAP_SIZE; y++)
     for (let x = 0; x < MAP_SIZE; x++) if (canPlace(town, 'dock', x, y) === null && berthOf(s, { x, y })) n++;
   return n;

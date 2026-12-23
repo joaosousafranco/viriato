@@ -1,3 +1,4 @@
+import { openAllSteps } from '../../src/sim/availability';
 import { describe, expect, it } from 'vitest';
 import { Store, loadGame, saveGame } from '../../src/save/save';
 import { canPlace, demolish, paint, place } from '../../src/sim/build';
@@ -143,6 +144,7 @@ describe('ten years in the Fjord against ten years in the Valley', () => {
   /** The scripted town of the Rome play-through (40 plots, wells, services, three farms), with nothing to stop a raid. */
   function built(id: 'valley' | 'fjord'): GameState {
     const s = createLevel(id);
+    openAllSteps(s);
     paint(s, 'road', [...row(30, 6, 31), ...row(26, 6, 20), ...col(6, 27, 29), ...col(20, 27, 29), ...col(28, 20, 29), ...col(28, 31, 40)]);
     paint(s, 'house', [...row(29, 8, 19), ...row(31, 8, 19), ...row(27, 8, 15), ...row(25, 8, 15)]);
     const services: [Kind, number, number][] = [['well', 9, 28], ['well', 13, 28], ['well', 16, 28], ['prefecture', 21, 29], ['market', 22, 28], ['granary', 24, 27], ['market', 16, 24], ['shrine', 18, 24], ['prefecture', 16, 27], ['forum', 17, 27], ['shrine', 21, 31], ['engineer', 20, 24], ['clinic', 24, 31]];

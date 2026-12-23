@@ -287,7 +287,7 @@ describe('the whole band attacks one point (task 4)', () => {
     expect(most).toBe(ASSAULT_PER_TILE);
     // the ones left over are still there, not run off
     expect(s.raiders.filter((r) => r.hp > 0).length).toBe(13);
-  });
+  }, 60_000); // about 2 s on an idle machine, so the 5 s default fails whenever the long balance runs share the cores
 
   it('raiders go for a gate they can reach before a wall, and for the wall when no gate faces them', () => {
     const { s, ring } = ringed();

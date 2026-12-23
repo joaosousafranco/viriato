@@ -5,11 +5,18 @@ import { walledYears, row } from './walled-run';
 import { GATE_HP, WALL_HP } from '../../src/sim/walls';
 
 /** Ten simulated years of the looked-after town with a wall ring round it, with watchtowers and without (docs/scope/vikings-balance.md, "Walls hold"). */
-describe('ten years of a walled town, level by level', { timeout: 300_000 }, () => {
-  const runs = RAID_LEVELS.map((id) => ({ id, towers: walledYears(id, { towers: true }), bare: walledYears(id, { towers: false }) }));
+describe('ten years of a walled town, level by level', { timeout: 900_000 }, () => {
+  /** towers: the town's two watchtowers in the centre, as the table was first taken. bare: none. one: the two, and a tower at each end of the road where the gate stands (what the warning literally asks). heeded: no centre towers, three at each gate. */
+  const runs = RAID_LEVELS.map((id) => ({
+    id,
+    towers: walledYears(id, { towers: true }),
+    bare: walledYears(id, { towers: false }),
+    one: walledYears(id, { towers: true, heed: 1 }),
+    heeded: walledYears(id, { towers: false, heed: 3 }),
+  }));
   it('prints the table', () => {
     const lines = ['| level | defence | ring | raids | slain | sacked | houses lost | walls lost | gates lost | status |', '|---|---|---|---|---|---|---|---|---|---|'];
-    for (const r of runs) lines.push(row(r.towers, 'two towers'), row(r.bare, 'no towers'));
+    for (const r of runs) lines.push(row(r.towers, 'two towers'), row(r.bare, 'no towers'), row(r.one, 'two + one a gate'), row(r.heeded, 'three a gate'));
     console.log(lines.join('\n'));
     expect(runs.length).toBeGreaterThan(10);
   });
@@ -34,6 +41,25 @@ describe('ten years of a walled town, level by level', { timeout: 300_000 }, () 
     const before = closed.reduce((n, r) => n + BEFORE[r.id], 0);
     const after = closed.reduce((n, r) => n + r.towers.sacked, 0);
     expect(after, `all levels together: sacked ${after}, before ${before}`).toBeLessThan(before);
+  });
+
+  it('the warning is quiet in the heeded town: every gate has a manned tower in reach, the ring is closed, and no level sacks more than before', () => {
+    for (const r of closed) {
+      expect(r.heeded.unwatched, `${r.id} gates unwatched`).toBe(0);
+      expect(r.heeded.closed, `${r.id} closed`).toBe(true);
+      expect(r.heeded.sacked, `${r.id} against before`).toBeLessThanOrEqual(BEFORE[r.id]);
+    }
+  });
+
+  it('a single tower at each gate (the warning taken literally) sacks at most two more than before on any level, and (the levels over: Mountain, Qabtil and Fjord)', () => {
+    for (const r of closed) {
+      expect(r.one.unwatched, `${r.id} gates unwatched`).toBe(0);
+      expect(r.one.sacked - BEFORE[r.id], `${r.id} against before`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('the town with two towers in the centre leaves a gate unwatched on every closed level, which is what the warning says', () => {
+    for (const r of closed) expect(r.towers.unwatched, r.id).toBeGreaterThan(0);
   });
 
   it('with no towers, a closed ring is always broken somewhere in ten years (a ring alone does not hold forever)', () => {

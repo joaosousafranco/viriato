@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { exposure } from '../sim/exposure';
+import { warningTile } from '../sim/exposure';
 import { berthOf } from '../sim/sea';
 import { sickNow } from '../sim/sickness';
 import { underAttack } from '../sim/walls';
@@ -268,7 +268,7 @@ export function createActivityLayer(scene: THREE.Scene): { sync(s: GameState, al
         gapState = s;
         gapTick = s.tick;
         gapSecond = Math.floor(seconds);
-        gapAt = exposure(s).gap;
+        gapAt = warningTile(s);
       }
       if (gapAt === null) mark.count = pennant.count = 0;
       else {

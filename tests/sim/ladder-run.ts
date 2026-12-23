@@ -65,11 +65,12 @@ export function startTown(id: LevelId, towers = true): { s: GameState; hs: Build
 }
 
 /** Let a town of `startTown` live on: each month the centre is rebuilt and the houses are topped up again. */
-export function liveOn(s: GameState, hs: Building[], years = 10, towers = true): void {
+export function liveOn(s: GameState, hs: Building[], years = 10, towers = true, monthly?: () => void): void {
   const CENTRE = centre(towers);
   const have = (k: Kind): number => s.buildings.filter((b) => b.kind === k).length;
   for (let i = 0; i < TICKS_PER_MONTH * 12 * years; i++) {
     if (i % TICKS_PER_MONTH === 0) {
+      monthly?.();
       for (const k of new Set(CENTRE)) for (let n = have(k); n < CENTRE.filter((x) => x === k).length; n++) beside(s, k);
       for (const h of hs) {
         const b = s.buildings.find((x) => x.id === h.id);

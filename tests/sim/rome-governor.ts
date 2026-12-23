@@ -15,7 +15,7 @@ import { canSetStandard, setStandard, troopOf } from '../../src/sim/troops';
 import { openRoute, setTrade, townStock } from '../../src/sim/trade';
 import { fullReservoirs } from '../../src/sim/water';
 import { canStartStage, startStage } from '../../src/sim/works';
-import { Building, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, ROAD, T, TICKS_PER_MONTH, WORKER_SHARES, idx, inMap } from '../../src/sim/types';
+import { Building, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, ROAD, T, TICKS_PER_MONTH, WALL, WORKER_SHARES, idx, inMap } from '../../src/sim/types';
 
 const N = MAP_SIZE;
 const YEAR = TICKS_PER_MONTH * 12;
@@ -31,6 +31,14 @@ export interface GovOpts {
   maxHouses?: number;
   /** Funds always kept back. */
   reserve?: number;
+  /** People one workshop of a house good is built for (190 by default; fewer shops lean, more are generous). */
+  shopUsers?: number;
+  /** Wall the passes: the cheapest line of walls that shuts the raiders' edges off from the town, towers behind it, everything else inside it. */
+  passes?: boolean;
+  /** The services and workshops the town keeps, when its goals ask for no more (everything on offer by default). */
+  keep?: Kind[];
+  /** People one farm feeds (75 by default). */
+  perFarm?: number;
 }
 
 /** A rectangle of the map, inclusive. */
@@ -66,6 +74,18 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const yr = (): number => Math.floor(s.tick / YEAR);
 
   const can = (k: Kind): boolean => offers(s.level, k) && civ.kinds.includes(k);
+
+  // ---------- the passes ----------
+  const passes = opts.passes ?? false;
+  /** What the walls leave to the town: the open ground its core can be reached from without crossing them. Unset until the walls are laid out. */
+  let safe: Set<number> | null = null;
+  /** Is this footprint on the town's side of the walls? (Always, without walls.) A road that already stands is let be. */
+  const insideRing = (x: number, y: number, size = 1, roadOk = false): boolean => {
+    if (!passes || !safe) return true;
+    if (roadOk && s.occ[idx(x, y)] === ROAD) return true;
+    for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) if (!safe.has(idx(x + dx, y + dy))) return false;
+    return true;
+  };
 
   // ---------- the road network ----------
   let net = new Set<number>();
@@ -118,7 +138,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       for (const [dx, dy] of DIRS) {
         if (!inMap(x + dx, y + dy)) continue;
         const j = idx(x + dx, y + dy);
-        if (prev.has(j) || !roadable(j) || avoid?.has(j)) continue;
+        if (prev.has(j) || !roadable(j) || avoid?.has(j) || !insideRing(j % N, Math.floor(j / N), 1, true)) continue;
         prev.set(j, q[h]);
         if (goal.has(j)) {
           hit = j;
@@ -206,6 +226,114 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   let civicLaid = false;
   let lowLaid = false;
 
+  // ---------- the walls ----------
+  /** The tiles to wall: found once, as the cheapest cut between the raiders' edges and the core (a tile of open ground costs one, a road five). */
+  let cut: number[] = [];
+  const open = (i: number): boolean => s.tiles[i] !== T.water && s.tiles[i] !== T.rock;
+  function layPasses(): void {
+    const sidesOf = (level.raidFrom ?? ['south', 'north']) as string[];
+    const V = 2 * N * N + 2;
+    const S = V - 2;
+    const Tt = V - 1;
+    const adj: number[][] = Array.from({ length: V }, () => []);
+    const to: number[] = [];
+    const cap: number[] = [];
+    const arc = (a: number, b: number, c: number): void => {
+      adj[a].push(to.length);
+      to.push(b);
+      cap.push(c);
+      adj[b].push(to.length);
+      to.push(a);
+      cap.push(0);
+    };
+    const INF = 1e6;
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const i = idx(x, y);
+        if (!open(i)) continue;
+        const core = within({ x0: R.x0 - 1, y0: R.y0 - 1, x1: R.x1 + 1, y1: R.y1 + 1 }, x, y);
+        arc(2 * i, 2 * i + 1, core ? INF : s.occ[i] === ROAD ? 5 : 1);
+        for (const [dx, dy] of DIRS) if (inMap(x + dx, y + dy) && open(idx(x + dx, y + dy))) arc(2 * i + 1, 2 * idx(x + dx, y + dy), INF);
+        if ((sidesOf.includes('east') && x === N - 1) || (sidesOf.includes('west') && x === 0) || (sidesOf.includes('north') && y === 0) || (sidesOf.includes('south') && y === N - 1)) arc(S, 2 * i, INF);
+        if (core) arc(2 * i + 1, Tt, INF);
+      }
+    for (;;) {
+      const via = new Int32Array(V).fill(-1);
+      via[S] = -2;
+      const q = [S];
+      for (let h = 0; h < q.length && via[Tt] === -1; h++) for (const e of adj[q[h]]) if (cap[e] > 0 && via[to[e]] === -1) [via[to[e]], q[q.length]] = [e, to[e]];
+      if (via[Tt] === -1) break;
+      let bottle = INF;
+      for (let v = Tt; v !== S; v = to[via[v] ^ 1]) bottle = Math.min(bottle, cap[via[v]]);
+      for (let v = Tt; v !== S; v = to[via[v] ^ 1]) [cap[via[v]], cap[via[v] ^ 1]] = [cap[via[v]] - bottle, cap[via[v] ^ 1] + bottle];
+    }
+    const seen = new Uint8Array(V);
+    const q = [S];
+    seen[S] = 1;
+    for (let h = 0; h < q.length; h++) for (const e of adj[q[h]]) if (cap[e] > 0 && !seen[to[e]]) [seen[to[e]], q[q.length]] = [1, to[e]];
+    cut = [];
+    for (let i = 0; i < N * N; i++) if (seen[2 * i] && !seen[2 * i + 1]) cut.push(i);
+    // the town's side: open ground the core reaches without crossing a wall
+    const wall = new Set(cut);
+    safe = new Set<number>();
+    const fill: number[] = [];
+    for (let y = R.y0; y <= R.y1; y++) for (let x = R.x0; x <= R.x1; x++) if (!safe.has(idx(x, y))) [safe, fill[fill.length]] = [safe.add(idx(x, y)), idx(x, y)];
+    for (let h = 0; h < fill.length; h++)
+      for (const [dx, dy] of DIRS) {
+        const x = (fill[h] % N) + dx;
+        const y = Math.floor(fill[h] / N) + dy;
+        if (!inMap(x, y)) continue;
+        const j = idx(x, y);
+        if (!safe.has(j) && open(j) && !wall.has(j)) {
+          safe.add(j);
+          fill.push(j);
+        }
+      }
+    findStretches();
+    notes.push(`passes: ${cut.length} tiles of wall in ${stretchList.length} stretches, ${safe.size} tiles inside`);
+  }
+  /** Stone where the ground is open, a gate where a road crosses; what the raiders broke is put back. */
+  const mendPasses = (): void => {
+    for (const i of cut) {
+      const x = i % N;
+      const y = Math.floor(i / N);
+      if (s.occ[i] === WALL) walled.add(i);
+      else if (walled.delete(i)) stretchList[stretchOf.get(i)!].broken++;
+      if (s.occ[i] === ROAD) {
+        if (!s.gates.includes(i) && s.funds >= KINDS.gate.cost + 20) place(s, 'gate', x, y);
+        continue;
+      }
+      if (s.occ[i] !== 0) continue;
+      if (s.funds < KINDS.wall.cost + 30) return;
+      clearLand(s, x, y);
+      place(s, 'wall', x, y);
+    }
+  };
+  /** Stretches of wall that touch (corners too), each with the spot three tiles behind its middle towards the core, and how often it was broken. */
+  let stretchList: { x: number; y: number; n: number; broken: number }[] = [];
+  const stretchOf = new Map<number, number>();
+  const walled = new Set<number>();
+  const findStretches = (): void => {
+    const left = new Set(cut);
+    stretchList = [];
+    while (left.size) {
+      const first = left.values().next().value as number;
+      left.delete(first);
+      const group = [first];
+      for (let h = 0; h < group.length; h++)
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const j = idx((group[h] % N) + dx, Math.floor(group[h] / N) + dy);
+            if (left.delete(j)) group.push(j);
+          }
+      const mx = group.reduce((n, i) => n + (i % N), 0) / group.length;
+      const my = group.reduce((n, i) => n + Math.floor(i / N), 0) / group.length;
+      const len = Math.max(1, Math.hypot(C.x - mx, C.y - my));
+      for (const i of group) stretchOf.set(i, stretchList.length);
+      stretchList.push({ x: Math.round(mx + ((C.x - mx) / len) * 3), y: Math.round(my + ((C.y - my) / len) * 3), n: group.length, broken: 0 });
+    }
+  };
+
   // ---------- placing ----------
   let godIx = 0;
   const footprint = (x: number, y: number, size: number): number[] => {
@@ -218,7 +346,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const zoneOk = (zone: Zone, x: number, y: number, size: number): boolean => {
     if (zone === 'houses') return within(HOUSES, x, y, size) || within(HOUSES_LOW, x, y, size);
     if (zone === 'civic') return within(CIVIC, x, y, size);
-    return !touches(R, x, y, size);
+    return !touches(R, x, y, size) && insideRing(x, y, size);
   };
   const findSpot = (kind: Kind, tx: number, ty: number, zone: Zone, needRoad = true): { x: number; y: number } | null => {
     const size = KINDS[kind].size;
@@ -250,12 +378,13 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const wanted: { kind: Kind; x: number; y: number; god?: (typeof GODS)[number] }[] = [];
   const hasSpare = (k: Kind): boolean => KINDS[k].workers === 0 || posts() + KINDS[k].workers <= hands() + 4;
 
+  const FARM_LIKE = new Set<Kind>(['farm', 'tower', 'fort', 'tradepost', 'warehouse']);
   const fails: Record<string, number> = {};
   const fail = (kind: Kind, why: string): null => {
     fails[`${kind}:${why}`] = (fails[`${kind}:${why}`] ?? 0) + 1;
     return null;
   };
-  const put = (kind: Kind, tx: number, ty: number, zone: Zone = 'civic', needRoad = true, god?: (typeof GODS)[number]): Building | null => {
+  const put = (kind: Kind, tx: number, ty: number, zone: Zone = 'civic', needRoad = true, god?: (typeof GODS)[number], eager = false): Building | null => {
     if (!can(kind)) {
       if (!civ.kinds.includes(kind) || levelOf(s).lacks?.includes(kind)) return null;
       queue.add(kind);
@@ -263,12 +392,14 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     }
     queue.delete(kind);
     if (s.funds - KINDS[kind].cost < reserve) return fail(kind, 'funds');
-    if (KINDS[kind].workers && s.funds - KINDS[kind].cost < cushion()) return fail(kind, 'cushion');
-    if (KINDS[kind].workers && !hasSpare(kind)) return fail(kind, 'hands');
+    if (!eager && KINDS[kind].workers && s.funds - KINDS[kind].cost < cushion()) return fail(kind, 'cushion');
+    if (!eager && KINDS[kind].workers && !hasSpare(kind)) return fail(kind, 'hands');
     let at = findSpot(kind, tx, ty, zone, needRoad);
     // the civic band is small: what does not fit there goes among the houses, and the other way about
     if (!at && zone === 'civic') at = findSpot(kind, tx, ty, 'houses', needRoad);
     if (!at && zone === 'houses' && KINDS[kind].size > 1) at = findSpot(kind, tx, ty, 'civic', needRoad);
+    // and a service with no room anywhere in the core is set at its edge, where the houses beside it are in reach
+    if (!at && zone !== 'out' && KINDS[kind].size > 1 && KINDS[kind].workers > 0 && !FARM_LIKE.has(kind)) at = findSpot(kind, tx, ty, 'out', needRoad);
     if (!at && needRoad && zone === 'out') {
       const loose = findSpot(kind, tx, ty, zone, false);
       if (loose && connect(perimeter(loose.x, loose.y, KINDS[kind].size), new Set(footprint(loose.x, loose.y, KINDS[kind].size)))) at = canPlace(s, kind, loose.x, loose.y) === null ? loose : null;
@@ -291,6 +422,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       for (let x = 0; x < N - 2; x++) {
         if (canPlace(s, 'reservoir', x, y) === 'terrain' || canPlace(s, 'reservoir', x, y) === 'occupied' || canPlace(s, 'reservoir', x, y) === 'bounds') continue;
         if (!perimeter(x, y, 3).some((i) => s.tiles[i] === T.water)) continue;
+        if (!insideRing(x, y, 3)) continue;
         const d = dist(x, y, C.x, C.y);
         if (!src || d < src.d) src = { x, y, d };
       }
@@ -313,7 +445,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     const goalT = new Set(perimeter(at.x, at.y, 3));
     const srcFoot = new Set(footprint(src.x, src.y, 3));
     const dstFoot = new Set(footprint(at.x, at.y, 3));
-    const okA = (i: number): boolean => !srcFoot.has(i) && !dstFoot.has(i) && (goalT.has(i) || canPlace({ ...s, funds: 1e6 } as GameState, 'aqueduct', i % N, Math.floor(i / N)) === null);
+    const okA = (i: number): boolean => !srcFoot.has(i) && !dstFoot.has(i) && insideRing(i % N, Math.floor(i / N)) && (goalT.has(i) || canPlace({ ...s, funds: 1e6 } as GameState, 'aqueduct', i % N, Math.floor(i / N)) === null);
     const prev = new Map<number, number>();
     const q: number[] = [];
     for (const i of perimeter(src.x, src.y, 3).filter((tile) => s.tiles[tile] !== T.water)) if (okA(i)) {
@@ -412,7 +544,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const shopsWanted = (g: Good): number => {
     const slot = Object.entries(GOOD_OF).find(([, v]) => v === g)![0];
     const users = homes().filter((h) => h.level >= Number(slot.slice(5)) - 1).reduce((n, h) => n + h.pop, 0);
-    return users > 0 ? Math.ceil(users / 190) : 0;
+    return users > 0 ? Math.ceil(users / (opts.shopUsers ?? 190)) : 0;
   };
   /** How many of each service a town of this size keeps: a crew costs wages and takes a worker from the fields. */
   const CAP: Partial<Record<Kind, (p: number) => number>> = {
@@ -476,7 +608,11 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         const i = idx(x, y);
         if (s.occ[i] !== ROAD || s.blocks.includes(i) || i === entry || onEntryWay.has(i)) continue;
         if (!DIRS.some(([dx, dy]) => within(R, x + dx, y + dy) && s.occ[idx(x + dx, y + dy)] === ROAD)) continue;
-        if (place(s, 'roadblock', x, y)) setPass(s, i, 'order', true);
+        if (place(s, 'roadblock', x, y)) {
+          setPass(s, i, 'order', true);
+          // the services set at the core's edge (see `put`) walk in through its blockers: faith, health, schooling and shows
+          for (const grp of ['faith', 'health', 'learning', 'shows'] as const) setPass(s, i, grp, true);
+        }
       }
   };
 
@@ -489,12 +625,39 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const defend = (p: number): void => {
     if (p < 100) return;
     const towers = count('tower');
-    if (towers < Math.min(10, 2 + Math.floor(p / 100))) {
+    if (passes) {
+      // towers behind the stretches of wall: two to each from the start, then the rest where the raiders keep coming
+      const budget = Math.min(16, 3 + Math.floor(p / 55));
+      const share = stretchList.map((w) => 1 + w.broken * 2);
+      const total = share.reduce((n, v) => n + v, 0);
+      const per = stretchList.map(() => 0);
+      for (const b of s.buildings) {
+        if (b.kind !== 'tower') continue;
+        let best = 0;
+        stretchList.forEach((w, k) => {
+          if (dist(w.x, w.y, b.x, b.y) < dist(stretchList[best].x, stretchList[best].y, b.x, b.y)) best = k;
+        });
+        per[best]++;
+      }
+      let pick = -1;
+      let worst = 1e9;
+      stretchList.forEach((w, k) => {
+        const want = per[k] < 2 ? 2 : Math.round((budget * share[k]) / total);
+        if (per[k] < want && per[k] / want < worst) [pick, worst] = [k, per[k] / want];
+      });
+      if (pick >= 0 && towers < Math.max(budget, 2 * stretchList.length)) {
+        const w = stretchList[pick];
+        const have = per[pick];
+        // the tower stands where the stretch needs it; the street that lets prefects and engineers reach it follows
+        const tw = put('tower', w.x + ((have % 2) * 2 - 1) * (have >> 1) * 2, w.y + (((have >> 1) % 2) * 2 - 1) * (have >> 1) * 2, 'out', false, undefined, true);
+        if (tw) connect(perimeter(tw.x, tw.y, 2), new Set(footprint(tw.x, tw.y, 2)));
+      }
+    } else if (towers < Math.min(10, 2 + Math.floor(p / 100))) {
       const side = sides[towers % sides.length];
       const [tx, ty] = front(side, 3, ((towers >> 1) % 3 - 1) * 5);
       put('tower', tx, ty, 'out');
     }
-    if (level.war && p > 180) {
+    if (level.war && p > 180 && !passes) {
       const forts = count('fort');
       if (forts < (p > 400 ? 2 : 1)) put('fort', ...front(sides[forts % sides.length], 5, forts ? 6 : -6), 'out');
     }
@@ -510,6 +673,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
 
   // ---------- the monthly turn ----------
   const turn = (): void => {
+    if (passes && !safe) layPasses();
     if (s.tick % (TICKS_PER_MONTH * 3) === 0) blockSpurs();
     sendRequest(s);
     const p = pop();
@@ -535,7 +699,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     if (!count('granary')) put('granary', C.x, TOP.civic, 'civic');
     const food: Kind = can('farm') ? 'farm' : can('pigfarm') ? 'pigfarm' : 'fishery';
     const farms = count('farm') + count('pigfarm') + count('fishery') + count('orchard');
-    if (farms < Math.max(2, Math.ceil(p / 75))) put(food, C.x, C.y, 'out') ?? put('fishery', C.x, C.y, 'out') ?? put('pigfarm', C.x, C.y, 'out');
+    if (farms < Math.max(2, Math.ceil(p / (opts.perFarm ?? 75)))) put(food, C.x, C.y, 'out') ?? put('fishery', C.x, C.y, 'out') ?? put('pigfarm', C.x, C.y, 'out');
     if (count('granary') < Math.ceil(farms / 7)) put('granary', C.x, count('granary') % 2 ? LOW.civic : TOP.civic, 'civic');
     if (count('market') < Math.min(8, 1 + Math.floor(p / 90))) put('market', C.x + ((count('market') >> 1) % 3 - 1) * 6, count('market') % 2 ? LOW.market : TOP.market, 'houses');
     // running the town
@@ -577,11 +741,12 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         continue;
       }
       if (GOOD_OF[key]) {
+        if (opts.keep && !opts.keep.includes(SHOP[GOOD_OF[key]]!.shop)) continue;
         if (shopsWanted(GOOD_OF[key]) > count(SHOP[GOOD_OF[key]]!.shop) && moreOf(GOOD_OF[key])) built++;
         continue;
       }
       const k = SERVICE_OF[key];
-      if (!k || !can(k)) continue;
+      if (!k || !can(k) || (opts.keep && !opts.keep.includes(k))) continue;
       if (count(k) >= (CAP[k]?.(p) ?? 99)) continue;
       if (k === 'baths' && !waterworks()) continue;
       const small = KINDS[k].size === 1;
@@ -589,22 +754,23 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     }
     // goods in proportion to the houses that use them
     for (const g of Object.values(GOOD_OF)) {
-      if (shopsWanted(g) > count(SHOP[g]!.shop) && hasSpare(SHOP[g]!.shop)) moreOf(g);
+      if ((!opts.keep || opts.keep.includes(SHOP[g]!.shop)) && shopsWanted(g) > count(SHOP[g]!.shop) && hasSpare(SHOP[g]!.shop)) moreOf(g);
     }
+    if (passes) mendPasses();
     defend(p);
     if (p > 200) warehouse();
     // gods: a temple each once the town is large, and a small festival a year
-    if (p > 250) for (const g of GODS) if (!s.buildings.some((b) => b.kind === 'temple' && b.temple?.god === g) && s.funds > 900) put('temple', C.x, C.y, 'civic', true, g);
+    if (p > 250 && (!opts.keep || opts.keep.includes('temple'))) for (const g of GODS) if (!s.buildings.some((b) => b.kind === 'temple' && b.temple?.god === g) && s.funds > 900) put('temple', C.x, C.y, 'civic', true, g);
     for (const g of GODS) if (s.funds > 600 && targetMood(s, g) < 70 && canHoldFestival(s, g, 'small').ok) holdFestival(s, g, 'small');
     // the great work
-    if (level.goal.work && p > 200) {
+    if (level.goal.work && p > 150) {
       const w = level.goal.work;
-      if (!count(w)) put(w, C.x, C.y, 'civic') ?? put(w, C.x, C.y, 'out');
+      if (!count(w)) put(w, C.x, C.y, 'civic', true, undefined, true) ?? put(w, C.x, C.y, 'out', true, undefined, true);
       const b = s.buildings.find((o) => o.kind === w);
       if (b) {
         for (const g of ['clay', 'timber', 'ore'] as Good[]) {
           const k = RAW[g]!;
-          if (can(k) && count(k) < (g === 'clay' ? count('pottery') + 1 : 1)) put(k, C.x, C.y, 'out');
+          if (can(k) && count(k) < (g === 'clay' ? count('pottery') + 1 : g === 'timber' ? 2 + count('carpenter') : 1)) put(k, C.x, C.y, 'out', true, undefined, true);
           else if (!can(k) && !importing.has(g) && openFor(g, 'buy')) {
             setTrade(s, g, 'import');
             s.tradeLimit[g] = 48;
@@ -618,9 +784,11 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     // sell the surplus
     for (const g of ['pots', 'oil', 'furniture', 'wine', 'ore', 'arms', 'timber', 'clay'] as Good[]) {
       if (s.trade[g] === 'import') continue;
-      if (townStock(s, g) > 60 && s.trade[g] !== 'export' && openFor(g, 'sell')) {
+      // what the houses burn is sold only from a deep heap, so the markets are never left bare
+      const HOUSE_GOOD = g === 'pots' || g === 'oil' || g === 'furniture' || g === 'wine';
+      if (townStock(s, g) > (HOUSE_GOOD ? 150 : 60) && s.trade[g] !== 'export' && openFor(g, 'sell')) {
         setTrade(s, g, 'export');
-        s.tradeLimit[g] = 40;
+        s.tradeLimit[g] = HOUSE_GOOD ? 120 : 40;
       }
     }
   };
@@ -657,5 +825,5 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     for (const b of s.buildings) m[b.kind] = (m[b.kind] ?? 0) + 1;
     return Object.entries(m).filter(([k]) => k !== 'house').map(([k, v]) => `${k}${v}`).join(' ');
   };
-  return { s, run, notes, rows, queue, origin, count, pop, census };
+  return { s, run, notes, rows, queue, origin, count, pop, census, fails, R, cut: () => cut };
 }

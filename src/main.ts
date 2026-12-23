@@ -379,6 +379,8 @@ function onGesture(g: Gesture): void {
         return;
       }
       const t = view.tileAt(g.x, g.y, rig.camera);
+      // placing a standard: a tap off the map is a refusal too, never silence
+      if (!t && command.fort !== null) return void hud.toast(S.troops.why.far);
       if (!t) return;
       if (command.fort !== null) {
         const fortId = command.fort;

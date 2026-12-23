@@ -51,3 +51,10 @@ describe('the set-standard mode', () => {
     expect(cmd.tap(s, idx(fort.x, fort.y - 5))).toEqual({ type: 'idle' });
   });
 });
+
+describe('every refusal is worded', () => {
+  it('has a sentence for each reason a standard can be refused, so the toast is never blank', async () => {
+    const { S } = await import('../../src/ui/strings');
+    for (const why of ['far', 'water', 'rock', 'blocked', 'cut off', 'unmanned'] as const) expect(S.troops.why[why].length).toBeGreaterThan(10);
+  });
+});

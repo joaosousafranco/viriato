@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** The tile pieces a Norse town draws its own way: timber stakes, a timber gate tower, a plank bridge. */
-export const NORSE_PIECES = ['wallPostN', 'wallArmN', 'gateN', 'gateRoofN', 'bridgeN', 'wallPostN1', 'wallPostN2', 'wallArmN1', 'gateN1', 'gateN2', 'gateRoofN2'] as const;
+export const NORSE_PIECES = ['wallPostN', 'wallArmN', 'gateN', 'gateRoofN', 'bridgeN', 'wallPostN1', 'wallPostN2', 'wallArmN1', 'wallArmN2', 'gateN1', 'gateN2', 'gateRoofN2'] as const;
 const SWAPPED = new Set(['wallPost', 'wallArm', 'gate', 'bridge']);
 /** The pieces that wear damage: wall posts and arms, the gate, its doors and the gatehouse roof. */
 const HURT = new Set(['wallPost', 'wallArm', 'gate', 'gateDoors', 'gateRoof']);
@@ -74,11 +74,13 @@ function hurtPieces() {
     box(0.16, 0.03, 0.04, -0.05, 0.015, -0.2),
     box(0.12, 0.04, 0.05, 0.05, 0.02, 0.22),
   ]);
+  // the curtain at stage 2: a low ragged row of stumps, so the way still reads as shut
+  const arm2 = mergeGeometries([0.08, 0.18, 0.28, 0.38, 0.47].flatMap((x, k) => [stump(x, 0.06, 0.1 + (k % 3) * 0.04, 0.045), stump(x, -0.06, 0.08 + ((k + 1) % 3) * 0.04, 0.045)]).concat([box(0.2, 0.03, 0.04, 0.3, 0.015, 0.14)]));
   // the gatehouse: a tower wrenched askew with a plank gone from the platform, then one tower down and the other leaning
   const tower = (x: number, h: number, lean = 0) => box(0.26, h, 0.46, 0, h / 2, 0).rotateZ(lean).translate(x, 0, 0);
   const gate1 = mergeGeometries([tower(-0.37, 0.74), tower(0.37, 0.7, -0.07), box(0.5, 0.08, 0.46, -0.2, 0.7, 0), box(0.9, 0.06, 0.06, 0, 0.84, 0.2)]);
   const gate2 = mergeGeometries([tower(-0.37, 0.3), tower(0.37, 0.62, -0.16), box(0.06, 0.04, 0.4, -0.21, 0.02, 0.05), box(0.06, 0.04, 0.3, 0.21, 0.02, 0.1)]);
   // the turf roof slid off its tower
   const roof2 = new THREE.ConeGeometry(0.4, 0.22, 4).rotateY(Math.PI / 4).scale(1, 1, 0.9).rotateZ(0.5).translate(0.2, 0.62, 0.1);
-  return { wallPostN1: post1, wallPostN2: post2, wallArmN1: arm1, gateN1: gate1, gateN2: gate2, gateRoofN2: roof2 };
+  return { wallPostN1: post1, wallPostN2: post2, wallArmN1: arm1, wallArmN2: arm2, gateN1: gate1, gateN2: gate2, gateRoofN2: roof2 };
 }

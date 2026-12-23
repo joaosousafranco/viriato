@@ -271,6 +271,24 @@ describe('the whole band attacks one point (task 4)', () => {
     expect(most).toBeLessThanOrEqual(ASSAULT_PER_TILE);
   });
 
+  it('a band bigger than a tile holds, at a lone gate with nothing else to break, waits: six at the gate and the rest standing off', () => {
+    const s = town();
+    s.funds = 1e6;
+    place(s, 'gate', 20, 30);
+    const gate = idx(20, 30);
+    spawnRaid(s, 13);
+    expect(s.raiders.length).toBe(13);
+    let most = 0;
+    for (let t = 0; t < 300 && isBarrier(s, gate); t++) {
+      stepDefence(s);
+      most = Math.max(most, attackers(s, gate));
+      expect(attackers(s, gate), `tick ${t}`).toBeLessThanOrEqual(ASSAULT_PER_TILE);
+    }
+    expect(most).toBe(ASSAULT_PER_TILE);
+    // the ones left over are still there, not run off
+    expect(s.raiders.filter((r) => r.hp > 0).length).toBe(13);
+  });
+
   it('raiders go for a gate they can reach before a wall, and for the wall when no gate faces them', () => {
     const { s, ring } = ringed();
     const from = idx(2, 2);
@@ -401,6 +419,40 @@ describe('engineers mend walls, but not under attack (task 6)', () => {
     s.wallDamage[wall] = WALL_HP * 0.4;
     run(s, 3 * TICKS_PER_MONTH);
     expect(damageOf(s, wall)).toBe(WALL_HP * 0.4);
+  });
+
+  /** The first engineer to leave the post. */
+  function firstEngineer(s: GameState): GameState['walkers'][number] | undefined {
+    let w: GameState['walkers'][number] | undefined;
+    run(s, 4 * TICKS_PER_MONTH, () => !!(w = s.walkers.find((x) => x.role === 'engineer')));
+    return w;
+  }
+
+  it('an engineer with no building to see to is sent to a hurt wall within reach of a road, and mends it', () => {
+    const { s, wall } = mending(2);
+    s.wallDamage[wall] = WALL_HP * 0.4;
+    const w = firstEngineer(s);
+    expect(w?.mend).toBe(wall);
+    run(s, TICKS_PER_MONTH, () => damageOf(s, wall) === 0);
+    expect(damageOf(s, wall)).toBe(0);
+  });
+
+  it('buildings at risk come first: with a worn house and a hurt wall, the engineer goes to the house', () => {
+    const { s, wall } = mending(2);
+    s.wallDamage[wall] = WALL_HP * 0.4;
+    const house = s.buildings.find((b) => b.kind === 'house')!;
+    house.wear = 90;
+    const w = firstEngineer(s);
+    expect(w?.site).toBe(house.id);
+    expect(w?.mend).toBeUndefined();
+  });
+
+  it('a hurt wall with a raider at it is not gone to', () => {
+    const { s, wall } = mending(2);
+    s.wallDamage[wall] = WALL_HP * 0.4;
+    bandAt(s, 1, idx(20, 27), wall);
+    const w = firstEngineer(s);
+    expect(w?.mend).toBeUndefined();
   });
 
   it('a save from before engineers mended walls (a walker with no mend) loads', () => {

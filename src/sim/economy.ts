@@ -8,6 +8,7 @@ import { roadNear, roadNextTo, roadPath } from './paths';
 import { PARTNERS } from './partners';
 import { worksHere } from './slavery';
 import { stageNeeds, stillToFetch } from './works';
+import { callToWall } from './walls';
 import { crewAway, routeClosed, shipNeeds, shipToFetch, wantsShip } from './fleet';
 import { POST_CAP, TRADE_YEAR, exportable } from './trade';
 import { BUYER_LOAD, CART_LOAD, GOODS_LOAD, GRANARY_CAP, MARKET_CAP, MARKET_GOODS_CAP, ROAM_STEPS, HOUSE_GOOD_ROOM, WAREHOUSE_CAP, WAREHOUSE_GOOD_CAP, WORKSHOP_CAP, hasWalker, spawn, stored } from './walkers';
@@ -350,7 +351,10 @@ export function stepServices(s: GameState): void {
       // baths with no water in the pipes have nothing to offer
       if (hasWalker(s, b.id, roamer) || (b.kind === 'baths' && b.water <= 0 && civById(s.civ).pipedBaths)) continue;
       const call = b.kind === 'engineer' ? callOut(s, road, 'wear') : b.kind === 'prefecture' ? callOut(s, road, 'fire') : null;
+      // buildings at risk come first; an engineer with none to see to goes to a hurt wall
+      const wall = !call && b.kind === 'engineer' ? callToWall(s, road, CALL_RANGE) : null;
       if (call) spawn(s, roamer, b, road, { steps: ROAM_STEPS >> 1, site: call.b.id, path: call.path });
+      else if (wall) spawn(s, roamer, b, road, { steps: ROAM_STEPS >> 1, mend: wall.tile, path: wall.path });
       else spawn(s, roamer, b, road, { steps: ROAM_STEPS });
       b.cooldown = Math.round(WALKER_COOLDOWN / crew(b));
     } else if (made) ship(s, b, road, made);

@@ -56,6 +56,9 @@ describe('damage stages of walls and gates (task 8)', () => {
     expect(pieceFor(false, 'gateDoors', 1)).toBe('gateDoors1');
     expect(pieceFor(true, 'gateRoof', 2)).toBe('gateRoofN2');
     expect(pieceFor(true, 'wallPost', 0)).toBe('wallPostN');
+    expect(pieceFor(true, 'wallArm', 2)).toBe('wallArmN2');
+    expect(pieceFor(false, 'wallArm', 2)).toBe('wallArm2');
+    expect(pieceFor(false, 'gateDoors', 2)).toBe('gateDoors2');
     expect(pieceFor(false, 'bridge', 2)).toBe('bridge'); // only walls and gates are hurt
   });
   const p = norsePieces();
@@ -66,6 +69,13 @@ describe('damage stages of walls and gates (task 8)', () => {
       expect(box(g).max.x).toBeLessThanOrEqual(0.5);
       expect(box(g).min.x).toBeGreaterThanOrEqual(-0.5);
     }
+  });
+  it('a broken curtain is a low run of stumps along the whole tile edge, so a tile the sim still holds shut still looks shut', () => {
+    const a = box(p.wallArmN2);
+    expect(a.max.y).toBeGreaterThan(0.05);
+    expect(a.max.y).toBeLessThan(box(p.wallArmN).max.y);
+    expect(a.min.x).toBeLessThanOrEqual(0.06);
+    expect(a.max.x).toBeGreaterThanOrEqual(0.45);
   });
   it('a damaged gatehouse still leaves the road open under it', () => {
     for (const g of [p.gateN1, p.gateN2]) {

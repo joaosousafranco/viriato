@@ -135,7 +135,10 @@ function serve(s: GameState, w: Walker, x: number, y: number): void {
       } else b.fire = 0;
     } else if (w.role === 'engineer') {
       if (b.wear < REPAIR_AT) b.wear = 0;
-      else if (!w.work || b.wear > (byId(s, w.site ?? 0)?.wear ?? 0)) [w.work, w.site] = [REPAIR_TICKS, b.id];
+      else if (!w.work || b.wear > (byId(s, w.site ?? 0)?.wear ?? 0)) {
+        // a building at risk comes before a wall: the stop he made for one is given up for the other
+        [w.work, w.site, w.mend] = [REPAIR_TICKS, b.id, undefined];
+      }
     } else if (b.kind !== 'house' || b.level < 1) continue;
     else if (VISIT[w.role]) {
       b[VISIT[w.role]!] = SHRINE_TICKS;
@@ -164,7 +167,8 @@ function serve(s: GameState, w: Walker, x: number, y: number): void {
         home.goods[g] = (home.goods[g] ?? 0) - some;
       }
     }
-  }  if (w.role === 'engineer') seeToWalls(s, w, x, y, true);
+  }
+  if (w.role === 'engineer') seeToWalls(s, w, x, y, true);
 }
 
 /** Whether a road blocker on this tile turns this patrol back. */

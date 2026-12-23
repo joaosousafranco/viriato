@@ -845,8 +845,11 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       }
       if (sheetKind === 'advisor') fillAdvisor();
       if (wallTile >= 0 && !pressing) {
-        if (isBarrier(s, wallTile)) fillWall(s, wallTile);
-        else api.showInfo(s, null);
+        if (isBarrier(s, wallTile)) {
+          const at = info.scrollTop;
+          fillWall(s, wallTile);
+          info.scrollTop = at;
+        } else api.showInfo(s, null);
       }
       if (infoId && !pressing) {
         const b = s.buildings.find((x) => x.id === infoId);

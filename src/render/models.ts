@@ -398,6 +398,9 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     1024,
   );
   piece('wallArm1', mergeGeometries([box(0.18, 0.52, 0.3, 0.09, 0.26, 0), box(0.1, 0.26, 0.3, 0.25, 0.13, 0), box(0.16, 0.5, 0.3, 0.42, 0.25, 0), box(0.18, 0.08, 0.06, 0.09, 0.56, 0.12), box(0.16, 0.08, 0.06, 0.42, 0.56, -0.12)]), darkStone, 4096);
+  // broken: the curtain is a low run of rubble, and a gate's doors lie as a barrier of planks, so a tile the raiders have not yet brought down still reads as shut
+  piece('wallArm2', mergeGeometries([box(0.2, 0.14, 0.3, 0.1, 0.07, 0), box(0.12, 0.08, 0.28, 0.27, 0.04, 0.02), box(0.16, 0.11, 0.3, 0.42, 0.055, -0.02), box(0.1, 0.05, 0.1, 0.2, 0.025, 0.2)]), darkStone, 4096);
+  piece('gateDoors2', mergeGeometries([box(0.46, 0.05, 0.1, 0, 0.12, 0.28).rotateZ(0.12), box(0.4, 0.05, 0.1, 0, 0.04, 0.2).rotateZ(-0.05), box(0.1, 0.05, 0.38, 0.1, 0.03, 0.3)]), timber, 64);
   const gateMerlons = [-0.44, -0.28, 0.28, 0.44].flatMap((a) => [-0.17, 0.17].map((b) => ({ a, b })));
   piece(
     'gate1',
@@ -430,6 +433,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     piece('wallPostN1', n.wallPostN1, stakes, 1024);
     piece('wallPostN2', n.wallPostN2, stakes, 1024);
     piece('wallArmN1', n.wallArmN1, stakes, 4096);
+    piece('wallArmN2', n.wallArmN2, stakes, 4096);
     piece('gateN1', n.gateN1, timber, 64);
     piece('gateN2', n.gateN2, timber, 64);
     piece('gateRoofN2', n.gateRoofN2, turf, 64);
@@ -546,8 +550,8 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
       if (s.occ[i] === WALL) {
         const stage = wallStage(s, i);
         put(pieceFor(norse, 'wallPost', stage), i, 0);
-        // a broken tile draws no curtain of its own: it gapes
-        if (stage < 2) for (const [d, a] of sides) if (walled(beside(i, d))) put(pieceFor(norse, 'wallArm', stage), i, a);
+        // a broken tile is rubble and stumps, still across the way: the sim holds it shut until it falls
+        for (const [d, a] of sides) if (walled(beside(i, d))) put(pieceFor(norse, 'wallArm', stage), i, a);
       } else if (s.occ[i] === ROAD && s.tiles[i] === T.water) {
         const along = s.occ[beside(i, 1)] === ROAD || s.occ[beside(i, -1)] === ROAD;
         put(pieceFor(norse, 'bridge'), i, along ? 0 : Math.PI / 2);
@@ -559,7 +563,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
       const stage = wallStage(s, i);
       put(pieceFor(norse, 'gate', stage), i, along ? Math.PI / 2 : 0);
       if (norse) put(stage === 2 ? 'gateRoofN2' : 'gateRoofN', i, along ? Math.PI / 2 : 0);
-      if (stage < 2) put(pieceFor(false, 'gateDoors', stage), i, along ? Math.PI / 2 : 0);
+      put(pieceFor(false, 'gateDoors', stage), i, along ? Math.PI / 2 : 0);
     }
     for (const [name, mesh] of pieces) {
       mesh.count = counts.get(name) ?? 0;

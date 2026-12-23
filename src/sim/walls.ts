@@ -1,6 +1,6 @@
 import { seek } from './ground';
-import { neighbours } from './paths';
-import { GameState, MAP_SIZE, WALL, idx, inMap } from './types';
+import { neighbours, roadPath } from './paths';
+import { GameState, MAP_SIZE, ROAD, WALL, idx, inMap } from './types';
 
 /**
  * How strong a wall or gate tile is. Walls and gates are tiles, not buildings, so a tile's damage lives in
@@ -65,7 +65,7 @@ function around(i: number): number[] {
 }
 
 /**
- * Where a raider who can reach no building breaks in, and the way to an open tile beside it. The whole band goes to one
+ * Where a raider who can reach no building breaks in, and the way to an open tile beside it (tile -1 and no way: every tile he can reach is full, so he waits). The whole band goes to one
  * point: a tile some raider is already at, or on his way to (the busiest, lowest tile first); if that tile already has
  * ASSAULT_PER_TILE attackers, the wall or gate beside it with the fewest. A band that has not chosen yet goes for the nearest
  * gate it can reach, and for the nearest wall when no gate faces it. Kept to this one function so the choice can be changed
@@ -83,11 +83,17 @@ export function pickBreach(s: GameState, from: number): { tile: number; stand: n
       if (stand) return { tile: t, stand };
     }
   }
+  // never a full tile: when every tile he can reach is full, he waits (a stand of no tiles and no prey) and looks again
+  let full = false;
   for (const kind of ['gate', 'wall'] as const) {
     let tile = -1;
     const stand = seek(s, from, (i) => {
       for (const n of neighbours(i))
         if (kind === 'gate' ? s.gates.includes(n) : s.occ[n] === WALL) {
+          if (attackers(s, n) >= ASSAULT_PER_TILE) {
+            full = true;
+            continue;
+          }
           tile = n;
           return true;
         }
@@ -95,6 +101,7 @@ export function pickBreach(s: GameState, from: number): { tile: number; stand: n
     });
     if (stand) return { tile, stand };
   }
+  if (full) return { tile: -1, stand: [] };
   return null;
 }
 
@@ -116,3 +123,29 @@ export function mendable(s: GameState, x: number, y: number): number[] {
 
 /** An engineer puts a tile right. */
 export const mend = (s: GameState, i: number): void => forget(s, i);
+
+/**
+ * The hurt wall or gate an engineer at `road` can be sent to when no building needs him: the most hurt tile that no raider is at and no
+ * other engineer is heading for, with the shortest way (at most `range` tiles) to a road tile from where he can reach it. A wall far from
+ * every street waits for one to be built.
+ */
+export function callToWall(s: GameState, road: number, range: number): { tile: number; path: number[] } | null {
+  const taken = new Set(s.walkers.filter((w) => w.role === 'engineer' && w.mend !== undefined).map((w) => w.mend));
+  const hurt = Object.keys(s.wallDamage)
+    .map(Number)
+    .filter((i) => isBarrier(s, i) && !taken.has(i) && !underAttack(s, i))
+    .sort((a, b) => damageOf(s, b) / hpOf(s, b) - damageOf(s, a) / hpOf(s, a) || a - b);
+  for (const tile of hurt.slice(0, 6)) {
+    let best: number[] | null = null;
+    const tx = tile % MAP_SIZE;
+    const ty = Math.floor(tile / MAP_SIZE);
+    for (let dy = -MEND_REACH; dy <= MEND_REACH; dy++)
+      for (let dx = -MEND_REACH; dx <= MEND_REACH; dx++) {
+        if (!inMap(tx + dx, ty + dy) || s.occ[idx(tx + dx, ty + dy)] !== ROAD) continue;
+        const path = roadPath(s, road, idx(tx + dx, ty + dy));
+        if (path && path.length <= range && (!best || path.length < best.length)) best = path;
+      }
+    if (best) return { tile, path: best };
+  }
+  return null;
+}

@@ -154,7 +154,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     return e === null || e === 'funds';
   };
   /** Lay the cheapest road from the network to any of the goal tiles, bridges where it must cross water. */
-  const connect = (goals: number[], avoid?: Set<number>): boolean => {
+  /** Lay a street from the network to one of `goals`; `dry` only asks whether the street can run. */
+  const connect = (goals: number[], avoid?: Set<number>, dry = false): boolean => {
     const goal = new Set(goals.filter((g) => roadable(g) && !avoid?.has(g)));
     if (!goal.size) return false;
     if ([...goal].some((g) => net.has(g))) return true;
@@ -181,6 +182,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       }
     }
     if (hit < 0) return false;
+    if (dry) return true;
     const path: number[] = [];
     for (let i = hit; i >= 0 && !net.has(i); i = prev.get(i)!) path.push(i);
     const cost = path.reduce((n, i) => n + (s.tiles[i] === T.water ? KINDS.bridge.cost : KINDS.road.cost) + (s.tiles[i] === T.forest ? CLEAR_COST : 0), 0);
@@ -878,7 +880,17 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         const w = stretchList[pick];
         const have = per[pick];
         // the tower stands where the stretch needs it; the street that lets prefects and engineers reach it follows
-        const tw = put('tower', w.x + ((have % 2) * 2 - 1) * (have >> 1) * 2, w.y + (((have >> 1) % 2) * 2 - 1) * (have >> 1) * 2, 'out', false, undefined, true);
+        // a tower no street can reach would burn with no prefect called to it (none can be sent where the road does not run): a place of
+        // the stretch's own that a street can reach is taken before one that none can, and when none can the first is used as it was
+        let spot = -1;
+        for (let k = have; k < have + 4 && spot < 0; k++) {
+          const tx = w.x + ((k % 2) * 2 - 1) * (k >> 1) * 2;
+          const ty = w.y + (((k >> 1) % 2) * 2 - 1) * (k >> 1) * 2;
+          const at = findSpot('tower', tx, ty, 'out', false);
+          if (at && connect(perimeter(at.x, at.y, 2), new Set(footprint(at.x, at.y, 2)), true)) spot = k;
+        }
+        if (spot < 0) spot = have;
+        const tw = put('tower', w.x + ((spot % 2) * 2 - 1) * (spot >> 1) * 2, w.y + (((spot >> 1) % 2) * 2 - 1) * (spot >> 1) * 2, 'out', false, undefined, true);
         if (tw) connect(perimeter(tw.x, tw.y, 2), new Set(footprint(tw.x, tw.y, 2)));
       }
     } else if (towers < Math.min(10, 2 + Math.floor(p / 100))) {

@@ -20,6 +20,18 @@ describe('markets keep themselves stocked', () => {
     expect(buyers.map((x) => x.good).sort()).toEqual(['pots', undefined]);
   });
 
+  it('sends one goods buyer for every house good the warehouses hold, not one in all', () => {
+    const s = town();
+    settled(s, 8);
+    const w = beside(s, 'warehouse', 20);
+    const m = beside(s, 'market', 24);
+    w.goods.pots = 16;
+    w.goods.oil = 16;
+    let carried: (string | undefined)[] = [];
+    run(s, 200, () => (carried = s.walkers.filter((x) => x.role === 'buyer' && x.home === m.id && x.good).map((x) => x.good)).length === 2);
+    expect(carried.sort()).toEqual(['oil', 'pots']);
+  });
+
   it('walks past a granary that is nearly empty to one that can fill the basket', () => {
     const s = town();
     settled(s, 8);

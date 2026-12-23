@@ -272,7 +272,7 @@ function sendForGoods(s: GameState, b: Building, road: number): void {
 export const MARKET_TOP_UP = 50;
 
 /**
- * A market keeps two buyers: one for food, one for household goods, so a trip for a few pots
+ * A market keeps a buyer for food and one for each household good it has room for, so a trip for a few pots
  * never leaves the food stall empty. The food buyer goes to the nearest granary that can fill
  * the basket, and only failing that to one with less.
  */
@@ -284,9 +284,8 @@ function restockMarket(s: GameState, b: Building, road: number): void {
     const g = nearest(s, road, (o) => o.kind === 'granary' && o.food >= want) ?? nearest(s, road, (o) => o.kind === 'granary' && o.food > 0);
     if (g) spawn(s, 'buyer', b, road, { target: g.b.id, path: g.path });
   }
-  if (out.some((w) => w.good)) return;
-  const wants = houseGoodsOf(s.civ).filter((g) => (b.goods[g] ?? 0) + GOODS_LOAD <= MARKET_GOODS_CAP).sort((x, y) => (b.goods[x] ?? 0) - (b.goods[y] ?? 0));
-  for (const g of wants) if (fetch(s, b, road, g, 'buyer')) return;
+  const wants = houseGoodsOf(s.civ).filter((g) => (b.goods[g] ?? 0) + GOODS_LOAD <= MARKET_GOODS_CAP && !out.some((w) => w.good === g)).sort((x, y) => (b.goods[x] ?? 0) - (b.goods[y] ?? 0));
+  for (const g of wants) fetch(s, b, road, g, 'buyer');
 }
 
 /** A trading post or a dock gathers exports from the warehouses and carts imports out to them. */

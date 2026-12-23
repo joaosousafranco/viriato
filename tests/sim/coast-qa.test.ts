@@ -239,7 +239,7 @@ describe('3. raiders on qabtil', () => {
     expect(raidWarning(s), 'a tower alone is not enough').toBe(warn);
     s.buildings.pop();
     s.occ[idx(10, 28)] = WALL;
-    expect(raidWarning(s), 'a palisade alone is not enough').toBe(warn);
+    expect(raidWarning(s), 'a palisade alone is not enough').toMatch(/watchtower/i);
     s.occ[idx(10, 28)] = 0;
     // the gathering line names both too
     expect(raidTip(s, true)).toMatch(/palisade/i);
@@ -265,14 +265,15 @@ describe('3. raiders on qabtil', () => {
     expect(place(s, 'wall', 10, 28)).toBe(true);
   });
 
-  it('stops the standing warning once a real watchtower and a real palisade stand', () => {
+  it('keeps the standing warning while a real watchtower and a lone palisade tile leave the town open', () => {
     const s = q();
     paint(s, 'road', Array.from({ length: 21 }, (_, i) => ({ x: 6 + i, y: 30 })));
     const tower = put(s, 'tower')!;
     place(s, 'wall', 10, 28);
     expect(raidWarning(s), 'an unmanned tower does not silence it').not.toBeNull();
     tower.staffed = true;
-    expect(raidWarning(s)).toBeNull();
+    // the watchtower itself stands in the open, so a lone palisade tile does not close the town: the warning stays, and says so
+    expect(raidWarning(s)).toMatch(/1 building lies open/);
   });
 });
 

@@ -6,7 +6,7 @@ import { report } from '../sim/step';
 import { GameState, TICKS_PER_MONTH } from '../sim/types';
 import { council, councilKey } from './council';
 import { feudLines } from './feud';
-import { raidTip, raidWarning } from './raidwarn';
+import { gapOf, raidTip, raidWarning, showGap } from './raidwarn';
 import { S, howGoal, patronTab, textOf } from './strings';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
@@ -85,7 +85,20 @@ function townTab(s: GameState, body: HTMLElement): void {
   if (raidLine) tips.append(el('li', 'bad', raidLine));
   const standing = raidWarning(s);
   // neutral while the town is merely warned; red only once a band is gathering or here (the line above)
-  if (standing && !s.raiders.length && !raidLine) tips.append(el('li', '', standing));
+  if (standing && !s.raiders.length && !raidLine) {
+    const li = el('li', '', standing);
+    const gap = gapOf(s);
+    if (gap !== null) {
+      // a tap on the line takes the camera to the open tile (the sheet gives way to the map)
+      li.classList.add('tap');
+      li.tabIndex = 0;
+      li.setAttribute('role', 'button');
+      const go = (): void => showGap(gap);
+      li.addEventListener('click', go);
+      li.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), go()));
+    }
+    tips.append(li);
+  }
   if (r.hungry) tips.append(el('li', 'bad', S.advisorLines.tipHungry));
   tip(r.needs.road, S.advisorLines.tipRoad);
   tip(r.needs.water, S.advisorLines.tipWater);

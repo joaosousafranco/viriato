@@ -26,6 +26,7 @@ import { enterable, nearestOpen } from './ui/enter';
 import type { Building } from './sim/types';
 import { createHome } from './ui/home';
 import { createHud } from './ui/hud';
+import { whenGapShown } from './ui/raidwarn';
 import { noticeText } from './ui/notice';
 import { S, errorText, textOf } from './ui/strings';
 
@@ -562,6 +563,10 @@ hud.setCamera(rig.mode);
 if (!sandbox && !(arrival && arrived?.ok)) showHome(saved);
 
 const activity = createActivityLayer(view.scene);
+whenGapShown((tile) => {
+  rig.centre((tile % MAP_SIZE) + 0.5, Math.floor(tile / MAP_SIZE) + 0.5);
+  hud.closeModal();
+});
 let layer: Awaited<ReturnType<typeof createBuildingLayer>> | null = null;
 let walkers: Awaited<ReturnType<typeof createWalkersView>>;
 let ships: Awaited<ReturnType<typeof createShipsView>>;

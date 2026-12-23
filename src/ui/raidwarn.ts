@@ -1,20 +1,20 @@
+import { exposure, wallWatched } from '../sim/exposure';
 import { GameState, WALL } from '../sim/types';
 import { S, textOf } from './strings';
 
-/** A tile of wall stands (walls are laid tile by tile, not built as buildings) and at least one watchtower has its watch posted. */
-export function defended(s: GameState): boolean {
-  return s.occ.includes(WALL) && s.buildings.some((b) => b.kind === 'tower' && b.staffed);
-}
-
 /**
- * The standing warning, on every level: it names the remedy (the wall and the watchtower, in the words of the level's
- * civilization) from the first day, so the player is told before any danger turns red. It stays until a wall stands and
- * at least one tower is manned, and gives way to the raid lines once a band is on the way.
+ * The standing warning, on every level: it names the remedy (the wall, the gate and the watchtower, in the words of the
+ * level's civilization) from the first day, so the player is told before any danger turns red. It stays until no building
+ * can be reached from where raiders come in and a manned tower or fort has a wall or gate tile in range, and it gives way
+ * to the raid lines once a band is on the way.
  */
 export function raidWarning(s: GameState): string | null {
-  if (defended(s)) return null;
   const t = textOf(s.civ);
-  return S.advisorLines.raidStanding(t.tools.wall, t.tools.tower);
+  const { exposed } = exposure(s);
+  if (exposed > 0) return S.advisorLines.raidOpen(exposed, t.tools.wall, t.tools.gate, t.tools.tower);
+  if (wallWatched(s)) return null;
+  // nothing is exposed: either no wall stands yet (the first-day line), or it stands and no tower has it in range
+  return s.occ.includes(WALL) || s.gates.length ? S.advisorLines.raidUnwatched(t.tools.tower) : S.advisorLines.raidStanding(t.tools.wall, t.tools.tower);
 }
 
 /** The line for raiders gathering or arrived, naming the remedy in the civilization's own words. Null when none is called for. */
@@ -23,4 +23,17 @@ export function raidTip(s: GameState, gathering: boolean): string | null {
   if (!gathering) return null;
   const t = textOf(s.civ);
   return S.advisorLines.raidSoon(t.tools.wall, t.tools.tower);
+}
+
+let onShowGap: ((tile: number) => void) | null = null;
+/** The game says what to do when the player taps the warning: bring the open tile into view. */
+export function whenGapShown(fn: (tile: number) => void): void {
+  onShowGap = fn;
+}
+/** The open tile the warning points at, for the line to offer a tap; null when nothing lies open. */
+export function gapOf(s: GameState): number | null {
+  return exposure(s).gap;
+}
+export function showGap(tile: number): void {
+  onShowGap?.(tile);
 }

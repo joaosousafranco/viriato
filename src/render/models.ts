@@ -416,7 +416,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     flowTime.value = seconds % 1000;
     let sig = `${s.nextId}:${s.buildings.length}:${s.rubble.length}:`;
     let levels = 0;
-    for (const b of s.buildings) levels += (b.level + (b.build ? 1 + b.build.stage : 0) * 7 + (cropStage(b, s.civ) ?? 0) * 11 + (b.staffed ? 0 : 5) + (sickNow(s, b) ? 3 : 0) + (b.kind === 'fishrack' && racked(b) ? 1009 : 0) + (b.kind === 'boatshed' && hullOnStocks(b) ? 2003 : 0) + (b.kind === 'boatshed' ? (shedName(s, b) === 'boatshed' ? 0 : 4001 * (b.fleet?.ships ?? 0)) : 0)) * (b.id % 97);
+    for (const b of s.buildings) levels += (b.level + (b.build ? 1 + b.build.stage : 0) * 7 + (cropStage(b, s.civ) ?? 0) * 11 + (b.staffed ? 0 : 5) + (b.stalled ? 17 : 0) + (sickNow(s, b) ? 3 : 0) + (b.kind === 'fishrack' && racked(b) ? 1009 : 0) + (b.kind === 'boatshed' && hullOnStocks(b) ? 2003 : 0) + (b.kind === 'boatshed' ? (shedName(s, b) === 'boatshed' ? 0 : 4001 * (b.fleet?.ships ?? 0)) : 0)) * (b.id % 97);
     let roads = 0;
     for (let i = 0; i < s.occ.length; i++) if (s.occ[i] === ROAD) roads += i;
     let walls = 0;
@@ -428,7 +428,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     signature = sig;
 
     const lists = new Map<string, THREE.Matrix4[]>();
-    // buildings standing idle for want of workers are drawn dull and dark
+    // buildings standing idle for want of workers, or stalled for want of room in the stores, are drawn dull and dark
     const idle = new Set<THREE.Matrix4>();
     // houses that have fallen sick are drawn pale and sickly
     const sickly = new Set<THREE.Matrix4>();
@@ -446,7 +446,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     for (const b of s.buildings) {
       const size = KINDS[b.kind].size;
       const turns = facing(s, b);
-      const dull = KINDS[b.kind].workers > 0 && !b.staffed && !(b.build && !b.build.started);
+      const dull = (KINDS[b.kind].workers > 0 && !b.staffed && !(b.build && !b.build.started)) || (b.stalled === true && b.staffed);
       push(b.kind === 'house' ? `house${b.level}` : b.build ? `${b.kind}_stage${b.build.stage + 1}` : b.kind === 'boatshed' ? shedName(s, b) : b.kind === 'fishrack' && !racked(b) ? 'fishrack_bare' : b.kind, b.x + size / 2, b.y + size / 2, turns, 0, dull, b.kind === 'house' && sickNow(s, b));
       // a hull taking shape on the stocks beside the shed
       if (b.kind === 'boatshed' && !b.build && hullOnStocks(b)) push('boatshed_stocks', b.x + size / 2, b.y + size / 2, turns, 0, dull);

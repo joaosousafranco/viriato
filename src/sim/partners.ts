@@ -4,7 +4,7 @@ import { Stock } from './types';
 /** The towns of the world a trade route can be opened to. */
 export type PartnerId = 'scallabis' | 'conimbriga' | 'ebora' | 'myrtilis' | 'corduba' | 'olisipo' | 'gades' | 'portuscale' | 'hispalis' | 'ostia' | NorsePartnerId | AndalusPartnerId;
 /** The `_p` keeps a partner's id apart from the id of the level of the same town. It is never shown. */
-export type NorsePartnerId = 'kaupang_p' | 'ribe_p' | 'hedeby_p' | 'birka_p' | 'dyflin_p';
+export type NorsePartnerId = 'kaupang_p' | 'ribe_p' | 'hedeby_p' | 'birka_p' | 'dyflin_p' | 'aldeigja_p';
 export type AndalusPartnerId = 'ishbiliya' | 'ushbuna' | 'qadis' | 'qurtuba';
 
 export interface Partner {
@@ -40,6 +40,8 @@ export const PARTNERS: Partner[] = [
   { id: 'hedeby_p', civ: 'norse', sea: true, fee: 400, sells: { silver: 48, beads: 32, amber: 24 }, buys: { cloth: 48, brooches: 32, mead: 32 }, slaves: { sells: 12, buys: 0, price: 115 } },
   { id: 'birka_p', civ: 'norse', sea: true, fee: 450, sells: { furs: 80, silver: 32, amber: 32 }, buys: { arms: 48, cloth: 48 }, slaves: { sells: 0, buys: 12, price: 120 } },
   { id: 'dyflin_p', civ: 'norse', sea: true, fee: 500, sells: { silver: 48, cloth: 32, ivory: 24 }, buys: { arms: 32, brooches: 32, stockfish: 32 }, slaves: { sells: 16, buys: 0, price: 110 } },
+  // The furthest northern route: Staraya Ladoga on the Volkhov, where the river road east begins. Eastern silver comes in; furs, amber, ivory and blades go out. It trades no people. First estimates.
+  { id: 'aldeigja_p', civ: 'norse', sea: true, fee: 550, sells: { silver: 64, beads: 24 }, buys: { furs: 64, amber: 32, ivory: 24, arms: 32 } },
   // The towns of al-Andalus, which the Norse reach on the coast levels.
   { id: 'ishbiliya', civ: 'andalus', sea: true, fee: 400, sells: { cloth: 48, beads: 32 }, buys: { furs: 48, amber: 32, ore: 48 } },
   { id: 'ushbuna', civ: 'andalus', sea: true, fee: 350, sells: { ivory: 24, silver: 32 }, buys: { timber: 64, furs: 32 } },

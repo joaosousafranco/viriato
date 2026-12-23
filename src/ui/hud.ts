@@ -1,3 +1,4 @@
+import { toastQueue } from './toasts';
 import './hud.css';
 import { Tool } from '../input/pointer';
 import { SPEED_LABEL } from '../loop';
@@ -438,6 +439,9 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
 
   function openSheet(kind: 'advisor' | 'menu' | 'intro' | 'end' | 'world', end?: 'won' | 'lost'): void {
     sheetKind = kind;
+    // a building card under a sheet would paint across it: the sheet has the screen
+    infoId = 0;
+    info.classList.remove('open');
     sheet.textContent = '';
     sheet.classList.toggle('wide-sheet', kind === 'world');
     const head = el('header');
@@ -752,6 +756,18 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   }
 
   let toastTimer = 0;
+  const toasts = toastQueue();
+  // lines that arrive together wait their turn; each stays long enough to read
+  function showToast(msg: string): void {
+    toastEl.textContent = msg;
+    toastEl.classList.add('open');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      const next = toasts.next();
+      if (next === null) toastEl.classList.remove('open');
+      else showToast(next);
+    }, toasts.hold(msg));
+  }
   const api: Hud = {
     stick,
     orbit,
@@ -874,11 +890,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       }
     },
     toast(msg) {
-      toastEl.textContent = msg;
-      toastEl.classList.add('open');
-      window.clearTimeout(toastTimer);
-      // long enough to read: longer sentences stay longer
-      toastTimer = window.setTimeout(() => toastEl.classList.remove('open'), Math.max(2600, msg.length * 80));
+      const now = toasts.push(msg);
+      if (now !== null) showToast(now);
     },
     showRuin(s, tile) {
       infoId = 0;
@@ -920,6 +933,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       closeSheet();
       infoId = 0;
       info.classList.remove('open');
+      toasts.clear();
+      window.clearTimeout(toastTimer);
       toastEl.classList.remove('open');
     },
   };

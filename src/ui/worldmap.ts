@@ -284,6 +284,12 @@ function land(civ: CivId, region: Region): SVGSVGElement {
   return map;
 }
 
+/** What the map says of a town's route: open, shut by a raid (open or never opened), or on offer. */
+export function routeStanding(s: GameState, id: PartnerId): 'open' | 'shut' | 'offer' {
+  if (routeClosed(s, id)) return 'shut';
+  return s.routes.includes(id) ? 'open' : 'offer';
+}
+
 /** The world map: the trade routes and goods of a town, or the choice of where to found the next one. */
 export function worldMap(o: WorldOptions): HTMLElement {
   const s = o.state;
@@ -406,9 +412,13 @@ export function worldMap(o: WorldOptions): HTMLElement {
     }
     const text = placeText(p.id);
     panel.append(civLine(s.civ), el('h3', '', text.name), el('p', 'civ-note', p.civ === 'andalus' ? S.world.ofAndalus : S.world.ofCiv(S.civs[p.civ].adjective)), el('p', '', text.line), ...(p.sea ? [el('p', 'sea-note', S.world.bySea)] : []), ...goodsList(p.id, 'sells', S.world.youBuy), ...goodsList(p.id, 'buys', S.world.theyBuy));
-    if (s.routes.includes(p.id)) {
+    const standing = routeStanding(s, p.id);
+    if (standing === 'shut' && !s.routes.includes(p.id)) {
+      // a town raided before any route was opened is as shut as one raided after: no offer, and the reason
+      panel.append(el('p', 'warn', S.voyage.reopens(text.name, reopensIn(s, p.id))));
+    } else if (s.routes.includes(p.id)) {
       // a route shut by a raid says when it opens again, in place of saying it is open
-      if (routeClosed(s, p.id)) panel.append(el('p', 'warn', S.voyage.reopens(text.name, reopensIn(s, p.id))));
+      if (standing === 'shut') panel.append(el('p', 'warn', S.voyage.reopens(text.name, reopensIn(s, p.id))));
       else panel.append(el('p', 'fine', p.sea ? S.world.openedSea : S.world.opened));
       if (hasSlavery(s) && partnerById(p.id).slaves) panel.append(...dealLines(s, p.id, changed));
       if (!s.buildings.some((b) => b.kind === (p.sea ? 'dock' : 'tradepost'))) panel.append(el('p', 'warn', p.sea ? S.world.needDock : S.world.needPost));

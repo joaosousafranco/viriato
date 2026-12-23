@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LevelId } from '../../src/sim/types';
+import { offers } from '../../src/sim/levels';
+import { Kind, LevelId } from '../../src/sim/types';
 import { romeRun } from './rome-compare';
 
 // Ten-year runs of a Roman town (24 level-5 houses, every house good's makers, three warehouses, no raids) on four Roman
@@ -19,6 +20,8 @@ describe('Rome over ten years is no worse for the warehouse rule', () => {
       const was = MAIN[id];
       const r = romeRun(id);
       expect(r.status).toBe('playing');
+      // the harness opens the building steps, so the only buildings it cannot place are ones the level never offers
+      expect(r.failed.filter((k) => offers(id, k as Kind)), `${id} failed to place`).toEqual([]);
       expect(r.houses).toBeGreaterThanOrEqual(was.houses);
       // one house of slack: the carts' timing differs, and a single house on the edge of level 5 swings either way
       expect(r.byLevel[5] ?? 0).toBeGreaterThanOrEqual(was.level5 - 1);
@@ -27,6 +30,8 @@ describe('Rome over ten years is no worse for the warehouse rule', () => {
       // house-slots with none of a good, on average over the run: a whole slot of slack for the different cart timing
       for (const [g, n] of Object.entries(was.empty)) expect(r.emptyMean[g], `${id} ${g}`).toBeLessThanOrEqual(n + 1);
       expect(r.lostHouses).toBeLessThanOrEqual(11);
+      // the Valley's MAIN row was taken while the harness left its workshops shut (0 houses at level 5); with the steps open it reaches 17
+      if (id === 'valley') expect(r.byLevel[5] ?? 0).toBeGreaterThanOrEqual(10);
     }, 120_000);
   }
 });

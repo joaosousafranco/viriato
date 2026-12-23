@@ -5,9 +5,9 @@ import { GameState, WALL } from './types';
  * `GameState.wallDamage`, by tile index, as the points it has lost. A tile with no entry is whole.
  */
 
-/** Points of strength: a band of three raiders breaks one wall tile in 150 ticks, and a gate in 100. */
-export const WALL_HP = 450;
-export const GATE_HP = 300;
+/** Points of strength: a band of three raiders breaks one wall tile in 200 ticks, and a gate in 133 (see "Walls hold" in docs/scope/vikings-balance.md for how these were set). */
+export const WALL_HP = 600;
+export const GATE_HP = 400;
 
 export const isBarrier = (s: GameState, i: number): boolean => s.occ[i] === WALL || s.gates.includes(i);
 
@@ -29,4 +29,11 @@ export function wallStage(s: GameState, i: number): 0 | 1 | 2 {
 /** The tile is gone or built again: nothing is remembered of the damage. */
 export function forget(s: GameState, i: number): void {
   delete s.wallDamage[i];
+}
+
+/** Raiders strike a tile: it loses `hit` points. True when that was the last of it. */
+export function strike(s: GameState, i: number, hit: number): boolean {
+  const lost = damageOf(s, i) + hit;
+  s.wallDamage[i] = lost;
+  return lost >= hpOf(s, i);
 }

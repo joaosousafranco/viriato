@@ -236,8 +236,8 @@ const WRATH: Record<God, (s: GameState) => boolean> = {
   },
 };
 
-/** Ticks raiders take to break a gate or wall: Bandua's wrath halves it for a year. */
-export const breachTicksIn = (s: GameState, base: number): number => (s.tick < s.gods.bandua.until ? Math.round(base / GATE_CURSE_SPEED) : base);
+/** How hard each raider strikes a wall or gate: Bandua's wrath doubles it for a year. */
+export const breachHitIn = (s: GameState): number => (s.tick < s.gods.bandua.until ? GATE_CURSE_SPEED : 1);
 
 /** Once a month: the moods move towards their targets, angry gods warn and strike, pleased ones bless, and the visits of the last month are written into each house's three-month memory. */
 export function stepGods(s: GameState): void {

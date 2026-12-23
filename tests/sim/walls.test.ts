@@ -3,7 +3,9 @@ import { loadGame, saveGame, Store } from '../../src/save/save';
 import { demolish, place } from '../../src/sim/build';
 import { createLevel } from '../../src/sim/levels';
 import { GATE_HP, WALL_HP, damageOf, forget, hpOf, isBarrier, strengthOf, wallStage } from '../../src/sim/walls';
-import { GameState, WALL, idx } from '../../src/sim/types';
+import { stepDefence, breachHit } from '../../src/sim/defence';
+import { GATE_CURSE_SPEED } from '../../src/sim/gods';
+import { GameState, MAP_SIZE, ROAD, WALL, idx } from '../../src/sim/types';
 import { town } from './helpers';
 
 function memory(): Store {
@@ -101,5 +103,91 @@ describe('wall damage is state (task 2)', () => {
     notAMap.wallDamage = [1, 2];
     saveGame(notAMap, store);
     expect(loaded(store).wallDamage).toEqual({});
+  });
+});
+
+/** A band of `n` raiders standing at `at`, each set on breaking `prey`, as if they had walked up to it. */
+function bandAt(s: GameState, n: number, at: number, prey: number): void {
+  for (let k = 0; k < n; k++)
+    s.raiders.push({ id: s.nextId++, x: at % MAP_SIZE, y: Math.floor(at / MAP_SIZE), path: [], hp: 12, prey, work: 0, fleeing: false });
+}
+/** Steps of defence until the tile is gone (or `limit`). */
+function until(s: GameState, i: number, limit = 2000): number {
+  let n = 0;
+  while (isBarrier(s, i) && n < limit) {
+    stepDefence(s);
+    n++;
+  }
+  return n;
+}
+
+describe('damage belongs to the wall, and a bigger band breaks it sooner (task 3)', () => {
+  it('A-5: six raiders on one wall tile break it in about half the time three need', () => {
+    const three = withWallAndGate();
+    bandAt(three.s, 3, idx(20, 19), three.wall);
+    const six = withWallAndGate();
+    bandAt(six.s, 6, idx(20, 19), six.wall);
+    const t3 = until(three.s, three.wall);
+    const t6 = until(six.s, six.wall);
+    expect(t3).toBeGreaterThan(WALL_HP / 3 - WALL_HP / 30);
+    expect(t3).toBeLessThanOrEqual(WALL_HP / 3 + WALL_HP / 30);
+    expect(Math.abs(t6 - t3 / 2)).toBeLessThanOrEqual(t3 / 20 + 1);
+    expect(six.s.occ[six.wall]).toBe(0);
+    expect(six.s.ruins.some((r) => r.kind === 'wall' && r.cause === 'raid')).toBe(true);
+  });
+
+  it('A-6: the same band of three brings down a gate sooner than a wall', () => {
+    const w = withWallAndGate();
+    bandAt(w.s, 3, idx(20, 19), w.wall);
+    const tWall = until(w.s, w.wall);
+    const { s, gate } = withWallAndGate();
+    bandAt(s, 3, idx(21, 30), gate);
+    const tGate = until(s, gate);
+    expect(tGate).toBeLessThan(tWall);
+    expect(tGate).toBeGreaterThan(GATE_HP / 3 - GATE_HP / 30);
+    expect(tGate).toBeLessThanOrEqual(GATE_HP / 3 + GATE_HP / 30 + 1);
+    expect(s.gates.includes(gate)).toBe(false);
+    expect(s.occ[gate]).toBe(ROAD); // the road stays
+  });
+
+  it('a fallen tile is told of, costs peace, and its raiders look again', () => {
+    const { s, wall } = withWallAndGate();
+    bandAt(s, 3, idx(20, 19), wall);
+    s.ratings.peace = 60;
+    const peace = s.ratings.peace;
+    until(s, wall);
+    expect(s.news).toContain('breach');
+    expect(s.ratings.peace).toBeLessThan(peace);
+    expect(s.raiders.every((r) => r.prey === -1)).toBe(true);
+    expect(damageOf(s, wall)).toBe(0);
+  });
+
+  it('A-7: the damage stays when the band is beaten, and the next band starts from there', () => {
+    const { s, wall } = withWallAndGate();
+    bandAt(s, 3, idx(20, 19), wall);
+    for (let i = 0; i < WALL_HP / 3 / 2; i++) stepDefence(s);
+    const hurt = damageOf(s, wall);
+    expect(hurt).toBeGreaterThan(WALL_HP / 2 - 5);
+    expect(hurt).toBeLessThan(WALL_HP / 2 + 5);
+    for (const r of s.raiders) r.hp = 0;
+    stepDefence(s);
+    expect(s.raiders).toHaveLength(0);
+    expect(damageOf(s, wall)).toBe(hurt);
+    bandAt(s, 3, idx(20, 19), wall);
+    const rest = until(s, wall);
+    expect(rest).toBeLessThanOrEqual(Math.ceil((WALL_HP - hurt) / 3) + 1);
+  });
+
+  it("Bandua's wrath makes every blow count double, as it did the time", () => {
+    const { s } = withWallAndGate();
+    expect(breachHit(s)).toBe(1);
+    s.gods.bandua.until = s.tick + 100;
+    expect(breachHit(s)).toBe(GATE_CURSE_SPEED);
+  });
+
+  it('a lone raider needs the whole of the wall\'s strength: his friends are what make it quick', () => {
+    const { s, wall } = withWallAndGate();
+    bandAt(s, 1, idx(20, 19), wall);
+    expect(until(s, wall)).toBeGreaterThan(WALL_HP - 5);
   });
 });

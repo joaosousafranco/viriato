@@ -5,7 +5,7 @@ import type { Layer } from './mix';
  * Phone and laptop speakers play almost nothing under ~200 Hz, so the town sounds sit above that.
  */
 export const MASTER_GAIN = 1;
-export const MUSIC_LEVEL = 0.8;
+export const MUSIC_LEVEL = 0.6;
 export const CITY_LEVEL = 1;
 
 /** Noise-bed levels at full mix (the filtered noise is quiet by itself). */

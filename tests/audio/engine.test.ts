@@ -232,6 +232,18 @@ describe('audio engine', () => {
     expect(next.gain.ramps).toEqual([1]);
   });
 
+  it('lets go of the previous recording after a crossfade, so only one decoded track is kept (fetched again if needed)', async () => {
+    const e = createEngine({ music: true, city: true }, { base: './' });
+    press();
+    await settle();
+    e.setCiv('norse');
+    await settle();
+    expect(fetched).toHaveLength(2);
+    e.setCiv('rome');
+    await settle();
+    expect(fetched).toEqual([`./audio/${MUSIC_TRACKS.rome}`, `./audio/${MUSIC_TRACKS.norse}`, `./audio/${MUSIC_TRACKS.rome}`]);
+  });
+
   it('carries on without music, and does not throw, when the file cannot be fetched', async () => {
     vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
     createEngine({ music: true, city: true }, { base: './' });

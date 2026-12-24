@@ -90,7 +90,7 @@ export function createEngine(initial: SoundPrefs, opts: { base?: string } = {}):
     ctx = new Ctx!();
     const master = ctx.createGain();
     master.gain.value = MASTER_GAIN;
-    // a compressor in front of the speakers: loud enough on small ones, with a limiter to catch the peaks
+    // a compressor in front of the speakers: loud enough on small ones, with a limiter holding the peaks near -1 dBFS
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -24;
     comp.knee.value = 10;
@@ -170,6 +170,8 @@ export function createEngine(initial: SoundPrefs, opts: { base?: string } = {}):
       if (playing) {
         ramp(playing.gain, 0, MUSIC_FADE);
         playing.src.stop(ctx.currentTime + MUSIC_FADE + 0.1);
+        // a decoded track is ~80 MB: forget the old one, so it is freed once it has faded out (fetched again if needed)
+        recordings.delete(playing.file);
       }
       playing = { file, src, gain };
     });

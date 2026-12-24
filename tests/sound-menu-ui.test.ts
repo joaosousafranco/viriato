@@ -48,4 +48,12 @@ describe('Sound section of the menu', () => {
     expect(prefs.city).toBe(true);
     expect(city.attrs['aria-checked']).toBe('true');
   });
+  it('credits the recorded music under the switches', () => {
+    const root = soundSwitches({ music() {}, city() {} }, { music: true, city: true }) as unknown as Fake;
+    const credit = root.all().find((n) => n.className === 'credit');
+    expect(credit).toBeDefined();
+    const text = credit!.all().map((n) => n.textContent).join(' ');
+    expect(text).toContain(S.menuItems.musicCredit);
+    expect(text).toContain('RandomMind');
+  });
 });

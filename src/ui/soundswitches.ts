@@ -35,6 +35,9 @@ export function soundSwitches(on: { music(v: boolean): void; city(v: boolean): v
     });
     list.append(bt);
   }
-  box.append(head, list);
+  const credit = document.createElement('p');
+  credit.className = 'credit';
+  credit.textContent = S.menuItems.musicCredit;
+  box.append(head, list, credit);
   return box;
 }

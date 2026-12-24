@@ -1,0 +1,184 @@
+import type { CivId } from '../sim/civs';
+import { LAYERS, type Layer, type Mix } from './mix';
+import type { SoundPrefs } from './prefs';
+import { BEATS_PER_BAR, phrase } from './score';
+
+/**
+ * The Web Audio side. It only plays: what to play is decided by `cityMix` and `phrase`, which are tested.
+ * One context, started on the first touch or key; does nothing at all where Web Audio is missing.
+ */
+export interface Engine {
+  setMusic(on: boolean): void;
+  setCity(on: boolean): void;
+  setCiv(civ: CivId): void;
+  /** Feed it the mix a few times a second; each layer eases towards its level. */
+  update(mix: Mix): void;
+}
+
+const FADE = 0.5; // seconds to fade a part in or out
+const TONIC = 110; // A2
+const BPM = 72;
+const BEAT = 60 / BPM;
+const hz = (semi: number): number => TONIC * Math.pow(2, semi / 12);
+
+/** Filtered noise beds. `crowd` has none: a murmur made of noise sounds artificial, so that layer is not played. */
+const BEDS: Partial<Record<Layer, { type: BiquadFilterType; freq: number; q: number; gain: number }>> = {
+  fire: { type: 'bandpass', freq: 1400, q: 0.6, gain: 0.35 },
+  market: { type: 'bandpass', freq: 700, q: 0.8, gain: 0.12 },
+  water: { type: 'lowpass', freq: 500, q: 0.5, gain: 0.25 },
+  nature: { type: 'highpass', freq: 4200, q: 0.4, gain: 0.04 },
+};
+
+/** Short one-off sounds, with how often (per second) each plays at full level. */
+const ONE_OFFS: Partial<Record<Layer, { rate: number; play: (c: AudioContext, out: AudioNode, t: number) => void }>> = {
+  fire: { rate: 6, play: (c, o, t) => click(c, o, t, 2600, 0.05, 0.22) },
+  work: { rate: 1.6, play: (c, o, t) => tone(c, o, t, 190, 0.09, 0.22, 'triangle') },
+  building: { rate: 1.6, play: (c, o, t) => tone(c, o, t, 120, 0.12, 0.28, 'square') },
+  nature: { rate: 0.35, play: (c, o, t) => chirp(c, o, t) },
+};
+
+function tone(c: AudioContext, out: AudioNode, t: number, f: number, len: number, vol: number, type: OscillatorType): void {
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f, t);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  o.connect(g).connect(out);
+  o.start(t);
+  o.stop(t + len + 0.02);
+}
+
+function click(c: AudioContext, out: AudioNode, t: number, f: number, len: number, vol: number): void {
+  tone(c, out, t, f * (0.7 + Math.random() * 0.6), len, vol, 'sawtooth');
+}
+
+function chirp(c: AudioContext, out: AudioNode, t: number): void {
+  const o = c.createOscillator();
+  const g = c.createGain();
+  const base = 2200 + Math.random() * 1800;
+  o.frequency.setValueAtTime(base, t);
+  o.frequency.exponentialRampToValueAtTime(base * 1.4, t + 0.08);
+  g.gain.setValueAtTime(0.05, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  o.connect(g).connect(out);
+  o.start(t);
+  o.stop(t + 0.15);
+}
+
+export function createEngine(initial: SoundPrefs): Engine {
+  const Ctx: typeof AudioContext | undefined = typeof window === 'undefined' ? undefined : (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
+  const prefs = { ...initial };
+  let civ: CivId = 'rome';
+  let latest: Mix | null = null;
+  if (!Ctx) return { setMusic: (on) => void (prefs.music = on), setCity: (on) => void (prefs.city = on), setCiv: () => {}, update: () => {} };
+
+  let ctx: AudioContext | null = null;
+  let musicGain: GainNode;
+  let cityGain: GainNode;
+  const beds = new Map<Layer, GainNode>();
+  let nextBar = 0;
+  let barAt = 0;
+
+  function ramp(g: GainNode, v: number, secs: number): void {
+    const t = ctx!.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(v, t + secs);
+  }
+
+  function build(): void {
+    ctx = new Ctx!();
+    const master = ctx.createGain();
+    master.gain.value = 0.7;
+    master.connect(ctx.destination);
+    musicGain = ctx.createGain();
+    musicGain.gain.value = prefs.music ? 1 : 0;
+    cityGain = ctx.createGain();
+    cityGain.gain.value = prefs.city ? 1 : 0;
+    musicGain.connect(master);
+    cityGain.connect(master);
+    const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    for (const l of LAYERS) {
+      const cfg = BEDS[l];
+      if (!cfg) continue;
+      const src = ctx.createBufferSource();
+      src.buffer = noise;
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = cfg.type;
+      f.frequency.value = cfg.freq;
+      f.Q.value = cfg.q;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      src.connect(f).connect(g).connect(cityGain);
+      src.start();
+      beds.set(l, g);
+    }
+    barAt = ctx.currentTime + 0.3;
+    window.setInterval(schedule, 400);
+    if (latest) update(latest);
+  }
+
+  /** Queue the next bars of music a little ahead of the clock. */
+  function schedule(): void {
+    if (!ctx || ctx.state !== 'running') return;
+    while (barAt < ctx.currentTime + 1.5) {
+      for (const n of phrase(civ, 1, nextBar)) {
+        const t = barAt + n.time * BEAT;
+        const len = n.length * BEAT;
+        if (n.voice === 'drone') tone(ctx, musicGain, t, hz(n.pitch), len, 0.07, 'sine');
+        else if (n.voice === 'drum') tone(ctx, musicGain, t, 70, 0.25, 0.3, 'sine');
+        else {
+          // a plucked string: a bright start that dies away
+          tone(ctx, musicGain, t, hz(n.pitch), Math.max(len, 0.6), 0.14, 'triangle');
+          tone(ctx, musicGain, t, hz(n.pitch) * 2, 0.25, 0.04, 'sine');
+        }
+      }
+      barAt += BEATS_PER_BAR * BEAT;
+      nextBar++;
+    }
+  }
+
+  function unlock(): void {
+    if (!ctx) build();
+    if (document.hidden) return;
+    void ctx!.resume();
+  }
+  for (const e of ['pointerdown', 'keydown'] as const) window.addEventListener(e, unlock, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) void ctx.suspend();
+    else void ctx.resume();
+  });
+
+  function update(mix: Mix): void {
+    latest = mix;
+    if (!ctx || ctx.state !== 'running' || !prefs.city) return;
+    const t = ctx.currentTime;
+    for (const l of LAYERS) {
+      const bed = beds.get(l);
+      if (bed) bed.gain.setTargetAtTime(mix[l] * BEDS[l]!.gain, t, 0.5);
+      const one = ONE_OFFS[l];
+      // four updates a second: the chance of one sound per update
+      if (one && Math.random() < (mix[l] * one.rate) / 4) one.play(ctx, cityGain, t + Math.random() * 0.2);
+    }
+  }
+
+  return {
+    setMusic(on) {
+      prefs.music = on;
+      if (ctx) ramp(musicGain, on ? 1 : 0, FADE);
+    },
+    setCity(on) {
+      prefs.city = on;
+      if (ctx) ramp(cityGain, on ? 1 : 0, FADE);
+    },
+    setCiv(c) {
+      civ = c;
+    },
+    update,
+  };
+}

@@ -90,24 +90,23 @@ export function createEngine(initial: SoundPrefs, opts: { base?: string } = {}):
     ctx = new Ctx!();
     const master = ctx.createGain();
     master.gain.value = MASTER_GAIN;
-    // a compressor in front of the speakers: loud enough on small ones, never clipping
+    // a compressor in front of the speakers: loud enough on small ones, with a limiter to catch the peaks
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14;
+    comp.threshold.value = -24;
     comp.knee.value = 10;
-    comp.ratio.value = 6;
+    comp.ratio.value = 8;
     comp.attack.value = 0.005;
     comp.release.value = 0.25;
+    // then a limiter, to catch the peaks the compressor lets through
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -6;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.001;
+    limiter.release.value = 0.1;
     master.connect(comp);
-    comp.connect(ctx.destination);
-    // iOS mutes Web Audio on the silent switch unless the page says it is playing media
-    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
-    if (session) {
-      try {
-        session.type = 'playback';
-      } catch {
-        /* not allowed here: carry on */
-      }
-    }
+    comp.connect(limiter);
+    limiter.connect(ctx.destination);
     musicGain = ctx.createGain();
     musicGain.gain.value = prefs.music ? MUSIC_LEVEL : 0;
     cityGain = ctx.createGain();
@@ -181,8 +180,8 @@ export function createEngine(initial: SoundPrefs, opts: { base?: string } = {}):
     if (document.hidden) return;
     void ctx!.resume();
   }
-  // On iOS a touch only counts as a user activation when it ends (touchend/click); a mouse press (pointerdown) counts on desktop, and a touch pointerdown there is harmless: the context just stays suspended until the lift.
-  for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const) window.addEventListener(e, unlock, { passive: true });
+  // A touch only counts as a user activation when it ends (iOS: touchend/click; Chrome: pointerup too), never on pointerdown.
+  for (const e of ['pointerup', 'touchend', 'click', 'keydown'] as const) window.addEventListener(e, unlock, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) void ctx.suspend();

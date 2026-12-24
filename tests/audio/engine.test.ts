@@ -23,6 +23,11 @@ class Node {
   gain = new Param();
   frequency = new Param();
   Q = new Param();
+  threshold = new Param();
+  knee = new Param();
+  ratio = new Param();
+  attack = new Param();
+  release = new Param();
   type = '';
   buffer: unknown = null;
   loop = false;
@@ -43,6 +48,7 @@ class Ctx {
   destination = new Node();
   resumes = 0;
   suspends = 0;
+  compressors: Node[] = [];
   constructor() {
     made.ctx.push(this);
   }
@@ -53,6 +59,11 @@ class Ctx {
   }
   createBuffer(_c: number, len: number): { getChannelData(): Float32Array } {
     return { getChannelData: () => new Float32Array(len) };
+  }
+  createDynamicsCompressor(): Node {
+    const n = new Node();
+    this.compressors.push(n);
+    return n;
   }
   createBufferSource = (): Node => new Node();
   createBiquadFilter = (): Node => new Node();
@@ -201,5 +212,40 @@ describe('audio engine', () => {
     doc.hidden = true;
     press();
     expect(made.ctx[0].resumes).toBe(0);
+  });
+});
+
+describe('audio engine loudness and platform', () => {
+  it('routes the mix through a compressor before the speakers, with a master gain that is not quiet', () => {
+    const links: [unknown, unknown][] = [];
+    const orig = Node.prototype.connect;
+    Node.prototype.connect = function (n: unknown) {
+      links.push([this, n]);
+      return orig.call(this, n);
+    };
+    try {
+      createEngine({ music: true, city: true });
+      press();
+    } finally {
+      Node.prototype.connect = orig;
+    }
+    const ctx = made.ctx[0];
+    expect(ctx.compressors).toHaveLength(1);
+    expect(links.some(([a, b]) => a === ctx.compressors[0] && b === ctx.destination)).toBe(true);
+    expect(made.gains[0].gain.value).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it("asks iOS to play it with the silent switch on ('playback')", () => {
+    const nav = { audioSession: { type: 'auto' } };
+    vi.stubGlobal('navigator', nav);
+    createEngine({ music: true, city: true });
+    press();
+    expect(nav.audioSession.type).toBe('playback');
+  });
+
+  it('does nothing about the audio session where it does not exist', () => {
+    vi.stubGlobal('navigator', {});
+    createEngine({ music: true, city: true });
+    expect(() => press()).not.toThrow();
   });
 });

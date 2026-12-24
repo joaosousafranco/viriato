@@ -1,11 +1,11 @@
 import type { CivId } from '../sim/civs';
 import { LAYERS, type Layer, type Mix } from './mix';
 import type { SoundPrefs } from './prefs';
-import { BEATS_PER_BAR, phrase } from './score';
-import { BED_GAINS, CITY_LEVEL, MASTER_GAIN, MUSIC_LEVEL, noteVoicing } from './voicing';
+import { trackFor, trackUrl } from './tracks';
+import { BED_GAINS, CITY_LEVEL, MASTER_GAIN, MUSIC_LEVEL } from './voicing';
 
 /**
- * The Web Audio side. It only plays: what to play is decided by `cityMix` and `phrase`, which are tested.
+ * The Web Audio side. It only plays: what the town sounds like is decided by `cityMix`, and which recording plays by `trackFor`, both tested.
  * One context, started on the first tap (lifted finger), click or key; does nothing at all where Web Audio is missing.
  */
 export interface Engine {
@@ -17,8 +17,7 @@ export interface Engine {
 }
 
 const FADE = 0.5; // seconds to fade a part in or out
-const BPM = 72;
-const BEAT = 60 / BPM;
+const MUSIC_FADE = 3; // seconds to bring a recording in, or to crossfade to the next
 
 /** Filtered noise beds. `crowd` has none: a murmur made of noise sounds artificial, so that layer is not played. */
 const BEDS: Partial<Record<Layer, { type: BiquadFilterType; freq: number; q: number; gain: number }>> = {
@@ -65,7 +64,8 @@ function chirp(c: AudioContext, out: AudioNode, t: number): void {
   o.stop(t + 0.15);
 }
 
-export function createEngine(initial: SoundPrefs): Engine {
+export function createEngine(initial: SoundPrefs, opts: { base?: string } = {}): Engine {
+  const base = opts.base ?? import.meta.env.BASE_URL;
   const Ctx: typeof AudioContext | undefined = typeof window === 'undefined' ? undefined : (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
   const prefs = initial; // shared with the menu: one source of truth
   let civ: CivId = 'rome';
@@ -76,8 +76,8 @@ export function createEngine(initial: SoundPrefs): Engine {
   let musicGain: GainNode;
   let cityGain: GainNode;
   const beds = new Map<Layer, GainNode>();
-  let nextBar = 0;
-  let barAt = 0;
+  let playing: { file: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  const recordings = new Map<string, Promise<AudioBuffer | null>>();
 
   function ramp(g: GainNode, v: number, secs: number): void {
     const t = ctx!.currentTime;
@@ -90,7 +90,7 @@ export function createEngine(initial: SoundPrefs): Engine {
     ctx = new Ctx!();
     const master = ctx.createGain();
     master.gain.value = MASTER_GAIN;
-    // a compressor in front of the speakers: loud enough on small ones, with a limiter to catch the peaks
+    // a compressor in front of the speakers: loud enough on small ones, with a limiter holding the peaks near -1 dBFS
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -24;
     comp.knee.value = 10;
@@ -132,26 +132,49 @@ export function createEngine(initial: SoundPrefs): Engine {
       src.start();
       beds.set(l, g);
     }
-    barAt = ctx.currentTime + 0.3;
-    window.setInterval(schedule, 400);
+    syncMusic();
     if (latest) update(latest);
   }
 
-  /** Queue the next bars of music a little ahead of the clock. */
-  function schedule(): void {
-    if (!ctx || ctx.state !== 'running') return;
-    if (!prefs.music) {
-      barAt = Math.max(barAt, ctx.currentTime + 0.1); // no catching up with the silent bars when it is switched back on
-      return;
+  /** Each recording is fetched and decoded once; a failure is forgotten, so a later switch or civilization change tries again. */
+  function recording(file: string, url: string): Promise<AudioBuffer | null> {
+    let p = recordings.get(file);
+    if (!p) {
+      p = fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status}`))))
+        .then((raw) => ctx!.decodeAudioData(raw))
+        .catch(() => {
+          recordings.delete(file);
+          return null;
+        });
+      recordings.set(file, p);
     }
-    while (barAt < ctx.currentTime + 1.5) {
-      for (const n of phrase(civ, 1, nextBar)) {
-        const t = barAt + n.time * BEAT;
-        for (const p of noteVoicing(civ, n)) tone(ctx, musicGain, t, p.freq, p.length, p.vol, p.type);
+    return p;
+  }
+
+  /** Make the recording of the current civilization the one playing, crossfading from the last. Nothing is fetched while Music is off or before the first gesture. */
+  function syncMusic(): void {
+    if (!ctx || !prefs.music) return;
+    const file = trackFor(civ);
+    if (playing?.file === file) return;
+    void recording(file, trackUrl(civ, base)).then((buf) => {
+      if (!ctx || !buf || !prefs.music || trackFor(civ) !== file || playing?.file === file) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true; // the files are cut to loop with no seam
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(gain).connect(musicGain);
+      src.start();
+      ramp(gain, 1, MUSIC_FADE);
+      if (playing) {
+        ramp(playing.gain, 0, MUSIC_FADE);
+        playing.src.stop(ctx.currentTime + MUSIC_FADE + 0.1);
+        // a decoded track is ~80 MB: forget the old one, so it is freed once it has faded out (fetched again if needed)
+        recordings.delete(playing.file);
       }
-      barAt += BEATS_PER_BAR * BEAT;
-      nextBar++;
-    }
+      playing = { file, src, gain };
+    });
   }
 
   function unlock(): void {
@@ -184,6 +207,7 @@ export function createEngine(initial: SoundPrefs): Engine {
     setMusic(on) {
       prefs.music = on;
       if (ctx) ramp(musicGain, on ? MUSIC_LEVEL : 0, FADE);
+      if (on) syncMusic();
     },
     setCity(on) {
       prefs.city = on;
@@ -191,6 +215,7 @@ export function createEngine(initial: SoundPrefs): Engine {
     },
     setCiv(c) {
       civ = c;
+      syncMusic();
     },
     update,
   };

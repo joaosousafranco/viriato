@@ -435,6 +435,7 @@
 #hud .switch[aria-checked='true'] .track { background: #5f8b36; }
 #hud .switch[aria-checked='true'] .track::after { transform: translateX(18px); }
 #hud .switch:focus-visible { outline: 2px solid #7a4a1c; outline-offset: 1px; }
+#hud .sound .credit { margin: 8px 0 0; font-size: 11px; line-height: 1.4; color: #6b5a3c; }
 /* a pair of buttons at the foot of a card: the same size and lettering, whatever their colour */
 .switch-all { display: flex; gap: 8px; margin-top: 10px; }
 #hud .switch-all button { flex: 1; min-height: 44px; padding: 6px 10px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; cursor: pointer; touch-action: manipulation; }

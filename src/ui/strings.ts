@@ -462,6 +462,7 @@ export const S = {
     sound: 'Sound',
     music: 'Music',
     city: 'Sounds of the town',
+    musicCredit: 'Music: "Medieval: Exploration" and "Medieval: Harvest Season" by RandomMind, released to the public domain (CC0) on OpenGameArt.org.',
     on: 'On',
     off: 'Off',
     home: 'Main menu',

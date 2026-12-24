@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEngine } from '../../src/audio/engine';
 import { LAYERS, type Mix } from '../../src/audio/mix';
+import { MUSIC_TRACKS } from '../../src/audio/tracks';
 
 /** A recording stand-in for Web Audio: enough to see what the engine asks of it. */
 class Param {
@@ -32,15 +33,18 @@ class Node {
   buffer: unknown = null;
   loop = false;
   started = 0;
+  stopped: number[] = [];
   connect(n: unknown): unknown {
     return n;
   }
   start(): void {
     this.started++;
   }
-  stop(): void {}
+  stop(t?: number): void {
+    this.stopped.push(t ?? 0);
+  }
 }
-const made: { ctx: Ctx[]; gains: Node[]; oscillators: number } = { ctx: [], gains: [], oscillators: 0 };
+const made: { ctx: Ctx[]; gains: Node[]; oscillators: number; sources: Node[] } = { ctx: [], gains: [], oscillators: 0, sources: [] };
 class Ctx {
   state = 'suspended';
   currentTime = 0;
@@ -65,7 +69,17 @@ class Ctx {
     this.compressors.push(n);
     return n;
   }
-  createBufferSource = (): Node => new Node();
+  decoded: unknown[] = [];
+  decodeAudioData(raw: { url: string }): Promise<unknown> {
+    const buf = { decodedFrom: raw.url };
+    this.decoded.push(buf);
+    return Promise.resolve(buf);
+  }
+  createBufferSource = (): Node => {
+    const n = new Node();
+    made.sources.push(n);
+    return n;
+  };
   createBiquadFilter = (): Node => new Node();
   createOscillator = (): Node => {
     made.oscillators++;
@@ -84,6 +98,8 @@ class Ctx {
 }
 
 const full = (v: number): Mix => Object.fromEntries(LAYERS.map((l) => [l, v])) as Mix;
+let fetched: string[] = [];
+const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 let win: EventTarget & { AudioContext?: unknown; setInterval: typeof setInterval };
 let doc: EventTarget & { hidden: boolean };
 const press = (): void => void win.dispatchEvent(new Event('pointerup'));
@@ -92,6 +108,12 @@ beforeEach(() => {
   made.ctx = [];
   made.gains = [];
   made.oscillators = 0;
+  made.sources = [];
+  fetched = [];
+  vi.stubGlobal('fetch', (url: string) => {
+    fetched.push(url);
+    return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve({ url }) });
+  });
   win = Object.assign(new EventTarget(), { AudioContext: Ctx, setInterval: (() => 0) as unknown as typeof setInterval });
   doc = Object.assign(new EventTarget(), { hidden: false });
   vi.stubGlobal('window', win);
@@ -142,17 +164,92 @@ describe('audio engine', () => {
     expect(prefs.music).toBe(false);
   });
 
-  it('queues no music notes while Music is off', () => {
-    let tick: () => void = () => {};
-    win.setInterval = ((f: () => void) => ((tick = f), 1)) as unknown as typeof setInterval;
-    const e = createEngine({ music: false, city: true });
+  it('fetches no music before the first gesture, then one track, once', async () => {
+    const e = createEngine({ music: true, city: true }, { base: '/viriato/' });
+    e.setCiv('rome');
+    await settle();
+    expect(fetched).toEqual([]);
     press();
-    made.ctx[0].currentTime = 10;
-    tick();
-    expect(made.oscillators).toBe(0);
+    press();
+    win.dispatchEvent(new Event('click'));
+    await settle();
+    expect(fetched).toEqual([`/viriato/audio/${MUSIC_TRACKS.rome}`]);
+    const music = made.sources.filter((s) => s.loop && (s.buffer as { decodedFrom?: string } | null)?.decodedFrom);
+    expect(music).toHaveLength(1);
+    expect(music[0].started).toBe(1);
+  });
+
+  it('fades the track in from silence', async () => {
+    createEngine({ music: true, city: true }, { base: './' });
+    press();
+    await settle();
+    const trackGain = made.gains[made.gains.length - 1];
+    expect(trackGain.gain.value).toBe(0);
+    expect(trackGain.gain.ramps).toEqual([1]);
+  });
+
+  it('fetches nothing while Music is off, and starts the track when it is switched on', async () => {
+    const e = createEngine({ music: false, city: true }, { base: './' });
+    press();
+    await settle();
+    expect(fetched).toEqual([]);
     e.setMusic(true);
-    tick();
-    expect(made.oscillators).toBeGreaterThan(0);
+    await settle();
+    expect(fetched).toHaveLength(1);
+    e.setMusic(false);
+    e.setMusic(true);
+    await settle();
+    expect(fetched).toHaveLength(1);
+  });
+
+  it('silences the music with its switch: the music bus fades to nothing, and back', async () => {
+    const e = createEngine({ music: true, city: true }, { base: './' });
+    press();
+    await settle();
+    const music = made.gains[1];
+    e.setMusic(false);
+    expect(music.gain.ramps.at(-1)).toBe(0);
+    e.setMusic(true);
+    expect(music.gain.ramps.at(-1)).toBeGreaterThan(0);
+  });
+
+  it('crossfades to the other recording when the civilization changes, and keeps one when the file is the same', async () => {
+    const e = createEngine({ music: true, city: true }, { base: './' });
+    press();
+    await settle();
+    e.setCiv('andalus'); // same recording as Rome
+    await settle();
+    expect(fetched).toHaveLength(1);
+    e.setCiv('norse');
+    await settle();
+    expect(fetched).toEqual([`./audio/${MUSIC_TRACKS.rome}`, `./audio/${MUSIC_TRACKS.norse}`]);
+    const music = made.sources.filter((s) => s.loop && (s.buffer as { decodedFrom?: string } | null)?.decodedFrom);
+    expect(music).toHaveLength(2);
+    expect(music[0].stopped).toHaveLength(1); // the old one is stopped after its fade
+    expect(music[1].stopped).toHaveLength(0);
+    const [old, next] = made.gains.slice(-2);
+    expect(old.gain.ramps.at(-1)).toBe(0);
+    expect(next.gain.ramps).toEqual([1]);
+  });
+
+  it('lets go of the previous recording after a crossfade, so only one decoded track is kept (fetched again if needed)', async () => {
+    const e = createEngine({ music: true, city: true }, { base: './' });
+    press();
+    await settle();
+    e.setCiv('norse');
+    await settle();
+    expect(fetched).toHaveLength(2);
+    e.setCiv('rome');
+    await settle();
+    expect(fetched).toEqual([`./audio/${MUSIC_TRACKS.rome}`, `./audio/${MUSIC_TRACKS.norse}`, `./audio/${MUSIC_TRACKS.rome}`]);
+  });
+
+  it('carries on without music, and does not throw, when the file cannot be fetched', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    createEngine({ music: true, city: true }, { base: './' });
+    press();
+    await settle();
+    expect(made.sources.filter((s) => (s.buffer as { decodedFrom?: string } | null)?.decodedFrom)).toHaveLength(0);
   });
 
   it('starts a part at once only if its switch is on', () => {

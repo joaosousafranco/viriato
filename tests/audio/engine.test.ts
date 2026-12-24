@@ -113,6 +113,37 @@ describe('audio engine', () => {
     expect(made.ctx[0].resumes).toBeGreaterThan(0);
   });
 
+  for (const gesture of ['pointerup', 'touchend', 'click', 'keydown']) {
+    it(`starts and resumes the context from a lone ${gesture} (touch counts it, not pointerdown)`, () => {
+      createEngine({ music: true, city: true });
+      expect(made.ctx).toHaveLength(0);
+      win.dispatchEvent(new Event(gesture));
+      expect(made.ctx).toHaveLength(1);
+      expect(made.ctx[0].resumes).toBeGreaterThan(0);
+      expect(made.ctx[0].state).toBe('running');
+    });
+  }
+
+  it('shares the prefs object it is given, so the menu and the engine agree', () => {
+    const prefs = { music: true, city: true };
+    const e = createEngine(prefs);
+    e.setMusic(false);
+    expect(prefs.music).toBe(false);
+  });
+
+  it('queues no music notes while Music is off', () => {
+    let tick: () => void = () => {};
+    win.setInterval = ((f: () => void) => ((tick = f), 1)) as unknown as typeof setInterval;
+    const e = createEngine({ music: false, city: true });
+    press();
+    made.ctx[0].currentTime = 10;
+    tick();
+    expect(made.oscillators).toBe(0);
+    e.setMusic(true);
+    tick();
+    expect(made.oscillators).toBeGreaterThan(0);
+  });
+
   it('starts a part at once only if its switch is on', () => {
     createEngine({ music: false, city: true });
     press();

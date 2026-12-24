@@ -57,7 +57,8 @@ let saveBroken = false;
 /** Development town opened with ?sandbox: never loaded from or written to the save. */
 const sandbox = new URLSearchParams(location.search).has('sandbox');
 
-const sound = createEngine(loadSoundPrefs());
+const soundPrefs = loadSoundPrefs();
+const sound = createEngine(soundPrefs);
 
 const hud = createHud(document.getElementById('hud')!, {
   onTool: (t) => setTool(t),
@@ -67,6 +68,7 @@ const hud = createHud(document.getElementById('hud')!, {
   },
   onCamera: () => setCamera(nextCamera(rig.mode)),
   onLamp: (on) => view.setLamp(on),
+  soundPrefs,
   onMusic: (on) => sound.setMusic(on),
   onCity: (on) => sound.setCity(on),
   onExitStreet: () => (interiors.active ? stepOutside() : setCamera(leaveStreet())),

@@ -5,7 +5,7 @@ import { BEATS_PER_BAR, phrase } from './score';
 
 /**
  * The Web Audio side. It only plays: what to play is decided by `cityMix` and `phrase`, which are tested.
- * One context, started on the first touch or key; does nothing at all where Web Audio is missing.
+ * One context, started on the first tap (lifted finger), click or key; does nothing at all where Web Audio is missing.
  */
 export interface Engine {
   setMusic(on: boolean): void;
@@ -68,7 +68,7 @@ function chirp(c: AudioContext, out: AudioNode, t: number): void {
 
 export function createEngine(initial: SoundPrefs): Engine {
   const Ctx: typeof AudioContext | undefined = typeof window === 'undefined' ? undefined : (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
-  const prefs = { ...initial };
+  const prefs = initial; // shared with the menu: one source of truth
   let civ: CivId = 'rome';
   let latest: Mix | null = null;
   if (!Ctx) return { setMusic: (on) => void (prefs.music = on), setCity: (on) => void (prefs.city = on), setCiv: () => {}, update: () => {} };
@@ -125,6 +125,10 @@ export function createEngine(initial: SoundPrefs): Engine {
   /** Queue the next bars of music a little ahead of the clock. */
   function schedule(): void {
     if (!ctx || ctx.state !== 'running') return;
+    if (!prefs.music) {
+      barAt = Math.max(barAt, ctx.currentTime + 0.1); // no catching up with the silent bars when it is switched back on
+      return;
+    }
     while (barAt < ctx.currentTime + 1.5) {
       for (const n of phrase(civ, 1, nextBar)) {
         const t = barAt + n.time * BEAT;
@@ -147,7 +151,8 @@ export function createEngine(initial: SoundPrefs): Engine {
     if (document.hidden) return;
     void ctx!.resume();
   }
-  for (const e of ['pointerdown', 'keydown'] as const) window.addEventListener(e, unlock, { passive: true });
+  // A touch only counts as a user activation when it ends (iOS: touchend/click; Chrome: pointerup too), never on pointerdown.
+  for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const) window.addEventListener(e, unlock, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) void ctx.suspend();

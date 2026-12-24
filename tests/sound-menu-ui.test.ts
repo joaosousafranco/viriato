@@ -16,7 +16,7 @@ const switches = (root: Fake): Fake[] => root.all().filter((n) => n.className ==
 
 describe('Sound section of the menu', () => {
   it('shows two switches that match the stored choice', () => {
-    const root = soundSwitches({ music() {}, city() {} }, mem('{"music":false,"city":true}')) as unknown as Fake;
+    const root = soundSwitches({ music() {}, city() {} }, { music: false, city: true }) as unknown as Fake;
     const [music, city] = switches(root);
     expect(music.attrs['aria-checked']).toBe('false');
     expect(city.attrs['aria-checked']).toBe('true');
@@ -27,8 +27,9 @@ describe('Sound section of the menu', () => {
   });
   it('flips, tells the engine and remembers on a click', () => {
     const store = mem();
+    const prefs = { music: true, city: true };
     const told: string[] = [];
-    const root = soundSwitches({ music: (v) => told.push(`music ${v}`), city: (v) => told.push(`city ${v}`) }, store) as unknown as Fake;
+    const root = soundSwitches({ music: (v) => told.push(`music ${v}`), city: (v) => told.push(`city ${v}`) }, prefs, store) as unknown as Fake;
     const [music, city] = switches(root);
     music.click();
     expect(music.attrs['aria-checked']).toBe('false');
@@ -36,5 +37,15 @@ describe('Sound section of the menu', () => {
     city.click();
     expect(told).toEqual(['music false', 'city false', 'city true']);
     expect(loadSoundPrefs(store)).toEqual({ music: false, city: true });
+  });
+  it('shows the prefs it is given, even when storage is blocked and cannot hold them', () => {
+    const blocked: PrefsStore = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+    const prefs = { music: false, city: false };
+    const [music, city] = switches(soundSwitches({ music() {}, city() {} }, prefs, blocked) as unknown as Fake);
+    expect(music.attrs['aria-checked']).toBe('false');
+    expect(city.attrs['aria-checked']).toBe('false');
+    city.click();
+    expect(prefs.city).toBe(true);
+    expect(city.attrs['aria-checked']).toBe('true');
   });
 });

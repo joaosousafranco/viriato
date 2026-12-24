@@ -1,9 +1,8 @@
-import { loadSoundPrefs, saveSoundPrefs, type PrefsStore } from '../audio/prefs';
+import { saveSoundPrefs, type SoundPrefs, type PrefsStore } from '../audio/prefs';
 import { S } from './strings';
 
-/** The Sound section of the menu: two `.switch` buttons for the music and the sounds of the town. Each click is remembered and told to `on`. */
-export function soundSwitches(on: { music(v: boolean): void; city(v: boolean): void }, store?: PrefsStore | null): HTMLElement {
-  const prefs = loadSoundPrefs(store);
+/** The Sound section of the menu: two `.switch` buttons for the music and the sounds of the town. `prefs` is the one object the engine also plays by. Each click is remembered and told to `on`. */
+export function soundSwitches(on: { music(v: boolean): void; city(v: boolean): void }, prefs: SoundPrefs, store?: PrefsStore | null): HTMLElement {
   const box = document.createElement('div');
   box.className = 'sound';
   const head = document.createElement('h3');

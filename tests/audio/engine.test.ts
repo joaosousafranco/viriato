@@ -1,0 +1,174 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createEngine } from '../../src/audio/engine';
+import { LAYERS, type Mix } from '../../src/audio/mix';
+
+/** A recording stand-in for Web Audio: enough to see what the engine asks of it. */
+class Param {
+  value = 0;
+  ramps: number[] = [];
+  targets: number[] = [];
+  cancelScheduledValues(): void {}
+  setValueAtTime(v: number): void {
+    this.value = v;
+  }
+  linearRampToValueAtTime(v: number): void {
+    this.ramps.push(v);
+  }
+  exponentialRampToValueAtTime(): void {}
+  setTargetAtTime(v: number): void {
+    this.targets.push(v);
+  }
+}
+class Node {
+  gain = new Param();
+  frequency = new Param();
+  Q = new Param();
+  type = '';
+  buffer: unknown = null;
+  loop = false;
+  started = 0;
+  connect(n: unknown): unknown {
+    return n;
+  }
+  start(): void {
+    this.started++;
+  }
+  stop(): void {}
+}
+const made: { ctx: Ctx[]; gains: Node[]; oscillators: number } = { ctx: [], gains: [], oscillators: 0 };
+class Ctx {
+  state = 'suspended';
+  currentTime = 0;
+  sampleRate = 100;
+  destination = new Node();
+  resumes = 0;
+  suspends = 0;
+  constructor() {
+    made.ctx.push(this);
+  }
+  createGain(): Node {
+    const n = new Node();
+    made.gains.push(n);
+    return n;
+  }
+  createBuffer(_c: number, len: number): { getChannelData(): Float32Array } {
+    return { getChannelData: () => new Float32Array(len) };
+  }
+  createBufferSource = (): Node => new Node();
+  createBiquadFilter = (): Node => new Node();
+  createOscillator = (): Node => {
+    made.oscillators++;
+    return new Node();
+  };
+  resume(): Promise<void> {
+    this.resumes++;
+    this.state = 'running';
+    return Promise.resolve();
+  }
+  suspend(): Promise<void> {
+    this.suspends++;
+    this.state = 'suspended';
+    return Promise.resolve();
+  }
+}
+
+const full = (v: number): Mix => Object.fromEntries(LAYERS.map((l) => [l, v])) as Mix;
+let win: EventTarget & { AudioContext?: unknown; setInterval: typeof setInterval };
+let doc: EventTarget & { hidden: boolean };
+const press = (): void => void win.dispatchEvent(new Event('pointerdown'));
+
+beforeEach(() => {
+  made.ctx = [];
+  made.gains = [];
+  made.oscillators = 0;
+  win = Object.assign(new EventTarget(), { AudioContext: Ctx, setInterval: (() => 0) as unknown as typeof setInterval });
+  doc = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal('window', win);
+  vi.stubGlobal('document', doc);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('audio engine', () => {
+  it('does nothing, and does not throw, where Web Audio is missing', () => {
+    delete win.AudioContext;
+    const e = createEngine({ music: true, city: true });
+    expect(() => {
+      e.setMusic(false);
+      e.setCity(false);
+      e.setCiv('rome');
+      e.update(full(1));
+      press();
+    }).not.toThrow();
+    expect(made.ctx).toHaveLength(0);
+  });
+
+  it('stays silent until the first tap or key, then starts one context', () => {
+    const e = createEngine({ music: true, city: true });
+    expect(made.ctx).toHaveLength(0);
+    e.update(full(1));
+    press();
+    press();
+    win.dispatchEvent(new Event('keydown'));
+    expect(made.ctx).toHaveLength(1);
+    expect(made.ctx[0].resumes).toBeGreaterThan(0);
+  });
+
+  it('starts a part at once only if its switch is on', () => {
+    createEngine({ music: false, city: true });
+    press();
+    // master, music, city are the first three gains
+    const [, music, city] = made.gains;
+    expect(music.gain.value).toBe(0);
+    expect(city.gain.value).toBe(1);
+  });
+
+  it('fades a part out and back in when its switch is flipped', () => {
+    const e = createEngine({ music: true, city: true });
+    press();
+    const [, music, city] = made.gains;
+    e.setMusic(false);
+    expect(music.gain.ramps).toEqual([0]);
+    expect(city.gain.ramps).toEqual([]);
+    e.setCity(false);
+    e.setCity(true);
+    expect(city.gain.ramps).toEqual([0, 1]);
+  });
+
+  it('plays no town sound while the town switch is off, and no beds move', () => {
+    const e = createEngine({ music: true, city: false });
+    press();
+    const before = made.oscillators;
+    for (let i = 0; i < 50; i++) e.update(full(1));
+    expect(made.oscillators).toBe(before);
+    expect(made.gains.every((g) => g.gain.targets.length === 0)).toBe(true);
+  });
+
+  it('eases the town beds towards the mix when the switch is on', () => {
+    const e = createEngine({ music: true, city: true });
+    press();
+    e.update(full(1));
+    expect(made.gains.some((g) => g.gain.targets.length > 0)).toBe(true);
+    e.update(full(0));
+    expect(made.gains.some((g) => g.gain.targets.includes(0))).toBe(true);
+  });
+
+  it('suspends when the tab is hidden and resumes when it is back', () => {
+    createEngine({ music: true, city: true });
+    press();
+    const c = made.ctx[0];
+    doc.hidden = true;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(c.suspends).toBe(1);
+    const resumes = c.resumes;
+    doc.hidden = false;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(c.resumes).toBe(resumes + 1);
+  });
+
+  it('does not start playing from a tap in a hidden tab', () => {
+    createEngine({ music: true, city: true });
+    doc.hidden = true;
+    press();
+    expect(made.ctx[0].resumes).toBe(0);
+  });
+});

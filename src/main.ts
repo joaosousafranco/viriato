@@ -27,6 +27,9 @@ import { enterable, nearestOpen } from './ui/enter';
 import type { Building } from './sim/types';
 import { createHome } from './ui/home';
 import { createHud } from './ui/hud';
+import { createEngine } from './audio/engine';
+import { cityMix } from './audio/mix';
+import { loadSoundPrefs } from './audio/prefs';
 import { whenGapShown } from './ui/raidwarn';
 import { noticeText } from './ui/notice';
 import { S, errorText, textOf } from './ui/strings';
@@ -54,6 +57,9 @@ let saveBroken = false;
 /** Development town opened with ?sandbox: never loaded from or written to the save. */
 const sandbox = new URLSearchParams(location.search).has('sandbox');
 
+const soundPrefs = loadSoundPrefs();
+const sound = createEngine(soundPrefs);
+
 const hud = createHud(document.getElementById('hud')!, {
   onTool: (t) => setTool(t),
   onSpeed: (sp) => {
@@ -62,6 +68,9 @@ const hud = createHud(document.getElementById('hud')!, {
   },
   onCamera: () => setCamera(nextCamera(rig.mode)),
   onLamp: (on) => view.setLamp(on),
+  soundPrefs,
+  onMusic: (on) => sound.setMusic(on),
+  onCity: (on) => sound.setCity(on),
   onExitStreet: () => (interiors.active ? stepOutside() : setCamera(leaveStreet())),
   onEnter: (b) => stepInside(b),
   onDoor: () => {
@@ -692,6 +701,8 @@ function tick(now: number): void {
   if (hudClock > 250) {
     hudClock = 0;
     hud.update(state);
+    sound.setCiv(state.civ);
+    sound.update(cityMix(state, { x: rig.target.x, z: rig.target.z, radius: rig.radius() }, state.speed === 0 || home.open));
     door = rig.mode === 'street' && !interiors.active ? nearestOpen(state, rig.target.x, rig.target.z) : null;
     hud.setDoor(door ? nameOf(door) : null);
   }

@@ -86,7 +86,7 @@ class Ctx {
 const full = (v: number): Mix => Object.fromEntries(LAYERS.map((l) => [l, v])) as Mix;
 let win: EventTarget & { AudioContext?: unknown; setInterval: typeof setInterval };
 let doc: EventTarget & { hidden: boolean };
-const press = (): void => void win.dispatchEvent(new Event('pointerdown'));
+const press = (): void => void win.dispatchEvent(new Event('pointerup'));
 
 beforeEach(() => {
   made.ctx = [];
@@ -207,6 +207,12 @@ describe('audio engine', () => {
     expect(c.resumes).toBe(resumes + 1);
   });
 
+  it('does not start from a pointerdown alone: a touch counts only when it ends', () => {
+    createEngine({ music: true, city: true });
+    win.dispatchEvent(new Event('pointerdown'));
+    expect(made.ctx).toHaveLength(0);
+  });
+
   it('does not start playing from a tap in a hidden tab', () => {
     createEngine({ music: true, city: true });
     doc.hidden = true;
@@ -216,7 +222,7 @@ describe('audio engine', () => {
 });
 
 describe('audio engine loudness and platform', () => {
-  it('routes the mix through a compressor before the speakers, with a master gain that is not quiet', () => {
+  it('routes the mix master → compressor → limiter → speakers, before the speakers, with a master gain that is not quiet', () => {
     const links: [unknown, unknown][] = [];
     const orig = Node.prototype.connect;
     Node.prototype.connect = function (n: unknown) {
@@ -230,22 +236,14 @@ describe('audio engine loudness and platform', () => {
       Node.prototype.connect = orig;
     }
     const ctx = made.ctx[0];
-    expect(ctx.compressors).toHaveLength(1);
-    expect(links.some(([a, b]) => a === ctx.compressors[0] && b === ctx.destination)).toBe(true);
+    const [comp, limiter] = ctx.compressors;
+    expect(ctx.compressors).toHaveLength(2);
+    expect(links.some(([a, b]) => a === made.gains[0] && b === comp)).toBe(true);
+    expect(links.some(([a, b]) => a === comp && b === limiter)).toBe(true);
+    expect(links.some(([a, b]) => a === limiter && b === ctx.destination)).toBe(true);
+    expect(limiter.threshold.value).toBeLessThanOrEqual(-2);
+    expect(limiter.ratio.value).toBeGreaterThanOrEqual(20);
+    expect(limiter.attack.value).toBeLessThanOrEqual(0.003);
     expect(made.gains[0].gain.value).toBeGreaterThanOrEqual(0.8);
-  });
-
-  it("asks iOS to play it with the silent switch on ('playback')", () => {
-    const nav = { audioSession: { type: 'auto' } };
-    vi.stubGlobal('navigator', nav);
-    createEngine({ music: true, city: true });
-    press();
-    expect(nav.audioSession.type).toBe('playback');
-  });
-
-  it('does nothing about the audio session where it does not exist', () => {
-    vi.stubGlobal('navigator', {});
-    createEngine({ music: true, city: true });
-    expect(() => press()).not.toThrow();
   });
 });

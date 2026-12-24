@@ -9,7 +9,7 @@ import type { Note } from './score';
  */
 export const TONIC = 220; // A3
 export const MIN_PITCHED_HZ = 200;
-export const MASTER_GAIN = 1;
+export const MASTER_GAIN = 1.4;
 export const MUSIC_LEVEL = 0.8;
 export const CITY_LEVEL = 1;
 

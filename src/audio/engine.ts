@@ -92,14 +92,14 @@ export function createEngine(initial: SoundPrefs): Engine {
     master.gain.value = MASTER_GAIN;
     // a compressor in front of the speakers: loud enough on small ones, with a limiter to catch the peaks
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14;
+    comp.threshold.value = -24;
     comp.knee.value = 10;
-    comp.ratio.value = 6;
+    comp.ratio.value = 8;
     comp.attack.value = 0.005;
     comp.release.value = 0.25;
     // then a limiter, to catch the peaks the compressor lets through
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -3;
+    limiter.threshold.value = -6;
     limiter.knee.value = 0;
     limiter.ratio.value = 20;
     limiter.attack.value = 0.001;

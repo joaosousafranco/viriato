@@ -23,6 +23,11 @@ class Node {
   gain = new Param();
   frequency = new Param();
   Q = new Param();
+  threshold = new Param();
+  knee = new Param();
+  ratio = new Param();
+  attack = new Param();
+  release = new Param();
   type = '';
   buffer: unknown = null;
   loop = false;
@@ -43,6 +48,7 @@ class Ctx {
   destination = new Node();
   resumes = 0;
   suspends = 0;
+  compressors: Node[] = [];
   constructor() {
     made.ctx.push(this);
   }
@@ -53,6 +59,11 @@ class Ctx {
   }
   createBuffer(_c: number, len: number): { getChannelData(): Float32Array } {
     return { getChannelData: () => new Float32Array(len) };
+  }
+  createDynamicsCompressor(): Node {
+    const n = new Node();
+    this.compressors.push(n);
+    return n;
   }
   createBufferSource = (): Node => new Node();
   createBiquadFilter = (): Node => new Node();
@@ -75,7 +86,7 @@ class Ctx {
 const full = (v: number): Mix => Object.fromEntries(LAYERS.map((l) => [l, v])) as Mix;
 let win: EventTarget & { AudioContext?: unknown; setInterval: typeof setInterval };
 let doc: EventTarget & { hidden: boolean };
-const press = (): void => void win.dispatchEvent(new Event('pointerdown'));
+const press = (): void => void win.dispatchEvent(new Event('pointerup'));
 
 beforeEach(() => {
   made.ctx = [];
@@ -196,10 +207,43 @@ describe('audio engine', () => {
     expect(c.resumes).toBe(resumes + 1);
   });
 
+  it('does not start from a pointerdown alone: a touch counts only when it ends', () => {
+    createEngine({ music: true, city: true });
+    win.dispatchEvent(new Event('pointerdown'));
+    expect(made.ctx).toHaveLength(0);
+  });
+
   it('does not start playing from a tap in a hidden tab', () => {
     createEngine({ music: true, city: true });
     doc.hidden = true;
     press();
     expect(made.ctx[0].resumes).toBe(0);
+  });
+});
+
+describe('audio engine loudness and platform', () => {
+  it('routes the mix master → compressor → limiter → speakers, before the speakers, with a master gain that is not quiet', () => {
+    const links: [unknown, unknown][] = [];
+    const orig = Node.prototype.connect;
+    Node.prototype.connect = function (n: unknown) {
+      links.push([this, n]);
+      return orig.call(this, n);
+    };
+    try {
+      createEngine({ music: true, city: true });
+      press();
+    } finally {
+      Node.prototype.connect = orig;
+    }
+    const ctx = made.ctx[0];
+    const [comp, limiter] = ctx.compressors;
+    expect(ctx.compressors).toHaveLength(2);
+    expect(links.some(([a, b]) => a === made.gains[0] && b === comp)).toBe(true);
+    expect(links.some(([a, b]) => a === comp && b === limiter)).toBe(true);
+    expect(links.some(([a, b]) => a === limiter && b === ctx.destination)).toBe(true);
+    expect(limiter.threshold.value).toBeLessThanOrEqual(-2);
+    expect(limiter.ratio.value).toBeGreaterThanOrEqual(20);
+    expect(limiter.attack.value).toBeLessThanOrEqual(0.003);
+    expect(made.gains[0].gain.value).toBeGreaterThanOrEqual(0.8);
   });
 });

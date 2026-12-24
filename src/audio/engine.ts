@@ -2,6 +2,7 @@ import type { CivId } from '../sim/civs';
 import { LAYERS, type Layer, type Mix } from './mix';
 import type { SoundPrefs } from './prefs';
 import { BEATS_PER_BAR, phrase } from './score';
+import { BED_GAINS, CITY_LEVEL, MASTER_GAIN, MUSIC_LEVEL, noteVoicing } from './voicing';
 
 /**
  * The Web Audio side. It only plays: what to play is decided by `cityMix` and `phrase`, which are tested.
@@ -16,24 +17,22 @@ export interface Engine {
 }
 
 const FADE = 0.5; // seconds to fade a part in or out
-const TONIC = 110; // A2
 const BPM = 72;
 const BEAT = 60 / BPM;
-const hz = (semi: number): number => TONIC * Math.pow(2, semi / 12);
 
 /** Filtered noise beds. `crowd` has none: a murmur made of noise sounds artificial, so that layer is not played. */
 const BEDS: Partial<Record<Layer, { type: BiquadFilterType; freq: number; q: number; gain: number }>> = {
-  fire: { type: 'bandpass', freq: 1400, q: 0.6, gain: 0.35 },
-  market: { type: 'bandpass', freq: 700, q: 0.8, gain: 0.12 },
-  water: { type: 'lowpass', freq: 500, q: 0.5, gain: 0.25 },
-  nature: { type: 'highpass', freq: 4200, q: 0.4, gain: 0.04 },
+  fire: { type: 'bandpass', freq: 1400, q: 0.6, gain: BED_GAINS.fire! },
+  market: { type: 'bandpass', freq: 700, q: 0.8, gain: BED_GAINS.market! },
+  water: { type: 'bandpass', freq: 800, q: 0.5, gain: BED_GAINS.water! },
+  nature: { type: 'highpass', freq: 4200, q: 0.4, gain: BED_GAINS.nature! },
 };
 
 /** Short one-off sounds, with how often (per second) each plays at full level. */
 const ONE_OFFS: Partial<Record<Layer, { rate: number; play: (c: AudioContext, out: AudioNode, t: number) => void }>> = {
-  fire: { rate: 6, play: (c, o, t) => click(c, o, t, 2600, 0.05, 0.22) },
-  work: { rate: 1.6, play: (c, o, t) => tone(c, o, t, 190, 0.09, 0.22, 'triangle') },
-  building: { rate: 1.6, play: (c, o, t) => tone(c, o, t, 120, 0.12, 0.28, 'square') },
+  fire: { rate: 6, play: (c, o, t) => click(c, o, t, 2600, 0.05, 0.3) },
+  work: { rate: 1.6, play: (c, o, t) => tone(c, o, t, 420, 0.09, 0.3, 'triangle') },
+  building: { rate: 1.6, play: (c, o, t) => tone(c, o, t, 260, 0.12, 0.3, 'triangle') },
   nature: { rate: 0.35, play: (c, o, t) => chirp(c, o, t) },
 };
 
@@ -59,7 +58,7 @@ function chirp(c: AudioContext, out: AudioNode, t: number): void {
   const base = 2200 + Math.random() * 1800;
   o.frequency.setValueAtTime(base, t);
   o.frequency.exponentialRampToValueAtTime(base * 1.4, t + 0.08);
-  g.gain.setValueAtTime(0.05, t);
+  g.gain.setValueAtTime(0.2, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
   o.connect(g).connect(out);
   o.start(t);
@@ -90,12 +89,28 @@ export function createEngine(initial: SoundPrefs): Engine {
   function build(): void {
     ctx = new Ctx!();
     const master = ctx.createGain();
-    master.gain.value = 0.7;
-    master.connect(ctx.destination);
+    master.gain.value = MASTER_GAIN;
+    // a compressor in front of the speakers: loud enough on small ones, with a limiter to catch the peaks
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -24;
+    comp.knee.value = 10;
+    comp.ratio.value = 8;
+    comp.attack.value = 0.005;
+    comp.release.value = 0.25;
+    // then a limiter, to catch the peaks the compressor lets through
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -6;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.001;
+    limiter.release.value = 0.1;
+    master.connect(comp);
+    comp.connect(limiter);
+    limiter.connect(ctx.destination);
     musicGain = ctx.createGain();
-    musicGain.gain.value = prefs.music ? 1 : 0;
+    musicGain.gain.value = prefs.music ? MUSIC_LEVEL : 0;
     cityGain = ctx.createGain();
-    cityGain.gain.value = prefs.city ? 1 : 0;
+    cityGain.gain.value = prefs.city ? CITY_LEVEL : 0;
     musicGain.connect(master);
     cityGain.connect(master);
     const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -132,14 +147,7 @@ export function createEngine(initial: SoundPrefs): Engine {
     while (barAt < ctx.currentTime + 1.5) {
       for (const n of phrase(civ, 1, nextBar)) {
         const t = barAt + n.time * BEAT;
-        const len = n.length * BEAT;
-        if (n.voice === 'drone') tone(ctx, musicGain, t, hz(n.pitch), len, 0.07, 'sine');
-        else if (n.voice === 'drum') tone(ctx, musicGain, t, 70, 0.25, 0.3, 'sine');
-        else {
-          // a plucked string: a bright start that dies away
-          tone(ctx, musicGain, t, hz(n.pitch), Math.max(len, 0.6), 0.14, 'triangle');
-          tone(ctx, musicGain, t, hz(n.pitch) * 2, 0.25, 0.04, 'sine');
-        }
+        for (const p of noteVoicing(civ, n)) tone(ctx, musicGain, t, p.freq, p.length, p.vol, p.type);
       }
       barAt += BEATS_PER_BAR * BEAT;
       nextBar++;
@@ -152,7 +160,7 @@ export function createEngine(initial: SoundPrefs): Engine {
     void ctx!.resume();
   }
   // A touch only counts as a user activation when it ends (iOS: touchend/click; Chrome: pointerup too), never on pointerdown.
-  for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const) window.addEventListener(e, unlock, { passive: true });
+  for (const e of ['pointerup', 'touchend', 'click', 'keydown'] as const) window.addEventListener(e, unlock, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) void ctx.suspend();
@@ -175,11 +183,11 @@ export function createEngine(initial: SoundPrefs): Engine {
   return {
     setMusic(on) {
       prefs.music = on;
-      if (ctx) ramp(musicGain, on ? 1 : 0, FADE);
+      if (ctx) ramp(musicGain, on ? MUSIC_LEVEL : 0, FADE);
     },
     setCity(on) {
       prefs.city = on;
-      if (ctx) ramp(cityGain, on ? 1 : 0, FADE);
+      if (ctx) ramp(cityGain, on ? CITY_LEVEL : 0, FADE);
     },
     setCiv(c) {
       civ = c;

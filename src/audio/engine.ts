@@ -243,7 +243,9 @@ export function createEngine(initial: SoundPrefs, opts: { base?: string } = {}):
       if (bed) bed.gain.setTargetAtTime(mix[l] * BED_VOICES[l]!.gain, t, 0.5);
       const one = ONE_OFFS[l];
       // four updates a second: the chance of one sound per update
-      if (one && Math.random() < (mix[l] * one.rate) / 4) one.play(ctx, volumes.get(l) ?? cityGain, t + Math.random() * 0.2);
+      const slider = SLIDER[l];
+      // a layer turned down to 0 makes no one-off sounds either
+      if (one && !(slider && prefs.volumes[slider] <= 0) && Math.random() < (mix[l] * one.rate) / 4) one.play(ctx, volumes.get(l) ?? cityGain, t + Math.random() * 0.2);
     }
   }
 

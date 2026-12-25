@@ -473,6 +473,7 @@ export const S = {
       building: 'Building work',
     },
     volumeOf: (what: string) => `${what} volume`,
+    percent: (n: number) => `${n}%`,
     musicCredit: 'Music: "Medieval: Exploration" and "Medieval: Harvest Season" by RandomMind, released to the public domain (CC0) on OpenGameArt.org.',
     on: 'On',
     off: 'Off',

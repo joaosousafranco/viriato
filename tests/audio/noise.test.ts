@@ -32,7 +32,21 @@ describe('noise beds', () => {
     for (const fill of [fillPink, fillBrown]) {
       const d = make(fill);
       expect(Math.max(...d.map(Math.abs))).toBeLessThanOrEqual(1);
-      expect(Math.abs(d[0] - d[d.length - 1])).toBeLessThan(0.15);
+    }
+  });
+  it('wrap from the last sample to the first like any other step, on the real 6 s buffer', () => {
+    // one wrap step is a single random draw, so judge it over several seeds: the average ratio to the mean step is about 1 when the seam is clean
+    for (const fill of [fillWhite, fillPink, fillBrown]) {
+      let ratio = 0;
+      const seeds = 12;
+      for (let s = 1; s <= seeds; s++) {
+        const d = new Float32Array(48000 * 6);
+        fill(d, seeded(s), 0.25);
+        let sum = 0;
+        for (let i = 1; i < d.length; i++) sum += Math.abs(d[i] - d[i - 1]);
+        ratio += Math.abs(d[0] - d[d.length - 1]) / (sum / (d.length - 1));
+      }
+      expect(ratio / seeds).toBeLessThan(1.5);
     }
   });
   it('are the same for the same random source', () => {

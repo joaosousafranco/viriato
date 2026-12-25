@@ -5,27 +5,38 @@
  */
 export type Fill = (out: Float32Array, rand: () => number, level: number) => void;
 
-/** Scale to the wanted loudness, and blend the last stretch into the first so the loop has no jump. */
-function finish(out: Float32Array, level: number): void {
-  const n = out.length;
-  let sum = 0;
-  for (let i = 0; i < n; i++) sum += out[i] * out[i];
-  const k = sum > 0 ? level / Math.sqrt(sum / n) : 0;
-  for (let i = 0; i < n; i++) out[i] = Math.max(-1, Math.min(1, out[i] * k));
-  const seam = Math.min(Math.floor(n / 8), 2400);
-  for (let i = 0; i < seam; i++) {
-    const w = i / seam;
-    out[n - seam + i] = out[n - seam + i] * (1 - w) + out[i] * w;
-  }
+/** How many samples at each end are blended so the loop has no jump. */
+const seamOf = (n: number): number => Math.min(Math.floor(n / 8), 2400);
+
+/**
+ * Makes a Fill from a raw generator. The raw sound is made `seam` samples longer than the buffer; that extra tail
+ * continues the sound past the end, and is faded into the first `seam` samples, so the last sample runs on into the
+ * first as any two neighbours do. Then it is scaled to the wanted loudness.
+ */
+function looped(raw: (buf: Float32Array, rand: () => number) => void): Fill {
+  return (out, rand, level) => {
+    const n = out.length;
+    const seam = seamOf(n);
+    const ext = new Float32Array(n + seam);
+    raw(ext, rand);
+    for (let i = 0; i < n; i++) out[i] = ext[i];
+    for (let i = 0; i < seam; i++) {
+      const w = i / seam;
+      out[i] = ext[n + i] * (1 - w) + ext[i] * w;
+    }
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += out[i] * out[i];
+    const k = sum > 0 ? level / Math.sqrt(sum / n) : 0;
+    for (let i = 0; i < n; i++) out[i] = Math.max(-1, Math.min(1, out[i] * k));
+  };
 }
 
-export const fillWhite: Fill = (out, rand, level) => {
+export const fillWhite: Fill = looped((out, rand) => {
   for (let i = 0; i < out.length; i++) out[i] = rand() * 2 - 1;
-  finish(out, level);
-};
+});
 
 /** Paul Kellet's pink-noise filter: about -3 dB per octave. */
-export const fillPink: Fill = (out, rand, level) => {
+export const fillPink: Fill = looped((out, rand) => {
   let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
   for (let i = 0; i < out.length; i++) {
     const w = rand() * 2 - 1;
@@ -38,15 +49,13 @@ export const fillPink: Fill = (out, rand, level) => {
     out[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362;
     b6 = w * 0.115926;
   }
-  finish(out, level);
-};
+});
 
 /** A leaky random walk: about -6 dB per octave, a soft rumble. The leak keeps it from drifting off. */
-export const fillBrown: Fill = (out, rand, level) => {
+export const fillBrown: Fill = looped((out, rand) => {
   let last = 0;
   for (let i = 0; i < out.length; i++) {
     last = (last + 0.02 * (rand() * 2 - 1)) / 1.02;
     out[i] = last;
   }
-  finish(out, level);
-};
+});

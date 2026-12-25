@@ -57,7 +57,8 @@ export function soundSwitches(on: { music(v: boolean): void; city(v: boolean): v
     const show = (): void => {
       const n = Math.round(prefs.volumes[key] * 100);
       range.value = String(n);
-      pct.textContent = `${n}%`;
+      pct.textContent = S.menuItems.percent(n);
+      range.setAttribute('aria-valuetext', S.menuItems.percent(n));
     };
     show();
     // `input` fires all along a drag (touch, mouse, arrow keys), so the level follows the finger

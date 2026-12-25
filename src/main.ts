@@ -1,3 +1,4 @@
+import { registerOffline } from './offline';
 import { createCommand } from './input/command';
 import { createKeys } from './input/keys';
 import { Gesture, Tool, attachPointer, createGestures, lineTiles, rectTiles } from './input/pointer';
@@ -720,3 +721,5 @@ requestAnimationFrame(frame);
   enter: (b: Building) => stepInside(b),
   setTool: (t: Kind | null) => setTool(t),
 };
+
+registerOffline();

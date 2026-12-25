@@ -1,3 +1,6 @@
+import engineSource from '../src/audio/engine.ts?raw';
+import menuSource from '../src/ui/soundswitches.ts?raw';
+import hudSource from '../src/ui/hud.ts?raw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { defaultVolumes, loadSoundPrefs, VOLUME_KEYS, type PrefsStore } from '../src/audio/prefs';
 import { S } from '../src/ui/strings';
@@ -99,6 +102,65 @@ describe('Sound section of the menu', () => {
       fire.value = 'x';
       fire.fire('input');
       expect(prefs.volumes.fire).toBe(1);
+    });
+    it('names each slider and its percentage from strings.ts: changing the text there changes the screen', () => {
+      const saved = { ...S.menuItems.volumes };
+      try {
+        for (const key of VOLUME_KEYS) S.menuItems.volumes[key] = `Label for ${key}`;
+        const root = soundSwitches({ music() {}, city() {}, volume() {} }, { music: true, city: true, volumes: defaultVolumes() }) as unknown as Fake;
+        const labels = root.all().filter((n) => n.className === 'what').map((n) => n.textContent);
+        sliders(root).forEach((r, i) => {
+          const key = VOLUME_KEYS[i];
+          expect(labels).toContain(`Label for ${key}`);
+          expect(r.attrs['aria-label']).toBe(S.menuItems.volumeOf(`Label for ${key}`));
+        });
+        expect(root.all().some((n) => n.tag === 'h4' && n.textContent === S.menuItems.volume)).toBe(true);
+      } finally {
+        Object.assign(S.menuItems.volumes, saved);
+      }
+    });
+    it('keeps the words out of the code: no volume label is written in the menu or engine source', () => {
+      const text = [menuSource, hudSource, engineSource].join('\n');
+      for (const label of [...Object.values(S.menuItems.volumes), S.menuItems.volume]) expect(text).not.toContain(`'${label}'`);
+      expect(text).not.toMatch(/aria-label['"],\s*['"`][A-Z]/);
+    });
+    it('has a slider that is 0 to 100 in steps, shows its percent, and updates it while dragging', () => {
+      const root = soundSwitches({ music() {}, city() {}, volume() {} }, { music: true, city: true, volumes: { ...defaultVolumes(), market: 0.3 } }, mem()) as unknown as Fake;
+      const market = sliders(root)[VOLUME_KEYS.indexOf('market')];
+      expect([market.min, market.max]).toEqual(['0', '100']);
+      expect(Number(market.step)).toBeGreaterThan(0);
+      const pct = (): string => root.all().filter((n) => n.className === 'volume')[VOLUME_KEYS.indexOf('market')].all().find((n) => n.className === 'pct')!.textContent;
+      expect(pct()).toBe('30%');
+      market.value = '75';
+      market.fire('input');
+      expect(pct()).toBe('75%');
+    });
+    it('sends the music slider as the music volume, and does not flip the Music switch', () => {
+      const store = mem();
+      const prefs = { music: true, city: true, volumes: defaultVolumes() };
+      const told: [string, number][] = [];
+      const root = soundSwitches({ music: () => told.push(['switch', 0]), city() {}, volume: (k, v) => told.push([k, v]) }, prefs, store) as unknown as Fake;
+      const music = sliders(root)[VOLUME_KEYS.indexOf('music')];
+      music.value = '0';
+      music.fire('input');
+      expect(told).toEqual([['music', 0]]);
+      expect(prefs.music).toBe(true);
+      expect(switches(root)[0].attrs['aria-checked']).toBe('true');
+      expect(loadSoundPrefs(store)).toEqual({ music: true, city: true, volumes: { ...defaultVolumes(), music: 0 } });
+    });
+    it('keeps the saved switches and volumes together: flipping a switch does not lose a slider, and the reverse', () => {
+      const store = mem();
+      const prefs = { music: true, city: true, volumes: defaultVolumes() };
+      const root = soundSwitches({ music() {}, city() {}, volume() {} }, prefs, store) as unknown as Fake;
+      const water = sliders(root)[VOLUME_KEYS.indexOf('water')];
+      water.value = '20';
+      water.fire('input');
+      switches(root)[1].click();
+      expect(loadSoundPrefs(store)).toEqual({ music: true, city: false, volumes: { ...defaultVolumes(), water: 0.2 } });
+    });
+    it('shows a volume from an old save of only music and city as 100% on every slider', () => {
+      const root = soundSwitches({ music() {}, city() {}, volume() {} }, loadSoundPrefs(mem('{"music":true,"city":true}'))) as unknown as Fake;
+      expect(sliders(root).map((r) => r.value)).toEqual(VOLUME_KEYS.map(() => '100'));
     });
   });
 });

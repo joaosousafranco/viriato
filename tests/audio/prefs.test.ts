@@ -53,4 +53,58 @@ describe('sound preferences', () => {
     a.volumes.water = 0;
     expect(loadSoundPrefs(store()).volumes.water).toBe(1);
   });
+
+  describe('hostile or damaged stored values', () => {
+    const volumesOf = (json: string) => loadSoundPrefs(store(json)).volumes;
+    it('reset each bad volume to the default of 100%, and keep the good ones beside it', () => {
+      for (const bad of ['"0.5"', '"loud"', 'null', 'true', '[]', '{}', '1e999', '-1e999']) {
+        expect(volumesOf(`{"volumes":{"water":${bad},"fire":0.3}}`), bad).toEqual({ ...defaultVolumes(), water: 1, fire: 0.3 });
+      }
+    });
+    it('clamp numbers below 0 to silent and above 1 (including a percent such as 80) to full', () => {
+      expect(volumesOf('{"volumes":{"water":-0.0001,"fire":-50,"market":1.0001,"nature":80,"work":100,"building":1e300}}')).toEqual({
+        ...defaultVolumes(), water: 0, fire: 0, market: 1, nature: 1, work: 1, building: 1,
+      });
+    });
+    it('hold the edges exactly: 0 stays silent and 1 stays full', () => {
+      expect(volumesOf('{"volumes":{"water":0,"fire":1}}')).toEqual({ ...defaultVolumes(), water: 0 });
+    });
+    it('reset everything but keep nothing half-read for broken JSON, an empty string and a bare value', () => {
+      for (const raw of ['', '{', '{"volumes":{"water":0.2', 'undefined', 'NaN', '5', '"text"', 'true', '[]', '[0.2]']) {
+        expect(loadSoundPrefs(store(raw)), raw).toEqual(fresh);
+      }
+    });
+    it('ignore keys it does not know and never let them reach the prefs', () => {
+      const got = loadSoundPrefs(store('{"volumes":{"__proto__":0,"constructor":0,"rain":0,"water":0.5}}'));
+      expect(Object.keys(got.volumes).sort()).toEqual([...VOLUME_KEYS].sort());
+      expect(got.volumes.water).toBe(0.5);
+      expect(({} as Record<string, unknown>).rain).toBeUndefined();
+    });
+    it('treat a value stored for the old switches only as the old behaviour: volumes full, switches kept', () => {
+      expect(loadSoundPrefs(store('{"music":true,"city":false}'))).toEqual({ music: true, city: false, volumes: defaultVolumes() });
+      expect(loadSoundPrefs(store('{}'))).toEqual(fresh);
+    });
+  });
+  describe('save then load', () => {
+    it('keeps every one of the seven volumes, each at its own value, with both switches', () => {
+      const s = store();
+      const volumes = { music: 0.15, water: 0.3, nature: 0.45, fire: 0.6, market: 0.75, work: 0.9, building: 0 };
+      saveSoundPrefs({ music: false, city: false, volumes }, s);
+      expect(loadSoundPrefs(s)).toEqual({ music: false, city: false, volumes });
+    });
+    it('writes one key, holding the switches and the volumes, and nothing else', () => {
+      const s = store();
+      saveSoundPrefs(fresh, s);
+      expect(Object.keys(s.data)).toEqual(['viriato.sound']);
+      expect(Object.keys(JSON.parse(s.data['viriato.sound'])).sort()).toEqual(['city', 'music', 'volumes']);
+    });
+    it('keeps a later change: save, change one slider, save again, load', () => {
+      const s = store();
+      const prefs = loadSoundPrefs(s);
+      saveSoundPrefs(prefs, s);
+      prefs.volumes.fire = 0.2;
+      saveSoundPrefs(prefs, s);
+      expect(loadSoundPrefs(s).volumes).toEqual({ ...defaultVolumes(), fire: 0.2 });
+    });
+  });
 });

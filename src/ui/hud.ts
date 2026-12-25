@@ -33,7 +33,7 @@ import { S, needLabel, placeText, textOf, type CivText } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
 import { wallCard } from './wallcard';
 import { isBarrier } from '../sim/walls';
-import type { SoundPrefs } from '../audio/prefs';
+import type { SoundPrefs, VolumeKey } from '../audio/prefs';
 import { soundSwitches } from './soundswitches';
 
 export interface HudHandlers {
@@ -45,6 +45,7 @@ export interface HudHandlers {
   soundPrefs: SoundPrefs;
   onMusic(on: boolean): void;
   onCity(on: boolean): void;
+  onVolume(key: VolumeKey, v: number): void;
   onExitStreet(): void;
   /** Step inside a building from its info card. */
   onEnter(b: Building): void;
@@ -496,7 +497,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
           closeSheet();
           h.onLoad();
         }),
-        soundSwitches({ music: (v) => h.onMusic(v), city: (v) => h.onCity(v) }, h.soundPrefs),
+        soundSwitches({ music: (v) => h.onMusic(v), city: (v) => h.onCity(v), volume: (k, v) => h.onVolume(k, v) }, h.soundPrefs),
         act(S.menuItems.help, () => openSheet('intro')),
         fresh,
         note,

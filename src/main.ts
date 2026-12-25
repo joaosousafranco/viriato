@@ -71,6 +71,7 @@ const hud = createHud(document.getElementById('hud')!, {
   soundPrefs,
   onMusic: (on) => sound.setMusic(on),
   onCity: (on) => sound.setCity(on),
+  onVolume: (key, v) => sound.setVolume(key, v),
   onExitStreet: () => (interiors.active ? stepOutside() : setCamera(leaveStreet())),
   onEnter: (b) => stepInside(b),
   onDoor: () => {

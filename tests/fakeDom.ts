@@ -7,6 +7,9 @@ export class Fake {
   innerHTML = '';
   disabled = false;
   type = '';
+  min = '';
+  max = '';
+  step = '';
   scrollTop = 0;
   width = 0;
   height = 0;
@@ -18,7 +21,8 @@ export class Fake {
     remove: (c: string) => void this.classes.delete(c),
     contains: (c: string) => this.classes.has(c),
   };
-  private clicks: (() => void)[] = [];
+  value = '';
+  private handlers: Record<string, (() => void)[]> = {};
   constructor(readonly tag: string) {}
   append(...nodes: (Fake | string)[]): void {
     for (const n of nodes) {
@@ -37,14 +41,17 @@ export class Fake {
   setAttribute(k: string, v: string): void {
     this.attrs[k] = v;
   }
-  addEventListener(_: string, f: () => void): void {
-    this.clicks.push(f);
+  addEventListener(type: string, f: () => void): void {
+    (this.handlers[type] ??= []).push(f);
+  }
+  fire(type: string): void {
+    for (const f of this.handlers[type] ?? []) f();
   }
   getContext(): unknown {
     return new Proxy({}, { get: () => () => ({}), set: () => true });
   }
   click(): void {
-    if (!this.disabled) for (const f of this.clicks) f();
+    if (!this.disabled) this.fire('click');
   }
   all(): Fake[] {
     return [this, ...this.children.flatMap((c) => c.all())];

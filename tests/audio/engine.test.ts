@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEngine } from '../../src/audio/engine';
 import { LAYERS, type Mix } from '../../src/audio/mix';
 import { MUSIC_TRACKS } from '../../src/audio/tracks';
+import { defaultVolumes } from '../../src/audio/prefs';
+import { BED_VOICES, volumeGain } from '../../src/audio/voicing';
 
 /** A recording stand-in for Web Audio: enough to see what the engine asks of it. */
 class Param {
@@ -124,7 +126,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('audio engine', () => {
   it('does nothing, and does not throw, where Web Audio is missing', () => {
     delete win.AudioContext;
-    const e = createEngine({ music: true, city: true });
+    const e = createEngine({ music: true, city: true, volumes: defaultVolumes() });
     expect(() => {
       e.setMusic(false);
       e.setCity(false);
@@ -136,7 +138,7 @@ describe('audio engine', () => {
   });
 
   it('stays silent until the first tap or key, then starts one context', () => {
-    const e = createEngine({ music: true, city: true });
+    const e = createEngine({ music: true, city: true, volumes: defaultVolumes() });
     expect(made.ctx).toHaveLength(0);
     e.update(full(1));
     press();
@@ -148,7 +150,7 @@ describe('audio engine', () => {
 
   for (const gesture of ['pointerup', 'touchend', 'click', 'keydown']) {
     it(`starts and resumes the context from a lone ${gesture} (touch counts it, not pointerdown)`, () => {
-      createEngine({ music: true, city: true });
+      createEngine({ music: true, city: true, volumes: defaultVolumes() });
       expect(made.ctx).toHaveLength(0);
       win.dispatchEvent(new Event(gesture));
       expect(made.ctx).toHaveLength(1);
@@ -158,14 +160,14 @@ describe('audio engine', () => {
   }
 
   it('shares the prefs object it is given, so the menu and the engine agree', () => {
-    const prefs = { music: true, city: true };
+    const prefs = { music: true, city: true, volumes: defaultVolumes() };
     const e = createEngine(prefs);
     e.setMusic(false);
     expect(prefs.music).toBe(false);
   });
 
   it('fetches no music before the first gesture, then one track, once', async () => {
-    const e = createEngine({ music: true, city: true }, { base: '/viriato/' });
+    const e = createEngine({ music: true, city: true, volumes: defaultVolumes() }, { base: '/viriato/' });
     e.setCiv('rome');
     await settle();
     expect(fetched).toEqual([]);
@@ -180,7 +182,7 @@ describe('audio engine', () => {
   });
 
   it('fades the track in from silence', async () => {
-    createEngine({ music: true, city: true }, { base: './' });
+    createEngine({ music: true, city: true, volumes: defaultVolumes() }, { base: './' });
     press();
     await settle();
     const trackGain = made.gains[made.gains.length - 1];
@@ -189,7 +191,7 @@ describe('audio engine', () => {
   });
 
   it('fetches nothing while Music is off, and starts the track when it is switched on', async () => {
-    const e = createEngine({ music: false, city: true }, { base: './' });
+    const e = createEngine({ music: false, city: true, volumes: defaultVolumes() }, { base: './' });
     press();
     await settle();
     expect(fetched).toEqual([]);
@@ -203,7 +205,7 @@ describe('audio engine', () => {
   });
 
   it('silences the music with its switch: the music bus fades to nothing, and back', async () => {
-    const e = createEngine({ music: true, city: true }, { base: './' });
+    const e = createEngine({ music: true, city: true, volumes: defaultVolumes() }, { base: './' });
     press();
     await settle();
     const music = made.gains[1];
@@ -214,7 +216,7 @@ describe('audio engine', () => {
   });
 
   it('crossfades to the other recording when the civilization changes, and keeps one when the file is the same', async () => {
-    const e = createEngine({ music: true, city: true }, { base: './' });
+    const e = createEngine({ music: true, city: true, volumes: defaultVolumes() }, { base: './' });
     press();
     await settle();
     e.setCiv('andalus'); // same recording as Rome
@@ -233,7 +235,7 @@ describe('audio engine', () => {
   });
 
   it('lets go of the previous recording after a crossfade, so only one decoded track is kept (fetched again if needed)', async () => {
-    const e = createEngine({ music: true, city: true }, { base: './' });
+    const e = createEngine({ music: true, city: true, volumes: defaultVolumes() }, { base: './' });
     press();
     await settle();
     e.setCiv('norse');
@@ -246,14 +248,14 @@ describe('audio engine', () => {
 
   it('carries on without music, and does not throw, when the file cannot be fetched', async () => {
     vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
-    createEngine({ music: true, city: true }, { base: './' });
+    createEngine({ music: true, city: true, volumes: defaultVolumes() }, { base: './' });
     press();
     await settle();
     expect(made.sources.filter((s) => (s.buffer as { decodedFrom?: string } | null)?.decodedFrom)).toHaveLength(0);
   });
 
   it('starts a part at once only if its switch is on', () => {
-    createEngine({ music: false, city: true });
+    createEngine({ music: false, city: true, volumes: defaultVolumes() });
     press();
     // master, music, city are the first three gains
     const [, music, city] = made.gains;
@@ -262,7 +264,7 @@ describe('audio engine', () => {
   });
 
   it('fades a part out and back in when its switch is flipped', () => {
-    const e = createEngine({ music: true, city: true });
+    const e = createEngine({ music: true, city: true, volumes: defaultVolumes() });
     press();
     const [, music, city] = made.gains;
     e.setMusic(false);
@@ -274,7 +276,7 @@ describe('audio engine', () => {
   });
 
   it('plays no town sound while the town switch is off, and no beds move', () => {
-    const e = createEngine({ music: true, city: false });
+    const e = createEngine({ music: true, city: false, volumes: defaultVolumes() });
     press();
     const before = made.oscillators;
     for (let i = 0; i < 50; i++) e.update(full(1));
@@ -283,7 +285,7 @@ describe('audio engine', () => {
   });
 
   it('eases the town beds towards the mix when the switch is on', () => {
-    const e = createEngine({ music: true, city: true });
+    const e = createEngine({ music: true, city: true, volumes: defaultVolumes() });
     press();
     e.update(full(1));
     expect(made.gains.some((g) => g.gain.targets.length > 0)).toBe(true);
@@ -292,7 +294,7 @@ describe('audio engine', () => {
   });
 
   it('suspends when the tab is hidden and resumes when it is back', () => {
-    createEngine({ music: true, city: true });
+    createEngine({ music: true, city: true, volumes: defaultVolumes() });
     press();
     const c = made.ctx[0];
     doc.hidden = true;
@@ -305,13 +307,13 @@ describe('audio engine', () => {
   });
 
   it('does not start from a pointerdown alone: a touch counts only when it ends', () => {
-    createEngine({ music: true, city: true });
+    createEngine({ music: true, city: true, volumes: defaultVolumes() });
     win.dispatchEvent(new Event('pointerdown'));
     expect(made.ctx).toHaveLength(0);
   });
 
   it('does not start playing from a tap in a hidden tab', () => {
-    createEngine({ music: true, city: true });
+    createEngine({ music: true, city: true, volumes: defaultVolumes() });
     doc.hidden = true;
     press();
     expect(made.ctx[0].resumes).toBe(0);
@@ -327,7 +329,7 @@ describe('audio engine loudness and platform', () => {
       return orig.call(this, n);
     };
     try {
-      createEngine({ music: true, city: true });
+      createEngine({ music: true, city: true, volumes: defaultVolumes() });
       press();
     } finally {
       Node.prototype.connect = orig;
@@ -342,5 +344,70 @@ describe('audio engine loudness and platform', () => {
     expect(limiter.ratio.value).toBeGreaterThanOrEqual(20);
     expect(limiter.attack.value).toBeLessThanOrEqual(0.003);
     expect(made.gains[0].gain.value).toBeGreaterThanOrEqual(0.8);
+  });
+
+  describe('volumes', () => {
+    const started = (prefs = { music: true, city: true, volumes: defaultVolumes() }) => {
+      const e = createEngine(prefs, { base: './' });
+      press();
+      return { e, prefs };
+    };
+    it('sets each sound by its own gain, from the stored volumes', () => {
+      const volumes = { ...defaultVolumes(), water: 0.5, fire: 0 };
+      started({ music: true, city: true, volumes });
+      const values = made.gains.map((g) => g.gain.value);
+      expect(values).toContain(volumeGain(0.5));
+      expect(values).toContain(0);
+    });
+    it('eases to a new level, without a jump, and keeps it in the shared prefs', () => {
+      const { e, prefs } = started();
+      const before = made.gains.map((g) => g.gain.targets.length);
+      e.setVolume('water', 0.5);
+      const moved = made.gains.filter((g, i) => g.gain.targets.length > before[i]);
+      expect(moved).toHaveLength(1);
+      expect(moved[0].gain.targets).toEqual([volumeGain(0.5)]);
+      expect(prefs.volumes.water).toBe(0.5);
+    });
+    it('silences a sound at 0, and a stray value is held to 0..1', () => {
+      const { e, prefs } = started();
+      e.setVolume('nature', 0);
+      expect(made.gains.some((g) => g.gain.targets.includes(0))).toBe(true);
+      e.setVolume('nature', 5);
+      expect(prefs.volumes.nature).toBe(1);
+      e.setVolume('nature', NaN);
+      expect(prefs.volumes.nature).toBe(0);
+    });
+    it('moves the music level, and leaves it silent while Music is off', () => {
+      const { e } = started();
+      const music = made.gains.find((g) => g.gain.value === 0.6)!;
+      e.setVolume('music', 0.5);
+      expect(music.gain.targets).toEqual([0.6 * volumeGain(0.5)]);
+      e.setMusic(false);
+      e.setVolume('music', 1);
+      expect(music.gain.targets).toEqual([0.6 * volumeGain(0.5)]);
+      e.setMusic(true);
+      expect(music.gain.ramps.at(-1)).toBe(0.6);
+    });
+    it('remembers a volume set before the first tap', () => {
+      const prefs = { music: true, city: true, volumes: defaultVolumes() };
+      const e = createEngine(prefs, { base: './' });
+      e.setVolume('fire', 0.25);
+      expect(prefs.volumes.fire).toBe(0.25);
+      press();
+      expect(made.gains.map((g) => g.gain.value)).toContain(volumeGain(0.25));
+    });
+    it('does nothing, and does not throw, where Web Audio is missing', () => {
+      delete win.AudioContext;
+      const prefs = { music: true, city: true, volumes: defaultVolumes() };
+      const e = createEngine(prefs);
+      expect(() => e.setVolume('water', 0.3)).not.toThrow();
+      expect(prefs.volumes.water).toBe(0.3);
+    });
+    it('plays each bed from dark noise between two edges, with a slow swell', () => {
+      started();
+      expect(BED_VOICES.water).toBeDefined();
+      // one slow oscillator for the swell and one for the drift of each bed
+      expect(made.oscillators).toBe(Object.keys(BED_VOICES).length * 2);
+    });
   });
 });

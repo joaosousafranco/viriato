@@ -435,6 +435,13 @@
 #hud .switch[aria-checked='true'] .track { background: #5f8b36; }
 #hud .switch[aria-checked='true'] .track::after { transform: translateX(18px); }
 #hud .switch:focus-visible { outline: 2px solid #7a4a1c; outline-offset: 1px; }
+/* volume sliders: a label and its percentage over a full-width range; the row is finger-tall and the thumb is big enough to grab */
+#hud .sound .volumes h4 { margin: 12px 0 2px; font-size: 13px; }
+#hud .volume { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'what pct' 'range range'; align-items: center; column-gap: 12px; min-height: 52px; padding: 6px 2px; border-bottom: 1px solid rgb(156 123 71 / 0.35); }
+#hud .volume .what { grid-area: what; font-size: 13px; font-weight: 600; line-height: 1.25; }
+#hud .volume .pct { grid-area: pct; font-size: 11.5px; color: #6b5a3c; font-variant-numeric: tabular-nums; }
+#hud .volume input[type='range'] { grid-area: range; width: 100%; min-width: 0; height: 28px; margin: 0; accent-color: #5f8b36; cursor: pointer; touch-action: pan-y; }
+#hud .volume input[type='range']:focus-visible { outline: 2px solid #7a4a1c; outline-offset: 2px; }
 #hud .sound .credit { margin: 8px 0 0; font-size: 11px; line-height: 1.4; color: #6b5a3c; }
 /* a pair of buttons at the foot of a card: the same size and lettering, whatever their colour */
 .switch-all { display: flex; gap: 8px; margin-top: 10px; }

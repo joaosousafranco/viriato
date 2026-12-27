@@ -143,8 +143,8 @@ function headHome(s: GameState, fort: Building, m: Soldier): void {
 /** Where in the camp each man stands: round the standard, a tile off at most. */
 const RING: [number, number][] = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
 
-/** Behind shields: a tight block. */
-const BLOCK: [number, number][] = [[0, 0], [1, 0], [0, 1], [1, 1]];
+/** Behind shields: a tight block, three by four, a place for each of a full cohort. The first four are round the standard. */
+const BLOCK: [number, number][] = [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 0], [-1, 1], [0, -1], [1, -1], [0, 2], [1, 2], [-1, -1], [-1, 2]];
 /** The other shapes, as [steps ahead, steps across], ahead being away from the fort: two ranks of spears, and horns in a U. */
 const RANKS: [number, number][] = [[1, 0], [1, 1], [1, -1], [0, 0], [0, 1], [0, -1], [1, 2], [1, -2], [0, 2], [0, -2]];
 const HORNS: [number, number][] = [[-1, 0], [-1, 1], [-1, -1], [0, 2], [0, -2], [1, 2], [1, -2], [2, 2], [2, -2], [-1, 2], [-1, -2]];

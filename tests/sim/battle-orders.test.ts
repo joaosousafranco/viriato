@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ARCHER_RANGE, RAIDER_HP, RAIDER_SPEED, RIDER_SPEED, nextBand, spawnRaid, stepDefence } from '../../src/sim/defence';
 import { levelOf } from '../../src/sim/levels';
-import { ORDERS, Order, SOLDIER_HP, SOLDIER_SPEED, muster, setOrder, setStandard, stepTroops, troopOf } from '../../src/sim/troops';
-import { GameState, MAP_SIZE, Raider, idx } from '../../src/sim/types';
+import { COHORT_MAX, ORDERS, Order, SOLDIER_HP, SOLDIER_SPEED, muster, setOrder, setStandard, stepTroops, troopOf } from '../../src/sim/troops';
+import { GameState, MAP_SIZE, Raider, TICKS_PER_MONTH, idx } from '../../src/sim/types';
 import { Store, loadGame, saveGame } from '../../src/save/save';
 import { beside, settled, town } from './helpers';
 
@@ -137,7 +137,24 @@ describe('the cohort’s places by order', () => {
   it('stands each order in its own shape', () => {
     const shapes = ORDERS.map((o) => String([...new Set(camp(o).map(String))].sort()));
     expect(new Set(shapes).size).toBe(ORDERS.length);
-    expect(distinct(camp('shields'))).toBeLessThanOrEqual(4);
+  });
+  it('packs a full cohort behind shields into a block three wide and four deep, a place to each man', () => {
+    const { s, fort, t } = withFort();
+    fort.goods.arms = 16;
+    s.tick = TICKS_PER_MONTH;
+    for (let i = 0; i < COHORT_MAX; i++, s.tick += TICKS_PER_MONTH) muster(s);
+    expect(t.men).toHaveLength(COHORT_MAX);
+    setOrder(s, fort.id, 'shields');
+    const at = idx(fort.x + 1, fort.y + 9);
+    setStandard(s, fort.id, at);
+    for (let i = 0; i < 3000; i++) {
+      s.tick++;
+      stepTroops(s);
+    }
+    const p = t.men.map((m) => [Math.round(m.x) - (at % MAP_SIZE), Math.round(m.y) - Math.floor(at / MAP_SIZE)]);
+    expect(distinct(p)).toBe(COHORT_MAX);
+    const span = (k: number): number => Math.max(...p.map((q) => q[k])) - Math.min(...p.map((q) => q[k])) + 1;
+    expect([span(0), span(1)]).toEqual([3, 4]);
   });
   it('opens the horns away from the fort', () => {
     // the standard is south of the fort: the arms reach further south than the middle

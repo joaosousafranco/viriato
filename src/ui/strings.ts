@@ -198,7 +198,7 @@ export const S = {
     wall: 'Keeps raiders out until they break through. Drag to lay it.',
     gate: 'Closes a road to raiders while letting your people pass. Place it on a road, in line with the walls.',
     tower: 'Its guards strike at raiders within five tiles.',
-    fort: 'Soldiers patrol nearby roads and strike at raiders within seven tiles.',
+    fort: 'Soldiers patrol nearby roads and strike at raiders within seven tiles. While raiders are about, tap a soldier, then tap ground or a raider to send him.',
     cryptoporticus: 'A great work: the vaulted terrace under a Roman forum. Built in four stages from denarii, timber, clay and ore carried from your warehouses. Once finished it raises the town’s culture. One to a town.',
     greattheatre: 'A great work: the largest theatre of the province. Built in four stages from denarii, timber, clay and ore carried from your warehouses. Once finished its plays reach every house within twelve tiles. One to a town.',
     roadblock: 'Patrolling walkers turn back here, so they stay in the streets you want served. Tap a blocker to choose which patrols it lets through. People with a destination still pass.',
@@ -379,6 +379,25 @@ export const S = {
       won: (name: string) => `${name} is taken. It pays tribute from now on.`,
       lost: (name: string) => `Your cohort was driven back from ${name}.`,
       giftLost: (name: string, good: string, store: string) => `${name} sent its yearly ${good}, but there was no room for all of it and the rest is lost. Make room in a ${store}, or build another.`,
+    },
+  },
+  battle: {
+    raiders: (n: number) => `${n} ${n === 1 ? 'raider' : 'raiders'}`,
+    pick: 'Tap a soldier',
+    aim: (n: number) => `${n} picked: tap ground or a raider`,
+    all: 'All',
+    clear: 'Clear',
+    where: { home: 'in fort', out: 'on field', wounded: 'hurt', away: 'away' },
+    man: (n: number, where: string, health: number) => `Soldier ${n}, ${where}, ${health}% health`,
+    why: {
+      far: 'That is too far.',
+      water: 'Soldiers cannot stand in water.',
+      rock: 'Soldiers cannot stand on rock.',
+      blocked: 'Something is in the way: pick open ground.',
+      'cut off': 'The soldiers cannot find a way there.',
+      unmanned: 'The fort has no crew, so its soldiers take no orders.',
+      hurt: 'A hurt soldier takes no orders until he has healed.',
+      over: 'The attack is over.',
     },
   },
   troops: {
@@ -1365,7 +1384,7 @@ const NORSE_HELP: Partial<Record<Kind, string>> = {
   wall: 'A palisade that keeps raiders out until they break through. Drag to lay it.',
   gate: 'Closes a road to raiders while letting your people pass. Place it on a road, in line with the palisade.',
   tower: 'Its watchmen strike at raiders within five tiles.',
-  fort: 'Warriors patrol nearby roads and strike at raiders within seven tiles.',
+  fort: 'Warriors patrol nearby roads and strike at raiders within seven tiles. While raiders are about, tap a warrior, then tap ground or a raider to send them.',
 };
 
 /** The Norse towns a Norse town trades with. */

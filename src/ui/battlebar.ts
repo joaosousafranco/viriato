@@ -1,0 +1,115 @@
+// The bar shown while raiders are on the map: the cohorts and their men, to pick who is to be sent.
+
+import { SOLDIER_HP } from '../sim/troops';
+import { GameState, Soldier, Troop } from '../sim/types';
+import { S, textOf } from './strings';
+
+export interface BattleHandlers {
+  onMan(m: Soldier): void;
+  onAll(t: Troop): void;
+  onClear(): void;
+}
+
+const make = (tag: string, cls: string, text = ''): HTMLElement => {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+
+const press = (cls: string, text: string, onClick: () => void): HTMLButtonElement => {
+  const b = make('button', cls, text) as HTMLButtonElement;
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+};
+
+/** Text is only written when it has changed: this runs every frame. */
+const write = (e: HTMLElement, text: string): void => {
+  if (e.textContent !== text) e.textContent = text;
+};
+
+export function createBattleBar(h: BattleHandlers): { el: HTMLElement; sync(s: GameState, picked: readonly Soldier[], hidden: boolean): void } {
+  const el = make('div', 'battle');
+  const head = make('div', 'head');
+  const count = make('b', 'count');
+  const tip = make('span', 'tip');
+  const chips = make('div', 'cohorts');
+  const row = make('div', 'men');
+  let troops: Troop[] = [];
+  let open = 0; // the fort whose men are in the row
+  let chipsFor = '';
+  let rowFor = '';
+  let men: { button: HTMLButtonElement; name: HTMLElement; where: HTMLElement; fill: HTMLElement }[] = [];
+  const current = (): Troop | undefined => troops.find((t) => t.fort === open) ?? troops[0];
+  const all = press('all', S.battle.all, () => {
+    const t = current();
+    if (t) h.onAll(t);
+  });
+  const clear = press('clear', S.battle.clear, () => h.onClear());
+  const actions = make('div', 'actions');
+  actions.append(all, clear);
+  const said = make('div', 'said');
+  said.append(count, tip);
+  head.append(said, actions);
+  el.append(head, chips, row);
+
+  return {
+    el,
+    sync(s, picked, hidden) {
+      troops = s.troops.filter((t) => t.men.length);
+      const show = !hidden && s.raiders.length > 0 && troops.length > 0;
+      el.classList.toggle('open', show);
+      if (!show) return;
+      const t = current()!;
+      open = t.fort;
+      write(count, S.battle.raiders(s.raiders.length));
+      write(tip, picked.length ? S.battle.aim(picked.length) : S.battle.pick);
+      clear.disabled = !picked.length;
+
+      // buttons are kept from frame to frame, so one under a finger is never swapped for another
+      const forts = troops.map((x) => x.fort).join();
+      if (forts !== chipsFor) {
+        chipsFor = forts;
+        chips.textContent = '';
+        troops.forEach((x, i) =>
+          chips.append(press('cohort', `${textOf(s.civ).tools.fort} ${i + 1}`, () => (open = x.fort))),
+        );
+      }
+      chips.classList.toggle('one', troops.length === 1);
+      troops.forEach((x, i) => (chips.children[i] as HTMLElement).classList.toggle('on', x.fort === open));
+
+      const key = `${open}:${t.men.length}`;
+      if (key !== rowFor) {
+        rowFor = key;
+        row.textContent = '';
+        men = t.men.map((_, k) => {
+          const button = press('man', '', () => {
+            const m = current()?.men[k];
+            if (m) h.onMan(m);
+          });
+          const name = make('span', 'name', `${k + 1}`);
+          const where = make('small', 'where');
+          const bar = make('i', 'bar');
+          const fill = make('i', 'fill');
+          bar.append(fill);
+          button.append(name, where, bar);
+          row.append(button);
+          return { button, name, where, fill };
+        });
+      }
+      t.men.forEach((m, k) => {
+        const { button, where, fill } = men[k];
+        const on = picked.includes(m);
+        button.classList.toggle('on', on);
+        button.classList.toggle('hurt', m.state === 'wounded');
+        write(where, S.battle.where[m.state]);
+        const part = Math.max(0, Math.min(1, m.hp / SOLDIER_HP));
+        fill.style.width = `${Math.round(part * 100)}%`;
+        fill.style.background = `hsl(${Math.round(part * 110)} 65% 40%)`;
+        button.setAttribute('aria-pressed', String(on));
+        button.setAttribute('aria-label', S.battle.man(k + 1, S.battle.where[m.state], Math.round(part * 100)));
+      });
+    },
+  };
+}

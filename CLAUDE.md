@@ -56,6 +56,8 @@ These came out of building the game with its owner. Hold to them unless told oth
 | `src/sim/ratings.ts`, `trade.ts`, `partners.ts` | Culture, prosperity and peace; routes, yearly limits and what caravans and ships buy and sell; the towns to trade with. |
 | `src/sim/sea.ts`, `ships.ts` | Where water leads off the map and where a dock can stand; the ships that sail to it. |
 | `src/sim/favour.ts`, `purse.ts`, `market.ts` | Viriato's requests and anger; salary, savings and gifts; changes in prices and demand. |
+| `src/sim/battle.ts`, `input/battle.ts`, `ui/battlebar.ts`, `render/battleMarks.ts` | Orders to single soldiers while raiders are on the map: the rules, picking and tapping, the bar, and the marks on the ground. |
+| `src/save/grow.ts` | Moves a town saved on a smaller map onto today's. |
 | `src/sim/sandbox.ts` | The throwaway test town at `?sandbox` with one of everything. |
 | `src/render/` | Three.js. Reads the state, never changes it. `models.ts` buildings and tile pieces, `walkersView.ts` people, `shipsView.ts` ships, `activity.ts` fires/water/scaffolding/idle signs, `fieldwork.ts` who is seen working. |
 | `src/ui/` | HUD, cards, menus (`hud.ts`, `hud.css`), front page (`home.ts`), world map (`worldmap.ts`), all text (`strings.ts`), the build menu (`categories.ts`). |
@@ -64,6 +66,9 @@ These came out of building the game with its owner. Hold to them unless told oth
 | `tests/` | Vitest. `tests/sim/helpers.ts` has `town()`, `beside()`, `settled()`, `run()`. |
 
 ## Rules for changes
+
+- **Maps are 90 by 90; a level's own land is a 60 by 60 core inside it.** Level code and tests give places in core
+  coordinates and shift them (`coreOf` in `levels.ts`). See `docs/decisions/0003-larger-maps-around-the-old-land.md`.
 
 - **Test first for anything in `src/sim/` or other pure logic.** Write the failing test, watch it
   fail, then implement. Run the whole suite before committing. See the `sim-change` skill.

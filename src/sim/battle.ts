@@ -52,10 +52,12 @@ function places(s: GameState, tile: number, count: number): number[] {
 }
 
 /** Why none of these men can be ordered. */
-function nobody(s: GameState, men: readonly Soldier[]): Sent {
-  if (!s.raiders.length) return { ok: false, why: 'over' };
-  return { ok: false, why: men.some((m) => !fit(m)) ? 'hurt' : 'unmanned' };
+export function whyNot(s: GameState, men: readonly Soldier[]): 'over' | 'hurt' | 'unmanned' {
+  if (!s.raiders.length) return 'over';
+  return men.some((m) => !fit(m)) ? 'hurt' : 'unmanned';
 }
+
+const nobody = (s: GameState, men: readonly Soldier[]): Sent => ({ ok: false, why: whyNot(s, men) });
 
 /** A man at home keeps his order and steps out in his turn; one in the field turns at once. */
 function take(m: Soldier, way: number[]): void {

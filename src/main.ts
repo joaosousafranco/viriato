@@ -1,4 +1,5 @@
 import { registerOffline } from './offline';
+import { battleTap, createSelection, nearestFigure } from './input/battle';
 import { createCommand } from './input/command';
 import { createKeys } from './input/keys';
 import { Gesture, Tool, attachPointer, createGestures, lineTiles, rectTiles } from './input/pointer';
@@ -8,6 +9,7 @@ import { createInteriors } from './render/interiors';
 import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createActivityLayer } from './render/activity';
+import { createBattleMarks, onScreen } from './render/battleMarks';
 import { createChariotsView } from './render/chariotsView';
 import { createShipsView } from './render/shipsView';
 import { createGodsView } from './render/godsView';
@@ -18,6 +20,7 @@ import { isBarrier } from './sim/walls';
 import { PlaceError, buildingAt, byId, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
 import { lossAt } from './sim/works';
 import { civById } from './sim/civs';
+import { canCommand, whyNot } from './sim/battle';
 import { recall, setOrder } from './sim/troops';
 import { berthOf } from './sim/sea';
 import { LEVELS, createLevel, levelById, rankOf } from './sim/levels';
@@ -84,6 +87,18 @@ const hud = createHud(document.getElementById('hud')!, {
     if (!endCommand()) clearPreview();
   },
   onStandard: (b) => beginCommand(b),
+  // picking from the bar puts the build tool away, so the next tap on the map is the order
+  onMan: (m) => {
+    setTool(null);
+    if (canCommand(state, m)) selection.toggle(m);
+    else hud.toast(S.battle.why[whyNot(state, [m])]);
+  },
+  onAll: (t) => {
+    setTool(null);
+    selection.pickCohort(state, t);
+    if (!selection.men.length) hud.toast(S.battle.why[whyNot(state, t.men)]);
+  },
+  onClear: () => selection.clear(),
   onOrder: (b, order) => {
     setOrder(state, b.id, order);
     hud.showInfo(state, b);
@@ -223,9 +238,33 @@ function adopt(next: GameState): void {
   view.setTerrain(state);
   clearPreview();
   setTool(null);
+  selection.clear();
   hud.showInfo(state, null);
   hud.update(state);
   if (rig.mode === 'street') setCamera(leaveStreet());
+}
+
+/** The soldiers picked to be given an order, while raiders are about. */
+const selection = createSelection();
+
+/**
+ * A tap while raiders are on the map: on a soldier it picks him, and with men picked it sends them after a raider or to
+ * a tile. False when it was not for the battle, so the cards answer it.
+ */
+function tapBattle(g: { x: number; y: number; pointerType: string }, tile: number | null): boolean {
+  if (!state.raiders.length) return false;
+  const figures = [...state.troops.flatMap((t) => t.men), ...state.raiders.filter((r) => r.hp > 0)];
+  const drawn = figures.filter((f) => walkers.spot(f));
+  const points = drawn.map((f) => {
+    const at = walkers.spot(f)!;
+    return onScreen(rig.camera, view.renderer.domElement, at.x, at.z);
+  });
+  const hit = drawn[nearestFigure(points, g.x, g.y, g.pointerType === 'mouse' ? 14 : 24)];
+  const r = battleTap(state, selection, { man: hit && 'state' in hit ? hit : undefined, raider: hit && 'id' in hit ? hit : undefined, tile });
+  if (r.type === 'pass') return false;
+  if (r.type === 'refused') hud.toast(S.battle.why[r.why]);
+  else hud.showInfo(state, null);
+  return true;
 }
 
 /** The "set standard" mode: the next tap on the map plants the chosen fort's standard. */
@@ -233,6 +272,7 @@ const command = createCommand();
 
 function beginCommand(b: Building): void {
   setTool(null);
+  selection.clear();
   command.begin(b.id);
   hud.showInfo(state, null);
   hud.setCommand(S.troops.pick);
@@ -249,6 +289,7 @@ function setTool(t: Tool): void {
   const locked = t && t !== 'clear' && t !== 'demolish' ? menuLock(state, t) : null;
   if (locked) return hud.toast(S.errors[locked]);
   tool = t;
+  if (t) selection.clear();
   clearPreview();
   hud.setTool(t);
   if (t) hud.showInfo(state, null);
@@ -396,6 +437,7 @@ function onGesture(g: Gesture): void {
     case 'tap': {
       if (streetMode || g.button !== 0) {
         if (g.button === 2 && (tool || command.fort !== null)) setTool(null);
+        if (g.button === 2) selection.clear();
         return;
       }
       const t = view.tileAt(g.x, g.y, rig.camera);
@@ -418,7 +460,8 @@ function onGesture(g: Gesture): void {
         preview = shape(t, t);
         commit();
         if (g.pointerType === 'mouse') showPreview(shape(t, t));
-      } else if (state.blocks.includes(t.y * MAP_SIZE + t.x)) hud.showBlock(state, t.y * MAP_SIZE + t.x);
+      } else if (tapBattle(g, t.y * MAP_SIZE + t.x)) return;
+      else if (state.blocks.includes(t.y * MAP_SIZE + t.x)) hud.showBlock(state, t.y * MAP_SIZE + t.x);
       else if (state.rubble.includes(t.y * MAP_SIZE + t.x)) hud.showRuin(state, t.y * MAP_SIZE + t.x);
       else if (isBarrier(state, t.y * MAP_SIZE + t.x)) hud.showWall(state, t.y * MAP_SIZE + t.x);
       else hud.showInfo(state, buildingAt(state, t.x, t.y) ?? null);
@@ -506,6 +549,7 @@ const keys = createKeys((k) => {
     if (hud.modalOpen()) hud.closeModal();
     else if (interiors.active) stepOutside();
     else if (rig.mode === 'street') setCamera(leaveStreet());
+    else if (selection.men.length) selection.clear();
     else if (endCommand()) return;
     else if (pending || preview.length > 1) clearPreview();
     else setTool(null);
@@ -611,6 +655,8 @@ renderThumbnails(['house3', 'well', 'farm', 'granary', 'market', 'prefecture', '
 
 if (arrival?.intro && arrived?.ok) hud.showIntro();
 
+const marks = createBattleMarks(view.scene);
+
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let last = performance.now();
@@ -714,6 +760,9 @@ function tick(now: number): void {
     chariots.sync(state, carry / 100);
     godsOnMap.sync(state, now / 1000);
     troopsOnMap.sync(state, now / 1000);
+    selection.prune(state);
+    marks.sync(state, selection.men, walkers.spot);
+    hud.syncBattle(state, selection.men);
     view.render(rig.camera);
   }
 

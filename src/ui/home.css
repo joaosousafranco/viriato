@@ -83,7 +83,7 @@
 #home nav button[aria-current='page'] { background: var(--red); color: var(--parchment); border-color: var(--red-dark); }
 #home .back { min-height: 44px; margin-bottom: 12px; }
 .save .of { font-size: 13px; font-weight: 650; color: var(--ink-soft); }
-.home .by-civ + .group { margin-top: 16px; }
+.home .by-civ + .by-civ { margin-top: 16px; }
 .home .by-civ > h3 { color: var(--red-dark); border-bottom: 2px solid var(--line); padding-bottom: 4px; }
 
 .home .standing { margin: -4px 0 12px; }

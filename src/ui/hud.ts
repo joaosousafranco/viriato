@@ -1,4 +1,5 @@
 import { toastQueue } from './toasts';
+import { BattleHandlers, createBattleBar } from './battlebar';
 import './hud.css';
 import { Tool } from '../input/pointer';
 import { SPEED_LABEL } from '../loop';
@@ -16,7 +17,7 @@ import { SICK_FROM_LEVEL, SICK_WARN, sickNow } from '../sim/sickness';
 import { date } from '../sim/step';
 import { calendarMonth } from '../sim/seasons';
 import { voyageCard } from './voyage';
-import { Building, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, LOSE_FUNDS, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, TICKS_PER_MONTH, isWorkKind } from '../sim/types';
+import { Building, GOODS, GameState, KINDS, Kind, LevelId, MAP_SIZE, LOSE_FUNDS, MAX_HOUSE_LEVEL, PASSIVE, PASS_GROUPS, PassGroup, Soldier, TICKS_PER_MONTH, isWorkKind } from '../sim/types';
 import { CART_LOAD, GOODS_LOAD } from '../sim/walkers';
 import { enterable } from './enter';
 import { Advisor, createAdvisor, monthsToDeadline } from './advisor';
@@ -40,7 +41,7 @@ import { isBarrier } from '../sim/walls';
 import type { SoundPrefs, VolumeKey } from '../audio/prefs';
 import { soundSwitches } from './soundswitches';
 
-export interface HudHandlers {
+export interface HudHandlers extends BattleHandlers {
   onTool(tool: Tool): void;
   onSpeed(speed: 0 | 1 | 2 | 3): void;
   onCamera(): void;
@@ -83,6 +84,8 @@ export interface Hud {
   setDoor(name: string | null): void;
   /** Waiting for the tap that plants a standard: show the prompt and a cancel chip (null to hide). */
   setCommand(text: string | null): void;
+  /** The bar of soldiers to pick from, while raiders are on the map. */
+  syncBattle(s: GameState, picked: readonly Soldier[]): void;
   /** Hold a drag for the tick or the cross; `warning` replaces the tally with a sentence the player must answer. */
   setPending(p: { count: number; cost: number; affordable: boolean } | null, warning?: string): void;
   /** Show an error that stops the game, with a reload button. */
@@ -343,6 +346,8 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   const no = button('no', S.cancel, () => h.onCancel(), 'exit');
   confirm.append(confirmText, ok, no);
 
+  const battle = createBattleBar(h);
+
   // ---- info card, toast, sheet
   const info = el('aside', 'info');
   // a building's card is redrawn several times a second: hold it still while it is being pressed
@@ -431,7 +436,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
   stickEl.addEventListener('pointerup', endStick);
   stickEl.addEventListener('pointercancel', endStick);
 
-  root.append(top, build, hint, dedicate, confirm, board, info, orbitEl, street, toastEl, backdrop);
+  root.append(top, build, hint, dedicate, confirm, battle.el, board, info, orbitEl, street, toastEl, backdrop);
 
   // ---- sheets
   function row(label: string, value: string): HTMLElement {
@@ -921,6 +926,10 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
       doorBtn.title = label;
       doorBtn.setAttribute('aria-label', label);
       doorBtn.querySelector('.label')!.textContent = label;
+    },
+    syncBattle(s, picked) {
+      // the card, the tool's help and the confirm bar all stand where it would
+      battle.sync(s, picked, [info, hint, confirm].some((e) => e.classList.contains('open')));
     },
     setCommand(text) {
       hint.classList.toggle('hushed', text !== null);

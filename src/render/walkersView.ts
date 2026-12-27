@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { GODS, GameState, KINDS, MAP_SIZE, Raider, WalkerRole } from '../sim/types';
+import { GODS, GameState, KINDS, MAP_SIZE, Raider, Soldier, WalkerRole } from '../sim/types';
 import { procession } from './godsShow';
 import { fieldWorkers } from './fieldwork';
 import { crewShow } from './crewshow';
 import { RAIDER_SPEED, RIDER_SPEED } from '../sim/defence';
 import { marchShow } from './marchShow';
-import { MELEE_RANGE, SHIELD_PACE, SOLDIER_SPEED, arrowTarget } from '../sim/troops';
+import { inReach } from '../sim/battle';
+import { SHIELD_PACE, SOLDIER_SPEED, arrowTarget } from '../sim/troops';
 import { WALK_SPEED } from '../sim/walkers';
 import { isBarrier } from '../sim/walls';
 import { facing, loadModel } from './models';
@@ -29,7 +30,11 @@ const SCALE = 0.62;
 const STRIDE = 0.15;
 
 /** `andalusRaiders`: the level is raided from al-Andalus, so that civilization's raider figure is loaded; elsewhere it is not. */
-export async function createWalkersView(scene: THREE.Scene, art = 'models', andalusRaiders = false): Promise<{ sync(s: GameState, alpha: number): void }> {
+export async function createWalkersView(scene: THREE.Scene, art = 'models', andalusRaiders = false): Promise<{
+  sync(s: GameState, alpha: number): void;
+  /** Where a soldier or a raider was last drawn, so that taps and rings land on the figure. */
+  spot(of: Soldier | Raider): { x: number; z: number } | undefined;
+}> {
   const meshes = new Map<Figure, THREE.InstancedMesh>();
   const phases = new Map<Figure, THREE.InstancedBufferAttribute>();
   const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { sway: 0, grime: 0, bump: 0, walk: true, plain: true });
@@ -67,11 +72,15 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
   const bend = new THREE.Quaternion();
   const across = new THREE.Vector3(1, 0, 0);
 
+  const spots = new Map<Soldier | Raider, { x: number; z: number }>();
+
   return {
+    spot: (of) => spots.get(of),
     sync(s, alpha) {
+      spots.clear();
       const counts = new Map<Figure, number>();
       const alive = new Set<number>();
-      const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number; foe?: { x: number; y: number }; stroll?: number; lean?: number }[] = [];
+      const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number; foe?: { x: number; y: number }; stroll?: number; lean?: number; of?: Soldier | Raider }[] = [];
       // a convoy to Viriato is drawn as a cart
       for (const w of s.walkers) people.push({ id: w.id, role: w.role === 'envoy' ? 'cart' : w.role === 'bought' || w.role === 'fleeing' ? 'enslaved' : w.role === 'homeless' && w.leaving ? 'leaver' : w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: WALK_SPEED, free: false, work: w.work, site: w.site });
       // the priests of a festival, walking in file; ids below zero cannot clash with any walker's
@@ -81,6 +90,7 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
         // at a wall or gate he turns to it and strikes, as a soldier does at his foe
         const atWall = r.work >= 0 && !r.path.length && r.prey >= 0 && isBarrier(s, r.prey);
         people.push({
+          of: r,
           id: r.id,
           role: raiderFigure(r, (f) => meshes.has(f)),
           x: r.x,
@@ -99,10 +109,14 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
           // those at home are inside their fort; those on a march are drawn in its column, or are far away
           if (m.state === 'home' || m.state === 'away') return;
           let foe: { x: number; y: number } | undefined;
-          if (m.state === 'out') foe = s.raiders.find((r) => r.hp > 0 && Math.max(Math.abs(r.x - m.x), Math.abs(r.y - m.y)) <= MELEE_RANGE);
+          if (m.state === 'out') {
+            // the one he was sent after, if he has him; else whoever is at hand
+            const near = s.raiders.filter((r) => r.hp > 0 && inReach(m, r.x, r.y));
+            foe = near.find((r) => r.id === m.foe) ?? near[0];
+          }
           // spears are lowered and shields set, seen in how far the men lean into them
           const shields = tr.order === 'shields';
-          people.push({ id: -100000 - tr.fort * 16 - k, role: 'soldier', x: m.x, y: m.y, path: m.path, speed: shields ? SOLDIER_SPEED * SHIELD_PACE : SOLDIER_SPEED, free: false, foe, lean: shields ? -0.14 : tr.order === 'spears' ? 0.3 : 0 });
+          people.push({ of: m, id: -100000 - tr.fort * 16 - k, role: 'soldier', x: m.x, y: m.y, path: m.path, speed: shields ? SOLDIER_SPEED * SHIELD_PACE : SOLDIER_SPEED, free: false, foe, lean: shields ? -0.14 : tr.order === 'spears' ? 0.3 : 0 });
         });
       for (const c of marchShow(s, s.speed ? alpha : 0)) people.push({ id: c.id, role: 'soldier', x: c.x, y: c.y, path: [], speed: 0, free: true, stroll: c.heading });
       for (const w of people) {
@@ -145,6 +159,7 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
         }
         const side = site || w.foe ? 0 : w.free ? (w.id % 5) * 0.07 - 0.14 : 0.16;
         p.set(x + 0.5 + Math.cos(a) * side, 0.013, z + 0.5 - Math.sin(a) * side);
+        if (w.of) spots.set(w.of, { x: p.x, z: p.z });
         // One full stride every STRIDE tiles, so the feet keep pace with the ground at any game speed.
         phases.get(w.role)!.setX(i, moving ? ((x + z) / STRIDE) * Math.PI * 2 + w.id : 0);
         q.setFromAxisAngle(up, a);

@@ -144,8 +144,11 @@ export interface Level {
 /** The war levels' bands from the fourth on: some shoot, some ride. */
 const MIXED = { from: 3, bow: 0.15, horse: 0.15 };
 
-/** The mining town has its hands full: fewer riders there, so that it can still be won. */
-const VIPASCA_MIXED = { from: 3, bow: 0.15, horse: 0.05 };
+/**
+ * Fewer riders, who are on a house before the towers have done with them: so that the mining town can still be won, and a town
+ * with no soldiers on the hardest bands (Jorvik, Canusium) is not wrecked.
+ */
+const FEW_RIDERS = { from: 3, bow: 0.15, horse: 0.05 };
 
 const CORE: Kind[] = ['road', 'bridge', 'roadblock', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'engineer', 'shrine', 'forum', 'garden', 'plaza', 'wall', 'gate', 'tower'];
 const TOWN: Kind[] = ['fountain', 'reservoir', 'aqueduct', 'orchard', 'fishery', 'claypit', 'pottery', 'lumberyard', 'carpenter', 'warehouse', 'tradepost', 'dock', 'clinic', 'barber', 'baths', 'school', 'theatre', 'temple', 'statue'];
@@ -319,7 +322,7 @@ export const LEVELS: Level[] = [
     builds: [...CORE, ...TOWN, ...CITY, ...ARMS],
     step: 5,
     war: true,
-    mixed: VIPASCA_MIXED,
+    mixed: FEW_RIDERS,
     // the ridge shuts the town off to the east: raiders come through its passes
     raidFrom: ['east'],
     // no sea touches these hills, so Gades is left out; Scallabis sells the olives and grapes the land cannot grow
@@ -592,7 +595,7 @@ export const LEVELS: Level[] = [
     builds: [...CORE, ...TOWN, ...CITY, ...ARMS],
     step: 5,
     war: true,
-    mixed: MIXED,
+    mixed: FEW_RIDERS,
     raidFrom: ['north', 'south'],
     partners: ['cumae', 'ariminum', 'praeneste', 'brundisium'],
     funds: 5000,
@@ -813,7 +816,7 @@ export const LEVELS: Level[] = [
     civ: 'norse',
     step: 5,
     war: true,
-    mixed: MIXED,
+    mixed: FEW_RIDERS,
     raidFrom: ['north', 'south'],
     partners: ['dyflin_p', 'hedeby_p', 'kaupang_p', 'birka_p'],
     funds: 6000,

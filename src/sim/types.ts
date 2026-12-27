@@ -471,6 +471,9 @@ export interface Soldier {
   retry?: number;
   /** His own place in the camp round the standard, kept when others fall. Given when he first camps. */
   slot?: number;
+  /** His own orders while raiders are about, never both: the tile he is to stand on, or the id of the raider he is after. */
+  post?: number;
+  foe?: number;
 }
 
 /** A fort's cohort and where its standard stands (a tile), null while it is at home. */

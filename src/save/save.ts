@@ -221,6 +221,13 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   // A cohort with no list of men, or an empty place among the raiders, is damage: the fort musters a new cohort.
   data.troops = data.troops.filter((t) => t && Array.isArray(t.men));
   data.raiders = data.raiders.filter(Boolean);
+  // An order to a place off the map, or after a raider who is not there, is damage: the man has none.
+  for (const t of data.troops)
+    for (const m of t.men) {
+      if (!m) continue;
+      if (m.post !== undefined && !(Number.isInteger(m.post) && m.post >= 0 && m.post < MAP_SIZE * MAP_SIZE)) delete m.post;
+      if (m.foe !== undefined && !data.raiders.some((r) => r.id === m.foe)) delete m.foe;
+    }
   // Saves from before battle orders, archers and riders; one this game does not know is a line, on foot.
   for (const t of data.troops) if (t.order !== undefined && !ORDERS.includes(t.order)) delete t.order;
   for (const r of data.raiders) if (r.arm !== undefined && r.arm !== 'bow' && r.arm !== 'horse') delete r.arm;

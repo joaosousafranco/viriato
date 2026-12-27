@@ -1,3 +1,4 @@
+import { PURSUE_TICKS, forget, inReach, pursuit, releaseMen } from './battle';
 import { byId } from './build';
 import { tell } from './economy';
 import { passableToFriends, seek } from './ground';
@@ -48,10 +49,10 @@ export const troopOf = (s: GameState, fort: number): Troop | undefined => s.troo
 
 export const cohortSize = (b: Building): number => Math.min(COHORT_MAX, (b.workers ?? 0) + Math.floor((b.goods.arms ?? 0) / 4));
 
-const tileOf = (x: number, y: number): number => idx(Math.round(x), Math.round(y));
+export const tileOf = (x: number, y: number): number => idx(Math.round(x), Math.round(y));
 
 /** The open tile beside the fort nearest to `to`, where its men step out. */
-function gate(s: GameState, fort: Building, to: number): number | null {
+export function gate(s: GameState, fort: Building, to: number): number | null {
   let best: number | null = null;
   let bestD = Infinity;
   const size = 3;
@@ -74,7 +75,7 @@ function gate(s: GameState, fort: Building, to: number): number | null {
   return best;
 }
 
-const wayTo = (s: GameState, from: number, to: number): number[] | null => (from === to ? [] : seek(s, from, (i) => i === to, passableToFriends));
+export const wayTo = (s: GameState, from: number, to: number): number[] | null => (from === to ? [] : seek(s, from, (i) => i === to, passableToFriends));
 
 /** May the fort's standard stand on this tile? Open ground within reach, with a way to it. */
 export function canSetStandard(s: GameState, fortId: number, tile: number): CanSet {
@@ -118,6 +119,7 @@ export function setStandard(s: GameState, fortId: number, tile: number): CanSet 
   if (!t) return { ok: false, why: 'blocked' };
   t.standard = tile;
   // men already out turn for the new place
+  t.men.forEach(forget);
   for (const m of t.men) if (m.state === 'out') m.path = wayTo(s, tileOf(m.x, m.y), tile) ?? [];
   return { ok: true };
 }
@@ -128,10 +130,13 @@ export function recall(s: GameState, fortId: number): void {
   const fort = byId(s, fortId);
   if (!t || !fort) return;
   t.standard = null;
-  for (const m of t.men) if (m.state === 'out') headHome(s, fort, m);
+  for (const m of t.men) {
+    forget(m);
+    if (m.state === 'out') headHome(s, fort, m);
+  }
 }
 
-function headHome(s: GameState, fort: Building, m: Soldier): void {
+export function headHome(s: GameState, fort: Building, m: Soldier): void {
   const from = tileOf(m.x, m.y);
   const home = gate(s, fort, from);
   const way = home === null ? null : wayTo(s, from, home);
@@ -241,7 +246,10 @@ function fight(s: GameState, t: Troop): void {
   if (s.tick % VOLLEY !== 0 || !s.raiders.length) return;
   for (const m of t.men) {
     if (m.state !== 'out') continue;
-    const mark = nearest(m, s.raiders.filter((r) => r.hp > 0), MELEE_RANGE);
+    const living = s.raiders.filter((r) => r.hp > 0);
+    // the one he was sent after when he can reach them, and otherwise whoever is nearest
+    const foe = m.foe === undefined ? undefined : living.find((r) => r.id === m.foe);
+    const mark = foe && inReach(m, foe.x, foe.y) ? foe : nearest(m, living, MELEE_RANGE);
     if (!mark) continue;
     const was = mark.hp;
     mark.hp -= dealt(t, mark);
@@ -285,6 +293,7 @@ function orphan(s: GameState, lost: Troop): void {
     s.troops.push(t);
   }
   for (const m of lost.men) {
+    forget(m);
     // those away on a march stay away; those inside when the fort fell come out to the open ground where it stood
     m.state = m.state === 'home' ? 'out' : m.state;
     if (m.state === 'away') Object.assign(m, { x: heir.x + 1, y: heir.y + 1, path: [] });
@@ -294,6 +303,42 @@ function orphan(s: GameState, lost: Troop): void {
   }
   lost.men = [];
   for (const c of s.campaigns) if (c.fort === lost.fort) c.fort = heir.id;
+}
+
+/** A man at home with an order leaves by the gate nearest to where he is going. Says whether he did. */
+function stepOut(s: GameState, fort: Building, m: Soldier): boolean {
+  const foe = s.raiders.find((r) => r.id === m.foe);
+  const goal = m.post ?? (foe ? tileOf(foe.x, foe.y) : undefined);
+  const out = goal === undefined ? null : gate(s, fort, goal);
+  const way = out === null ? null : foe ? seek(s, out, (i) => inReach({ x: i % MAP_SIZE, y: Math.floor(i / MAP_SIZE) }, Math.round(foe.x), Math.round(foe.y)), passableToFriends) : wayTo(s, out, goal!);
+  if (out === null || !way) {
+    forget(m);
+    return false;
+  }
+  m.state = 'out';
+  m.x = out % MAP_SIZE;
+  m.y = Math.floor(out / MAP_SIZE);
+  m.path = [...way];
+  return true;
+}
+
+/** One tick of a man in the field who has his own order. */
+function obey(s: GameState, m: Soldier, speed: number): void {
+  if (m.foe !== undefined) {
+    const foe = s.raiders.find((r) => r.id === m.foe && r.hp > 0);
+    if (!foe) {
+      // they are dead or gone: hold the ground he stands on
+      delete m.foe;
+      m.post = tileOf(m.x, m.y);
+      m.path = m.path.slice(0, 1);
+    } else if (inReach(m, foe.x, foe.y)) m.path = m.path.slice(0, 1);
+    else if (!m.path.length || s.tick % PURSUE_TICKS === 0) m.path = pursuit(s, m, foe) ?? [];
+  } else if (!passableToFriends(s, m.post!)) {
+    // built over: the order is gone
+    releaseMen(s, [m]);
+    return;
+  } else if (!m.path.length && tileOf(m.x, m.y) !== m.post) m.path = wayTo(s, tileOf(m.x, m.y), m.post!) ?? [];
+  if (m.path.length) walk(m, speed);
 }
 
 /** Troops each tick, after the defence: raise cohorts, march, camp, fight, heal, come home. */
@@ -309,6 +354,9 @@ export function stepTroops(s: GameState): void {
       tell(s, 'standardLost');
     }
   }
+  // the attack is over: every man goes back to the standard or the fort
+  if (!s.raiders.length) for (const t of s.troops) releaseMen(s, t.men);
+  for (const t of s.troops) if (!byId(s, t.fort)!.staffed) releaseMen(s, t.men);
   for (const t of s.troops) {
     // a fort that has lost its crew cannot keep a cohort in the field: bring the men home and say how to mend it
     const fort0 = byId(s, t.fort)!;
@@ -330,7 +378,8 @@ export function stepTroops(s: GameState): void {
       if (m.state === 'away') continue;
       if (m.state === 'home') {
         if (s.tick % HEAL_TICKS === 0 && m.hp < SOLDIER_HP) m.hp = Math.min(SOLDIER_HP, m.hp + 1);
-        if (t.standard !== null && !sent && s.tick % FILE_TICKS === 0 && m.hp >= SOLDIER_HP - 2) {
+        if ((m.post !== undefined || m.foe !== undefined) && !sent && s.tick % FILE_TICKS === 0) sent = stepOut(s, fort, m);
+        else if (t.standard !== null && m.post === undefined && m.foe === undefined && !sent && s.tick % FILE_TICKS === 0 && m.hp >= SOLDIER_HP - 2) {
           if (leave === undefined) {
             const out = gate(s, fort, t.standard);
             const way = out === null ? null : wayTo(s, out, t.standard);
@@ -348,7 +397,12 @@ export function stepTroops(s: GameState): void {
       }
       if (m.state === 'out' && m.hp < WOUNDED_BELOW) {
         m.state = 'wounded';
+        forget(m);
         headHome(s, fort, m);
+      }
+      if (m.state === 'out' && (m.post !== undefined || m.foe !== undefined)) {
+        obey(s, m, t.order === 'shields' ? SOLDIER_SPEED * SHIELD_PACE : SOLDIER_SPEED);
+        continue;
       }
       if (m.path.length) walk(m, t.order === 'shields' ? SOLDIER_SPEED * SHIELD_PACE : SOLDIER_SPEED);
       else if (m.state === 'wounded' || t.standard === null) {

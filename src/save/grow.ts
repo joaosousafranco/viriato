@@ -53,7 +53,10 @@ export function growMap(data: Data, level: Level): void {
     change(w, ['seen'], list);
   }
   for (const r of records(data.raiders)) change(r, ['prey'], tile);
-  for (const t of records(data.troops)) change(t, ['standard'], tile);
+  for (const t of records(data.troops)) {
+    change(t, ['standard'], tile);
+    for (const m of records(t.men)) change(m, ['post'], tile);
+  }
 
   clearWayIn(land, level);
   sealPockets(land, level);

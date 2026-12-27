@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CivId } from '../../sim/civs';
 import { Building } from '../../sim/types';
 import { Col, FigSpec, Kit, M, Surf, tint } from './kit';
 
@@ -9,6 +10,8 @@ export interface Visit {
   pop: number;
   /** A phone or tablet: keep crowds small. */
   coarse: boolean;
+  /** Whose town it is: a Norse room is not a Roman one. */
+  civ: CivId;
 }
 
 /** Townsfolk with their hands free: the plainest figures there are, told apart by tint. */

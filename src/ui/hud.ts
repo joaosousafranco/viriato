@@ -29,6 +29,10 @@ import { workCard } from './works';
 import { godOf } from '../sim/gods';
 import { noteFor } from './council';
 import { CIVS, civById, makesIn, usesIn, type CivId } from '../sim/civs';
+import { ORDERS, type Order } from '../sim/troops';
+import { hillfortsOf } from '../sim/hillforts';
+import { holdsRaces } from '../sim/races';
+import { raceCard } from './races';
 import { S, needLabel, placeText, textOf, type CivText } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
 import { wallCard } from './wallcard';
@@ -56,6 +60,8 @@ export interface HudHandlers {
   /** From a fort's card: choose where its standard stands, or call its cohort home. */
   onStandard(b: Building): void;
   onRecall(b: Building): void;
+  /** From a fort's card: how its cohort stands. */
+  onOrder(b: Building, order: Order): void;
   onSave(): void;
   onLoad(): void;
   /** Found the town again on the same level. */
@@ -733,14 +739,29 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         info.append(row(S.info.arms, String(Math.floor(b.goods.arms ?? 0))));
         const troop = s.troops.find((t) => t.fort === b.id);
         if (troop) {
-          const n = (k: 'home' | 'out' | 'wounded'): number => troop.men.filter((m) => m.state === k).length;
-          info.append(row(S.troops.cohort, S.troops.count(n('home'), n('out'), n('wounded'))));
+          const n = (k: 'home' | 'out' | 'wounded' | 'away'): number => troop.men.filter((m) => m.state === k).length;
+          info.append(row(S.troops.cohort, S.troops.count(n('home'), n('out'), n('wounded'), n('away'))));
+          const campaign = s.campaigns.find((c) => c.fort === b.id);
+          if (campaign) info.append(el('p', 'note', S.hillforts.marching(S.hillforts.names[campaign.to].name, Math.max(1, Math.ceil((campaign.back - s.tick) / TICKS_PER_MONTH)))));
           const orders = el('div', 'orders');
           orders.append(button('primary', S.troops.setStandard, () => h.onStandard(b), undefined, troop.standard === null ? S.troops.setStandard : S.troops.moveStandard));
           if (troop.standard !== null) orders.append(button('primary', S.troops.recall, () => h.onRecall(b), undefined, S.troops.recall));
           info.append(orders);
+          const t = textOf(s.civ);
+          const chosen = troop.order ?? 'line';
+          const stances = el('div', 'orders stances');
+          stances.setAttribute('role', 'group');
+          stances.setAttribute('aria-label', S.troops.orderLabel);
+          for (const o of ORDERS) {
+            const choose = button('', t.orders[o], () => h.onOrder(b, o), undefined, t.orders[o]);
+            choose.setAttribute('aria-pressed', String(o === chosen));
+            stances.append(choose);
+          }
+          info.append(stances, el('p', 'note', S.troops.about[chosen]));
+          if (hillfortsOf(s).length) info.append(button('primary enter', S.hillforts.title, () => openWorld({ hillforts: true }), undefined, S.hillforts.title));
         }
       }
+      if (b.kind === 'circus' && holdsRaces(s)) info.append(...raceCard(s, () => fillInfo(s, b)));
       if (isWorkKind(b.kind)) info.append(...workCard(s, b, () => fillInfo(s, b)));
       if (b.kind === 'boatshed') info.append(...voyageCard(s, b, () => fillInfo(s, b)));
       if (b.kind === 'reservoir') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.full : S.info.dry));

@@ -40,6 +40,7 @@ import {
   wallZ,
   walls,
 } from './props';
+import { buildNorseRoom } from './norse';
 import { barn, house, office, store, workshop } from './works';
 
 const frac = (v: number): number => v - Math.floor(v);
@@ -56,6 +57,7 @@ const BLUE = '#3c6a80';
 /** Build the room for a style into the kit. */
 export function buildRoom(k: Kit, style: InteriorStyle, v: Visit): void {
   defineProps(k);
+  if (v.civ === 'norse') return buildNorseRoom(k, style, v);
   switch (style) {
     case 'baths':
       return baths(k, v);

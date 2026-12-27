@@ -1,7 +1,9 @@
 import { canPlace, place } from './build';
 import { CivId, civById } from './civs';
-import { BALSA_ENTRY, DYFLIN_RUBBLE, birkaTiles, dyflinTiles, fjordTiles, hedebyTiles, jorvikRiver, jorvikTiles, kaupangTiles, ribeRiver, ribeTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles, qabtilTiles, tagusTiles, aquileiaTiles, bovianumTiles, canusiumTiles, capuaRiver, capuaTiles, palatiumTiles, romaTiles, syracusaeTiles, tarentumTiles, tiberRiver, tusculumTiles, veiiRiver, veiiTiles, aufidusRiver } from './maps';
-import { PartnerId, partnerById } from './partners';
+import { BALSA_ENTRY, DYFLIN_RUBBLE, birkaTiles, dyflinTiles, fjordTiles, hedebyTiles, jorvikRiver, jorvikTiles, kaupangTiles, ribeRiver, ribeTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles, qabtilTiles, tagusTiles, brattahlidTiles, aquileiaTiles, bovianumTiles, canusiumTiles, capuaRiver, capuaTiles, palatiumTiles, romaTiles, syracusaeTiles, tarentumTiles, tiberRiver, tusculumTiles, veiiRiver, veiiTiles, aufidusRiver } from './maps';
+import { PartnerId, WestPartnerId, partnerById } from './partners';
+import type { HillfortId } from './hillforts';
+import { noRaces } from './races';
 import { freshGods } from './gods';
 import { newBooks } from './ledger';
 import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, WorkKind, freshEnslaved, idx } from './types';
@@ -22,6 +24,8 @@ export interface Goal {
   years?: number;
   /** A great work that must be finished. */
   work?: WorkKind;
+  /** A western land a voyage has to have found. */
+  found?: WestPartnerId;
 }
 
 /** What lets a step open: every named condition must hold. */
@@ -66,8 +70,8 @@ export interface Entry {
  * levels (`step`) and the pay from `SALARY`; the tests hold this to both, so a rung added without pay or a rank name fails.
  */
 export const TOP_RANK = 7;
-/** The highest rung a civilization's campaign climbs: Rome's seven, and the Norse six (the coast levels are the sixth). */
-export const topRank = (civ: CivId): number => (civ === 'norse' ? 6 : TOP_RANK);
+/** The highest rung a civilization's campaign climbs: seven for both, the Norse reaching it in Greenland. */
+export const topRank = (_civ: CivId): number => TOP_RANK;
 export const DEFAULT_ENTRY: Entry = { x: 0, y: 30, side: 'west' };
 /** Raiders arrive from the north and south edges unless a level says otherwise. */
 export const DEFAULT_RAID_FROM: readonly Side[] = ['south', 'north']; // order matters: the first half of the hash picks the first edge, as it always has
@@ -84,7 +88,7 @@ export interface Level {
   /** The civilization whose land this is. */
   civ: CivId;
   /** Which map the world map draws for it. Defaults from the civilization: Lusitania for Rome, the North for the Norse, Italy for Italia. */
-  region?: 'lusitania' | 'north' | 'italia';
+  region?: 'lusitania' | 'north' | 'italia' | 'west';
   /** The look of the land (ground, trees, sky, light). Defaults from the region, then the civilization. Renderer only; never saved. */
   biome?: BiomeId;
   /** Civilizations that may raid here besides its own. */
@@ -106,6 +110,8 @@ export interface Level {
   raidEvery: number;
   /** Raiders added to every band here, on top of the usual size (0 when absent): a land of larger war bands. */
   bandBonus?: number;
+  /** From the band after `from` raids, the shares of a band that shoot and that ride. Absent: all on foot. */
+  mixed?: { from: number; bow: number; horse: number };
   /** Months before Viriato first asks for something, and between one request and the next. */
   requests: { first: number; every: number };
   /** The buildings this level offers at all. Absent: every kind its civilization has (the Norse levels). */
@@ -124,12 +130,22 @@ export interface Level {
   rubble?: readonly (readonly [number, number])[];
   /** The towns a trade route can be opened to from here. */
   partners: PartnerId[];
+  /** The western lands a voyage can find from here, in the order they are found. */
+  west?: WestPartnerId[];
+  /** The hillforts near this town, to be won by pact or by storm. */
+  hillforts?: HillfortId[];
   /** How the markets change as the years pass, in date order. */
   market: MarketEvent[];
   land: Land;
   tiles(): number[];
 }
 
+
+/** The war levels' bands from the fourth on: some shoot, some ride. */
+const MIXED = { from: 3, bow: 0.15, horse: 0.15 };
+
+/** The mining town has its hands full: fewer riders there, so that it can still be won. */
+const VIPASCA_MIXED = { from: 3, bow: 0.15, horse: 0.05 };
 
 const CORE: Kind[] = ['road', 'bridge', 'roadblock', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'engineer', 'shrine', 'forum', 'garden', 'plaza', 'wall', 'gate', 'tower'];
 const TOWN: Kind[] = ['fountain', 'reservoir', 'aqueduct', 'orchard', 'fishery', 'claypit', 'pottery', 'lumberyard', 'carpenter', 'warehouse', 'tradepost', 'dock', 'clinic', 'barber', 'baths', 'school', 'theatre', 'temple', 'statue'];
@@ -225,6 +241,8 @@ export const LEVELS: Level[] = [
     builds: [...CORE, ...TOWN, ...ARMS, 'curia', 'pigfarm'],
     step: 3,
     war: true,
+    mixed: MIXED,
+    hillforts: ['saoRomao', 'tintinolho'],
     partners: ['scallabis', 'conimbriga', 'corduba'],
     funds: 4000,
     goal: { people: 300, culture: 40, prosperity: 45, peace: 60, favour: 45, years: 8 },
@@ -249,6 +267,7 @@ export const LEVELS: Level[] = [
     step: 4,
     entry: MIROBRIGA_ENTRY,
     raidFrom: ['north', 'east'],
+    hillforts: ['chibanes', 'bevipo'],
     partners: ['ebora', 'myrtilis', 'gades', 'olisipo'],
     funds: 5000,
     goal: { people: 400, culture: 55, prosperity: 50, peace: 40, favour: 50, gods: 50 },
@@ -300,9 +319,11 @@ export const LEVELS: Level[] = [
     builds: [...CORE, ...TOWN, ...CITY, ...ARMS],
     step: 5,
     war: true,
+    mixed: VIPASCA_MIXED,
     // the ridge shuts the town off to the east: raiders come through its passes
     raidFrom: ['east'],
     // no sea touches these hills, so Gades is left out; Scallabis sells the olives and grapes the land cannot grow
+    hillforts: ['cola', 'garvao'],
     partners: ['myrtilis', 'corduba', 'ebora', 'scallabis'],
     funds: 5000,
     // commanding troops arrives with its system; for now the town holds out ten years
@@ -333,6 +354,7 @@ export const LEVELS: Level[] = [
     step: 6,
     // the Mondego runs along the south: raiders come down the east and north edges, on the town's own side of it
     raidFrom: ['east', 'north'],
+    hillforts: ['santaOlaia', 'tavarede'],
     partners: ['conimbriga', 'scallabis', 'olisipo', 'portuscale'],
     funds: 6000,
     goal: { people: 650, culture: 70, prosperity: 65, peace: 45, favour: 60, work: 'cryptoporticus' },
@@ -356,7 +378,9 @@ export const LEVELS: Level[] = [
     builds: EVERY.filter((k) => k !== 'circus' && k !== 'greattheatre'),
     step: 6,
     war: true,
+    mixed: MIXED,
     raidFrom: ['north', 'east'],
+    hillforts: ['saoLourenco', 'palheiros'],
     partners: ['portuscale', 'conimbriga', 'scallabis'],
     funds: 6000,
     goal: { people: 600, culture: 50, prosperity: 50, peace: 60, favour: 45, years: 12 },
@@ -381,6 +405,7 @@ export const LEVELS: Level[] = [
     civ: 'rome',
     builds: EVERY,
     step: 7,
+    hillforts: ['tamusia', 'hornachuelos'],
     partners: ['corduba', 'hispalis', 'ebora', 'myrtilis', 'olisipo', 'gades', 'ostia'],
     funds: 8000,
     goal: { people: 900, culture: 75, prosperity: 70, peace: 60, favour: 60, gods: 60, work: 'greattheatre' },
@@ -449,6 +474,7 @@ export const LEVELS: Level[] = [
     builds: [...CORE, ...TOWN, ...ARMS, 'pigfarm'],
     step: 2,
     war: true,
+    mixed: MIXED,
     raidFrom: ['north'],
     partners: ['praeneste', 'cumae', 'ariminum'],
     funds: 3800,
@@ -495,6 +521,7 @@ export const LEVELS: Level[] = [
     builds: [...CORE, ...TOWN, ...ARMS, 'curia', 'pigfarm'],
     step: 3,
     war: true,
+    mixed: MIXED,
     partners: ['praeneste', 'cumae', 'ariminum'],
     funds: 4000,
     goal: { people: 300, culture: 40, prosperity: 45, peace: 60, favour: 45, years: 8 },
@@ -565,6 +592,7 @@ export const LEVELS: Level[] = [
     builds: [...CORE, ...TOWN, ...CITY, ...ARMS],
     step: 5,
     war: true,
+    mixed: MIXED,
     raidFrom: ['north', 'south'],
     partners: ['cumae', 'ariminum', 'praeneste', 'brundisium'],
     funds: 5000,
@@ -687,6 +715,7 @@ export const LEVELS: Level[] = [
     biome: 'nordic',
     step: 3,
     partners: ['ribe_p', 'hedeby_p', 'dyflin_p', 'birka_p'],
+    west: ['foroyar', 'island'],
     funds: 4500,
     goal: { people: 300, culture: 55, prosperity: 55, peace: 35, favour: 55 },
     limit: 15,
@@ -709,6 +738,7 @@ export const LEVELS: Level[] = [
     civ: 'norse',
     step: 3,
     war: true,
+    mixed: MIXED,
     raidFrom: ['south', 'east'],
     partners: ['ribe_p', 'kaupang_p', 'dyflin_p', 'birka_p'],
     funds: 4000,
@@ -760,6 +790,7 @@ export const LEVELS: Level[] = [
     step: 5,
     raidFrom: ['north', 'south'],
     partners: ['ribe_p', 'hedeby_p', 'kaupang_p', 'birka_p'],
+    west: ['foroyar', 'island', 'graenland'],
     funds: 6000,
     goal: { people: 650, culture: 70, prosperity: 60, peace: 45, favour: 60, work: 'jarlshall' },
     firstRaid: months(36),
@@ -782,6 +813,7 @@ export const LEVELS: Level[] = [
     civ: 'norse',
     step: 5,
     war: true,
+    mixed: MIXED,
     raidFrom: ['north', 'south'],
     partners: ['dyflin_p', 'hedeby_p', 'kaupang_p', 'birka_p'],
     funds: 6000,
@@ -832,6 +864,7 @@ export const LEVELS: Level[] = [
     region: 'lusitania',
     step: 6,
     war: true,
+    mixed: MIXED,
     raiders: ['andalus'],
     raidFrom: ['north', 'east', 'west'], // the land edges all open: the Guadalquivir has no back to turn
     partners: ['qadis', 'ishbiliya', 'ushbuna', 'qurtuba'],
@@ -851,6 +884,30 @@ export const LEVELS: Level[] = [
     fever: 1.3, // the marsh
     land: { river: null, hills: 0.4, dryness: 0.5, coast: 'south' },
     tiles: qabtilTiles,
+  },
+  {
+    // Greenland, 985: a green strip between the fjord and the ice-worn rock. Timber is the thing it lacks.
+    id: 'brattahlid',
+    civ: 'norse',
+    region: 'west',
+    biome: 'nordic',
+    step: 7,
+    // the rock walls off the north: raiders come up the green strip from either end
+    raidFrom: ['east', 'west'],
+    partners: ['island', 'dyflin_p', 'kaupang_p', 'birka_p'],
+    west: ['helluland', 'markland', 'vinland'],
+    funds: 6500,
+    goal: { people: 350, culture: 45, prosperity: 45, favour: 50, found: 'vinland' },
+    firstRaid: months(48),
+    raidEvery: months(36),
+    requests: { first: 18, every: 20 },
+    market: [
+      { month: 18, good: 'ivory', price: 2 },
+      { month: 36, good: 'furs', price: 1 },
+      { month: 60, good: 'ore', price: 2 },
+    ],
+    land: { river: null, hills: 1.1, dryness: 0, crags: true, coast: 'south' },
+    tiles: brattahlidTiles,
   },
 ];
 
@@ -941,6 +998,10 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     trade: {},
     tradeLimit: {},
     routes: [],
+    found: [],
+    hillforts: {},
+    campaigns: [],
+    raceDays: noRaces(),
     traded: {},
     idled: [],
     stockpiled: [],
@@ -1019,6 +1080,8 @@ export interface GoalLine {
   need: number;
   /** For a great-work line: which work. */
   kind?: WorkKind;
+  /** For a discovery line: which land. */
+  land?: WestPartnerId;
 }
 
 /** The level's goals and how far the town has come with each. */
@@ -1029,6 +1092,7 @@ export function goalLines(s: GameState): GoalLine[] {
   if (goal.favour) lines.push({ id: 'favour', have: s.favour, need: goal.favour });
   if (goal.gods) lines.push({ id: 'gods', have: Math.floor(Math.min(...GODS.map((g) => s.gods[g].mood))), need: goal.gods });
   if (goal.years) lines.push({ id: 'years', have: Math.min(goal.years, Math.floor(s.tick / months(12))), need: goal.years });
+  if (goal.found) lines.push({ id: 'found', have: s.found.includes(goal.found) ? 1 : 0, need: 1, land: goal.found });
   if (goal.work) lines.push({ id: 'work', have: stagesDone(s, goal.work), need: WORK_STAGES, kind: goal.work });
   return lines;
 }

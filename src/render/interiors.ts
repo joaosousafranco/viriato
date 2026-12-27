@@ -1,3 +1,4 @@
+import { racing } from '../sim/races';
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Building, GameState } from '../sim/types';
@@ -16,6 +17,8 @@ export interface Interiors {
   readonly active: boolean;
   /** Id of the building the player is inside, 0 when outside. */
   readonly buildingId: number;
+  /** Fetch the people for a civilization's art folder; call once, before the first room. */
+  load(art: string): void;
   enter(b: Building, s: GameState): void;
   leave(): void;
   look(dxPx: number, dyPx: number): void;
@@ -27,6 +30,8 @@ export interface Interiors {
 }
 
 const ROLES = ['settler', 'homeless', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber', 'engineer', 'soldier', 'porter', 'charioteer'];
+/** The files the people indoors are read from, for one civilization's art folder. */
+export const figureUrls = (art: string): string[] => ROLES.map((role) => `${art}/walker_${role}.glb`);
 /** Figure models are 0.266 units tall; this makes them about 1.7 m. */
 const FIG_SCALE = 6.4;
 const EYE = 1.6;
@@ -171,24 +176,26 @@ export function createInteriors(): Interiors {
   // ---- people: one instanced mesh per role, shared by every room
   const figMat = figureMaterial();
   const figMeshes = new Map<string, THREE.InstancedMesh>();
-  for (const role of ROLES)
-    loadModel(`walker_${role}`)
-      .then((src) => {
-        const geo = src.clone();
-        const walk = new THREE.InstancedBufferAttribute(new Float32Array(FIG_CAP), 1);
-        const gest = new THREE.InstancedBufferAttribute(new Float32Array(FIG_CAP), 1);
-        walk.setUsage(THREE.DynamicDrawUsage);
-        gest.setUsage(THREE.DynamicDrawUsage);
-        geo.setAttribute('walk', walk);
-        geo.setAttribute('gest', gest);
-        const mesh = new THREE.InstancedMesh(geo, figMat, FIG_CAP);
-        mesh.count = 0;
-        mesh.frustumCulled = false;
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        figMeshes.set(role, mesh);
-        scene.add(mesh);
-      })
-      .catch(() => undefined); // a missing figure just leaves the room emptier
+  function loadFigures(art: string): void {
+    for (const role of ROLES)
+      loadModel(`walker_${role}`, art)
+        .then((src) => {
+          const geo = src.clone();
+          const walk = new THREE.InstancedBufferAttribute(new Float32Array(FIG_CAP), 1);
+          const gest = new THREE.InstancedBufferAttribute(new Float32Array(FIG_CAP), 1);
+          walk.setUsage(THREE.DynamicDrawUsage);
+          gest.setUsage(THREE.DynamicDrawUsage);
+          geo.setAttribute('walk', walk);
+          geo.setAttribute('gest', gest);
+          const mesh = new THREE.InstancedMesh(geo, figMat, FIG_CAP);
+          mesh.count = 0;
+          mesh.frustumCulled = false;
+          mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          figMeshes.set(role, mesh);
+          scene.add(mesh);
+        })
+        .catch(() => undefined); // a missing figure just leaves the room emptier
+  }
 
   // ---- flames and steam
   const flameGeo = new THREE.SphereGeometry(1, 8, 6).scale(0.55, 1.25, 0.55).translate(0, 1, 0);
@@ -407,11 +414,12 @@ export function createInteriors(): Interiors {
     get buildingId() {
       return buildingId;
     },
+    load: loadFigures,
     enter(b, s) {
       dispose();
       const k = new Kit();
       const pop = s.buildings.reduce((n, x) => n + x.pop, 0);
-      buildRoom(k, interiorOf(b.kind), { b, pop, coarse });
+      buildRoom(k, interiorOf(b.kind), { b, pop, coarse, civ: s.civ, cheer: racing(s) });
       kit = k;
       buildingId = b.id;
       room = k.build(mats);

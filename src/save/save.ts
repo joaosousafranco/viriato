@@ -1,10 +1,13 @@
 import { freshGod } from '../sim/gods';
 import { INCOME, SPENDING, newBooks } from '../sim/ledger';
-import { partnerById } from '../sim/partners';
+import { PARTNERS, partnerById } from '../sim/partners';
+import { HILLFORTS } from '../sim/hillforts';
+import { noRaces } from '../sim/races';
 import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
 import { SALARY } from '../sim/purse';
 import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, Enslaved, GameState, GodState, KINDS, Kind, LevelId, MAP_SIZE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKS, isWorkKind } from '../sim/types';
+import { ORDERS } from '../sim/troops';
 
 /** The Valley's slot. It was the only one before there were levels, so old towns are found there. */
 export const SAVE_KEY = 'viriato.save.v1';
@@ -166,10 +169,20 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   for (const w of data.walkers) if (!isNum(w.mend)) delete w.mend;
   if (!Array.isArray(data.raiders)) data.raiders = [];
   if (!Array.isArray(data.troops)) data.troops = [];
+  // Saves from before battle orders, archers and riders; one this game does not know is a line, on foot.
+  for (const t of data.troops) if (t.order !== undefined && !ORDERS.includes(t.order)) delete t.order;
+  for (const r of data.raiders) if (r.arm !== undefined && r.arm !== 'bow' && r.arm !== 'horse') delete r.arm;
   if (!Array.isArray(data.ships)) data.ships = [];
   // Saves from before longships: none away, no route shut, no feud.
   if (!Array.isArray(data.voyages)) data.voyages = [];
   if (typeof data.closed !== 'object' || data.closed === null || Array.isArray(data.closed)) data.closed = {};
+  // Saves from before voyages west: nothing found yet, and only lands this game knows.
+  data.found = Array.isArray(data.found) ? data.found.filter((id) => PARTNERS.some((p) => p.id === id && p.unfound)) : [];
+  // Saves from before hillforts: none won, and no cohort away.
+  if (typeof data.hillforts !== 'object' || data.hillforts === null || Array.isArray(data.hillforts)) data.hillforts = {};
+  data.campaigns = Array.isArray(data.campaigns) ? data.campaigns.filter((c) => c && c.to in HILLFORTS) : [];
+  // Saves from before race days have held none.
+  data.raceDays = { ...noRaces(), ...(typeof data.raceDays === 'object' ? data.raceDays : null) };
   for (const k of ['feud', 'raidedAt'] as const) if (!isNum(data[k])) data[k] = 0;
   if (!Array.isArray(data.news)) data.news = [];
   if (typeof data.trade !== 'object' || data.trade === null) data.trade = {};

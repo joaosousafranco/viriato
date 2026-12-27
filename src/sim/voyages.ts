@@ -1,11 +1,12 @@
 import { book } from './ledger';
+import { levelOf } from './levels';
 import { byId } from './build';
 import { goodsOf } from './civs';
 import { crew, population, tell, warehouseTakes, workerShare } from './economy';
 import { shiftFavour } from './favour';
 import { wardActive } from './gods';
 import { priceOf } from './market';
-import { PartnerId, partnerById } from './partners';
+import { PartnerId, WestPartnerId, partnerById } from './partners';
 import { hasSlavery, takeCaptives } from './slavery';
 import { berthOf } from './sea';
 import { nextSpring, sailing } from './seasons';
@@ -18,7 +19,10 @@ import { Building, GameState, Good, MAP_SIZE, Stock, TICKS_PER_MONTH, Voyage, ha
 export { BERTHS, FEUD_SOONER, MIN_RAID_GAP, SHIP_COST, SHIP_MONTHS, crewAway, routeClosed, shipNeeds, shipToFetch, wantsShip };
 
 /** Hands a voyage takes from the work of the town: a trading ship needs fewer than a raiding one. */
-export const CREW = { trade: 12, raid: 24 } as const;
+export const CREW = { trade: 12, raid: 24, explore: 18 } as const;
+/** Favour a new land earns, and the risk of seeking one over that of the months at sea. */
+export const FOUND_FAVOUR = 6;
+const EXPLORE_RISK = 0.08;
 /** Ticks the crew take to walk from the shed to the ship before she sails, and from her to the shed once she has docked. Landing is only drawn: the ship is home, and her crew counted as home, on the day she docks. */
 export const BOARD_TICKS = 24;
 export const LAND_TICKS = 24;
@@ -46,7 +50,8 @@ export const RISK_MAX = 0.6;
 const months = (n: number): number => TICKS_PER_MONTH * n;
 
 /** Months at sea, out and back, to each town reached by water. */
-const MONTHS_AWAY: Partial<Record<PartnerId, number>> = { ribe_p: 3, hedeby_p: 4, birka_p: 5, dyflin_p: 6, aldeigja_p: 7, ushbuna: 7, ishbiliya: 8, qadis: 8 };
+// The place of a town in this table feeds the roll that says which voyages are lost: new towns go at the end.
+export const MONTHS_AWAY: Partial<Record<PartnerId, number>> = { ribe_p: 3, hedeby_p: 4, birka_p: 5, dyflin_p: 6, aldeigja_p: 7, ushbuna: 7, ishbiliya: 8, qadis: 8, foroyar: 3, island: 5, graenland: 7, helluland: 3, markland: 4, vinland: 6 };
 /** How well a town is defended against raiders, added to the risk of raiding it. */
 const GUARD: Partial<Record<PartnerId, number>> = { ribe_p: 0.05, hedeby_p: 0.08, birka_p: 0.1, dyflin_p: 0.12, aldeigja_p: 0.12, ushbuna: 0.15, ishbiliya: 0.15, qadis: 0.15 };
 const RISK_PER_MONTH = 0.03;
@@ -57,13 +62,19 @@ export const voyageMonths = (id: PartnerId): number => MONTHS_AWAY[id] ?? 4;
 /** The towns a voyage can go to from here: the ones by sea that this level reaches. */
 export const destinationsOf = (s: GameState): PartnerId[] => partnersOf(s).filter((p) => p.sea).map((p) => p.id);
 
+/** The one western land a voyage from here can be sent to find, or null when there is none left to find. */
+export function nextLand(s: GameState): WestPartnerId | null {
+  const level = levelOf(s);
+  return level.west?.find((id) => !s.found.includes(id) && !level.partners.includes(id)) ?? null;
+}
+
 const sheds = (s: GameState): Building[] => s.buildings.filter((b) => b.kind === 'boatshed');
 
 /** The warehouses' stock of a good. */
-const inStore = (s: GameState, g: Good): number => s.buildings.reduce((n, b) => (b.kind === 'warehouse' ? n + (b.goods[g] ?? 0) : n), 0);
+export const inStore = (s: GameState, g: Good): number => s.buildings.reduce((n, b) => (b.kind === 'warehouse' ? n + (b.goods[g] ?? 0) : n), 0);
 
 /** Take up to `n` of a good out of the warehouses, nearest-first by id; returns what was taken. */
-function take(s: GameState, g: Good, n: number): number {
+export function take(s: GameState, g: Good, n: number): number {
   let got = 0;
   for (const b of s.buildings) {
     if (b.kind !== 'warehouse' || got >= n) continue;
@@ -76,7 +87,7 @@ function take(s: GameState, g: Good, n: number): number {
 }
 
 /** Put up to `n` of a good in the warehouses that have room; returns what was put away. */
-function give(s: GameState, g: Good, n: number): number {
+export function give(s: GameState, g: Good, n: number): number {
   let put = 0;
   for (const b of s.buildings) {
     if (b.kind !== 'warehouse' || put >= n) continue;
@@ -94,15 +105,16 @@ function give(s: GameState, g: Good, n: number): number {
 export const armsCarried = (s: GameState): number => Math.min(ARMS_MAX, Math.floor(inStore(s, 'arms') / ARMS_STEP) * ARMS_STEP);
 
 /** The chance a voyage is lost, as the card shows it before the ship sails. */
-export const voyageRisk = (s: GameState, aim: 'trade' | 'raid', to: PartnerId): number => riskWith(s, aim, to, wardActive(s));
+export const voyageRisk = (s: GameState, aim: Voyage['aim'], to: PartnerId): number => riskWith(s, aim, to, wardActive(s));
 
 /** How many points of risk Njord's ward takes off this voyage: nothing if it is off, run out, or the risk is at its floor already. */
-export const wardCut = (s: GameState, aim: 'trade' | 'raid', to: PartnerId): number =>
+export const wardCut = (s: GameState, aim: Voyage['aim'], to: PartnerId): number =>
   Math.round((riskWith(s, aim, to, false) - riskWith(s, aim, to, wardActive(s))) * 1000) / 1000;
 
-function riskWith(s: GameState, aim: 'trade' | 'raid', to: PartnerId, ward: boolean): number {
+function riskWith(s: GameState, aim: Voyage['aim'], to: PartnerId, ward: boolean): number {
   let r = voyageMonths(to) * RISK_PER_MONTH;
   if (aim === 'raid') r += RAID_RISK + (GUARD[to] ?? 0);
+  if (aim === 'explore') r += EXPLORE_RISK;
   r -= (armsCarried(s) / ARMS_STEP) * ARMS_RELIEF;
   if (ward) r -= NJORD_WARD;
   return Math.round(Math.max(RISK_MIN, Math.min(RISK_MAX, r)) * 1000) / 1000;
@@ -114,16 +126,22 @@ export const lostRoll = (id: number, tick: number, partner: number, risk: number
 /** One in how many ships is lost, for the card's words. */
 export const oneIn = (risk: number): number => Math.max(2, Math.round(1 / risk));
 
-export type Refusal = 'winter' | 'noship' | 'nosea' | 'closed' | 'noroute' | 'hands' | 'noway' | 'nocrew';
+export type Refusal = 'winter' | 'noship' | 'nosea' | 'closed' | 'noroute' | 'hands' | 'noway' | 'nocrew' | 'peaceful' | 'sought';
 
 /** Why this ship cannot sail now, or null when it can. */
-export function canSail(s: GameState, shed: Building, aim: 'trade' | 'raid', to: PartnerId): Refusal | null {
+export function canSail(s: GameState, shed: Building, aim: Voyage['aim'], to: PartnerId): Refusal | null {
   if (!sailing(s.tick)) return 'winter';
   if (!(shed.fleet?.ships ?? 0)) return 'noship';
   if (!shed.staffed) return 'nocrew';
-  if (!destinationsOf(s).includes(to)) return 'nosea';
-  if (routeClosed(s, to)) return 'closed';
-  if (aim === 'trade' && !s.routes.includes(to)) return 'noroute';
+  if (aim === 'explore') {
+    if (to !== nextLand(s)) return 'nosea';
+    if (s.voyages.some((v) => v.aim === 'explore' && v.partner === to && v.phase !== 'landing')) return 'sought';
+  } else {
+    if (!destinationsOf(s).includes(to)) return 'nosea';
+    if (aim === 'raid' && partnerById(to).unfound) return 'peaceful';
+    if (routeClosed(s, to)) return 'closed';
+    if (aim === 'trade' && !s.routes.includes(to)) return 'noroute';
+  }
   if (crewAway(s) + CREW[aim] > Math.floor(population(s) * workerShare(s))) return 'hands';
   if (!berthOf(s, shed)) return 'noway';
   return null;
@@ -142,15 +160,16 @@ export function tradeCargo(s: GameState, to: PartnerId): Stock {
 }
 
 /** What a voyage to this town is expected to bring: silver from the sale, or from the raid, and the goods a raid can take. */
-export function expected(s: GameState, aim: 'trade' | 'raid', to: PartnerId): { silver: number; goods: Good[] } {
+export function expected(s: GameState, aim: Voyage['aim'], to: PartnerId): { silver: number; goods: Good[] } {
   const p = partnerById(to);
+  if (aim === 'explore') return { silver: 0, goods: [] };
   if (aim === 'raid') return { silver: RAID_SILVER * CREW.raid, goods: (Object.keys(p.sells) as Good[]) };
   const cargo = tradeCargo(s, to);
   return { silver: (Object.entries(cargo) as [Good, number][]).reduce((n, [g, k]) => n + k * priceOf(s, g), 0), goods: (Object.keys(p.sells) as Good[]).filter((g) => s.trade[g] === 'import') };
 }
 
 /** Send a ship out. Returns the voyage, or null if it may not sail. */
-export function sail(s: GameState, shed: Building, aim: 'trade' | 'raid', to: PartnerId): Voyage | null {
+export function sail(s: GameState, shed: Building, aim: Voyage['aim'], to: PartnerId): Voyage | null {
   if (canSail(s, shed, aim, to)) return null;
   const berth = berthOf(s, shed)!;
   const risk = voyageRisk(s, aim, to);
@@ -242,6 +261,14 @@ export const captivesOf = (v: Pick<Voyage, 'id' | 'crew' | 'sailed'>): number =>
 /** What the ship brings when it docks: the sale of its cargo and the goods it buys, or the spoils of a raid. */
 function dock(s: GameState, v: Voyage): void {
   const p = partnerById(v.partner);
+  if (v.aim === 'explore') {
+    const land = v.partner as WestPartnerId;
+    if (s.found.includes(land)) return;
+    s.found.push(land);
+    shiftFavour(s, FOUND_FAVOUR);
+    tell(s, `found:${land}`);
+    return;
+  }
   if (v.aim === 'trade') {
     let silver = 0;
     for (const [g, n] of Object.entries(v.cargo) as [Good, number][]) silver += n * priceOf(s, g);

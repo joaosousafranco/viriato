@@ -1,6 +1,7 @@
+import type { HillfortId } from '../sim/hillforts';
 import { levelOf } from '../sim/levels';
 import { priceOf } from '../sim/market';
-import { partnerById } from '../sim/partners';
+import { PartnerId, partnerById } from '../sim/partners';
 import { God, GameState, News } from '../sim/types';
 import { S, captivesHome, norseNews, placeText, textOf } from './strings';
 
@@ -14,10 +15,15 @@ export function noticeText(s: GameState, news: News): string {
   if (god) return S.gods.news[god[1] as GodNews](god[2] as God, textOf(s.civ).gods);
   const thralls = /^thralls:(\d+)$/.exec(news);
   if (thralls) return captivesHome(textOf(s.civ), Number(thralls[1]));
+  const found = /^found:(.+)$/.exec(news);
+  if (found) return S.notices.found(placeText(found[1] as PartnerId).name);
+  const fought = /^hillfort:(won|lost):(.+)$/.exec(news);
+  if (fought) return S.hillforts.news[fought[1] as 'won' | 'lost'](S.hillforts.names[fought[2] as HillfortId].name);
+  if (news === 'raceWon' && s.raceDays.won) return S.races.wonNews(S.races.drivers[s.raceDays.won.name], S.races.colours[s.raceDays.won.colour].toLowerCase());
   const own = s.civ === 'norse' ? norseNews(news) : null;
   if (own) return typeof own === 'function' ? own(textOf(s.civ)) : own;
   if (!news.startsWith('market:')) {
-    const line = S.notices[news as Exclude<News, `market:${number}` | `opened:${number}` | `thralls:${number}` | `${GodNews}:${God}`>];
+    const line = S.notices[news as Exclude<News, `market:${number}` | `opened:${number}` | `thralls:${number}` | `found:${string}` | `hillfort:${string}` | 'raceWon' | `${GodNews}:${God}`>];
     return typeof line === 'function' ? line(textOf(s.civ)) : line;
   }
   const e = levelOf(s).market[Number(news.slice('market:'.length))];

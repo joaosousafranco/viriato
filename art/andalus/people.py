@@ -3,7 +3,7 @@
 Caravan: a merchant in an indigo robe and white turban leading a laden donkey. Raider: a turbaned fighter with a
 leather shield and a curved sword. Ship: a slim qarib under a lateen sail. Writes public/models/andalus.
 
-Run: blender -b -P art/andalus/people.py [-- walker_caravan walker_raider ship]   (figures need Blender's MPFB extension)
+Run: blender -b -P art/andalus/people.py [-- walker_caravan walker_raider walker_raider_bow walker_raider_horse ship]   (figures need Blender's MPFB extension)
 """
 import math
 import os
@@ -24,7 +24,7 @@ common.PALETTE.setdefault("turban", "#efe9db")
 
 class AndalusFigure(people.Figure):
     def accessories(self):
-        if self.role == "raider":
+        if self.role.startswith("raider"):
             self.raider()
             return
         super().accessories()
@@ -52,6 +52,11 @@ class AndalusFigure(people.Figure):
         row = [r + 0.0036 for r in self._skirt_radius(belt)]
         self._rings([belt - 0.007, belt + 0.007], [row, row], dirs, cyc, "leather", smooth=False, kind=4)
         self.turban()
+        if self.role == "raider_bow":
+            self._bow(left)
+            for verts, faces, mat in m.parts:
+                self.add(verts, faces, mat)
+            return
         sx, sz_ = left.x + 0.004, left.z + 0.04
         cy_ = left.y - 0.004
         self.spin((sx, cy_, sz_), (1, 0, 0), [(0.0, 0.03), (0.004, 0.03), (0.0055, 0.027)], "leather", n=10, sq=1.25)
@@ -113,7 +118,7 @@ if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     os.makedirs(OUT, exist_ok=True)
     want = lambda n: not argv or n in argv
-    for role in ("caravan", "raider"):
+    for role in ("caravan", "raider", "raider_bow", "raider_horse"):
         if want("walker_" + role):
             fig = AndalusFigure(role)
             fig.build()

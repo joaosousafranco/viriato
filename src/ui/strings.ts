@@ -1,4 +1,6 @@
-import { God, Good, HouseSlot, Kind, LevelId, WorkKind } from '../sim/types';
+import type { Colour } from '../sim/races';
+import type { HillfortId } from '../sim/hillforts';
+import { God, Good, HouseSlot, Kind, LevelId, Order, WorkKind } from '../sim/types';
 import type { Service } from '../sim/houses';
 import type { Goal } from '../sim/levels';
 import { partnerById, type PartnerId } from '../sim/partners';
@@ -287,6 +289,12 @@ export const S = {
     send: 'Send a longship',
     trade: 'Trade',
     raid: 'Raid',
+    explore: 'Explore',
+    unknown: (months: number, risk: number) => `Uncharted waters · ${plural(months, 'month')} · 1 in ${Math.max(2, Math.round(1 / risk))} lost`,
+    exploreNote: 'The ship seeks land nobody here has seen. A land found can be traded with, and pleases the Jarl.',
+    nothingLeft: 'Every land within reach has been found.',
+    seeking: (months: number) => `Exploring · home in ${plural(months, 'month')}`,
+    seekingSoon: 'Exploring · nearly home',
     aimLabel: 'What for',
     where: 'Where to',
     none: 'No town by sea can be reached from here.',
@@ -308,17 +316,73 @@ export const S = {
     shutHead: 'Routes shut by your raids',
     reopens: (name: string, months: number) => `${name} will trade again in ${plural(months, 'month')}.`,
     feudAfter: (n: number) => `After this raid the feud will be ${n}: each point brings raids on your town 3 months sooner and one more raider.`,
-    wontSail: { winter: 'The sea is closed until spring.', noship: 'There is no ship in the berths.', nosea: 'No ship can sail there from here.', closed: 'That route is shut after the raid.', noroute: 'Open a trade route to that town first.', hands: 'There are too few free hands for the crew.', noway: 'The ship cannot reach open water: a bridge is in the way.', nocrew: 'The boat shed has no crew. It needs workers before a ship can sail.' },
-    sail: (aim: 'trade' | 'raid') => (aim === 'trade' ? 'Send to trade' : 'Send to raid'),
+    wontSail: { winter: 'The sea is closed until spring.', noship: 'There is no ship in the berths.', nosea: 'No ship can sail there from here.', closed: 'That route is shut after the raid.', noroute: 'Open a trade route to that town first.', hands: 'There are too few free hands for the crew.', noway: 'The ship cannot reach open water: a bridge is in the way.', nocrew: 'The boat shed has no crew. It needs workers before a ship can sail.', peaceful: 'These are new neighbours: nobody will raid them.', sought: 'A ship is already looking for that land.' },
+    sail: (aim: 'trade' | 'raid' | 'explore') => (aim === 'trade' ? 'Send to trade' : aim === 'raid' ? 'Send to raid' : 'Send to explore'),
     abroad: 'At sea',
     backIn: (name: string, aim: 'trade' | 'raid', months: number) => `${name} · ${aim === 'trade' ? 'trade' : 'raid'} · home in ${plural(months, 'month')}`,
     homeSoon: (name: string, aim: 'trade' | 'raid') => `${name} · ${aim === 'trade' ? 'trade' : 'raid'} · nearly home`,
     remedy: (tower: string, wall: string, fort: string) => `A ${tower.toLowerCase()}, a ${wall.toLowerCase()} or a ${fort.toLowerCase()} holds the raiders back.`,
     mustBuild: 'Build one of these before the raids come.',
   },
+  races: {
+    title: 'Race day',
+    note: 'Houses near the circus have their races for half a year, and Viriato is pleased, more if your colour wins.',
+    hold: (cost: number) => `Hold a race day (${cost} denarii)`,
+    cheer: 'Your colour',
+    colours: { red: 'Reds', white: 'Whites', blue: 'Blues', green: 'Greens' } satisfies Record<Colour, string>,
+    drivers: ['Scorpus', 'Diocles', 'Crescens', 'Fuscus', 'Pompeius', 'Thallus', 'Polynices', 'Gutta', 'Venustus', 'Epaphroditus', 'Teres', 'Aulus'],
+    running: 'The chariots are racing.',
+    last: (name: string, colour: string) => `Last race: ${name} of the ${colour} won.`,
+    champion: (name: string, colour: string, wins: number, starts: number) => `Champion: ${name} of the ${colour}, ${plural(wins, 'win')} in ${plural(starts, 'start')}.`,
+    wonNews: (name: string, colour: string) => `${name} of the ${colour} takes the race!`,
+    why: { civ: '', circus: 'The circus needs a crew.', running: '', year: 'One race day a year.', money: 'Not enough money.' },
+  },
+  hillforts: {
+    title: 'Hillforts nearby',
+    hint: 'Win a hill town by a pact of goods, or march on it with a fort’s soldiers.',
+    names: {
+      saoRomao: { name: 'Castro de São Romão', line: 'A small walled village high in the Estrela mountains.' },
+      tintinolho: { name: 'Castro do Tintinolho', line: 'A stone ring on a crag above the upper Mondego.' },
+      chibanes: { name: 'Chibanes', line: 'A walled ridge in the Arrábida, watching both river mouths.' },
+      bevipo: { name: 'Bevipo', line: 'The old town on the Sado, where Alcácer do Sal now stands.' },
+      cola: { name: 'Castro da Cola', line: 'A hill town held over the upper Mira.' },
+      garvao: { name: 'Garvão', line: 'A hill village known for the offerings buried at its shrine.' },
+      santaOlaia: { name: 'Santa Olaia', line: 'A trading height by the mouth of the Mondego.' },
+      tavarede: { name: 'Crasto de Tavarede', line: 'A small fortified spur looking to the sea.' },
+      palheiros: { name: 'Palheiros', line: 'A walled crag in the eastern mountains, held since the age of copper.' },
+      saoLourenco: { name: 'São Lourenço', line: 'Round houses on a hill over the Atlantic shore.' },
+      tamusia: { name: 'Villasviejas del Tamuja', line: 'The walled town of Tamusia, which struck its own coins.' },
+      hornachuelos: { name: 'Hornachuelos', line: 'A walled hill above the mines of the Guadiana.' },
+    } satisfies Record<HillfortId, { name: string; line: string }>,
+    ally: 'Ally',
+    held: 'Held',
+    free: 'Independent',
+    allyNote: (good: string, n: number) => `Your ally: every raiding band comes a man short, and it sends ${n} ${good} each year.`,
+    heldNote: (n: number) => `Held by your soldiers: it pays ${n} denarii each year.`,
+    wants: (n: number, good: string, have: number, gives: number, gift: string) => `Pact: send ${n} ${good} (${have} in store). Raiding bands then come a man short, and it sends ${gives} ${gift} each year.`,
+    pact: 'Send the goods',
+    storm: (months: number, tribute: number) => `Storm: the march takes ${plural(months, 'month')}. Held, it pays ${tribute} denarii a year, but the feud grows.`,
+    garrison: (guard: number) => `Garrison: ${guard} warriors.`,
+    chance: (men: number, chance: number) => `${men} soldiers would march: ${chance} chances in 100.`,
+    march: 'March on it',
+    marching: (name: string, months: number) => `Your cohort is marching on ${name}: home in ${plural(months, 'month')}.`,
+    why: {
+      campaign: 'Your men are already on their way there.',
+      goods: 'Not enough in the warehouses.',
+      unmanned: 'The fort has no crew.',
+      away: 'That cohort is already away.',
+      men: 'A march needs at least 6 soldiers at home.',
+      nofort: 'A march needs a fort with soldiers.',
+      known: '',
+    },
+    news: {
+      won: (name: string) => `${name} is taken. It pays tribute from now on.`,
+      lost: (name: string) => `Your cohort was driven back from ${name}.`,
+    },
+  },
   troops: {
     cohort: 'Soldiers',
-    count: (here: number, out: number, wounded: number) => `${here} here · ${out} out · ${wounded} hurt`,
+    count: (here: number, out: number, wounded: number, away = 0) => `${here} here · ${out} out · ${wounded} hurt${away ? ` · ${away} away` : ''}`,
     setStandard: 'Set standard',
     moveStandard: 'Move standard',
     recall: 'Recall',
@@ -334,6 +398,13 @@ export const S = {
       unmanned: 'The fort has no crew, so there are no soldiers to send.',
     },
     camped: 'At the standard',
+    orderLabel: 'Battle order',
+    about: {
+      line: 'A plain line: the old duel, nothing gained and nothing risked.',
+      shields: 'Good against archers: arrows barely bite. Strikes at half strength and marches slowly.',
+      spears: 'Good against riders: they strike weakly and fall fast. Open to arrows.',
+      horns: 'Good against men on foot: double blows on a foe with men on two sides. Open to riders and arrows.',
+    },
   },
   info: {
     residents: 'Residents',
@@ -440,6 +511,14 @@ export const S = {
       `The ${way} ${gate.toLowerCase()} ${have === 0 ? `is unwatched: man two ${tower.toLowerCase()}s near it.` : `has only one ${tower.toLowerCase()}: man a second near it.`}${more > 0 ? ` ${more} more ${gate.toLowerCase()}${more === 1 ? '' : 's'} need${more === 1 ? 's' : ''} watching too.` : ''}`,
     raidSoon: (wall: string, tower: string) => `Scouts report raiders gathering. Close the ${wall.toLowerCase()} and man your ${tower.toLowerCase()}s.`,
     raidNow: 'Raiders are in the valley!',
+    raidMix: (bow: boolean, horse: boolean, shields: string, spears: string) =>
+      bow && horse
+        ? `Archers and riders are among them. ${shields} turns the arrows, ${spears} stops the riders.`
+        : bow
+          ? `Archers are among them. Order ${shields}.`
+          : `Riders are among them. Order ${spears}.`,
+    raidMixNoFort: (bow: boolean, horse: boolean, fort: string) =>
+      `${bow && horse ? 'Archers and riders are' : bow ? 'Archers are' : 'Riders are'} among them: the soldiers of a ${fort.toLowerCase()} can take an order against them.`,
     tipGoods: 'houses want goods they cannot get. You need workshops, a warehouse and a market.',
     tipComforts: 'houses lack a service they need to hold their level.',
     needs: 'Houses still lacking',
@@ -492,6 +571,7 @@ export const S = {
     sailed: 'A longship has put out to sea.',
     voyageHome: 'A longship is home from its voyage.',
     voyageLost: 'A longship and her crew were lost at sea.',
+    found: (name: string) => `Land! Your longship has found ${name}. It can be traded with from now on.`,
     shipLostAtHome: 'The boat shed was lost while the longship was away. The crew brought their goods home, but the ship is gone.',
     raidedRoute: 'The raiders are home with their spoils. The Jarl is pleased, but the town they raided will want revenge.',
     shipsBlocked: 'A bridge now shuts your dock off from open water. No ship can reach it until a bridge is cleared.',
@@ -518,6 +598,8 @@ export const S = {
     heldOut: 'You have held out. Meet the goals and the town is won.',
     fellSick: 'Sickness! A house has fallen sick and half its people have left. Put a clinic or baths within reach of the houses.',
     cohortScattered: 'The cohort of the burnt fort has scattered.',
+    hillfortMarch: 'The cohort marches out by the road.',
+    raceDay: 'Race day! The chariots are on the track.',
     standardLost: 'The standard has been built over. The cohort is coming home.',
     cohortUnstaffed: 'A fort has no crew, so its cohort is coming home. Find workers for the fort.',
     stageDone: 'A stage of the great work is finished. Start the next from its card.',
@@ -547,7 +629,7 @@ export const S = {
     outOfTime: 'Ran out of time.',
     plan: (name: string) => `Map of ${name}`,
     aim: (g: Goal, limit?: number): string =>
-      `Goal: ${[`${g.people} people`, g.culture && `culture ${g.culture}`, g.prosperity && `prosperity ${g.prosperity}`, g.peace && `peace ${g.peace}`, g.favour && `favour ${g.favour}`, g.years && `hold out ${g.years} years`].filter(Boolean).join(', ')}${limit ? `, all within ${limit} years` : ''}.`,
+      `Goal: ${[`${g.people} people`, g.culture && `culture ${g.culture}`, g.prosperity && `prosperity ${g.prosperity}`, g.peace && `peace ${g.peace}`, g.favour && `favour ${g.favour}`, g.years && `hold out ${g.years} years`, g.found && `find ${placeText(g.found).name}`].filter(Boolean).join(', ')}${limit ? `, all within ${limit} years` : ''}.`,
     campaign: 'Campaign',
     civ: 'Civilization',
     civNote: (line: string, span: string) => `${line} ${span}.`,
@@ -663,7 +745,7 @@ export const S = {
         'Wall the passes, close the gates and stand watchtowers behind them.',
         'Mines and a smithy turn the hills into arms, and caravans pay well for them.',
         'The first raiders come within a year, and every ten months after.',
-        'A fort raises a cohort of its crew, a man more for every four arms. Tap the fort, choose Set standard and tap open ground within 20 tiles: the soldiers march there, meet the raiders in the pass and come home hurt to heal. Recall brings them back.',
+        'A fort raises a cohort of its crew, a man more for every four arms. Tap the fort, choose Set standard and tap open ground within 20 tiles: the soldiers march there, meet the raiders in the pass and come home hurt to heal. Recall brings them back. Raids later bring archers and riders: on the fort’s card choose how its soldiers stand. Shields turn arrows, spears stop riders, horns close on men on foot.',
         'Peace grows only while raiders do no damage. Hold out ten years.',
       ],
       wonTitle: 'The mines are held',
@@ -691,7 +773,7 @@ export const S = {
       steps: [
         'Forest and meadow, damp ground and a river to the south: wood is cheap here, olives are not.',
         'Raiders come early and often, from the north and the east: wall them out and man watchtowers.',
-        'Forts and arms beat the bands, which grow larger as the years pass. Set a fort’s standard on open ground across their road and its cohort marches out to meet them; recall it to rest.',
+        'Forts and arms beat the bands, which grow larger as the years pass. Set a fort’s standard on open ground across their road and its cohort marches out to meet them; recall it to rest. Raids later bring archers and riders: on the fort’s card choose how its soldiers stand. Shields turn arrows, spears stop riders, horns close on men on foot.',
         'Answer Viriato when he asks, or his own warriors come as well.',
         'The damp brings sickness: past 150 people, houses no doctor visits fall ill and half their people leave. Keep clinics and baths among the houses, and check the Coverage tab.',
         'Peace grows only while raiders do no damage. Hold out twelve years.',
@@ -717,9 +799,10 @@ export const S = {
   } as Record<LevelId, { name: string; line: string; heading: string; steps: string[]; wonTitle: string; wonText: string }>,
   goals: {
     heading: 'Goals',
-    names: { people: 'People', culture: 'Culture', prosperity: 'Prosperity', peace: 'Peace', favour: 'Favour', gods: 'Every god at ease', years: 'Years held', work: 'Great work' },
+    names: { people: 'People', culture: 'Culture', prosperity: 'Prosperity', peace: 'Peace', favour: 'Favour', gods: 'Every god at ease', years: 'Years held', work: 'Great work', found: 'Discovery' },
+    find: (name: string) => `Find ${name}`,
     workName: (kind: WorkKind) => `Finish the ${kind === 'cryptoporticus' ? 'Cryptoporticus' : kind === 'jarlshall' ? 'Jarl’s Hall' : 'Great Theatre'}`,
-    lineName: (g: { id: string; kind?: WorkKind }) => (g.id === 'work' && g.kind ? S.goals.workName(g.kind) : S.goals.names[g.id as keyof typeof S.goals.names]),
+    lineName: (g: { id: string; kind?: WorkKind; land?: PartnerId }) => (g.id === 'work' && g.kind ? S.goals.workName(g.kind) : g.land ? S.goals.find(placeText(g.land).name) : S.goals.names[g.id as keyof typeof S.goals.names]),
     timeName: 'Time left',
     time: (months: number) => (months > 12 ? plural(Math.ceil(months / 12), 'year') : plural(months, 'month')),
     timeNote: 'The town is given up if its goals are not met in time.',
@@ -730,6 +813,7 @@ export const S = {
       favour: (t: CivText) => `Favour rises when you send what ${t.patron} asks: see the ${patronTab(t)} tab.`,
       gods: 'Raise the lowest god by dedicating shrines and temples to each, and by holding festivals.',
       years: 'The years pass on their own: the town has only to be standing.',
+      found: 'Send a longship to explore from the boat shed’s card. Each land found shows the way to the next.',
       work: 'Place the work from the Culture menu, then start each of its four stages from its card, and keep a warehouse stocked with timber, clay and iron ore.',
     },
     gap: {
@@ -1091,6 +1175,8 @@ export interface LevelText {
 
 /** The words one civilization uses for its own things. */
 export interface CivText {
+  /** The orders a fort's cohort can take, as this civilization names them. */
+  orders: Record<Order, string>;
   tools: Record<Kind | 'clear' | 'demolish', string>;
   goods: Record<Good, string>;
   levels: Record<LevelId, LevelText>;
@@ -1158,6 +1244,7 @@ const ROME_GODS: GodText = {
 for (const [id, history] of Object.entries(LUSITANIA_HISTORY)) (S.levels as Record<string, LevelText>)[id].history = history;
 
 const ROME_TEXT: CivText = {
+  orders: { line: 'Line', shields: 'Shields', spears: 'Spears', horns: 'Horns' },
   tools: S.tools,
   goods: S.goods,
   levels: S.levels as Record<LevelId, LevelText>,
@@ -1276,6 +1363,12 @@ const NORSE_HELP: Partial<Record<Kind, string>> = {
 
 /** The Norse towns a Norse town trades with. */
 const NORSE_PLACES: CivText['places'] = {
+  foroyar: { name: 'Færeyjar', line: 'Sheep islands in the open sea, a few days west of Norway. Wool to spare, and never enough timber.' },
+  island: { name: 'Ísland', line: 'A land of fire and ice settled by farmers from the west of Norway. It sends wool and stockfish and asks for timber and carved ware.' },
+  graenland: { name: 'Grœnland', line: 'Farms in green fjords under the ice. Walrus ivory and furs, traded for timber and iron.' },
+  helluland: { name: 'Helluland', line: 'The land of flat stones, seen across the water from Greenland. Ivory and furs from its shores.' },
+  markland: { name: 'Markland', line: 'The wooded land south of the flat stones. Its forests are the timber Greenland has not got.' },
+  vinland: { name: 'Vínland', line: 'The land of wild grapes, furthest of all. Furs and timber, and good cloth wanted in return.' },
   kaupang_p: { name: 'Kaupang', line: 'A market town on the sound, a short ride along the coast road. It sells iron and furs, and takes cloth and carved ware.' },
   ribe_p: { name: 'Ribe', line: 'A market on the marshes of the west coast of Jutland. Frisian ships bring silver and glass beads, and it buys mead and wool.' },
   hedeby_p: { name: 'Hedeby', line: 'The great market at the root of Jutland, where the roads of the North meet the sea. Silver and glass beads come in; cloth, brooches and mead go out.' },
@@ -1326,6 +1419,7 @@ const NORSE_GODS: GodText = {
 };
 
 const NORSE_TEXT: CivText = {
+  orders: { line: 'Line', shields: 'Shield wall', spears: 'Spear hedge', horns: 'Horns' },
   tools: { ...S.tools, ...NORSE_TOOLS },
   goods: { ...S.goods, ore: 'Iron', silver: 'Silver bars' },
   levels: {
@@ -1371,6 +1465,21 @@ const NORSE_TEXT: CivText = {
       ],
       wonTitle: 'Kaupang thrives',
       wonText: 'Carved ware leaves in every ship, and fine longhouses stand along the bay.',
+    },
+    brattahlid: {
+      name: 'Brattahlíð',
+      line: 'Peace: the farm Erik the Red took in Greenland in 985. Grass and rock in plenty, almost no timber, and unknown shores to the west.',
+      heading: 'Settle Greenland and reach Vínland',
+      history: 'Erik the Red settled Brattahlíð about 985. His child Leif sailed on west and found the land they called Vínland.',
+      steps: [
+        'The road comes in from the west. The fjord lies to the south and runs an arm far up into the land.',
+        'Timber is scarce: only a small stand on the shore. Build one lumberyard there to get your first ship to sea.',
+        'Send longships to explore from the boat shed: Helluland first, then Markland, with its timber, and last Vínland.',
+        'Trade with Ísland, Dyflin and Kaupang while you build.',
+        'Raiders are rare here. There is no time limit.',
+      ],
+      wonTitle: 'Vínland is found',
+      wonText: 'Timber and furs come home from the far shore, and the farms of the fjord will not be forgotten.',
     },
     hedeby: {
       name: 'Hedeby',
@@ -1421,7 +1530,7 @@ const NORSE_TEXT: CivText = {
       steps: [
         'The river runs past the east of the town, and the vale around it is wide, flat and rich.',
         'Bands of rivals come early and often, from the north and the south: palisade the roads, close them with gatehouses and man watchtowers.',
-        'Ring forts and arms beat the bands, which grow larger as the years pass. Set a fort’s standard on open ground across their road and its warriors march out to meet them.',
+        'Ring forts and arms beat the bands, which grow larger as the years pass. Set a fort’s standard on open ground across their road and its warriors march out to meet them. Raids later bring archers and riders: on the fort’s card choose how its warriors stand. A shield wall turns arrows, a spear hedge stops riders, horns close on men on foot.',
         'Answer the Jarl when he asks, or his own men come as well.',
         'Peace grows only while raiders do no damage. Hold out twelve years.',
       ],

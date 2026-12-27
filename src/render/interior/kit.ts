@@ -164,6 +164,8 @@ export class Kit {
   lamps: LampSpec[] = [];
   waters: WaterSpec[] = [];
   steam: SteamSpec[] = [];
+  /** The floor plan in metres, for rooms that say. */
+  size?: { w: number; d: number };
   /** Where the player appears, and which way they look (0 = towards +z). */
   start = { x: 0, z: 0, yaw: Math.PI };
   /** Floor height at a point, or null where nobody can stand. */

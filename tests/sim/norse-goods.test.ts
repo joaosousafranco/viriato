@@ -137,7 +137,7 @@ describe('the partners', () => {
   const norse = ['kaupang_p', 'ribe_p', 'hedeby_p', 'birka_p', 'dyflin_p', 'aldeigja_p'];
   const moors = ['ishbiliya', 'ushbuna', 'qadis', 'qurtuba'];
   it('six Norse and four al-Andalus towns exist, with the confirmed ids', () => {
-    expect(PARTNERS.filter((p) => p.civ === 'norse').map((p) => p.id)).toEqual(norse);
+    expect(PARTNERS.filter((p) => p.civ === 'norse' && !p.unfound).map((p) => p.id)).toEqual(norse);
     expect(PARTNERS.filter((p) => p.civ === 'andalus').map((p) => p.id)).toEqual(moors);
   });
   it('every partner deals only in goods of its own civilization, and of the Norse (who trade with it)', () => {

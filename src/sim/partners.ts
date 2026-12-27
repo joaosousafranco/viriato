@@ -2,9 +2,11 @@ import { CivId } from './civs';
 import { Stock } from './types';
 
 /** The towns of the world a trade route can be opened to. */
-export type PartnerId = 'scallabis' | 'conimbriga' | 'ebora' | 'myrtilis' | 'corduba' | 'olisipo' | 'gades' | 'portuscale' | 'hispalis' | 'ostia' | NorsePartnerId | AndalusPartnerId | ItaliaPartnerId;
+export type PartnerId = 'scallabis' | 'conimbriga' | 'ebora' | 'myrtilis' | 'corduba' | 'olisipo' | 'gades' | 'portuscale' | 'hispalis' | 'ostia' | NorsePartnerId | WestPartnerId | AndalusPartnerId | ItaliaPartnerId;
 /** The `_p` keeps a partner's id apart from the id of the level of the same town. It is never shown. */
 export type NorsePartnerId = 'kaupang_p' | 'ribe_p' | 'hedeby_p' | 'birka_p' | 'dyflin_p' | 'aldeigja_p';
+/** The lands west over the ocean, found by sailing there: see `Level.west`. */
+export type WestPartnerId = 'foroyar' | 'island' | 'graenland' | 'helluland' | 'markland' | 'vinland';
 /** The towns of Italy and its sea, for the Italia campaign. */
 export type ItaliaPartnerId = 'praeneste' | 'cumae' | 'brundisium' | 'ariminum' | 'massilia' | 'carthago';
 export type AndalusPartnerId = 'ishbiliya' | 'ushbuna' | 'qadis' | 'qurtuba';
@@ -15,6 +17,8 @@ export interface Partner {
   civ: CivId;
   /** Reached by water: its ships call at docks, where a land town's caravans call at trading posts. */
   sea?: true;
+  /** A land nobody trades with until it is known. It is a neighbour to live beside: it cannot be raided. */
+  unfound?: true;
   /** Denarii or silver, once, to open the route. */
   fee: number;
   /** Units of each good a year the town can buy from them, and that they will take from it. */
@@ -57,6 +61,13 @@ export const PARTNERS: Partner[] = [
   { id: 'ushbuna', civ: 'andalus', sea: true, fee: 350, sells: { ivory: 24, silver: 32 }, buys: { timber: 64, furs: 32 } },
   { id: 'qadis', civ: 'andalus', sea: true, fee: 450, sells: { silver: 48, beads: 32 }, buys: { arms: 32, amber: 24 } },
   { id: 'qurtuba', civ: 'andalus', fee: 550, sells: { ivory: 32, cloth: 48, silver: 48 }, buys: { arms: 48, furs: 48, amber: 32 } },
+  // The western lands, in the order a voyage can find them. First estimates.
+  { id: 'foroyar', civ: 'norse', sea: true, unfound: true, fee: 100, sells: { wool: 64 }, buys: { timber: 48 } },
+  { id: 'island', civ: 'norse', sea: true, unfound: true, fee: 150, sells: { wool: 64, stockfish: 48 }, buys: { timber: 64, ware: 32 } },
+  { id: 'graenland', civ: 'norse', sea: true, unfound: true, fee: 200, sells: { ivory: 48, furs: 32 }, buys: { timber: 64, ore: 48 } },
+  { id: 'helluland', civ: 'norse', sea: true, unfound: true, fee: 100, sells: { ivory: 48, furs: 32 }, buys: { ware: 32 } },
+  { id: 'markland', civ: 'norse', sea: true, unfound: true, fee: 100, sells: { timber: 96 }, buys: { ware: 32 } },
+  { id: 'vinland', civ: 'norse', sea: true, unfound: true, fee: 200, sells: { furs: 64, timber: 64 }, buys: { cloth: 64 } },
 ];
 
 export const partnerById = (id: PartnerId): Partner => PARTNERS.find((p) => p.id === id)!;

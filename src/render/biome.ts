@@ -93,7 +93,7 @@ export const BIOMES: Record<BiomeId, Biome> = {
 /** The biome of a level: its own `biome`, else the default of its region, else of its civilization. */
 export function biomeOf(level: Pick<Level, 'civ' | 'region' | 'biome'>): Biome {
   if (level.biome) return BIOMES[level.biome];
-  const byRegion: Record<NonNullable<Level['region']>, BiomeId> = { lusitania: 'iberian', italia: 'italic', north: 'northsea' };
+  const byRegion: Record<NonNullable<Level['region']>, BiomeId> = { lusitania: 'iberian', italia: 'italic', north: 'northsea', west: 'nordic' };
   if (level.region) return BIOMES[byRegion[level.region]];
   const byCiv: Record<CivId, BiomeId> = { rome: 'iberian', italia: 'italic', norse: 'northsea', andalus: 'iberian' };
   return BIOMES[byCiv[level.civ]];

@@ -1,3 +1,4 @@
+import { growMap } from './grow';
 import { freshGod } from '../sim/gods';
 import { INCOME, SPENDING, newBooks } from '../sim/ledger';
 import { PARTNERS, partnerById } from '../sim/partners';
@@ -20,6 +21,8 @@ export const SAVINGS_KEY = 'viriato.savings';
 const DIFFICULTIES: Difficulty[] = ['gentle', 'normal', 'hard'];
 /** Each level keeps its own saved town. */
 export const slotKey = (level: LevelId): string => (level === 'valley' ? SAVE_KEY : `${SAVE_KEY}.${level}`);
+/** A town saved on the 60 by 60 map, kept as it was when the larger one is first written over it. */
+export const backupKey = (level: LevelId): string => `${slotKey(level)}.before90`;
 
 export interface Store {
   getItem(k: string): string | null;
@@ -95,10 +98,27 @@ function storage(): Store {
   return globalThis.localStorage;
 }
 
+/** Is this the text of a town on the 60 by 60 map? Its tiles are 3,600 single digits, so the list is as long as that. */
+const onOldMap = (text: string): boolean => {
+  const from = text.indexOf('"tiles":[');
+  return from >= 0 && text.indexOf(']', from) - from - '"tiles":['.length === 60 * 60 * 2 - 1;
+};
+
+/** Before the larger map is first written over an old town, put the untouched original aside. Failing to does not stop the save. */
+function keepOriginal(level: LevelId, to: Store): void {
+  try {
+    const old = to.getItem(slotKey(level));
+    if (old !== null && onOldMap(old) && to.getItem(backupKey(level)) === null) to.setItem(backupKey(level), old);
+  } catch {
+    // no room for a second copy: the town is still saved
+  }
+}
+
 /** Write the town to its level's slot. Returns false if storage is unavailable or full. */
 export function saveGame(s: GameState, store?: Store): boolean {
   try {
     const to = store ?? storage();
+    keepOriginal(s.level, to);
     to.setItem(slotKey(s.level), JSON.stringify(s));
     to.setItem(LAST_KEY, s.level);
     return true;
@@ -124,6 +144,8 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
     const version = (data as { version?: unknown }).version;
     if (version !== undefined && version !== 1) return { ok: false, reason: 'version' };
+    // a town from before the maps grew is moved onto the larger one before it is checked
+    growMap(data as Record<string, unknown>, levelById(level));
   }
   if (!valid(data) || data.version !== 1) return { ok: false, reason: 'corrupt' };
   // The slot says which level this is; saves from before there were levels say nothing.

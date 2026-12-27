@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { clampTarget, createRig, leaveStreet, nextCamera, streetCanStand } from '../src/render/cameras';
 import { place } from '../src/sim/build';
 import { createValley } from '../src/sim/levels';
-import { T, idx } from '../src/sim/types';
+import { T, idx, MAP_SIZE } from '../src/sim/types';
 
 const DEG = Math.PI / 180;
 
 describe('camera rig', () => {
   it('keeps the look-at target inside the map', () => {
-    expect(clampTarget(-5, 70)).toEqual({ x: 0, z: 60 });
+    expect(clampTarget(-5, MAP_SIZE + 10)).toEqual({ x: 0, z: MAP_SIZE });
     expect(clampTarget(12.5, 30)).toEqual({ x: 12.5, z: 30 });
   });
   it('lets street view stand on roads and open land but not water or buildings', () => {
@@ -19,7 +19,7 @@ describe('camera rig', () => {
     expect(streetCanStand(s, 8.5, 29.5)).toBe(true); // vacant plot
     expect(streetCanStand(s, 11.5, 26.5)).toBe(false);
     const w = s.tiles.indexOf(T.water);
-    expect(streetCanStand(s, (w % 60) + 0.5, Math.floor(w / 60) + 0.5)).toBe(false);
+    expect(streetCanStand(s, (w % MAP_SIZE) + 0.5, Math.floor(w / MAP_SIZE) + 0.5)).toBe(false);
     expect(streetCanStand(s, -1, 5)).toBe(false);
     expect(s.tiles[idx(2, 30)]).toBe(T.grass);
   });

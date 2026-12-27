@@ -1,3 +1,4 @@
+import { coreOf, levelById } from '../../src/sim/levels';
 import { canPlace, place } from '../../src/sim/build';
 import { TOWER_RANGE } from '../../src/sim/defence';
 import { exposure, gateWatchers, outside, unwatchedGates, GATE_WATCHERS } from '../../src/sim/exposure';
@@ -37,11 +38,12 @@ function towersAtEnds(s: GameState, perEnd: number): { x: number; y: number }[] 
   const bx = s.buildings.map((b) => b.x);
   const ex = s.buildings.map((b) => b.x + KINDS[b.kind].size - 1);
   const sites: { x: number; y: number }[] = [];
+  const road = coreOf(levelById(s.level)).y + 30;
   for (const end of [Math.min(...bx) - size, Math.max(...ex) + 1]) {
     let put = 0;
     for (let away = 0; away < 8 && put < perEnd; away++) {
       const x = end + (end < bx[0] ? -away : away);
-      for (const y of [30 - size, 31])
+      for (const y of [road - size, road + 1])
         if (put < perEnd && x > 0 && x + size < MAP_SIZE && canPlace(s, 'tower', x, y) === null && place(s, 'tower', x, y)) {
           sites.push({ x, y });
           put++;

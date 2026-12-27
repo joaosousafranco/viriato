@@ -1,12 +1,12 @@
 import { T } from '../types';
-import { meadow, noise, paintMap, patch } from './kit';
+import { Core, meadow, noise, paintMap, patch } from './kit';
 
 /** The Mondego, seen along its length: it runs the width of the map in the south, with a wide bend, and the town stands above it. */
 const mondego = (x: number): { y: number; half: number } => ({ y: 47 + 4.5 * Math.sin((x - 6) / 8.5), half: 2.1 });
 
 /** Level 6 (peace), "Aeminium": a hill town over a bend of the river, alluvial farmland below and the hill's rock above. */
-export function aeminiumTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function aeminiumTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     const r = mondego(x);
     const shore = Math.abs(y - r.y) - r.half;
     if (shore < 0) return T.water;
@@ -21,5 +21,5 @@ export function aeminiumTiles(): number[] {
     if (forest > 0.63) return T.forest;
     return T.grass;
   });
-  return meadow(tiles, 22, 24, 37);
+  return meadow(tiles, core, 22, 24, 37);
 }

@@ -1,13 +1,13 @@
 import { T } from '../types';
-import { coast, meadowAt, noise, paintMap, patch, smooth } from './kit';
+import { Core, coast, meadowAt, noise, paintMap, patch, smooth, rim } from './kit';
 
 /** The sea lies along the east edge, with a bay cut deep into the shore about the middle. */
 const shoreAt = (y: number): number => Math.round(5 + 2 * Math.sin(y / 5) + 9 * Math.exp(-(((y - 34) / 6) ** 2)) + 3 * smooth(46, 56, y));
 const sea = coast('east', shoreAt);
 
 /** Level 3 (peace) for the Norse, "Kaupang": a market town on a bay, with soapstone in the hills behind and forest on the slopes. */
-export function kaupangTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function kaupangTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     if (sea(x, y)) return T.water;
     // outcrops of soapstone behind the strand, and a hill to the north
     if (patch(x, y, 36, 12, 5.5, 111, 6) || patch(x, y, 28, 50, 4.5, 112, 5) || patch(x, y, 46, 22, 3, 113, 4)) return T.rock;
@@ -19,5 +19,5 @@ export function kaupangTiles(): number[] {
     if (forest > 0.56 && (y < 22 || y > 44 || x < 12)) return T.forest;
     return T.grass;
   });
-  return meadowAt(tiles, { x: 0, y: 30, side: 'west' }, 27, 8);
+  return rim(meadowAt(tiles, core, { x: 0, y: 30, side: 'west' }, 27, 8), core, 216, { fertile: 0.66 });
 }

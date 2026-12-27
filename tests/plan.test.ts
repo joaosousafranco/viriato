@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRig } from '../src/render/cameras';
 import { place } from '../src/sim/build';
 import { createLevel, createValley } from '../src/sim/levels';
-import { T, TICKS_PER_MONTH, idx } from '../src/sim/types';
+import { T, TICKS_PER_MONTH, idx, MAP_SIZE } from '../src/sim/types';
 import { PLAN, planColours, townLine } from '../src/ui/plan';
 
 describe('the small plan of a town', () => {
@@ -13,7 +13,7 @@ describe('the small plan of a town', () => {
     place(s, 'wall', 5, 34);
     place(s, 'aqueduct', 6, 34);
     const c = planColours(s);
-    expect(c.length).toBe(3600);
+    expect(c.length).toBe(MAP_SIZE * MAP_SIZE);
     expect(c[s.tiles.indexOf(T.water)]).toBe(PLAN.water);
     expect(c[s.tiles.indexOf(T.forest)]).toBe(PLAN.forest);
     expect(c[idx(20, 30)]).toBe(PLAN.grass);

@@ -1,5 +1,5 @@
 import { T } from '../types';
-import { River, meadow, noise, paintMap, patch } from './kit';
+import { Core, River, meadow, noise, paintMap, patch } from './kit';
 
 /** A cold stream under the eastern heights. */
 export const mountainRiver: River = (y) => ({ x: 43 + 4 * Math.sin(y / 6) + 1.5 * Math.sin(y / 2.7), half: 1.4 });
@@ -11,8 +11,8 @@ const RIDGES = [
 ];
 
 /** Level 4, "Mons Herminius" (id mountain): rock all round, passes to wall, and raiders early. */
-export function mountainTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function mountainTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     const river = mountainRiver(y);
     const shore = Math.abs(x - river.x) - river.half;
     if (shore < 0) return T.water;
@@ -29,5 +29,5 @@ export function mountainTiles(): number[] {
     if (forest > 0.6) return T.forest;
     return T.grass;
   });
-  return meadow(tiles, 22, 24, 37);
+  return meadow(tiles, core, 22, 24, 37);
 }

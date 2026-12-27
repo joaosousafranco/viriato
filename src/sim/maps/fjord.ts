@@ -1,5 +1,5 @@
 import { T } from '../types';
-import { coast, meadowAt, noise, paintMap, smooth } from './kit';
+import { Core, coast, meadowAt, noise, paintMap, smooth } from './kit';
 
 /** The sea lies along the east edge, out by this many tiles at each row. */
 const shoreAt = (y: number): number => Math.round(6 + 2 * Math.sin(y / 6) + 3 * smooth(40, 52, y));
@@ -13,8 +13,8 @@ const inlet = (x: number, y: number): number => {
 };
 
 /** Level 1 for the Norse, "The Fjord": deep water between steep rock, a fertile shelf in the south, forest on the slopes. */
-export function fjordTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function fjordTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     if (sea(x, y)) return T.water;
     const wet = inlet(x, y);
     if (x >= 24 && wet < 0) return T.water;
@@ -28,5 +28,5 @@ export function fjordTiles(): number[] {
     if (forest > 0.52 && (y < 24 || y > 46 || x < 14)) return T.forest;
     return T.grass;
   });
-  return meadowAt(tiles, { x: 0, y: 30, side: 'west' }, 27, 8);
+  return meadowAt(tiles, core, { x: 0, y: 30, side: 'west' }, 27, 8);
 }

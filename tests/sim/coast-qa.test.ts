@@ -5,7 +5,7 @@ import { buildingAt, canPlace, paint, place } from '../../src/sim/build';
 import { BREACH_TICKS, passable, spawnRaid } from '../../src/sim/defence';
 import { civById, relation } from '../../src/sim/civs';
 import { stepStaffing } from '../../src/sim/economy';
-import { DEFAULT_ENTRY, LEVELS, Level, createLevel, levelById, nextLevels, offers, rankOf, unlocked } from '../../src/sim/levels';
+import { LEVELS, Level, createLevel, levelById, nextLevels, offers, rankOf, unlocked, coreOf, entryRoad } from '../../src/sim/levels';
 import { neighbours } from '../../src/sim/paths';
 import { PARTNERS, PartnerId, partnerById } from '../../src/sim/partners';
 import { berthOf } from '../../src/sim/sea';
@@ -27,6 +27,8 @@ const NORSE = LEVELS.filter((l) => l.civ === 'norse');
 /** Stand-ins for the Norse rung 5 levels (dyflin, jorvik) that other branches add. */
 const stub = (id: string, extra: Partial<Level> = {}): Level => ({ ...levelById('fjord'), id: id as LevelId, step: 5, ...extra });
 const withRung5 = [...LEVELS, stub('dyflin'), stub('jorvik', { war: true })];
+
+const home = (id: LevelId) => coreOf(levelById(id));
 
 function memory(): Store & { data: Record<string, string> } {
   const data: Record<string, string> = {};
@@ -100,9 +102,8 @@ describe('2. partners', () => {
     const s = createLevel(id);
     s.funds = 1e6;
     s.wonOnce = true;
-    const at = levelById(id).entry ?? DEFAULT_ENTRY;
-    const inward = { west: [1, 0], east: [-1, 0], north: [0, 1], south: [0, -1] }[at.side];
-    const from = idx(at.x + inward[0] * 5, at.y + inward[1] * 5);
+    // the sixth tile inside the level's own land, where the entry road ends
+    const from = entryRoad(levelById(id)).at(-1)!;
     const xy = (i: number) => ({ x: i % MAP_SIZE, y: Math.floor(i / MAP_SIZE) });
     const over = (goal: (i: number) => boolean): number[] | null => {
       const prev = new Map<number, number>([[from, -1]]);
@@ -180,7 +181,7 @@ describe('2. partners', () => {
       const s = createLevel(id);
       s.funds = 1e6;
       s.wonOnce = true;
-      paint(s, 'road', Array.from({ length: 21 }, (_, i) => ({ x: 6 + i, y: 30 })));
+      paint(s, 'road', Array.from({ length: 21 }, (_, i) => ({ x: home(id).x + 6 + i, y: home(id).y + 30 })));
       const post = put(s, 'tradepost')!;
       expect(post, 'a post fits').toBeTruthy();
       for (let i = 0; i < 8; i++) {
@@ -260,17 +261,19 @@ describe('3. raiders on qabtil', () => {
     expect(defence).toEqual(expect.arrayContaining(['wall', 'tower']));
     // and a town can actually raise them there, with the funds the level gives
     const s = q();
-    paint(s, 'road', Array.from({ length: 21 }, (_, i) => ({ x: 6 + i, y: 30 })));
+    const y = home('qabtil').y;
+    paint(s, 'road', Array.from({ length: 21 }, (_, i) => ({ x: 6 + i, y: y + 30 })));
     expect(put(s, 'tower'), 'a watchtower can be placed').toBeTruthy();
-    expect(canPlace(s, 'wall', 10, 28), 'a palisade tile can be placed').toBeNull();
-    expect(place(s, 'wall', 10, 28)).toBe(true);
+    expect(canPlace(s, 'wall', 10, y + 28), 'a palisade tile can be placed').toBeNull();
+    expect(place(s, 'wall', 10, y + 28)).toBe(true);
   });
 
   it('keeps the standing warning while a real watchtower and a lone palisade tile leave the town open', () => {
     const s = q();
-    paint(s, 'road', Array.from({ length: 21 }, (_, i) => ({ x: 6 + i, y: 30 })));
+    const y = home('qabtil').y;
+    paint(s, 'road', Array.from({ length: 21 }, (_, i) => ({ x: 6 + i, y: y + 30 })));
     const tower = put(s, 'tower')!;
-    place(s, 'wall', 10, 28);
+    place(s, 'wall', 10, y + 28);
     expect(raidWarning(s), 'an unmanned tower does not silence it').not.toBeNull();
     tower.staffed = true;
     // the watchtower itself stands in the open, so a lone palisade tile does not close the town: the warning stays, and says so
@@ -286,11 +289,12 @@ describe('3. raiders on qabtil', () => {
 function qabtilTown(towers: number, palisade: 'full' | 'half' | 'none', difficulty: Difficulty = 'normal', forts = 0): { s: GameState; walls: number } {
   const s = createLevel('qabtil', difficulty);
   s.funds = 1e7;
-  const line = (y: number) => Array.from({ length: 21 }, (_, i) => ({ x: 6 + i, y }));
+  const at = home('qabtil');
+  const line = (y: number) => Array.from({ length: 21 }, (_, i) => ({ x: at.x + 6 + i, y: at.y + y }));
   paint(s, 'road', line(30));
   paint(s, 'road', line(22));
   paint(s, 'road', line(38));
-  paint(s, 'road', Array.from({ length: 17 }, (_, i) => ({ x: 14, y: 22 + i })));
+  paint(s, 'road', Array.from({ length: 17 }, (_, i) => ({ x: at.x + 14, y: at.y + 22 + i })));
   for (const k of ['market', 'market', 'warehouse', 'warehouse', 'engineer', 'engineer', 'prefecture', 'prefecture'] as Kind[]) put(s, k);
   for (let i = 0; i < towers; i++) put(s, 'tower');
   for (let i = 0; i < forts; i++) put(s, 'fort');
@@ -353,7 +357,7 @@ function qabtilTownFor(id: LevelId): { s: GameState } {
   if (id === 'qabtil') return qabtilTown(2, 'half');
   const s = createLevel(id);
   s.funds = 1e7;
-  paint(s, 'road', Array.from({ length: 21 }, (_, i) => ({ x: 6 + i, y: 30 })));
+  paint(s, 'road', Array.from({ length: 21 }, (_, i) => ({ x: home(id).x + 6 + i, y: home(id).y + 30 })));
   for (const k of ['market', 'warehouse', 'engineer', 'prefecture', 'tower'] as Kind[]) put(s, k);
   for (let i = 0; i < 16; i++) {
     const h = put(s, 'house');
@@ -454,13 +458,14 @@ describe('a palisade in the raiders\' way', () => {
     const { s } = qabtilTown(0, 'none');
     if (ring) {
       // the streets run from x 6 to 26 and y 22 to 38: the palisade stands one tile outside them all, water and rock closing the rest
-      const [x0, x1, y0, y1] = [4, 28, 18, 40];
+      const dy = home('qabtil').y;
+      const [x0, x1, y0, y1] = [4, 28, dy + 18, dy + 40];
       // level the ring's ground first (a palisade cannot stand in a wood, and a wood does not stop a raider)
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if ((x === x0 || x === x1 || y === y0 || y === y1) && s.tiles[idx(x, y)] === T.forest) s.tiles[idx(x, y)] = T.grass;
       for (let x = x0; x <= x1; x++) for (const y of [y0, y1]) if (canPlace(s, 'wall', x, y) === null) place(s, 'wall', x, y);
       for (let y = y0; y <= y1; y++) for (const x of [x0, x1]) if (canPlace(s, 'wall', x, y) === null) place(s, 'wall', x, y);
       // the street out to the west crosses the ring: a gate stands there
-      expect(place(s, 'gate', 4, 30)).toBe(true);
+      expect(place(s, 'gate', 4, dy + 30)).toBe(true);
     }
     const gates = s.gates.length;
     s.nextRaid = s.tick;

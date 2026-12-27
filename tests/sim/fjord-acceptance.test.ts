@@ -3,10 +3,10 @@ import { Store, loadGame, saveGame } from '../../src/save/save';
 import { paint, place } from '../../src/sim/build';
 import { CIVS, civById, playableCivs } from '../../src/sim/civs';
 import { raidersOf } from '../../src/sim/defence';
-import { LEVELS, createLevel, offers, unlocked } from '../../src/sim/levels';
+import { LEVELS, createLevel, offers, unlocked, coreOf, levelById } from '../../src/sim/levels';
 import { PARTNERS } from '../../src/sim/partners';
 import { partnersOf } from '../../src/sim/trade';
-import { GameState, KINDS, Kind, TICKS_PER_MONTH } from '../../src/sim/types';
+import { GameState, KINDS, Kind, TICKS_PER_MONTH, idx } from '../../src/sim/types';
 import { CATEGORIES } from '../../src/ui/categories';
 import { S, textOf } from '../../src/ui/strings';
 import oldSave from '../fixtures/save-before-groundwork.json';
@@ -119,7 +119,9 @@ describe('slice 2 (c): saves keep their civilization', () => {
     if (r.ok) {
       const old = oldSave as unknown as GameState;
       expect(r.state.civ).toBe('rome');
-      expect(r.state.tiles).toEqual(old.tiles);
+      // the old 60 by 60 land, tile for tile, inside the larger map
+      const core = coreOf(levelById(level as never));
+      expect(old.tiles.map((_, i) => r.state.tiles[idx((i % 60) + core.x, Math.floor(i / 60) + core.y)])).toEqual(old.tiles);
       expect(r.state.buildings.map((b) => b.kind)).toEqual(old.buildings.map((b) => b.kind));
       expect(r.state.funds).toBe(old.funds);
       expect(r.state.tick).toBe(old.tick);

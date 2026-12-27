@@ -5,7 +5,7 @@ import { canPlace, demolish, paint, place } from '../../src/sim/build';
 import { FIRE_SAVE_RANGE } from '../../src/sim/economy';
 import { roadNextTo } from '../../src/sim/paths';
 import { civById, playableCivs } from '../../src/sim/civs';
-import { LEVELS, createLevel, nextLevels, offers, unlocked } from '../../src/sim/levels';
+import { LEVELS, createLevel, nextLevels, offers, unlocked, coreOf, levelById } from '../../src/sim/levels';
 import { PARTNERS } from '../../src/sim/partners';
 import { partnersOf } from '../../src/sim/trade';
 import { FESTIVALS, canHoldFestival, festivalNeed } from '../../src/sim/gods';
@@ -146,13 +146,15 @@ describe('ten years in the Fjord against ten years in the Valley', () => {
   function built(id: 'valley' | 'fjord'): GameState {
     const s = createLevel(id);
     openAllSteps(s);
-    paint(s, 'road', [...row(30, 6, 31), ...row(26, 6, 20), ...col(6, 27, 29), ...col(20, 27, 29), ...col(28, 20, 29), ...col(28, 31, 40)]);
-    paint(s, 'house', [...row(29, 8, 19), ...row(31, 8, 19), ...row(27, 8, 15), ...row(25, 8, 15)]);
+    const c = coreOf(levelById(id));
+    const move = (tiles: { x: number; y: number }[]) => tiles.map((t) => ({ x: t.x + c.x, y: t.y + c.y }));
+    paint(s, 'road', move([...row(30, 6, 31), ...row(26, 6, 20), ...col(6, 27, 29), ...col(20, 27, 29), ...col(28, 20, 29), ...col(28, 31, 40)]));
+    paint(s, 'house', move([...row(29, 8, 19), ...row(31, 8, 19), ...row(27, 8, 15), ...row(25, 8, 15)]));
     const services: [Kind, number, number][] = [['well', 9, 28], ['well', 13, 28], ['well', 16, 28], ['prefecture', 21, 29], ['market', 22, 28], ['granary', 24, 27], ['market', 16, 24], ['shrine', 18, 24], ['prefecture', 16, 27], ['forum', 17, 27], ['shrine', 21, 31], ['engineer', 20, 24], ['clinic', 24, 31]];
-    for (const [k, x, y] of services) expect(place(s, k, x, y), `${id} ${k}`).toBe(true);
+    for (const [k, x, y] of services) expect(place(s, k, x + c.x, y + c.y), `${id} ${k}`).toBe(true);
     let farms = 0;
-    for (let y = 18; y < 42 && farms < 3; y++)
-      for (let x = 22; x < 40 && farms < 3; x++) {
+    for (let y = c.y + 18; y < c.y + 42 && farms < 3; y++)
+      for (let x = c.x + 22; x < c.x + 40 && farms < 3; x++) {
         if (canPlace(s, 'farm', x, y) !== null) continue;
         place(s, 'farm', x, y);
         if (roadNextTo(s, s.buildings[s.buildings.length - 1]) === null) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildingAt, canPlace, paint, place } from '../../src/sim/build';
 import { sendRequest } from '../../src/sim/favour';
-import { createLevel, goalLines, levelById } from '../../src/sim/levels';
+import { createLevel, goalLines, levelById, coreOf } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
 import { Building, GameState, KINDS, Kind, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx } from '../../src/sim/types';
 import { canSail, nextLand, sail } from '../../src/sim/voyages';
@@ -40,7 +40,9 @@ function connect(s: GameState, b: Building): boolean {
 function build(s: GameState, kind: Kind): Building {
   const spots: [number, number][] = [];
   for (let y = 0; y < MAP_SIZE; y++) for (let x = 0; x < MAP_SIZE; x++) if (canPlace(s, kind, x, y) === null) spots.push([x, y]);
-  spots.sort((a, b) => Math.abs(a[0] - 18) + Math.abs(a[1] - ROAD_Y) - (Math.abs(b[0] - 18) + Math.abs(b[1] - ROAD_Y)));
+  const c = coreOf(levelById(s.level));
+  const [mx, my] = [c.x + 18, c.y + ROAD_Y];
+  spots.sort((a, b) => Math.abs(a[0] - mx) + Math.abs(a[1] - my) - (Math.abs(b[0] - mx) + Math.abs(b[1] - my)));
   for (const [x, y] of spots) {
     if (canPlace(s, kind, x, y) !== null) continue;
     place(s, kind, x, y);
@@ -56,7 +58,8 @@ function build(s: GameState, kind: Kind): Building {
 function settlement() {
   const s = createLevel('brattahlid');
   s.wonOnce = true; // the clock does not stop for this look at the shipyard
-  paint(s, 'road', Array.from({ length: 25 }, (_, i) => ({ x: 6 + i, y: ROAD_Y })));
+  const c = coreOf(levelById('brattahlid'));
+  paint(s, 'road', Array.from({ length: 25 }, (_, i) => ({ x: c.x + 6 + i, y: c.y + ROAD_Y })));
   const homes = settled(s, 16);
   for (const k of ['warehouse', 'lumberyard', 'mine', 'olivegrove', 'oilpress', 'engineer', 'prefecture'] as Kind[]) build(s, k);
   const shed = build(s, 'boatshed');

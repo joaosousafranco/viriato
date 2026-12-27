@@ -1,12 +1,12 @@
 import { T } from '../types';
-import { meadow, noise, paintMap, patch } from './kit';
+import { Core, meadow, noise, paintMap, patch, rim } from './kit';
 
 /** A broad river along the south, running off both edges of the map. */
 const cavado = (x: number): { y: number; half: number } => ({ y: 51 + 3.5 * Math.sin(x / 9 + 1), half: 2.2 });
 
 /** Level 6 (war), "Bracara Augusta": wet green hills, forest belts and meadow, a river to the south and raiders from the north and east. */
-export function bracaraTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function bracaraTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     const r = cavado(x);
     const shore = Math.abs(y - r.y) - r.half;
     if (shore < 0) return T.water;
@@ -20,5 +20,5 @@ export function bracaraTiles(): number[] {
     if (forest > 0.5) return T.forest;
     return T.grass;
   });
-  return meadow(tiles, 22, 24, 37);
+  return rim(meadow(tiles, core, 22, 24, 37), core, 215, { fertile: 0.64 });
 }

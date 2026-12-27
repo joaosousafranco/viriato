@@ -4,7 +4,7 @@ import { buildingAt, canPlace, place } from '../../src/sim/build';
 import { createLevel } from '../../src/sim/levels';
 import { SICK_GUARANTEE, SICK_PER_TICK, SICK_TICKS, SICK_WARN, houseRisk, sickNow, stepSickness } from '../../src/sim/sickness';
 import { step } from '../../src/sim/step';
-import { Building, GameState, KINDS, T, TICKS_PER_MONTH } from '../../src/sim/types';
+import { Building, GameState, KINDS, T, TICKS_PER_MONTH, idx } from '../../src/sim/types';
 import oldSave from '../fixtures/save-before-groundwork.json';
 import { beside, settled, town } from './helpers';
 
@@ -44,7 +44,7 @@ describe("Balsa's fever (S-5)", () => {
   it('the rate alone is 2 months from 70 to 100 in the worst crowded, wet house: the rest of the warning is the chance of falling', () => {
     const { s, hs } = ailing();
     s.level = 'balsa';
-    s.tiles[(hs[0].y - 2) * 60 + hs[0].x] = T.water;
+    s.tiles[idx(hs[0].x, hs[0].y - 2)] = T.water;
     const perMonth = houseRisk(s, hs[0]) * MONTH;
     expect((100 - SICK_WARN) / perMonth).toBeCloseTo(2.0, 1);
   });
@@ -52,7 +52,7 @@ describe("Balsa's fever (S-5)", () => {
   it('by the rule, not by luck: no house in a crowded, wet Balsa street falls sick within three months of its 70% warning', () => {
     const { s, hs } = ailing();
     s.level = 'balsa';
-    for (const h of hs) s.tiles[(h.y - 2) * 60 + h.x] = T.water;
+    for (const h of hs) s.tiles[idx(h.x, h.y - 2)] = T.water;
     for (const h of hs) h.sick = { risk: SICK_WARN, until: 0 };
     const start = s.tick;
     const fell = new Map<number, number>();

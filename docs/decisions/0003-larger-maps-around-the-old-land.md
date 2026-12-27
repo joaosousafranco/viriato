@@ -33,3 +33,33 @@ without a seam, and that the core of all ten levels with a pinned map has exactl
 - A town saved on the larger map cannot be opened by an older build; it shows there as unreadable, and is not erased.
 - A flood over the map costs up to 2.25 times as much, and a save is about 2.25 times as large in its tile lists.
 - Growing again later is the same step: a new size, new offsets, and one more conversion.
+
+## What the build added (2026-12-28)
+
+Two rules the larger map needed, found by the long runs:
+
+- A band arrives abreast of the level's own land. It used to pick its place from the start of the edge, which on a level
+  whose core is offset put it far to one side; on Dyflin and Qabtil raiders then took almost nothing.
+- Settlers, the homeless, caravans and envoys cross the new land at one tile a tick (`APPROACH_SPEED`), eight times the
+  usual walk. Without it Balsa, 30 tiles from its edge, grew at little more than half its old rate.
+
+Sealed pockets: small patches of open edge ground on a raided side that no one can walk to are turned to rock, so no band
+starts there.
+
+### Open: balance checks that are red
+
+Scripted runs play out differently on the new maps (tile numbers feed the dice, raiders walk further). Exact records
+were written again; thresholds were not touched, and these nine wait for the owner's decision:
+
+| Check | Now | Wanted |
+|---|---|---|
+| Balsa, Light tax draws more people than Fair in year 1 | 228 | over 238 |
+| Balsa, Generous wages with stores beside the markets | lost on time | won |
+| Vipasca at Fair tax throughout | lost | won |
+| Emerita, uncapped town | lost | won |
+| Qabtil, buildings lost to raids in ten years | 1 | 5 to 9 |
+| Two ladder levels, raiders slain or houses lost | just under range | in range |
+| Plain, level-4 houses after ten years | 8 | 12 or more |
+| Emerita, food made against eaten with both farm options | 992 a month | 997 or more |
+
+Aeminium is still won with a re-tuned plan, in about year 14 where it was 12.6.

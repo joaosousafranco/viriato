@@ -1,5 +1,5 @@
 import { T } from '../types';
-import { River, meadow, noise, paintMap, smooth } from './kit';
+import { Core, River, meadow, noise, paintMap, smooth, rim } from './kit';
 
 /** A river that opens out into a wide tidal mouth towards the south, and into the sea beyond. */
 export const estuaryRiver: River = (y) => ({
@@ -8,8 +8,8 @@ export const estuaryRiver: River = (y) => ({
 });
 
 /** Level 2, "Salacia" (id estuary): fish and trade, with little ground for the plough. */
-export function estuaryTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function estuaryTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     const river = estuaryRiver(y);
     const d = x - river.x;
     const shore = Math.abs(d) - river.half;
@@ -22,5 +22,5 @@ export function estuaryTiles(): number[] {
     if (((x < 24 && (y < 18 || y > 44)) || (d > 0 && shore > 6)) && forest > 0.55) return T.forest;
     return T.grass;
   });
-  return meadow(tiles, 22, 22, 38);
+  return rim(meadow(tiles, core, 22, 22, 38), core, 211, { fertile: 0.66 });
 }

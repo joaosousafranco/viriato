@@ -3,7 +3,7 @@ import { Store, loadGame, loadWins, recordWin, saveGame } from '../../src/save/s
 import { buildingAt, canPlace, clearLand, demolish, place, ruinAt } from '../../src/sim/build';
 import { civById } from '../../src/sim/civs';
 import { sendRequest } from '../../src/sim/favour';
-import { LEVELS, Level, createLevel, goalLines, levelById, offers, rankOf, unlocked } from '../../src/sim/levels';
+import { LEVELS, Level, createLevel, goalLines, levelById, offers, rankOf, unlocked, coreOf } from '../../src/sim/levels';
 import { berthOf } from '../../src/sim/sea';
 import { openRoute, setTrade } from '../../src/sim/trade';
 import { step } from '../../src/sim/step';
@@ -219,13 +219,16 @@ describe("Birka's voyages leave by the river", { timeout: 120_000 }, () => {
 // ---------------------------------------------------------------- 4. Dyflin's Roman rubble
 
 describe("Dyflin's rubble of an older town", () => {
+  const core = coreOf(levelById('dyflin'));
+  /** Where the old town's stones lie on the map. */
+  const rubble = DYFLIN_RUBBLE.map(([x, y]): [number, number] => [x + core.x, y + core.y]);
   it("offers the Jarl's Hall, the work the level is won by", () => {
     expect(offers('dyflin', 'jarlshall')).toBe(true);
   });
   const ROMAN: Kind[] = (Object.keys(KINDS) as Kind[]).filter((k) => !civById('norse').kinds.includes(k));
   it('lies where the plan says, remembers nothing, and is not a Roman building', () => {
     const s = createLevel('dyflin');
-    expect(s.rubble.sort()).toEqual(DYFLIN_RUBBLE.map(([x, y]) => idx(x, y)).sort());
+    expect(s.rubble.sort()).toEqual(rubble.map(([x, y]) => idx(x, y)).sort());
     expect(s.ruins).toEqual([]);
     for (const i of s.rubble) expect(ruinAt(s, i), `${i}`).toBeNull();
     expect(s.buildings.every((b) => civById('norse').kinds.includes(b.kind) || b.kind === 'house')).toBe(true);
@@ -235,20 +238,20 @@ describe("Dyflin's rubble of an older town", () => {
   it('is cleared for a price, one tile at a time', () => {
     const s = createLevel('dyflin');
     s.funds = 1e5;
-    const [x, y] = DYFLIN_RUBBLE[0];
+    const [x, y] = rubble[0];
     const funds = s.funds;
     expect(clearLand(s, x, y)).toBe(true);
     expect(s.funds).toBe(funds - 2);
     expect(s.rubble).not.toContain(idx(x, y));
     expect(clearLand(s, x, y)).toBe(false); // nothing left to clear
     s.funds = 1;
-    expect(clearLand(s, DYFLIN_RUBBLE[1][0], DYFLIN_RUBBLE[1][1])).toBe(false); // and too little money to clear more
-    expect(s.rubble).toContain(idx(...DYFLIN_RUBBLE[1]));
+    expect(clearLand(s, rubble[1][0], rubble[1][1])).toBe(false); // and too little money to clear more
+    expect(s.rubble).toContain(idx(...rubble[1]));
   });
   it('is built over without clearing it first: the building takes the rubble it stands on', () => {
     const s = createLevel('dyflin');
     s.funds = 1e5;
-    const square = DYFLIN_RUBBLE.filter(([rx]) => rx >= 29);
+    const square = rubble.filter(([rx]) => rx >= core.x + 29);
     const [x, y] = square[0];
     expect(canPlace(s, 'house', x, y)).toBeNull();
     const before = s.rubble.length;

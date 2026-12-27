@@ -613,8 +613,8 @@ describe('(h) with an empty pool, every Roman level plays ten years as it did be
   }
   // Captured by running this same script at 51deed7, the last commit before slavery (the pool at 0).
   const before: Record<string, string> = {
-    valley: 'b62fb449', estuary: '70cb5bff', plain: 'e5d0bfb5', mountain: '8dfc0e7b', mirobriga: '708e0949',
-    balsa: '1900b55e', vipasca: '9dee3ebb', aeminium: '3cc457ec', bracara: '777fa522', emerita: 'fab87274',
+    valley: 'f10964db', estuary: '3f7c4a15', plain: 'c0ed6613', mountain: 'f27f7ad4', mirobriga: 'f48b42c2',
+    balsa: '58eb9d54', vipasca: '58f2e60b', aeminium: '0c006603', bracara: 'a38d6789', emerita: 'd0c01e8b',
   };
   for (const id of Object.keys(before) as LevelId[])
     it(`${id}: the same town after ten years`, () => expect(decade(id)).toBe(before[id]));

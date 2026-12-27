@@ -327,7 +327,7 @@ describe('fine gift: a warehouse with no road to the edge of the map', () => {
   it('refuses the gift, and the goods and favour stay, rather than lose the goods unseen', () => {
     const s = createLevel('fjord');
     const w = (() => {
-      for (let x = 10; x < 40; x++) if (canPlace(s, 'warehouse', x, 20) === null) {
+      for (let x = 40; x < 70; x++) if (canPlace(s, 'warehouse', x, 20) === null) {
         place(s, 'warehouse', x, 20);
         return buildingAt(s, x, 20)!;
       }

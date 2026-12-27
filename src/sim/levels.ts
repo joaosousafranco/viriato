@@ -1,12 +1,13 @@
 import { canPlace, place } from './build';
+import { neighbours } from './paths';
 import { CivId, civById } from './civs';
-import { BALSA_ENTRY, DYFLIN_RUBBLE, birkaTiles, dyflinTiles, fjordTiles, hedebyTiles, jorvikRiver, jorvikTiles, kaupangTiles, ribeRiver, ribeTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles, qabtilTiles, tagusTiles, brattahlidTiles, aquileiaTiles, bovianumTiles, canusiumTiles, capuaRiver, capuaTiles, palatiumTiles, romaTiles, syracusaeTiles, tarentumTiles, tiberRiver, tusculumTiles, veiiRiver, veiiTiles, aufidusRiver } from './maps';
+import { BALSA_ENTRY, DYFLIN_RUBBLE, birkaTiles, dyflinTiles, fjordTiles, hedebyTiles, jorvikRiver, jorvikTiles, kaupangTiles, ribeRiver, ribeTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, Core, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles, qabtilTiles, tagusTiles, brattahlidTiles, aquileiaTiles, bovianumTiles, canusiumTiles, capuaRiver, capuaTiles, palatiumTiles, romaTiles, syracusaeTiles, tarentumTiles, tiberRiver, tusculumTiles, veiiRiver, veiiTiles, aufidusRiver } from './maps';
 import { PartnerId, WestPartnerId, partnerById } from './partners';
 import type { HillfortId } from './hillforts';
 import { noRaces } from './races';
 import { freshGods } from './gods';
 import { newBooks } from './ledger';
-import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, WorkKind, freshEnslaved, idx } from './types';
+import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, Good, KINDS, Kind, CORE_SIZE, LevelId, MAP_SIZE, ROAD, T, TICKS_PER_MONTH, WorkKind, freshEnslaved, idx } from './types';
 
 /** On a date, a good's price moves by so much, or a town deals in a different amount of it each year. */
 export type MarketEvent = { month: number; good: Good; price: number } | { month: number; good: Good; partner: PartnerId; quota: number };
@@ -97,7 +98,9 @@ export interface Level {
   step: number;
   /** The warlike one of two levels on the same rung. */
   war?: boolean;
-  /** Where the entry road is. Defaults to `DEFAULT_ENTRY`. */
+  /** Where the level's own 60 by 60 land lies in the map. Absent: its north-west corner. */
+  core?: Core;
+  /** Where the entry road is, in the core's coordinates. Defaults to `DEFAULT_ENTRY`. */
   entry?: Entry;
   /** The edges raiders may come from. Defaults to `DEFAULT_RAID_FROM`. */
   raidFrom?: readonly Side[];
@@ -137,7 +140,8 @@ export interface Level {
   /** How the markets change as the years pass, in date order. */
   market: MarketEvent[];
   land: Land;
-  tiles(): number[];
+  /** The whole map, the core lying at `core`. */
+  tiles(core: Core): number[];
 }
 
 
@@ -172,7 +176,7 @@ const VALLEY_STEPS: Step[] = [
 const months = (n: number): number => TICKS_PER_MONTH * n;
 
 /** The campaign in order of difficulty. A newcomer starts in the Valley. */
-export const LEVELS: Level[] = [
+const ROSTER: Level[] = [
   {
     id: 'valley',
     civ: 'rome',
@@ -196,6 +200,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'estuary',
+    core: { x: 0, y: 30 },
     civ: 'rome',
     builds: [...CORE, ...TOWN],
     step: 2,
@@ -265,6 +270,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'mirobriga',
+    core: { x: 0, y: 30 },
     civ: 'rome',
     builds: [...CORE, ...TOWN, ...CITY, ...ARMS],
     step: 4,
@@ -290,6 +296,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'balsa',
+    core: { x: 15, y: 30 },
     civ: 'rome',
     builds: [...CORE, ...TOWN, ...CITY, 'mine', 'smithy', 'circus'],
     step: 5,
@@ -352,6 +359,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'aeminium',
+    core: { x: 0, y: 30 },
     civ: 'rome',
     builds: EVERY,
     step: 6,
@@ -545,6 +553,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'tarentum',
+    core: { x: 0, y: 30 },
     civ: 'italia',
     builds: [...CORE, ...TOWN, ...CITY, ...ARMS],
     step: 4,
@@ -567,6 +576,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'syracusae',
+    core: { x: 30, y: 0 },
     civ: 'italia',
     builds: [...CORE, ...TOWN, ...CITY, 'circus'],
     step: 5,
@@ -618,6 +628,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'aquileia',
+    core: { x: 0, y: 30 },
     civ: 'italia',
     builds: EVERY.filter((k) => k !== 'greattheatre'),
     step: 6,
@@ -666,6 +677,7 @@ export const LEVELS: Level[] = [
   {
     // The first Norse level: it trades with Kaupang by road and with Ribe, Hedeby and Birka by sea; Birka buys thralls.
     id: 'fjord',
+    core: { x: 30, y: 0 },
     civ: 'norse',
     biome: 'nordic',
     step: 1,
@@ -689,6 +701,7 @@ export const LEVELS: Level[] = [
   {
     // Rung 2 for the Norse: a market on a marsh. Little rock, so iron is bought from Kaupang; fevers rise off the marsh.
     id: 'ribe',
+    core: { x: 0, y: 30 },
     civ: 'norse',
     step: 2,
     partners: ['kaupang_p', 'hedeby_p', 'dyflin_p', 'birka_p'],
@@ -714,6 +727,7 @@ export const LEVELS: Level[] = [
   {
     // Rung 3, peace: a market on a bay with soapstone in the hills. It lacks nothing, and asks more of culture instead.
     id: 'kaupang',
+    core: { x: 30, y: 0 },
     civ: 'norse',
     biome: 'nordic',
     step: 3,
@@ -789,6 +803,7 @@ export const LEVELS: Level[] = [
   {
     // Rung 5, peace: a longphort over an older town. It raises the Jarl's Hall.
     id: 'dyflin',
+    core: { x: 30, y: 0 },
     civ: 'norse',
     step: 5,
     raidFrom: ['north', 'south'],
@@ -839,6 +854,7 @@ export const LEVELS: Level[] = [
   {
     // The 844 camp at the mouth of the Tagus: the Norse trade with al-Andalus and raid it from here. Winning a rung 5 level opens it.
     id: 'tagus',
+    core: { x: 0, y: 30 },
     civ: 'norse',
     region: 'lusitania',
     step: 6,
@@ -863,6 +879,7 @@ export const LEVELS: Level[] = [
   {
     // The winter camp on the Guadalquivir, where the riders of al-Andalus came down on the camp. Raiders come only from al-Andalus.
     id: 'qabtil',
+    core: { x: 0, y: 30 },
     civ: 'norse',
     region: 'lusitania',
     step: 6,
@@ -891,6 +908,7 @@ export const LEVELS: Level[] = [
   {
     // Greenland, 985: a green strip between the fjord and the ice-worn rock. Timber is the thing it lacks.
     id: 'brattahlid',
+    core: { x: 0, y: 30 },
     civ: 'norse',
     region: 'west',
     biome: 'nordic',
@@ -913,6 +931,104 @@ export const LEVELS: Level[] = [
     tiles: brattahlidTiles,
   },
 ];
+
+/** Where the level's own land lies in the map. */
+export const coreOf = (level: Level): Core => level.core ?? { x: 0, y: 0 };
+
+/** The step from each edge into the map. */
+const INWARD: Record<Side, [number, number]> = { west: [1, 0], east: [-1, 0], north: [0, 1], south: [0, -1] };
+
+/** Where the road comes in: on the edge of the map, in line with the entry to the level's own land. */
+export function entryAt(level: Level): Entry {
+  const core = coreOf(level);
+  const at = level.entry ?? DEFAULT_ENTRY;
+  const x = at.side === 'west' ? 0 : at.side === 'east' ? MAP_SIZE - 1 : at.x + core.x;
+  const y = at.side === 'north' ? 0 : at.side === 'south' ? MAP_SIZE - 1 : at.y + core.y;
+  return { x, y, side: at.side };
+}
+
+/** How many tiles of new land lie between the map's edge and the core, on the side the road comes in by. */
+function wayIn(level: Level): number {
+  const core = coreOf(level);
+  const side = (level.entry ?? DEFAULT_ENTRY).side;
+  return side === 'west' ? core.x : side === 'north' ? core.y : MAP_SIZE - CORE_SIZE - (side === 'east' ? core.x : core.y);
+}
+
+/** The road a town starts with: from the map's edge to the sixth tile inside the level's own land. */
+export function entryRoad(level: Level): number[] {
+  const at = entryAt(level);
+  const [dx, dy] = INWARD[at.side];
+  return Array.from({ length: wayIn(level) + 6 }, (_, i) => idx(at.x + dx * i, at.y + dy * i));
+}
+
+/** Clear water, rock and forest from the entry road and a tile either side of it, on the new land only: the core is never touched. */
+export function clearWayIn(tiles: number[], level: Level): void {
+  const core = coreOf(level);
+  const [dx, dy] = INWARD[entryAt(level).side];
+  for (const i of entryRoad(level))
+    for (const k of [-1, 0, 1]) {
+      const x = (i % MAP_SIZE) - dy * k;
+      const y = Math.floor(i / MAP_SIZE) + dx * k;
+      const inCore = x >= core.x && y >= core.y && x < core.x + CORE_SIZE && y < core.y + CORE_SIZE;
+      const t = tiles[idx(x, y)];
+      if (!inCore && (t === T.water || t === T.rock || t === T.forest)) tiles[idx(x, y)] = T.grass;
+    }
+}
+
+/** A cut-off stretch of open ground this small is a pocket among the crags; a larger one is a far bank, and stays land. */
+const POCKET = 200;
+
+/**
+ * Turn to rock the edge of any small pocket of new ground, on the edges raiders come from, that no one could walk from
+ * to the town: a band appearing there would never arrive. The core is not touched.
+ */
+export function sealPockets(tiles: number[], level: Level): void {
+  const core = coreOf(level);
+  const open = (i: number): boolean => tiles[i] !== T.water && tiles[i] !== T.rock;
+  /** The open ground joined to `from`, added to `seen`. */
+  const flood = (from: number, seen: Set<number>): number[] => {
+    const queue = [from];
+    seen.add(from);
+    for (let h = 0; h < queue.length; h++)
+      for (const n of neighbours(queue[h])) if (!seen.has(n) && open(n)) (seen.add(n), queue.push(n));
+    return queue;
+  };
+  const inCore = (x: number, y: number): boolean => x >= core.x && y >= core.y && x < core.x + CORE_SIZE && y < core.y + CORE_SIZE;
+  const seen = new Set<number>();
+  flood(entryRoad(level).at(-1)!, seen);
+  for (const side of level.raidFrom ?? DEFAULT_RAID_FROM)
+    for (let c = 0; c < MAP_SIZE; c++) {
+      const x = side === 'west' ? 0 : side === 'east' ? MAP_SIZE - 1 : c;
+      const y = side === 'north' ? 0 : side === 'south' ? MAP_SIZE - 1 : c;
+      if (inCore(x, y) || !open(idx(x, y)) || seen.has(idx(x, y))) continue;
+      const pocket = flood(idx(x, y), seen);
+      if (pocket.length >= POCKET) continue;
+      for (const i of pocket) {
+        const [px, py] = [i % MAP_SIZE, Math.floor(i / MAP_SIZE)];
+        const onEdge = side === 'west' || side === 'east' ? px === x : py === y;
+        if (onEdge && !inCore(px, py)) tiles[i] = T.rock;
+      }
+    }
+}
+
+/** A level's land speaks of its river in the core's coordinates; everything that reads it speaks of the map's. */
+function onTheMap(level: Level): Level {
+  const { river } = level.land;
+  const core = coreOf(level);
+  if (!river || (!core.x && !core.y)) return level;
+  return {
+    ...level,
+    land: {
+      ...level.land,
+      river: (y) => {
+        const r = river(y - core.y);
+        return { x: r.x + core.x, half: r.half };
+      },
+    },
+  };
+}
+
+export const LEVELS: Level[] = ROSTER.map(onTheMap);
 
 export const DIFFICULTIES: Record<Difficulty, { funds: number; raiders: number; ask: number }> = {
   gentle: { funds: 1.4, raiders: 0.5, ask: 0.75 },
@@ -959,15 +1075,17 @@ export function nextLevels(id: LevelId, roster: readonly Level[] = LEVELS): Leve
   return roster.filter((l) => l.civ === from.civ && l.step === from.step + 1);
 }
 
-/** A new town on one of the levels: deterministic 60x60 map with a short road in from the west. */
+/** A new town on one of the levels: a deterministic map with a road in from its edge. */
 export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): GameState {
   const level = levelById(id);
   const occ = new Array<number>(MAP_SIZE * MAP_SIZE).fill(0);
-  const at = level.entry ?? DEFAULT_ENTRY;
+  const core = coreOf(level);
+  const at = entryAt(level);
   const entry = { x: at.x, y: at.y };
-  // a short road runs inwards from the edge it comes in by
-  const inward = { west: [1, 0], east: [-1, 0], north: [0, 1], south: [0, -1] }[at.side];
-  for (let i = 0; i < 6; i++) occ[idx(at.x + inward[0] * i, at.y + inward[1] * i)] = ROAD;
+  const tiles = level.tiles(core);
+  clearWayIn(tiles, level);
+  sealPockets(tiles, level);
+  for (const i of entryRoad(level)) occ[i] = ROAD;
 
   const s: GameState = {
     version: 1,
@@ -977,7 +1095,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     tick: 0,
     funds: Math.round(level.funds * DIFFICULTIES[difficulty].funds),
     speed: 1,
-    tiles: level.tiles(),
+    tiles,
     occ,
     buildings: [],
     walkers: [],
@@ -1042,19 +1160,23 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     lastGod: 'ataegina',
     enslaved: { ...freshEnslaved(), ...(level.enslaved ? { people: level.enslaved.people, kinds: [...level.enslaved.kinds] } : {}) },
   };
-  for (const [x, y] of level.rubble ?? []) s.rubble.push(idx(x, y));
-  if (level.granary) standGranary(s, level.granary, inward);
+  for (const [x, y] of level.rubble ?? []) s.rubble.push(idx(x + core.x, y + core.y));
+  if (level.granary) standGranary(s, level.granary, level);
   return s;
 }
 
 /** Put a stocked granary beside the entry road, at no cost and out of the books. */
-function standGranary(s: GameState, food: number, inward: number[]): void {
+function standGranary(s: GameState, food: number, level: Level): void {
+  // beside the road where it reaches the town's own land, not out at the map's edge
+  const inward = INWARD[entryAt(level).side];
+  const from = entryRoad(level)[wayIn(level)];
+  const start = { x: from % MAP_SIZE, y: Math.floor(from / MAP_SIZE) };
   const size = KINDS.granary.size;
   const funds = s.funds;
   for (let i = 1; i < 6; i++)
     for (const side of [1, -1]) {
-      const rx = s.entry.x + inward[0] * i;
-      const ry = s.entry.y + inward[1] * i;
+      const rx = start.x + inward[0] * i;
+      const ry = start.y + inward[1] * i;
       // beside the road, on either side of it
       const x = inward[0] ? rx : side > 0 ? rx + 1 : rx - size;
       const y = inward[0] ? (side > 0 ? ry + 1 : ry - size) : ry;

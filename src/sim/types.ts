@@ -4,7 +4,10 @@ import type { RaceDays } from './races';
 import type { Campaign, HillfortId, Stance } from './hillforts';
 import type { PartnerId, WestPartnerId } from './partners';
 
-export const MAP_SIZE = 60;
+/** Every map is this many tiles each way. */
+export const MAP_SIZE = 90;
+/** Each level's own land, 60 by 60, lies somewhere inside it: its generator speaks in those coordinates. */
+export const CORE_SIZE = 60;
 export const TICKS_PER_DAY = 10; // 1x speed = 10 ticks per second
 export const DAYS_PER_MONTH = 16;
 export const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;

@@ -1,5 +1,5 @@
-import { T } from '../types';
-import { coast, meadowAt, noise, paintMap, patch, ridge, smooth } from './kit';
+import { MAP_SIZE, T, idx } from '../types';
+import { Core, coast, meadowAt, noise, paintMap, patch, ridge, smooth } from './kit';
 
 /** The sea (the Schlei and the Baltic) lies along the north edge. */
 const shoreAt = (x: number): number => Math.round(4 + 2 * Math.sin(x / 6) + 4 * smooth(34, 52, x));
@@ -10,8 +10,8 @@ const RAMPART = (x: number): number => 47 + 1.4 * Math.sin(x / 7);
 export const HEDEBY_GAPS = [[8, 13], [27, 32], [45, 50]] as const;
 
 /** Level 3 (war) for the Norse, "Hedeby": flat land at the head of an inlet, with a rampart to the south that raiders come through. */
-export function hedebyTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function hedebyTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     if (sea(x, y)) return T.water;
     const wall = ridge(x, y, 'y', RAMPART, HEDEBY_GAPS, 2.2, 121);
     if (wall === 'rock') return T.rock;
@@ -25,7 +25,7 @@ export function hedebyTiles(): number[] {
     return T.grass;
   });
   // the gaps run clear to the south edge
-  const size = Math.sqrt(tiles.length);
-  for (const [a, b] of HEDEBY_GAPS) for (let x = a; x <= b; x++) for (let y = Math.floor(RAMPART(x)); y < size; y++) if (tiles[y * size + x] === T.rock) tiles[y * size + x] = T.grass;
-  return meadowAt(tiles, { x: 0, y: 30, side: 'west' }, 27, 8);
+  for (const [a, b] of HEDEBY_GAPS)
+    for (let x = a; x <= b; x++) for (let y = Math.floor(RAMPART(x)) + core.y; y < MAP_SIZE; y++) if (tiles[idx(x + core.x, y)] === T.rock) tiles[idx(x + core.x, y)] = T.grass;
+  return meadowAt(tiles, core, { x: 0, y: 30, side: 'west' }, 27, 8);
 }

@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import { buildingAt, canPlace, place } from '../../src/sim/build';
 import { sendRequest } from '../../src/sim/favour';
-import { createLevel, goalLines } from '../../src/sim/levels';
+import { coreOf, createLevel, goalLines, levelById } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
 import { Building, GODS, KINDS, Kind, LevelId, ROAD, T, TICKS_PER_MONTH, idx, inMap } from '../../src/sim/types';
 
@@ -10,12 +10,15 @@ export type At = [number, number];
 /** A scripted player: lays streets point to point and sets buildings down beside them. */
 export function player(level: LevelId) {
   const s = createLevel(level);
+  /** The script speaks in the level's own land, wherever that lies in the map. */
+  const core = coreOf(levelById(level));
+  const onMap = ([x, y]: At): At => [x + core.x, y + core.y];
 
   /** Straight stretches from each point to the next, crossing water on bridges. */
   const line = (kind: 'road' | 'aqueduct', ...points: At[]): void => {
     for (let k = 1; k < points.length; k++) {
-      let [x, y] = points[k - 1];
-      const [tx, ty] = points[k];
+      let [x, y] = onMap(points[k - 1]);
+      const [tx, ty] = onMap(points[k]);
       for (;;) {
         const i = idx(x, y);
         if (kind === 'road' && s.occ[i] !== ROAD) expect(place(s, s.tiles[i] === T.water ? 'bridge' : 'road', x, y), `road at ${x},${y}`).toBe(true);
@@ -34,7 +37,8 @@ export function player(level: LevelId) {
   };
 
   /** Set a building down as near to (x, y) as the ground allows, against a street. */
-  const put = (kind: Kind, x: number, y: number): Building => {
+  const put = (kind: Kind, ax: number, ay: number): Building => {
+    const [x, y] = onMap([ax, ay]);
     for (let r = 0; r < 14; r++)
       for (let dy = -r; dy <= r; dy++)
         for (let dx = -r; dx <= r; dx++) {
@@ -50,8 +54,8 @@ export function player(level: LevelId) {
   /** Plots in a row wherever the ground is free. */
   const plots = (n: number, rows: number[], from: number, to: number): void => {
     let done = 0;
-    for (const y of rows)
-      for (let x = from; x <= to && done < n; x++)
+    for (const y of rows.map((row) => row + core.y))
+      for (let x = from + core.x; x <= to + core.x && done < n; x++)
         if (canPlace(s, 'house', x, y) === null) {
           place(s, 'house', x, y);
           done++;

@@ -1,5 +1,5 @@
 import { T } from '../types';
-import { coast, meadowAt, noise, paintMap, patch, smooth } from './kit';
+import { Core, coast, meadowAt, noise, paintMap, patch, smooth, rim } from './kit';
 
 /** Where the road comes in: from the south, with the sea behind the town to the west. */
 export const MIROBRIGA_ENTRY = { x: 36, y: 59, side: 'south' } as const;
@@ -9,8 +9,8 @@ const shoreAt = (y: number): number => Math.round(6 + 2.4 * Math.sin(y / 8) + 4 
 const sea = coast('west', shoreAt);
 
 /** Level 4, "Mirobriga": hills running down to the coast, a sanctuary on the hilltop, and a harbour in the bay. */
-export function mirobrigaTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function mirobrigaTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     if (sea(x, y)) return T.water;
     // a strand of open ground runs the length of the shore, where the quays go
     if (x < shoreAt(y) + 3) return T.grass;
@@ -23,5 +23,5 @@ export function mirobrigaTiles(): number[] {
     if (forest > 0.62) return T.forest;
     return T.grass;
   });
-  return meadowAt(tiles, MIROBRIGA_ENTRY, 20, 9);
+  return rim(meadowAt(tiles, core, MIROBRIGA_ENTRY, 20, 9), core, 213, { fertile: 0.66 });
 }

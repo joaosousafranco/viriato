@@ -1,4 +1,4 @@
-export type { River } from './kit';
+export type { Core, River } from './kit';
 export { riverX, valleyRiver, valleyTiles } from './valley';
 export { estuaryRiver, estuaryTiles } from './estuary';
 export { plainTiles } from './plain';

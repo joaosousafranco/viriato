@@ -4,7 +4,7 @@ import { CivId, civById, relation } from './civs';
 import { WARBAND_BEATEN, shiftFavour } from './favour';
 import { population, ruin, tell } from './economy';
 import { breachHitIn } from './gods';
-import { DEFAULT_RAID_FROM, DIFFICULTIES, Level, levelOf } from './levels';
+import { DEFAULT_RAID_FROM, DIFFICULTIES, Level, levelOf, coreOf } from './levels';
 import { passable, seek } from './ground';
 import { distanceTo, neighbours } from './paths';
 import { PEACE_LOSS_BREACH, PEACE_LOSS_SACKED, breakPeace } from './ratings';
@@ -108,7 +108,9 @@ export function nextBand(s: GameState): { n: number; bow: number; horse: number 
 export function spawnRaid(s: GameState, n: number, sent = false): number {
   const sides = levelOf(s).raidFrom ?? DEFAULT_RAID_FROM;
   const side = sides[Math.min(sides.length - 1, Math.floor(hash(s.raids, 31) * sides.length))];
-  const start = 4 + Math.floor(hash(s.raids, 37) * 22);
+  // abreast of the level's own land, which need not lie at the start of the edge
+  const core = coreOf(levelOf(s));
+  const start = (side === 'north' || side === 'south' ? core.x : core.y) + 4 + Math.floor(hash(s.raids, 37) * 22);
   // the first open tile along that edge, looking on from a place the hash picks
   let at = -1;
   for (let k = 0; k < MAP_SIZE && at < 0; k++) {

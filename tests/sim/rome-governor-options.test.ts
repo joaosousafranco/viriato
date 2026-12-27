@@ -72,7 +72,7 @@ describe('governor options off: placement is what it was on origin/main', () => 
   it('emerita, 6 years: same buildings in the same places', () => {
     const g = governor('emerita', EMERITA);
     g.run(6, () => false);
-    expect(hashOf(layout(g))).toBe('118:96cb2da8');
+    expect(hashOf(layout(g))).toBe('120:2c56e0a');
   }, 60_000);
   it('vipasca, 4 years: same buildings in the same places', () => {
     const g = governor('vipasca', VIPASCA);

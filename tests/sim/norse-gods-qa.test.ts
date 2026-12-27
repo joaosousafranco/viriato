@@ -287,7 +287,7 @@ describe('(d) Rome’s gods are unchanged from before the Norse words', () => {
     expect(fnv(romeGodText())).toBe('bde1f542');
   });
   it('a Roman town with shrines, festivals and blessings runs ten years to the same state', () => {
-    expect(romeGodRun()).toBe('24ee2228');
+    expect(romeGodRun()).toBe('6da3aeb2');
   });
 });
 

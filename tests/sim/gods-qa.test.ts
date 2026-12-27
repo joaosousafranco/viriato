@@ -4,7 +4,7 @@ import { buildingAt, canPlace, place } from '../../src/sim/build';
 import { FESTIVALS, GARLAND_TICKS, WRATH_COOLDOWN, WRATH_MONTHS, festivalAge, godOf, holdFestival, stepGods } from '../../src/sim/gods';
 import { population } from '../../src/sim/economy';
 import { ledgerTotal, spendingOf } from '../../src/sim/ledger';
-import { goalLines, goalsMet, createLevel } from '../../src/sim/levels';
+import { goalLines, goalsMet, createLevel, coreOf, levelById } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
 import { Building, GODS, God, GameState, KINDS, MAP_SIZE, PRESSURE_MIN_POP, TICKS_PER_MONTH } from '../../src/sim/types';
 import oldSave from '../fixtures/save-before-groundwork.json';
@@ -62,9 +62,10 @@ function farm(s: GameState) {
 /** Lay the longest straight street the Mirobriga hills allow, and return a way to set buildings down along it. */
 function street(s: GameState) {
   let best = { y: 0, x0: 0, len: 0 };
-  for (let y = 33; y < 50; y++) {
+  const c = coreOf(levelById(s.level));
+  for (let y = c.y + 33; y < c.y + 50; y++) {
     let run = 0;
-    for (let x = 6; x <= 40; x++) {
+    for (let x = c.x + 6; x <= c.x + 40; x++) {
       run = canPlace(s, 'road', x, y) === null ? run + 1 : 0;
       if (run > best.len) best = { y, x0: x - run + 1, len: run };
     }

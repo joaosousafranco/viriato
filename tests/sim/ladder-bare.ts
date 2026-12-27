@@ -1,6 +1,6 @@
 import { buildingAt, canPlace, paint, place } from '../../src/sim/build';
 import { houseGoodsOf } from '../../src/sim/civs';
-import { createLevel } from '../../src/sim/levels';
+import { createLevel, coreOf, levelById } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
 import { Building, GameState, Kind, KINDS, LevelId, MAP_SIZE, TICKS_PER_MONTH } from '../../src/sim/types';
 import { meetAllNeeds } from './helpers';
@@ -30,8 +30,9 @@ export const CENTRE: Kind[] = ['market', 'market', 'warehouse', 'warehouse', 'en
 /** Along the long road, in the first place the kind fits, either side of it. */
 function beside(s: GameState, kind: Kind, from = 7): Building | null {
   const size = KINDS[kind].size;
-  for (let x = from; x <= 55 - size; x++)
-    for (const y of [30 - size, 31])
+  const c = coreOf(levelById(s.level));
+  for (let x = c.x + from; x <= c.x + 55 - size; x++)
+    for (const y of [c.y + 30 - size, c.y + 31])
       if (canPlace(s, kind, x, y) === null) {
         place(s, kind, x, y);
         return buildingAt(s, x, y)!;
@@ -48,7 +49,8 @@ export function bareYears(id: LevelId, years = 10, centre: Kind[] = CENTRE): Ten
   const s = createLevel(id);
   s.funds = 1e7;
   s.wonOnce = true;
-  paint(s, 'road', Array.from({ length: 49 }, (_, i) => ({ x: 6 + i, y: 30 })).filter(({ x, y }) => x < MAP_SIZE && s.tiles[y * MAP_SIZE + x] !== 2));
+  const c = coreOf(levelById(id));
+  paint(s, 'road', Array.from({ length: 49 }, (_, i) => ({ x: c.x + 6 + i, y: c.y + 30 })).filter(({ x, y }) => x < MAP_SIZE && s.tiles[y * MAP_SIZE + x] !== 2));
   for (const k of centre) beside(s, k);
   const hs: Building[] = [];
   for (let i = 0; i < 20; i++) {

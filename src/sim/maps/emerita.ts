@@ -1,12 +1,12 @@
 import { T } from '../types';
-import { River, meadow, noise, paintMap, patch } from './kit';
+import { Core, River, meadow, noise, paintMap, patch } from './kit';
 
 /** The Anas: a broad river from the north edge to the south edge, wide enough to need a bridge. */
 export const emeritaRiver: River = (y) => ({ x: 34 + 4.5 * Math.sin(y / 10 + 0.5), half: 3.4 });
 
 /** Level 7, "Emerita Augusta": a broad river plain, the town on the west bank and rich land across the water. */
-export function emeritaTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function emeritaTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     const river = emeritaRiver(y);
     const shore = Math.abs(x - river.x) - river.half;
     if (shore < 0) return T.water;
@@ -19,5 +19,5 @@ export function emeritaTiles(): number[] {
     if (forest > 0.66) return T.forest;
     return T.grass;
   });
-  return meadow(tiles, 22, 24, 37);
+  return meadow(tiles, core, 22, 24, 37);
 }

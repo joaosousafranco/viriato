@@ -1,5 +1,5 @@
 import { T } from '../types';
-import { coast, meadowAt, noise, paintMap, patch, smooth } from './kit';
+import { Core, coast, meadowAt, noise, paintMap, patch, smooth } from './kit';
 
 /** Where the road comes in: from the north, with the lagoon and the open sea behind the town to the south. */
 export const BALSA_ENTRY = { x: 30, y: 0, side: 'north' } as const;
@@ -9,8 +9,8 @@ const shoreAt = (x: number): number => Math.round(11 + 2.2 * Math.sin(x / 7) + 7
 const sea = coast('south', shoreAt);
 
 /** Level 5, "Balsa": a lagoon and salt marsh to the south, a narrow strip of farmland, and the town coming in from the north. */
-export function balsaTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function balsaTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     if (sea(x, y)) return T.water;
     // salt pans and marsh pools in the low ground behind the shore
     if (patch(x, y, 12, 40, 2.6, 71) || patch(x, y, 46, 41, 2.4, 72) || patch(x, y, 53, 33, 1.8, 73) || patch(x, y, 24, 36, 1.6, 74)) return T.water;
@@ -24,5 +24,5 @@ export function balsaTiles(): number[] {
     if (forest > 0.64) return T.forest;
     return T.grass;
   });
-  return meadowAt(tiles, BALSA_ENTRY, 22, 9);
+  return meadowAt(tiles, core, BALSA_ENTRY, 22, 9);
 }

@@ -1,7 +1,7 @@
 import { buildingAt, canPlace, place } from './build';
 import { openAllSteps } from './availability';
 import { createValley, levelById } from './levels';
-import { Building, GameState, KINDS, Kind, MAP_SIZE, TILE_KINDS, T, idx } from './types';
+import { Building, GameState, KINDS, Kind, CORE_SIZE, TILE_KINDS, T, idx } from './types';
 
 /** Kinds laid along a line or on top of a road rather than set down as a building. */
 const NOT_BUILDINGS: Kind[] = ['house', ...TILE_KINDS];
@@ -19,7 +19,7 @@ export function createSandbox(): GameState {
   s.funds = 1e6;
   openAllSteps(s);
   s.archesEarned = 99;
-  for (let y = 0; y < MAP_SIZE; y++)
+  for (let y = 0; y < CORE_SIZE; y++)
     for (let x = 0; x < 30; x++) {
       // forest along the west edge, rock along the north, fertile soil in the upper rows
       s.tiles[idx(x, y)] = x < 3 && y > 6 ? T.forest : y < 3 ? T.rock : y < 22 ? T.fertile : T.grass;
@@ -52,7 +52,7 @@ export function createSandbox(): GameState {
   // a road out to the river for the dock, which no pond will do for
   const dock = (): void => {
     for (const ry of [14, 46, ...rows])
-      for (let x = 30; x < MAP_SIZE - 3; x++)
+      for (let x = 30; x < CORE_SIZE - 3; x++)
         for (const y of [ry - KINDS.dock.size, ry + 1]) {
           if (canPlace(s, 'dock', x, y) !== null) continue;
           for (let rx = 30; rx <= x + 2; rx++) road(rx, ry);
@@ -86,7 +86,7 @@ export function createSandbox(): GameState {
   for (const kind of WORK_KINDS) {
     const size = KINDS[kind].size;
     const at = spot(kind, [14, 22, 30, 38, 46, 54]) ?? (() => {
-      for (let y = 8; y <= MAP_SIZE - size - 1; y++) for (let x = 4; x <= 30 - size; x++) if (canPlace(s, kind, x, y) === null) return { x, y };
+      for (let y = 8; y <= CORE_SIZE - size - 1; y++) for (let x = 4; x <= 30 - size; x++) if (canPlace(s, kind, x, y) === null) return { x, y };
       return null;
     })();
     if (at) place(s, kind, at.x, at.y);

@@ -1,5 +1,5 @@
 import { T } from '../types';
-import { coast, meadowAt, noise, paintMap, patch, smooth } from './kit';
+import { Core, coast, meadowAt, noise, paintMap, patch, smooth } from './kit';
 
 /** The marsh shore: sea comes in a little way from the south edge, further where the river mouth lies. */
 const shoreAt = (x: number): number => Math.round(6 + 1.5 * Math.sin(x / 7) + 4 * smooth(34, 46, x));
@@ -12,8 +12,8 @@ const channel = (x: number, y: number): boolean => y > 38 && Math.abs(x - (44 + 
  * The Norse level "Qabtil" (the winter camp, 844 to 845): a camp on dry ground by the Guadalquivir, salt marsh and shallow
  * pools to the south, olive hills and scrub to the north and east where the Andalusi riders come from.
  */
-export function qabtilTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function qabtilTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     if (sea(x, y) || channel(x, y)) return T.water;
     // pools in the marsh
     if (patch(x, y, 14, 44, 2.4, 101) || patch(x, y, 27, 47, 2.8, 102) || patch(x, y, 36, 41, 1.8, 103)) return T.water;
@@ -27,5 +27,5 @@ export function qabtilTiles(): number[] {
     if (forest > 0.66) return T.forest;
     return T.grass;
   });
-  return meadowAt(tiles, { x: 0, y: 30, side: 'west' }, 27, 8);
+  return meadowAt(tiles, core, { x: 0, y: 30, side: 'west' }, 27, 8);
 }

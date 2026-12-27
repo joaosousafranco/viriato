@@ -1,12 +1,12 @@
 import { T } from '../types';
-import { River, meadowAt, noise, paintMap, patch } from './kit';
+import { Core, River, meadowAt, noise, paintMap, patch } from './kit';
 
 /** The Ouse: slow and broad, from the north edge to the south edge, past the east of the town. */
 export const jorvikRiver: River = (y) => ({ x: 46 + 3 * Math.sin(y / 9 + 1), half: 2.6 });
 
 /** Level 5 (war) for the Norse, "Jórvík": a fortified town on a river across a flat vale, with bands of rivals coming from the north and the south. */
-export function jorvikTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function jorvikTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     const river = jorvikRiver(y);
     const shore = Math.abs(x - river.x) - river.half;
     if (shore < 0) return T.water;
@@ -21,5 +21,5 @@ export function jorvikTiles(): number[] {
     if (forest > 0.6 && (y < 14 || y > 44 || x < 10)) return T.forest;
     return T.grass;
   });
-  return meadowAt(tiles, { x: 0, y: 30, side: 'west' }, 27, 8);
+  return meadowAt(tiles, core, { x: 0, y: 30, side: 'west' }, 27, 8);
 }

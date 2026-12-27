@@ -213,6 +213,19 @@ describe('the hillforts of Lusitania', () => {
     }
   });
 
+  it('loads a damaged save whose cohort has no list of men, and the fort musters a new one', () => {
+    for (const broken of [{ men: undefined }, null]) {
+      const { s, fort } = war(10);
+      s.troops = [(broken && { ...s.troops[0], ...broken }) as unknown as GameState['troops'][number]];
+      s.raiders = [null as unknown as GameState['raiders'][number]];
+      const back = reload(s);
+      expect(back.troops).toEqual([]);
+      expect(back.raiders).toEqual([]);
+      muster(back);
+      expect(troopOf(back, fort.id)!.men).toHaveLength(10);
+    }
+  });
+
   it('keeps a campaign through a save, and loads a save from before hillforts', () => {
     const { s, fort, id } = war(10);
     storm(s, fort.id, id);

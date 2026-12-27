@@ -12,9 +12,13 @@ describe('riders in the hardest bands do not wreck a town that has no soldiers',
     const level = levelById('jorvik');
     const mixed = level.mixed;
     const run = tenYears('jorvik');
-    level.mixed = undefined;
-    const foot = tenYears('jorvik');
-    level.mixed = mixed;
+    let foot: ReturnType<typeof tenYears>;
+    try {
+      level.mixed = undefined;
+      foot = tenYears('jorvik');
+    } finally {
+      level.mixed = mixed;
+    }
     expect(run.housesLost).toBeLessThanOrEqual(foot.housesLost + 1);
     expect(run.pop).toBeGreaterThanOrEqual(foot.pop - 30); // one house
   }, 120_000);

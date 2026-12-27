@@ -424,7 +424,12 @@ export interface Raider {
   fleeing: boolean;
   sent?: boolean; // one of Viriato's warriors, come because favour ran out
   civ?: CivId; // sent by another civilization; missing means the town's own
+  arm?: RaiderArm; // an archer or a rider; missing means a man on foot
 }
+
+export type RaiderArm = 'bow' | 'horse';
+/** How a cohort stands: see `troops.ts`. */
+export type Order = 'line' | 'shields' | 'spears' | 'horns';
 
 /** How the town is judged besides its head count, each 0..100. */
 export interface Ratings {
@@ -467,6 +472,8 @@ export interface Troop {
   fort: number; // building id
   men: Soldier[];
   standard: number | null;
+  /** Missing means the line. */
+  order?: Order;
 }
 
 /** A longship's voyage, to trade or to raid. */

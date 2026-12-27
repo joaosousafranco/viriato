@@ -106,6 +106,8 @@ export interface Level {
   raidEvery: number;
   /** Raiders added to every band here, on top of the usual size (0 when absent): a land of larger war bands. */
   bandBonus?: number;
+  /** From the band after `from` raids, the shares of a band that shoot and that ride. Absent: all on foot. */
+  mixed?: { from: number; bow: number; horse: number };
   /** Months before Viriato first asks for something, and between one request and the next. */
   requests: { first: number; every: number };
   /** The buildings this level offers at all. Absent: every kind its civilization has (the Norse levels). */
@@ -130,6 +132,12 @@ export interface Level {
   tiles(): number[];
 }
 
+
+/** The war levels' bands from the fourth on: some shoot, some ride. */
+const MIXED = { from: 3, bow: 0.15, horse: 0.15 };
+
+/** The mining town has its hands full: fewer riders there, so that it can still be won. */
+const VIPASCA_MIXED = { from: 3, bow: 0.15, horse: 0.05 };
 
 const CORE: Kind[] = ['road', 'bridge', 'roadblock', 'house', 'well', 'farm', 'granary', 'market', 'prefecture', 'engineer', 'shrine', 'forum', 'garden', 'plaza', 'wall', 'gate', 'tower'];
 const TOWN: Kind[] = ['fountain', 'reservoir', 'aqueduct', 'orchard', 'fishery', 'claypit', 'pottery', 'lumberyard', 'carpenter', 'warehouse', 'tradepost', 'dock', 'clinic', 'barber', 'baths', 'school', 'theatre', 'temple', 'statue'];
@@ -225,6 +233,7 @@ export const LEVELS: Level[] = [
     builds: [...CORE, ...TOWN, ...ARMS, 'curia', 'pigfarm'],
     step: 3,
     war: true,
+    mixed: MIXED,
     partners: ['scallabis', 'conimbriga', 'corduba'],
     funds: 4000,
     goal: { people: 300, culture: 40, prosperity: 45, peace: 60, favour: 45, years: 8 },
@@ -300,6 +309,7 @@ export const LEVELS: Level[] = [
     builds: [...CORE, ...TOWN, ...CITY, ...ARMS],
     step: 5,
     war: true,
+    mixed: VIPASCA_MIXED,
     // the ridge shuts the town off to the east: raiders come through its passes
     raidFrom: ['east'],
     // no sea touches these hills, so Gades is left out; Scallabis sells the olives and grapes the land cannot grow
@@ -356,6 +366,7 @@ export const LEVELS: Level[] = [
     builds: EVERY.filter((k) => k !== 'circus' && k !== 'greattheatre'),
     step: 6,
     war: true,
+    mixed: MIXED,
     raidFrom: ['north', 'east'],
     partners: ['portuscale', 'conimbriga', 'scallabis'],
     funds: 6000,
@@ -449,6 +460,7 @@ export const LEVELS: Level[] = [
     builds: [...CORE, ...TOWN, ...ARMS, 'pigfarm'],
     step: 2,
     war: true,
+    mixed: MIXED,
     raidFrom: ['north'],
     partners: ['praeneste', 'cumae', 'ariminum'],
     funds: 3800,
@@ -495,6 +507,7 @@ export const LEVELS: Level[] = [
     builds: [...CORE, ...TOWN, ...ARMS, 'curia', 'pigfarm'],
     step: 3,
     war: true,
+    mixed: MIXED,
     partners: ['praeneste', 'cumae', 'ariminum'],
     funds: 4000,
     goal: { people: 300, culture: 40, prosperity: 45, peace: 60, favour: 45, years: 8 },
@@ -565,6 +578,7 @@ export const LEVELS: Level[] = [
     builds: [...CORE, ...TOWN, ...CITY, ...ARMS],
     step: 5,
     war: true,
+    mixed: MIXED,
     raidFrom: ['north', 'south'],
     partners: ['cumae', 'ariminum', 'praeneste', 'brundisium'],
     funds: 5000,
@@ -709,6 +723,7 @@ export const LEVELS: Level[] = [
     civ: 'norse',
     step: 3,
     war: true,
+    mixed: MIXED,
     raidFrom: ['south', 'east'],
     partners: ['ribe_p', 'kaupang_p', 'dyflin_p', 'birka_p'],
     funds: 4000,
@@ -782,6 +797,7 @@ export const LEVELS: Level[] = [
     civ: 'norse',
     step: 5,
     war: true,
+    mixed: MIXED,
     raidFrom: ['north', 'south'],
     partners: ['dyflin_p', 'hedeby_p', 'kaupang_p', 'birka_p'],
     funds: 6000,
@@ -832,6 +848,7 @@ export const LEVELS: Level[] = [
     region: 'lusitania',
     step: 6,
     war: true,
+    mixed: MIXED,
     raiders: ['andalus'],
     raidFrom: ['north', 'east', 'west'], // the land edges all open: the Guadalquivir has no back to turn
     partners: ['qadis', 'ishbiliya', 'ushbuna', 'qurtuba'],

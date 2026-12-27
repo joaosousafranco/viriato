@@ -29,6 +29,7 @@ import { workCard } from './works';
 import { godOf } from '../sim/gods';
 import { noteFor } from './council';
 import { CIVS, civById, makesIn, usesIn, type CivId } from '../sim/civs';
+import { ORDERS, type Order } from '../sim/troops';
 import { S, needLabel, placeText, textOf, type CivText } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
 import { wallCard } from './wallcard';
@@ -56,6 +57,8 @@ export interface HudHandlers {
   /** From a fort's card: choose where its standard stands, or call its cohort home. */
   onStandard(b: Building): void;
   onRecall(b: Building): void;
+  /** From a fort's card: how its cohort stands. */
+  onOrder(b: Building, order: Order): void;
   onSave(): void;
   onLoad(): void;
   /** Found the town again on the same level. */
@@ -739,6 +742,17 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
           orders.append(button('primary', S.troops.setStandard, () => h.onStandard(b), undefined, troop.standard === null ? S.troops.setStandard : S.troops.moveStandard));
           if (troop.standard !== null) orders.append(button('primary', S.troops.recall, () => h.onRecall(b), undefined, S.troops.recall));
           info.append(orders);
+          const t = textOf(s.civ);
+          const chosen = troop.order ?? 'line';
+          const stances = el('div', 'orders stances');
+          stances.setAttribute('role', 'group');
+          stances.setAttribute('aria-label', S.troops.orderLabel);
+          for (const o of ORDERS) {
+            const choose = button('', t.orders[o], () => h.onOrder(b, o), undefined, t.orders[o]);
+            choose.setAttribute('aria-pressed', String(o === chosen));
+            stances.append(choose);
+          }
+          info.append(stances, el('p', 'note', S.troops.about[chosen]));
         }
       }
       if (isWorkKind(b.kind)) info.append(...workCard(s, b, () => fillInfo(s, b)));

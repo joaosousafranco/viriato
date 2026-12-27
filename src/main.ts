@@ -17,7 +17,7 @@ import { isBarrier } from './sim/walls';
 import { PlaceError, buildingAt, byId, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
 import { lossAt } from './sim/works';
 import { civById } from './sim/civs';
-import { recall } from './sim/troops';
+import { recall, setOrder } from './sim/troops';
 import { berthOf } from './sim/sea';
 import { LEVELS, createLevel, levelById, rankOf } from './sim/levels';
 import { menuLock } from './sim/availability';
@@ -83,6 +83,10 @@ const hud = createHud(document.getElementById('hud')!, {
     if (!endCommand()) clearPreview();
   },
   onStandard: (b) => beginCommand(b),
+  onOrder: (b, order) => {
+    setOrder(state, b.id, order);
+    hud.showInfo(state, b);
+  },
   onRecall: (b) => {
     recall(state, b.id);
     hud.toast(S.troops.recalled);

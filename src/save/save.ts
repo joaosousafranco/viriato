@@ -5,6 +5,7 @@ import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
 import { SALARY } from '../sim/purse';
 import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, Enslaved, GameState, GodState, KINDS, Kind, LevelId, MAP_SIZE, TAX_STEPS, TICKS_PER_MONTH, WAGE_STEPS, WORKS, isWorkKind } from '../sim/types';
+import { ORDERS } from '../sim/troops';
 
 /** The Valley's slot. It was the only one before there were levels, so old towns are found there. */
 export const SAVE_KEY = 'viriato.save.v1';
@@ -166,6 +167,9 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   for (const w of data.walkers) if (!isNum(w.mend)) delete w.mend;
   if (!Array.isArray(data.raiders)) data.raiders = [];
   if (!Array.isArray(data.troops)) data.troops = [];
+  // Saves from before battle orders, archers and riders; one this game does not know is a line, on foot.
+  for (const t of data.troops) if (t.order !== undefined && !ORDERS.includes(t.order)) delete t.order;
+  for (const r of data.raiders) if (r.arm !== undefined && r.arm !== 'bow' && r.arm !== 'horse') delete r.arm;
   if (!Array.isArray(data.ships)) data.ships = [];
   // Saves from before longships: none away, no route shut, no feud.
   if (!Array.isArray(data.voyages)) data.voyages = [];

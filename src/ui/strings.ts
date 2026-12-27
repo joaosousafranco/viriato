@@ -1,4 +1,4 @@
-import { God, Good, HouseSlot, Kind, LevelId, WorkKind } from '../sim/types';
+import { God, Good, HouseSlot, Kind, LevelId, Order, WorkKind } from '../sim/types';
 import type { Service } from '../sim/houses';
 import type { Goal } from '../sim/levels';
 import { partnerById, type PartnerId } from '../sim/partners';
@@ -334,6 +334,13 @@ export const S = {
       unmanned: 'The fort has no crew, so there are no soldiers to send.',
     },
     camped: 'At the standard',
+    orderLabel: 'Battle order',
+    about: {
+      line: 'A plain line: the old duel, nothing gained and nothing risked.',
+      shields: 'Good against archers: arrows barely bite. Strikes at half strength and marches slowly.',
+      spears: 'Good against riders: they strike weakly and fall fast. Open to arrows.',
+      horns: 'Good against men on foot: double blows on a foe with men on two sides. Open to riders and arrows.',
+    },
   },
   info: {
     residents: 'Residents',
@@ -440,6 +447,14 @@ export const S = {
       `The ${way} ${gate.toLowerCase()} ${have === 0 ? `is unwatched: man two ${tower.toLowerCase()}s near it.` : `has only one ${tower.toLowerCase()}: man a second near it.`}${more > 0 ? ` ${more} more ${gate.toLowerCase()}${more === 1 ? '' : 's'} need${more === 1 ? 's' : ''} watching too.` : ''}`,
     raidSoon: (wall: string, tower: string) => `Scouts report raiders gathering. Close the ${wall.toLowerCase()} and man your ${tower.toLowerCase()}s.`,
     raidNow: 'Raiders are in the valley!',
+    raidMix: (bow: boolean, horse: boolean, shields: string, spears: string) =>
+      bow && horse
+        ? `Archers and riders are among them. ${shields} turns the arrows, ${spears} stops the riders.`
+        : bow
+          ? `Archers are among them. Order ${shields}.`
+          : `Riders are among them. Order ${spears}.`,
+    raidMixNoFort: (bow: boolean, horse: boolean, fort: string) =>
+      `${bow && horse ? 'Archers and riders are' : bow ? 'Archers are' : 'Riders are'} among them: the soldiers of a ${fort.toLowerCase()} can take an order against them.`,
     tipGoods: 'houses want goods they cannot get. You need workshops, a warehouse and a market.',
     tipComforts: 'houses lack a service they need to hold their level.',
     needs: 'Houses still lacking',
@@ -663,7 +678,7 @@ export const S = {
         'Wall the passes, close the gates and stand watchtowers behind them.',
         'Mines and a smithy turn the hills into arms, and caravans pay well for them.',
         'The first raiders come within a year, and every ten months after.',
-        'A fort raises a cohort of its crew, a man more for every four arms. Tap the fort, choose Set standard and tap open ground within 20 tiles: the soldiers march there, meet the raiders in the pass and come home hurt to heal. Recall brings them back.',
+        'A fort raises a cohort of its crew, a man more for every four arms. Tap the fort, choose Set standard and tap open ground within 20 tiles: the soldiers march there, meet the raiders in the pass and come home hurt to heal. Recall brings them back. Raids later bring archers and riders: on the fort’s card choose how its soldiers stand. Shields turn arrows, spears stop riders, horns close on men on foot.',
         'Peace grows only while raiders do no damage. Hold out ten years.',
       ],
       wonTitle: 'The mines are held',
@@ -691,7 +706,7 @@ export const S = {
       steps: [
         'Forest and meadow, damp ground and a river to the south: wood is cheap here, olives are not.',
         'Raiders come early and often, from the north and the east: wall them out and man watchtowers.',
-        'Forts and arms beat the bands, which grow larger as the years pass. Set a fort’s standard on open ground across their road and its cohort marches out to meet them; recall it to rest.',
+        'Forts and arms beat the bands, which grow larger as the years pass. Set a fort’s standard on open ground across their road and its cohort marches out to meet them; recall it to rest. Raids later bring archers and riders: on the fort’s card choose how its soldiers stand. Shields turn arrows, spears stop riders, horns close on men on foot.',
         'Answer Viriato when he asks, or his own warriors come as well.',
         'The damp brings sickness: past 150 people, houses no doctor visits fall ill and half their people leave. Keep clinics and baths among the houses, and check the Coverage tab.',
         'Peace grows only while raiders do no damage. Hold out twelve years.',
@@ -1091,6 +1106,8 @@ export interface LevelText {
 
 /** The words one civilization uses for its own things. */
 export interface CivText {
+  /** The orders a fort's cohort can take, as this civilization names them. */
+  orders: Record<Order, string>;
   tools: Record<Kind | 'clear' | 'demolish', string>;
   goods: Record<Good, string>;
   levels: Record<LevelId, LevelText>;
@@ -1158,6 +1175,7 @@ const ROME_GODS: GodText = {
 for (const [id, history] of Object.entries(LUSITANIA_HISTORY)) (S.levels as Record<string, LevelText>)[id].history = history;
 
 const ROME_TEXT: CivText = {
+  orders: { line: 'Line', shields: 'Shields', spears: 'Spears', horns: 'Horns' },
   tools: S.tools,
   goods: S.goods,
   levels: S.levels as Record<LevelId, LevelText>,
@@ -1326,6 +1344,7 @@ const NORSE_GODS: GodText = {
 };
 
 const NORSE_TEXT: CivText = {
+  orders: { line: 'Line', shields: 'Shield wall', spears: 'Spear hedge', horns: 'Horns' },
   tools: { ...S.tools, ...NORSE_TOOLS },
   goods: { ...S.goods, ore: 'Iron', silver: 'Silver bars' },
   levels: {
@@ -1421,7 +1440,7 @@ const NORSE_TEXT: CivText = {
       steps: [
         'The river runs past the east of the town, and the vale around it is wide, flat and rich.',
         'Bands of rivals come early and often, from the north and the south: palisade the roads, close them with gatehouses and man watchtowers.',
-        'Ring forts and arms beat the bands, which grow larger as the years pass. Set a fort’s standard on open ground across their road and its warriors march out to meet them.',
+        'Ring forts and arms beat the bands, which grow larger as the years pass. Set a fort’s standard on open ground across their road and its warriors march out to meet them. Raids later bring archers and riders: on the fort’s card choose how its warriors stand. A shield wall turns arrows, a spear hedge stops riders, horns close on men on foot.',
         'Answer the Jarl when he asks, or his own men come as well.',
         'Peace grows only while raiders do no damage. Hold out twelve years.',
       ],

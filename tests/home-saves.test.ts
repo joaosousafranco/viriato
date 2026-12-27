@@ -77,13 +77,35 @@ describe('saved games on the front page', () => {
 
   it('still asks before replacing a town that the home page does not show, and Escape withdraws that first', () => {
     const { root } = open();
-    const start = () => root.all().find((e) => e.tag === 'button' && e.attrs['aria-label'] === `${S.home.start}: Level 1: The Valley`) ?? root.all().find((e) => e.tag === 'button' && e.classes.has('danger'))!;
-    const button = start();
+    // the Valley is saved, but the newer Salacia stands for Rome on the home page
+    expect(titles(root)).not.toContain('Level 1: The Valley');
+    const button = root.all().find((e) => e.tag === 'button' && e.attrs['aria-label'] === `${S.home.start}: Level 1: The Valley`)!;
     button.click();
     expect(started).toEqual([]);
     expect(button.textContent).toBe(S.home.replace);
     escape();
     expect(button.textContent).toBe(S.home.start);
+    button.click();
+    button.click();
+    expect(started).toEqual(['valley']);
+  });
+
+  it('keeps a town that cannot be read on the saved games page, with no way to continue it', () => {
+    const broken: SavedGame = { level: 'valley', result: { ok: false, reason: 'corrupt' }, at: null };
+    const { root } = open([saved('estuary', 2), broken]);
+    expect(titles(root)).toEqual(['Level 2: Salacia']);
+    nav(root)[1].click();
+    const row = rows(root)[1];
+    expect(row.all().some((e) => e.className === 'bad' && e.textContent === S.home.unreadable)).toBe(true);
+    expect(row.all().filter((e) => e.tag === 'button' && e.textContent === S.home.resume)).toEqual([]);
+  });
+
+  it('ignores Escape once the front page is put away', () => {
+    const { root, home } = open();
+    nav(root)[1].click();
+    home.hide();
+    escape();
+    expect(root.children).toEqual([]);
   });
 
   it('keeps the plain words when there is nothing saved or storage cannot be read', () => {

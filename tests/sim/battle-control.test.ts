@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { attackWith, canCommand, releaseMen, sendMen } from '../../src/sim/battle';
 import { spawnRaid } from '../../src/sim/defence';
 import { levelById } from '../../src/sim/levels';
-import { MELEE_RANGE, SOLDIER_HP, muster, recall, setStandard, stepTroops, troopOf } from '../../src/sim/troops';
+import { MELEE_RANGE, SOLDIER_HP, muster, recall, setOrder, setStandard, stepTroops, troopOf } from '../../src/sim/troops';
 import { growMap } from '../../src/save/grow';
 import { Store, loadGame, saveGame } from '../../src/save/save';
 import { GameState, MAP_SIZE, Raider, Soldier, T, idx } from '../../src/sim/types';
@@ -179,5 +179,135 @@ describe('orders for single soldiers', () => {
     const old: Record<string, unknown> = { tiles: Array(3600).fill(0), occ: Array(3600).fill(0), troops: [{ fort: 1, standard: null, men: [{ x: 1, y: 1, path: [], post: 61 }] }] };
     growMap(old, levelById('valley'));
     expect((old.troops as { men: { post: number }[] }[])[0].men[0].post).toBe(MAP_SIZE + 1);
+  });
+});
+
+describe('how ordered men leave and march', () => {
+  const outside = (men: Soldier[]) => men.filter((m) => m.state === 'out').length;
+
+  it('lets them out of the fort one at a time, in file', () => {
+    const { s, fort, men } = battle();
+    sendMen(s, men, idx(fort.x + 10, fort.y - 10));
+    let most = 0;
+    let was = 0;
+    for (let i = 0; i < 100; i++) {
+      troops(s, 1);
+      most = Math.max(most, outside(men) - was);
+      was = outside(men);
+    }
+    expect(most).toBe(1);
+    expect(was).toBe(12);
+  });
+
+  for (const [side, dy] of [['north', -12], ['south', 12]] as const)
+    it(`brings a man out on the ${side} side of the fort when that is where he is going`, () => {
+      const { s, fort, men } = battle();
+      sendMen(s, [men[0]], idx(fort.x + 1, fort.y + dy));
+      while (men[0].state === 'home') troops(s, 1);
+      expect(Math.sign(men[0].y - (fort.y + 1))).toBe(Math.sign(dy));
+    });
+
+  it('keeps the battle order: men behind shields still march slower, and the standard stays where it is', () => {
+    const gone = (shields: boolean) => {
+      const { s, fort, men } = battle();
+      if (shields) setOrder(s, fort.id, 'shields');
+      Object.assign(men[0], { state: 'out', x: 10, y: 10 });
+      sendMen(s, [men[0]], idx(30, 10));
+      troops(s, 50);
+      expect(troopOf(s, fort.id)!.order).toBe(shields ? 'shields' : undefined);
+      expect(troopOf(s, fort.id)!.standard).toBeNull();
+      return men[0].x - 10;
+    };
+    expect(gone(true)).toBeGreaterThan(0);
+    expect(gone(true)).toBeLessThan(gone(false));
+  });
+
+  it('drops the order of a man whose fort is pulled down, as he goes over to another', () => {
+    const { s, fort, men } = battle();
+    const other = beside(s, 'fort', 14);
+    other.staffed = true;
+    other.workers = 10;
+    const man = men[0];
+    sendMen(s, [man], idx(fort.x + 8, fort.y - 8));
+    troops(s, 40);
+    s.buildings = s.buildings.filter((b) => b.id !== fort.id);
+    troops(s, 2);
+    expect(man.post).toBeUndefined();
+    expect(troopOf(s, other.id)!.men).toContain(man);
+  });
+
+  it('leaves one cohort’s orders alone when another cohort gets a standard', () => {
+    const { s, fort, men } = battle();
+    const other = beside(s, 'fort', 14);
+    other.staffed = true;
+    other.workers = 10;
+    muster(s);
+    const to = idx(fort.x + 8, fort.y - 8);
+    sendMen(s, [men[0]], to);
+    expect(setStandard(s, other.id, idx(other.x + 4, other.y - 4)).ok).toBe(true);
+    troops(s, 2);
+    expect(men[0].post).toBe(to);
+  });
+});
+
+describe('orders that must be refused', () => {
+  const none = (men: Soldier[]) => expect(men.every((m) => m.post === undefined && m.foe === undefined)).toBe(true);
+
+  it('gives nothing to a man away on a march, or to men of a fort without its crew', () => {
+    const { s, fort, raider, men } = battle();
+    const to = idx(fort.x + 6, fort.y - 6);
+    // on open ground, so that only his being away stands in the way
+    Object.assign(men[0], { state: 'away', x: fort.x + 5, y: fort.y - 5 });
+    expect(canCommand(s, men[0])).toBe(false);
+    expect(sendMen(s, [men[0]], to).ok).toBe(false);
+    expect(attackWith(s, [men[0]], raider).ok).toBe(false);
+    fort.staffed = false;
+    expect(sendMen(s, [men[1]], to)).toEqual({ ok: false, why: 'unmanned' });
+    expect(attackWith(s, [men[1]], raider)).toEqual({ ok: false, why: 'unmanned' });
+    none(men);
+  });
+
+  it('gives nothing to a soldier who is in no cohort of this town', () => {
+    const { s, fort, men } = battle();
+    const stranger: Soldier = { x: fort.x, y: fort.y, hp: SOLDIER_HP, path: [], state: 'home' };
+    expect(canCommand(s, stranger)).toBe(false);
+    expect(sendMen(s, [stranger], idx(fort.x + 6, fort.y - 6)).ok).toBe(false);
+    none([stranger, ...men]);
+  });
+
+  it('will not post a man on a wall', () => {
+    const { s, fort, men } = battle();
+    const t = idx(fort.x + 6, fort.y - 6);
+    s.occ[t] = -3;
+    expect(sendMen(s, [men[0]], t)).toEqual({ ok: false, why: 'blocked' });
+    none(men);
+  });
+
+  it('will not hunt a raider who has fallen or left, or one with no way to him', () => {
+    const { s, raider, men } = battle();
+    expect(attackWith(s, [men[0]], { ...raider })).toEqual({ ok: false, why: 'over' });
+    raider.hp = 0;
+    expect(attackWith(s, [men[0]], raider)).toEqual({ ok: false, why: 'over' });
+    raider.hp = 10;
+    for (let dy = -4; dy <= 4; dy++)
+      for (let dx = -4; dx <= 4; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) >= 3) s.tiles[idx(Math.round(raider.x) + dx, Math.round(raider.y) + dy)] = T.water;
+    expect(attackWith(s, [men[0]], raider)).toEqual({ ok: false, why: 'cut off' });
+    none(men);
+  });
+
+  it('reads hostile values in a save without keeping them or failing', () => {
+    const { s, men } = battle();
+    for (const post of [-1, 1.5, '12', null, {}, 1e99]) {
+      for (const foe of ['1', -1, null, {}]) {
+        Object.assign(men[0], { post, foe });
+        const data: Record<string, string> = {};
+        const store: Store = { getItem: (k) => data[k] ?? null, setItem: (k, v) => void (data[k] = v), removeItem: (k) => void delete data[k] };
+        saveGame(s, store);
+        const r = loadGame('valley', store);
+        if (!r.ok) throw new Error(r.reason);
+        const m = r.state.troops[0].men[0];
+        expect([m.post, m.foe], JSON.stringify({ post, foe })).toEqual([undefined, undefined]);
+      }
+    }
   });
 });

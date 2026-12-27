@@ -1,6 +1,7 @@
 import { growMap } from './grow';
 import { freshGod } from '../sim/gods';
 import { INCOME, SPENDING, newBooks } from '../sim/ledger';
+import type { CivId } from '../sim/civs';
 import { PARTNERS, partnerById } from '../sim/partners';
 import { HILLFORTS } from '../sim/hillforts';
 import { mendRaces } from '../sim/races';
@@ -16,6 +17,8 @@ export const SAVE_KEY = 'viriato.save.v1';
 export const LAST_KEY = 'viriato.last';
 /** The levels won, which open the ones above them. */
 export const WON_KEY = 'viriato.won';
+/** When each level's town was last saved: level id to milliseconds. Kept beside the slots, so old saves stay as they are. */
+export const SAVED_AT_KEY = 'viriato.savedAt';
 export const DIFFICULTY_KEY = 'viriato.difficulty';
 export const SAVINGS_KEY = 'viriato.savings';
 const DIFFICULTIES: Difficulty[] = ['gentle', 'normal', 'hard'];
@@ -114,13 +117,37 @@ function keepOriginal(level: LevelId, to: Store): void {
   }
 }
 
+/** The times in the record that can be believed. A damaged record says nothing. */
+function savedTimes(from: Store): Partial<Record<LevelId, number>> {
+  try {
+    const data: unknown = JSON.parse(from.getItem(SAVED_AT_KEY) ?? '{}');
+    if (typeof data !== 'object' || data === null || Array.isArray(data)) return {};
+    return Object.fromEntries(Object.entries(data).filter(([, at]) => typeof at === 'number' && Number.isFinite(at) && at > 0));
+  } catch {
+    return {};
+  }
+}
+
+/** Note when a town was saved, or forget it. A full store costs the time, never the save. */
+function noteTime(to: Store, level: LevelId, at: number | null): void {
+  try {
+    const times = savedTimes(to);
+    if (at === null) delete times[level];
+    else times[level] = at;
+    to.setItem(SAVED_AT_KEY, JSON.stringify(times));
+  } catch {
+    // The town is saved; it is only listed without its date.
+  }
+}
+
 /** Write the town to its level's slot. Returns false if storage is unavailable or full. */
-export function saveGame(s: GameState, store?: Store): boolean {
+export function saveGame(s: GameState, store?: Store, now = Date.now()): boolean {
   try {
     const to = store ?? storage();
     keepOriginal(s.level, to);
     to.setItem(slotKey(s.level), JSON.stringify(s));
     to.setItem(LAST_KEY, s.level);
+    noteTime(to, s.level, now);
     return true;
   } catch {
     return false;
@@ -351,7 +378,9 @@ export function clearSave(level: LevelId, store?: Store): void {
   const r = loadGame(level, store);
   if (r.ok && r.state.wonOnce) recordWin(level, store);
   try {
-    (store ?? storage()).removeItem(slotKey(level));
+    const from = store ?? storage();
+    from.removeItem(slotKey(level));
+    noteTime(from, level, null);
   } catch {
     // Nothing to clear if storage is unavailable.
   }
@@ -360,16 +389,37 @@ export function clearSave(level: LevelId, store?: Store): void {
 export interface SavedGame {
   level: LevelId;
   result: LoadResult;
+  /** When it was last saved, in milliseconds; null for a town saved before times were kept. */
+  at: number | null;
 }
 
-/** Every level with something in its slot, the one played last first. Null if storage cannot be read. */
+/**
+ * Every level with something in its slot, the newest save first. Towns without a time come last: the one played last first,
+ * then the longest played. Null if storage cannot be read.
+ */
 export function savedGames(store?: Store): SavedGame[] | null {
   let last: string | null;
+  let times: Partial<Record<LevelId, number>>;
   try {
-    last = (store ?? storage()).getItem(LAST_KEY);
+    const from = store ?? storage();
+    last = from.getItem(LAST_KEY);
+    times = savedTimes(from);
   } catch {
     return null;
   }
-  const found = LEVELS.map((l) => ({ level: l.id, result: loadGame(l.id, store) })).filter((g) => g.result.ok || g.result.reason !== 'none');
-  return found.sort((a, b) => Number(b.level === last) - Number(a.level === last));
+  const played = (g: SavedGame): number => (g.result.ok ? g.result.state.tick : -1);
+  return LEVELS.map((l): SavedGame => ({ level: l.id, result: loadGame(l.id, store), at: times[l.id] ?? null }))
+    .filter((g) => g.result.ok || g.result.reason !== 'none')
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || Number(b.level === last) - Number(a.level === last) || played(b) - played(a));
+}
+
+/** One town for each civilization, keeping the order given: the first that can be read, or the first of all if none can. */
+export function latestByCiv(saved: SavedGame[]): SavedGame[] {
+  const best = new Map<CivId, SavedGame>();
+  for (const g of saved) {
+    const civ = levelById(g.level).civ;
+    const held = best.get(civ);
+    if (!held || (!held.result.ok && g.result.ok)) best.set(civ, g);
+  }
+  return saved.filter((g) => best.get(levelById(g.level).civ) === g);
 }

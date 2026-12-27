@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAVE_KEY, Store, clearSave, loadDifficulty, loadGame, loadSavings, loadWins, recordWin, saveDifficulty, saveGame, saveSavings, savedGames, slotKey } from '../../src/save/save';
+import { SAVED_AT_KEY, SAVE_KEY, Store, clearSave, latestByCiv, loadDifficulty, loadGame, loadSavings, loadWins, recordWin, saveDifficulty, saveGame, saveSavings, savedGames, slotKey } from '../../src/save/save';
 import { place } from '../../src/sim/build';
 import { createLevel, createValley } from '../../src/sim/levels';
 import { stepGods } from '../../src/sim/gods';
@@ -162,18 +162,18 @@ describe('a saved town for every level', () => {
   it('lists the saved towns, the one played last first', () => {
     const store = memory();
     expect(savedGames(store)).toEqual([]);
-    saveGame(createLevel('mountain'), store);
-    saveGame(createValley(), store);
-    saveGame(createLevel('plain'), store);
+    saveGame(createLevel('mountain'), store, 1);
+    saveGame(createValley(), store, 2);
+    saveGame(createLevel('plain'), store, 3);
     expect(savedGames(store)!.map((g) => g.level)).toEqual(['plain', 'valley', 'mountain']);
-    saveGame(createLevel('mountain'), store);
-    expect(savedGames(store)!.map((g) => g.level)).toEqual(['mountain', 'valley', 'plain']);
+    saveGame(createLevel('mountain'), store, 4);
+    expect(savedGames(store)!.map((g) => g.level)).toEqual(['mountain', 'plain', 'valley']);
   });
 
   it('still lists a town it cannot read, so it is not silently replaced', () => {
     const store = memory();
     store.data[slotKey('estuary')] = '{not json';
-    expect(savedGames(store)).toEqual([{ level: 'estuary', result: { ok: false, reason: 'corrupt' } }]);
+    expect(savedGames(store)).toEqual([{ level: 'estuary', result: { ok: false, reason: 'corrupt' }, at: null }]);
   });
 
   it('says when the browser will not let it read anything', () => {
@@ -188,6 +188,79 @@ describe('a saved town for every level', () => {
     };
     expect(savedGames(blocked)).toBeNull();
     expect(saveGame(town(), blocked)).toBe(false);
+  });
+});
+
+describe('when a town was saved', () => {
+  const order = (store: Store) => savedGames(store)!.map((g) => g.level);
+  const at = (store: Store, ...saves: [Parameters<typeof createLevel>[0], number][]) => {
+    for (const [level, now] of saves) saveGame(createLevel(level), store, now);
+  };
+  const latest = (store: Store) => latestByCiv(savedGames(store)!).map((g) => g.level);
+
+  it('lists the newest first, whatever the order of the levels', () => {
+    const store = memory();
+    at(store, ['plain', 3000], ['valley', 1000], ['mountain', 2000]);
+    expect(order(store)).toEqual(['plain', 'mountain', 'valley']);
+    expect(savedGames(store)!.map((g) => g.at)).toEqual([3000, 2000, 1000]);
+  });
+
+  it('keeps the newest town of each civilization for the home page', () => {
+    const store = memory();
+    at(store, ['valley', 1000], ['estuary', 3000], ['fjord', 2000]);
+    expect(latest(store)).toEqual(['estuary', 'fjord']);
+  });
+
+  it('puts towns saved before times were kept last: the one played last first, then the longest played', () => {
+    const store = memory();
+    for (const [level, step] of [['plain', 50], ['valley', 900], ['mountain', 400]] as const) {
+      const s = createLevel(level);
+      s.tick = step;
+      saveGame(s, store);
+    }
+    delete store.data[SAVED_AT_KEY];
+    expect(order(store)).toEqual(['mountain', 'valley', 'plain']);
+    saveGame(createLevel('estuary'), store, 10);
+    expect(order(store)[0]).toBe('estuary');
+    expect(savedGames(store)!.slice(1).every((g) => g.at === null)).toBe(true);
+  });
+
+  it('shows the older town when the newest one of a civilization cannot be read, and the unreadable one only if there is no other', () => {
+    const store = memory();
+    at(store, ['valley', 1000], ['estuary', 2000]);
+    store.data[slotKey('estuary')] = '{not json';
+    expect(latest(store)).toEqual(['valley']);
+    store.data[slotKey('valley')] = '{not json';
+    expect(latest(store)).toEqual(['estuary']);
+  });
+
+  it('takes a damaged record of times as not knowing them', () => {
+    const store = memory();
+    at(store, ['valley', 1000]);
+    for (const damaged of ['{not json', 'null', '[1]', '{"valley":"soon"}', '{"valley":-5}', '{"valley":1e999}']) {
+      store.data[SAVED_AT_KEY] = damaged;
+      expect(savedGames(store)![0].at, damaged).toBeNull();
+    }
+    saveGame(createValley(), store, 4000);
+    expect(savedGames(store)![0].at).toBe(4000);
+  });
+
+  it('still saves the town when there is no room for the time', () => {
+    const full = memory();
+    const set = full.setItem;
+    full.setItem = (k, v) => {
+      if (k === SAVED_AT_KEY) throw new Error('quota');
+      set(k, v);
+    };
+    expect(saveGame(createValley(), full, 1000)).toBe(true);
+    expect(order(full)).toEqual(['valley']);
+  });
+
+  it('forgets the time of a town that is given up', () => {
+    const store = memory();
+    at(store, ['valley', 1000], ['estuary', 2000]);
+    clearSave('estuary', store);
+    expect(JSON.parse(store.data[SAVED_AT_KEY])).toEqual({ valley: 1000 });
   });
 });
 

@@ -1,5 +1,5 @@
 import './home.css';
-import type { SavedGame } from '../save/save';
+import { SavedGame, latestByCiv } from '../save/save';
 import { CivId, civById, playableCivs } from '../sim/civs';
 import { LEVELS, createLevel, levelById, rankOf, unlocked } from '../sim/levels';
 import { Difficulty, GameState, LevelId } from '../sim/types';
@@ -62,38 +62,114 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
   let noSaves: HTMLElement | null = null;
   /** Takes back a "replace saved town" that was asked for but not pressed again. */
   let disarm: (() => void) | null = null;
-  window.addEventListener('keydown', (e) => e.key === 'Escape' && disarm?.());
+  /** Which of the two pages is up. */
+  let page: 'play' | 'saves' = 'play';
+  /** What the page was last shown with, to draw either page from. */
+  let shown: { saved: SavedGame[] | null; won: LevelId[]; savings: number } = { saved: null, won: [], savings: 0 };
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !open) return;
+    if (disarm) disarm();
+    else if (page === 'saves') go('play');
+  });
 
-  function savedSection(saved: SavedGame[] | null): HTMLElement {
-    const section = el('section');
-    section.append(el('h2', '', S.home.saved));
-    noSaves = null;
-    if (!saved?.length) {
-      const line = el('p', 'empty', saved ? S.home.none(textOf(civ)) : S.home.noStorage);
-      if (saved) noSaves = line;
-      section.append(line);
-      return section;
+  /** A saved town: its map, how it stands and the way back into it. On the home page it also names its civilization. */
+  function savedRow({ level, result, at }: SavedGame, first: boolean, full: boolean): HTMLElement {
+    const civOf = levelById(level).civ;
+    const name = textOf(civOf).levels[level].name;
+    const title = S.levelTitle(levelById(level).step, name);
+    const item = el('li', 'save');
+    const about = el('div', 'about');
+    if (!full) about.append(el('span', 'of', S.civs[civOf].name));
+    about.append(el('h3', '', title));
+    if (result.ok) about.append(el('p', '', townLine(result.state)));
+    else about.append(el('p', 'bad', S.home.unreadable));
+    if (full && at !== null) about.append(el('p', 'date', S.home.savedOn(new Date(at).toLocaleDateString())));
+    item.append(plan(name, result.ok ? result.state : createLevel(level)), about);
+    if (result.ok) {
+      const resume = button(first ? 'go' : 'go quiet', S.home.resume, () => h.onResume(level));
+      resume.setAttribute('aria-label', `${S.home.resume}: ${title}`);
+      item.append(resume);
     }
+    return item;
+  }
+
+  function savedList(saved: SavedGame[], full: boolean): HTMLElement {
     const list = el('ul', 'saves');
-    saved.forEach(({ level, result }, i) => {
-      const name = textOf(levelById(level).civ).levels[level].name;
-      const title = S.levelTitle(levelById(level).step, name);
-      const item = el('li', 'save');
-      const about = el('div', 'about');
-      about.append(el('h3', '', title));
-      if (result.ok) {
-        about.append(el('p', '', townLine(result.state)));
-        const go = button(i === 0 ? 'go' : 'go quiet', S.home.resume, () => h.onResume(level));
-        go.setAttribute('aria-label', `${S.home.resume}: ${title}`);
-        item.append(plan(name, result.state), about, go);
-      } else {
-        about.append(el('p', 'bad', S.home.unreadable));
-        item.append(plan(name, createLevel(level)), about);
-      }
-      list.append(item);
-    });
-    section.append(list);
+    list.append(...saved.map((g, i) => savedRow(g, i === 0, full)));
+    return list;
+  }
+
+  /** What there is to say when there is nothing to list. */
+  function nothingSaved(saved: SavedGame[] | null): HTMLElement {
+    const line = el('p', 'empty', saved ? S.home.none(textOf(civ)) : S.home.noStorage);
+    if (saved) noSaves = line;
+    return line;
+  }
+
+  /** The home page: the newest town of each civilization. */
+  function latestSection(saved: SavedGame[] | null): HTMLElement {
+    const section = el('section');
+    section.append(el('h2', '', S.home.latest), saved?.length ? savedList(latestByCiv(saved), false) : nothingSaved(saved));
     return section;
+  }
+
+  /** Every saved town, civilization by civilization, newest first. */
+  function savedPage(saved: SavedGame[] | null): { section: HTMLElement; heading: HTMLElement } {
+    const section = el('section');
+    const heading = el('h2', '', S.home.saved);
+    heading.setAttribute('tabindex', '-1');
+    section.append(button('go quiet back', S.home.back, () => go('play')), heading);
+    if (!saved?.length) section.append(nothingSaved(saved));
+    for (const c of playableCivs()) {
+      const own = saved?.filter((g) => levelById(g.level).civ === c.id) ?? [];
+      if (!own.length) continue;
+      const group = el('div', 'by-civ');
+      group.append(el('h3', '', S.civs[c.id].name), savedList(own, true));
+      section.append(group);
+    }
+    return { section, heading };
+  }
+
+  /** Play and the saved games. */
+  function menu(count: number): HTMLElement {
+    const nav = el('nav');
+    nav.setAttribute('aria-label', S.home.menu);
+    for (const [to, words] of [['play', S.home.play], ['saves', S.home.savedCount(count)]] as const) {
+      const b = button('', words, () => go(to));
+      if (to === page) b.setAttribute('aria-current', 'page');
+      nav.append(b);
+    }
+    return nav;
+  }
+
+  function render(): HTMLElement | null {
+    disarm = null;
+    noSaves = null;
+    const { saved, won, savings } = shown;
+    const main = el('main', 'home');
+    const head = el('header');
+    tagline = el('p', '', S.civs[civ].tagline);
+    head.append(el('h1', '', S.title), tagline);
+    main.append(head, menu(saved?.length ?? 0));
+    let heading: HTMLElement | null = null;
+    if (page === 'saves') {
+      const saves = savedPage(saved);
+      heading = saves.heading;
+      main.append(saves.section);
+    } else main.append(latestSection(saved), campaign(new Set(saved?.map((g) => g.level)), won, savings));
+    root.textContent = '';
+    root.append(main);
+    root.scrollTop = 0;
+    return heading;
+  }
+
+  /** Turn to a page, with the keyboard at the top of it. */
+  function go(to: 'play' | 'saves'): void {
+    page = to;
+    const heading = render();
+    if (heading) heading.focus();
+    // back on Play, the menu button that leads to the other page is where the keyboard carries on
+    else root.querySelector('nav')?.querySelector('button')?.focus();
   }
 
   /** Why a civilization's first level is shut: the level that must be won first, by name. */
@@ -222,16 +298,10 @@ export function createHome(root: HTMLElement, h: HomeHandlers): Home {
     },
     show(saved, won, chosen, savings) {
       open = true;
-      disarm = null;
+      page = 'play';
       difficulty = chosen;
-      const page = el('main', 'home');
-      const head = el('header');
-      tagline = el('p', '', S.civs[civ].tagline);
-      head.append(el('h1', '', S.title), tagline);
-      page.append(head, savedSection(saved), campaign(new Set(saved?.map((g) => g.level)), won, savings));
-      root.textContent = '';
-      root.append(page);
-      root.scrollTop = 0;
+      shown = { saved, won, savings };
+      render();
       document.body.classList.add('at-home');
     },
     hide() {

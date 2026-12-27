@@ -617,6 +617,12 @@ export const S = {
   },
   home: {
     saved: 'Saved games',
+    savedCount: (n: number) => `Saved games (${n})`,
+    play: 'Play',
+    latest: 'Continue',
+    back: 'Back',
+    menu: 'Front page',
+    savedOn: (date: string) => `Saved ${date}.`,
     none: (t: CivText) => `No saved games yet. Start your first town in ${t.start} below.`,
     resume: 'Continue',
     start: 'Start',

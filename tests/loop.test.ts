@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPEED_RATE, ticksFor } from '../src/loop';
+import { SPEED_RATE, alarmSpeed, newestRaider, ticksFor } from '../src/loop';
 import { WALK_SPEED } from '../src/sim/walkers';
 
 describe('ticksFor', () => {
@@ -28,5 +28,23 @@ describe('ticksFor', () => {
     expect(ticksFor(600000, 1, 0).ticks).toBeLessThanOrEqual(30);
     expect(ticksFor(600000, 3, 0).ticks).toBeLessThanOrEqual(30);
     expect(ticksFor(600000, 3, 0).carryMs).toBeLessThan(100);
+  });
+});
+
+describe('the alarm', () => {
+  const raider = (id: number) => ({ id }) as never;
+  const town = (...ids: number[]) => ({ raiders: ids.map(raider) });
+  it('brings a fast game down to 1× as a band arrives, and leaves 1× and a pause as they are', () => {
+    const quiet = newestRaider(town());
+    expect(quiet).toBe(0);
+    expect(alarmSpeed(quiet, newestRaider(town(4, 5)), 3)).toBe(1);
+    expect(alarmSpeed(quiet, 5, 2)).toBe(1);
+    expect(alarmSpeed(quiet, 5, 1)).toBe(1);
+    expect(alarmSpeed(quiet, 5, 0)).toBe(0);
+  });
+  it('leaves a speed raised again during the same attack, and lowers it for a second band', () => {
+    expect(alarmSpeed(newestRaider(town(4, 5)), newestRaider(town(5)), 3)).toBe(3);
+    expect(alarmSpeed(newestRaider(town(5)), newestRaider(town()), 3)).toBe(3);
+    expect(alarmSpeed(newestRaider(town(5)), newestRaider(town(5, 9)), 3)).toBe(1);
   });
 });

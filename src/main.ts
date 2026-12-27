@@ -2,7 +2,7 @@ import { registerOffline } from './offline';
 import { createCommand } from './input/command';
 import { createKeys } from './input/keys';
 import { Gesture, Tool, attachPointer, createGestures, lineTiles, rectTiles } from './input/pointer';
-import { ticksFor } from './loop';
+import { ticksFor, alarmSpeed, newestRaider } from './loop';
 import { CamMode, createRig, leaveStreet, nextCamera, openingView } from './render/cameras';
 import { createInteriors } from './render/interiors';
 import { createBuildingLayer, renderThumbnails } from './render/models';
@@ -641,9 +641,19 @@ function tick(now: number): void {
   const run = ticksFor(frozen ? 0 : elapsed, state.speed, carry);
   carry = run.carryMs;
   for (let i = 0; i < run.ticks; i++) {
+    const came = newestRaider(state);
     step(state);
+    const speed = alarmSpeed(came, newestRaider(state), state.speed);
+    const alarm = speed !== state.speed;
+    state.speed = speed;
     for (const n of state.news.splice(0)) hud.toast(noticeText(state, n));
     if (state.tick % TICKS_PER_MONTH === 0) save();
+    // the rest of this frame's ticks were meant for the faster speed
+    if (alarm) {
+      carry = 0;
+      hud.update(state);
+      break;
+    }
   }
   if (state.status !== before && state.status !== 'playing') {
     ended(state.status);

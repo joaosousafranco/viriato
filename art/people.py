@@ -72,13 +72,18 @@ ROLES = {
     "raider": dict(tunic="tunic_wool", macro=dict(gender=1.0, age=0.45, muscle=0.95, weight=0.5), h=1.0,
                    hairline=0.011),
 }
+# the raider who shoots and the raider who rides: the same man, armed otherwise
+ROLES["raider_bow"] = dict(ROLES["raider"])
+ROLES["raider_horse"] = dict(ROLES["raider"], tris=1400)
 
 
 NEW_ROLES = ("homeless", "leaver", "attendant", "doctor", "teacher", "actor", "gladiator", "librarian", "barber")
 # Circus, works, garrison, trade and the hills. Props follow the walk contract above: anything the
 # hand holds that should swing with the arm is in an untextured material (leather, bronze, iron,
 # shield_*) and stays between hip and shoulder height; everything else is in a textured one.
-FIELD_ROLES = ("charioteer", "engineer", "soldier", "porter", "caravan", "raider")
+FIELD_ROLES = ("charioteer", "engineer", "soldier", "porter", "caravan", "raider", "raider_bow", "raider_horse")
+PALETTE.setdefault("tunic_trouser", "#5d5446")  # a rider’s legs, textured so they stay still
+MOUNT_LIFT = 0.062        # how far a rider is raised onto the horse
 
 
 # materials the game leaves untextured, which is what its walk shader swings as bare limbs
@@ -368,6 +373,8 @@ class Figure:
         self.front_y = min(p.y for p in wrap if p.z > belt)
         self.chest_z = (sleeve + belt) / 2 + 0.008
         self.accessories()
+        if self.role.endswith("_horse"):
+            self._mount()
         self._measure()
 
     def _components_below(self, z):
@@ -891,7 +898,7 @@ class Figure:
             m.plain_box(0, self.front_y - 0.004, chest + 0.016, 0.008, 0.004, 0.008, "bronze")
             m.plain_box(left.x + 0.012, left.y - 0.016, 0.0, 0.007, 0.007, 0.262, "timber")
             self._donkey(m, -0.022, 0.075, right)
-        elif role == "raider":
+        elif role.startswith("raider"):
             # long hair, beard and a red headband; hide mantle over one shoulder, wide belt, leather bracers,
             # small round shield (caetra) on the left arm and a falcata in the right hand
             self._beard("hair")
@@ -905,6 +912,9 @@ class Figure:
             wide_belt("hide_dark", half=0.0065, buckle="bronze")
             for s in (-1, 1):
                 self._recolour(1, s, self.hands[s].z + 0.026, self.hands[s].z + 0.056, "leather")
+            if role == "raider_bow":
+                self._bow(left)
+                return
             sx, sz_ = left.x + 0.004, left.z + 0.04
             cy_ = left.y - 0.004
             self.spin((sx, cy_, sz_), (1, 0, 0), [(0.0, 0.03), (0.004, 0.03), (0.0055, 0.027)], "leather", n=10)
@@ -916,6 +926,60 @@ class Figure:
                 m.beam(tuple(a), tuple(b), 0.003, h, "iron")
             m.beam(tuple(g + Vector((0, 0.01, 0.001))), tuple(pts[0]), 0.005, 0.006, "bronze")
             m.beam(tuple(g + Vector((0, 0.012, -0.004))), tuple(g + Vector((0, 0.008, -0.004))), 0.005, 0.012, "bronze")
+
+    def _bow(self, hand):
+        """A bow held upright in the hand and a quiver of arrows on the back. Textured materials, so they stay whole."""
+        x, y = hand.x + 0.006, hand.y - 0.012
+        curve = ((0.022, -0.072), (-0.002, -0.052), (-0.015, -0.024), (-0.018, 0.008), (-0.015, 0.042), (-0.002, 0.074), (0.022, 0.1))
+        pts = [Vector((x, y + dy, hand.z + dz + 0.004)) for dy, dz in curve]
+        for a, b in zip(pts, pts[1:]):
+            self.tube(a, b, 0.0028, "timber", n=5)
+        self.tube(pts[0], pts[-1], 0.0006, "linen", n=3)
+        by = self.back_y + 0.014
+        q0 = Vector((-0.02, by, self.belt - 0.012))
+        ax = Vector((0.4, 0.0, 1.0)).normalized()
+        self.spin(q0, ax, [(0.0, 0.0085), (0.07, 0.0105), (0.074, 0.0115)], "hide_dark", n=7)
+        for dx in (-0.005, 0.001, 0.007):
+            a = q0 + ax * 0.064 + Vector((dx, 0, 0))
+            self.tube(a, a + ax * 0.04, 0.0012, "timber_light", n=3)
+            self.tube(a + ax * 0.028, a + ax * 0.042, 0.003, "linen", n=3)
+
+    def _mount(self):
+        """Lift the finished figure and set it astride a horse. Everything below the seat is in textured
+        materials, which the walk shader leaves still (a flat one would swing as an arm up there)."""
+        bm = self.bm
+        legs = [f for f in bm.faces if f[self.kind] == 2]
+        cloth, boot = self.mat("tunic_trouser"), self.mat("hide_dark")
+        for f in legs:
+            f.material_index = boot if f.calc_center_median().z < 0.022 else cloth
+        for v in {v for f in legs for v in f.verts}:
+            v.co.x += 0.022 if v.co.x > 0 else -0.022
+        for v in bm.verts:
+            v.co.z += MOUNT_LIFT
+        coat, mane = "hide", "dark"
+        yb = 0.012
+        self.blob((0, yb, 0.122), (0.033, 0.078, 0.04), coat, seg=9, rings=7)
+        for s in (-1, 1):
+            for y, lean in ((yb - 0.055, 0.005), (yb + 0.056, -0.008)):
+                self.spin((s * 0.02, y + lean, 0.008), (0, -lean * 4, 1), [(0.0, 0.0075), (0.034, 0.0065), (0.056, 0.0088), (0.1, 0.014)], coat, n=5)
+                self.spin((s * 0.02, y + lean, 0.0), (0, 0, 1), [(0.0, 0.009), (0.01, 0.0078)], mane, n=5)
+        nk0, nk1 = Vector((0, yb - 0.058, 0.135)), Vector((0, yb - 0.105, 0.2))
+        self.spin(nk0, nk1 - nk0, [(-0.012, 0.014), (0.0, 0.026), ((nk1 - nk0).length, 0.015), ((nk1 - nk0).length + 0.008, 0.01)], coat, n=7, sq=0.75)
+        tilt = Matrix.Rotation(math.radians(40), 3, "X")
+        hc = Vector((0, yb - 0.122, 0.198))
+        self.blob(hc, (0.0135, 0.032, 0.017), coat, seg=7, rings=5, rot=tilt)
+        self.blob(hc + tilt @ Vector((0, -0.024, -0.001)), (0.0105, 0.013, 0.011), mane, seg=6, rings=4)
+        for s in (-1, 1):
+            self.spin(hc + Vector((s * 0.008, 0.014, 0.012)), (s * 0.25, 0.25, 1), [(0.0, 0.0038), (0.01, 0.0045), (0.022, 0.001)], coat, n=4, sq=0.55)
+        crest = Vector((0, 0.012, 0.014))
+        self.tube(nk0 + crest * 1.3, nk1 + crest, 0.0048, mane, n=5)
+        t0 = Vector((0, yb + 0.074, 0.138))
+        self.tube(t0, t0 + Vector((0, 0.018, -0.035)), 0.0055, mane, n=5)
+        self.tube(t0 + Vector((0, 0.018, -0.035)), t0 + Vector((0, 0.02, -0.078)), 0.0075, mane, n=5)
+        # saddle cloth and reins to the rider's hand
+        self.blob((0, yb + 0.008, 0.138), (0.036, 0.042, 0.028), "tunic_red", seg=8, rings=5)
+        hand = self.hands[-1]
+        self.tube(hc + tilt @ Vector((0, -0.014, -0.006)), (hand.x * 0.6, hand.y, hand.z + MOUNT_LIFT), 0.0011, mane, n=3)
 
     def _donkey(self, m, dx, y0, rope_hand):
         """A pack donkey facing -y with its nose at about y0: panniers, a bale and a rolled rug on its back.

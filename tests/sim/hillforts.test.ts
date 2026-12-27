@@ -4,6 +4,8 @@ import { nextBand } from '../../src/sim/defence';
 import { HILLFORTS, MIN_STORM_MEN, canPact, canStorm, pact, stepHillforts, storm, stormChance } from '../../src/sim/hillforts';
 import { LEVELS, levelById, offers } from '../../src/sim/levels';
 import { partnerById } from '../../src/sim/partners';
+import { createSandbox } from '../../src/sim/sandbox';
+import { step } from '../../src/sim/step';
 import { muster, stepTroops, troopOf } from '../../src/sim/troops';
 import { CONSUMES, GameState, Good, KINDS, Kind, PRODUCES, TICKS_PER_MONTH } from '../../src/sim/types';
 import { beside, settled, town } from './helpers';
@@ -92,6 +94,18 @@ describe('the hillforts of Lusitania', () => {
     expect(t.men[0].hp).toBe(5);
     expect(canStorm(s, fort.id, levelById('bracara').hillforts![0])).toBe('away');
   });
+
+  it('costs a town nothing over ten years: with two allies no more buildings are lost than without', () => {
+    const lost = (allies: boolean): number => {
+      const s = createSandbox();
+      s.level = 'bracara';
+      s.wonOnce = true;
+      if (allies) for (const h of levelById('bracara').hillforts!) s.hillforts[h] = { stance: 'ally', since: 0 };
+      for (let i = 0; i < TICKS_PER_MONTH * 12 * 10; i++) step(s);
+      return s.ruins.length;
+    };
+    expect(lost(true)).toBeLessThanOrEqual(lost(false));
+  }, 120_000);
 
   it('counts the chance from the men against the garrison', () => {
     expect(stormChance(8, 8)).toBe(0.5);

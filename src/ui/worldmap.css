@@ -12,7 +12,7 @@
 #hud .world .tabs button.on { background: var(--red); border-color: var(--red-dark); color: var(--parchment); }
 
 .world .view { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.country { width: 100%; height: auto; max-height: 62vh; border: 2px solid var(--line); border-radius: 4px; background: #8fb2bd; }
+.country { box-sizing: border-box; width: 100%; height: auto; max-height: 62vh; border: 2px solid var(--line); border-radius: 4px; background: #8fb2bd; }
 .country .sea { fill: #8fb2bd; }
 .country .land { fill: #ecdfbb; stroke: #7d6a45; stroke-width: 0.6; stroke-linejoin: round; }
 .country .river { fill: none; stroke: #6f9cb0; stroke-width: 0.8; stroke-linecap: round; stroke-linejoin: round; }

@@ -1,17 +1,27 @@
 import * as THREE from 'three';
-import { GODS, GameState, KINDS, MAP_SIZE, WalkerRole } from '../sim/types';
+import { GODS, GameState, KINDS, MAP_SIZE, Raider, WalkerRole } from '../sim/types';
 import { procession } from './godsShow';
 import { fieldWorkers } from './fieldwork';
 import { crewShow } from './crewshow';
-import { RAIDER_SPEED } from '../sim/defence';
-import { MELEE_RANGE, SOLDIER_SPEED } from '../sim/troops';
+import { RAIDER_SPEED, RIDER_SPEED } from '../sim/defence';
+import { marchShow } from './marchShow';
+import { MELEE_RANGE, SHIELD_PACE, SOLDIER_SPEED, arrowTarget } from '../sim/troops';
 import { WALK_SPEED } from '../sim/walkers';
 import { isBarrier } from '../sim/walls';
 import { facing, loadModel } from './models';
 import { applyDetail } from './textures';
 
-type Figure = WalkerRole | 'raider' | 'raider_andalus' | 'peasant' | 'leaver' | 'enslaved';
-export const ROLES: Figure[] = ['peasant', 'raider', 'charioteer', 'engineer', 'soldier', 'porter', 'caravan', 'settler', 'homeless', 'leaver', 'enslaved', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
+type Figure = WalkerRole | 'raider' | 'raider_bow' | 'raider_horse' | 'raider_andalus' | 'raider_bow_andalus' | 'raider_horse_andalus' | 'peasant' | 'leaver' | 'enslaved';
+export const ROLES: Figure[] = ['peasant', 'raider', 'raider_bow', 'raider_horse', 'charioteer', 'engineer', 'soldier', 'porter', 'caravan', 'settler', 'homeless', 'leaver', 'enslaved', 'cart', 'buyer', 'seller', 'prefect', 'priest', 'taxman', 'attendant', 'doctor', 'teacher', 'actor', 'gladiator', 'librarian', 'barber'];
+const ANDALUS: Figure[] = ['raider_andalus', 'raider_bow_andalus', 'raider_horse_andalus'];
+
+/** The figure a raider is drawn with: his arm's, in the dress of the land he comes from where it was loaded. */
+function raiderFigure(r: Raider, loaded: (f: Figure) => boolean): Figure {
+  const plain: Figure = r.arm ? `raider_${r.arm}` : 'raider';
+  const own = `${plain}_andalus` as Figure;
+  return r.civ === 'andalus' && loaded(own) ? own : plain;
+}
+
 const CAPACITY = 256;
 /** Models are built 0.27 tall; a tile is about ten metres, so a person stands about 0.165. */
 const SCALE = 0.62;
@@ -24,10 +34,10 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
   const phases = new Map<Figure, THREE.InstancedBufferAttribute>();
   const material = applyDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { sway: 0, grime: 0, bump: 0, walk: true, plain: true });
   await Promise.all(
-    (andalusRaiders ? [...ROLES, 'raider_andalus' as const] : ROLES).map(async (role) => {
+    (andalusRaiders ? [...ROLES, ...ANDALUS] : ROLES).map(async (role) => {
       // Each role owns its geometry so it can carry a per-walker stride phase.
       // the riders of al-Andalus are drawn from that civilization's own art, wherever the town is
-      const geo = role === 'raider_andalus' ? (await loadModel('walker_raider', 'models/andalus')).clone() : (await loadModel(`walker_${role}`, art)).clone();
+      const geo = ANDALUS.includes(role) ? (await loadModel(`walker_${role.replace('_andalus', '')}`, 'models/andalus')).clone() : (await loadModel(`walker_${role}`, art)).clone();
       const phase = new THREE.InstancedBufferAttribute(new Float32Array(CAPACITY), 1);
       phase.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('walk', phase);
@@ -40,6 +50,14 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
       scene.add(mesh);
     }),
   );
+  // arrows in the air: short dark streaks from an archer to the man he shoots at
+  const arrows = new THREE.InstancedMesh(new THREE.BoxGeometry(0.012, 0.012, 0.16), new THREE.MeshBasicMaterial({ color: '#2a2018' }), CAPACITY);
+  arrows.count = 0;
+  arrows.frustumCulled = false;
+  scene.add(arrows);
+  const one = new THREE.Vector3(1, 1, 1);
+  const flight = new THREE.Vector3();
+  const along = new THREE.Vector3(0, 0, 1);
   const heading = new Map<number, number>();
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -53,7 +71,7 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
     sync(s, alpha) {
       const counts = new Map<Figure, number>();
       const alive = new Set<number>();
-      const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number; foe?: { x: number; y: number }; stroll?: number }[] = [];
+      const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number; foe?: { x: number; y: number }; stroll?: number; lean?: number }[] = [];
       // a convoy to Viriato is drawn as a cart
       for (const w of s.walkers) people.push({ id: w.id, role: w.role === 'envoy' ? 'cart' : w.role === 'bought' || w.role === 'fleeing' ? 'enslaved' : w.role === 'homeless' && w.leaving ? 'leaver' : w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: WALK_SPEED, free: false, work: w.work, site: w.site });
       // the priests of a festival, walking in file; ids below zero cannot clash with any walker's
@@ -64,11 +82,11 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
         const atWall = r.work >= 0 && !r.path.length && r.prey >= 0 && isBarrier(s, r.prey);
         people.push({
           id: r.id,
-          role: r.civ === 'andalus' && meshes.has('raider_andalus') ? 'raider_andalus' : 'raider',
+          role: raiderFigure(r, (f) => meshes.has(f)),
           x: r.x,
           y: r.y,
           path: r.work < 0 ? [] : r.path,
-          speed: RAIDER_SPEED,
+          speed: r.arm === 'horse' ? RIDER_SPEED : RAIDER_SPEED,
           free: true,
           ...(atWall ? { foe: { x: r.prey % MAP_SIZE, y: Math.floor(r.prey / MAP_SIZE) } } : {}),
         });
@@ -78,11 +96,15 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
       // the cohorts in the field: those at home are inside their fort
       for (const tr of s.troops)
         tr.men.forEach((m, k) => {
-          if (m.state === 'home') return;
+          // those at home are inside their fort; those on a march are drawn in its column, or are far away
+          if (m.state === 'home' || m.state === 'away') return;
           let foe: { x: number; y: number } | undefined;
           if (m.state === 'out') foe = s.raiders.find((r) => r.hp > 0 && Math.max(Math.abs(r.x - m.x), Math.abs(r.y - m.y)) <= MELEE_RANGE);
-          people.push({ id: -100000 - tr.fort * 16 - k, role: 'soldier', x: m.x, y: m.y, path: m.path, speed: SOLDIER_SPEED, free: false, foe });
+          // spears are lowered and shields set, seen in how far the men lean into them
+          const shields = tr.order === 'shields';
+          people.push({ id: -100000 - tr.fort * 16 - k, role: 'soldier', x: m.x, y: m.y, path: m.path, speed: shields ? SOLDIER_SPEED * SHIELD_PACE : SOLDIER_SPEED, free: false, foe, lean: shields ? -0.14 : tr.order === 'spears' ? 0.3 : 0 });
         });
+      for (const c of marchShow(s, s.speed ? alpha : 0)) people.push({ id: c.id, role: 'soldier', x: c.x, y: c.y, path: [], speed: 0, free: true, stroll: c.heading });
       for (const w of people) {
         const mesh = meshes.get(w.role);
         if (!mesh) continue;
@@ -127,6 +149,7 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
         phases.get(w.role)!.setX(i, moving ? ((x + z) / STRIDE) * Math.PI * 2 + w.id : 0);
         q.setFromAxisAngle(up, a);
         if (site || w.foe) q.multiply(bend.setFromAxisAngle(across, 0.22 + Math.sin((s.tick + alpha) * 0.9 + w.id) * 0.2));
+        else if (w.lean) q.multiply(bend.setFromAxisAngle(across, w.lean));
         m.compose(p, q, size);
         mesh.setMatrixAt(i, m);
         counts.set(w.role, i + 1);
@@ -147,6 +170,20 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
         mesh.instanceMatrix.needsUpdate = true;
         phases.get(role)!.needsUpdate = true;
       }
+      // each archer in range looses one a volley: it flies for the first half of the beat
+      const beat = ((s.tick + (s.speed ? alpha : 0)) % 10) / 5;
+      let flying = 0;
+      if (beat < 1)
+        for (const r of s.raiders) {
+          const at = flying < CAPACITY ? arrowTarget(s, r) : null;
+          if (!at) continue;
+          flight.set(at.man.x - r.x, 0, at.man.y - r.y);
+          p.set(r.x + 0.5 + flight.x * beat, 0.13 + Math.sin(beat * Math.PI) * 0.25, r.y + 0.5 + flight.z * beat);
+          q.setFromUnitVectors(along, flight.setY(Math.cos(beat * Math.PI) * 0.8).normalize());
+          arrows.setMatrixAt(flying++, m.compose(p, q, one));
+        }
+      arrows.count = flying;
+      arrows.instanceMatrix.needsUpdate = true;
       if (heading.size > alive.size + 64) for (const id of heading.keys()) if (!alive.has(id)) heading.delete(id);
     },
   };

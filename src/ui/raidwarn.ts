@@ -1,3 +1,4 @@
+import { nextBand } from '../sim/defence';
 import { exposure, gateWatchers, unwatchedGates, wallWatched, warningTile } from '../sim/exposure';
 import { GameState, MAP_SIZE, WALL } from '../sim/types';
 import { isBarrier, wallStage } from '../sim/walls';
@@ -41,10 +42,19 @@ function compass(s: GameState, tile: number): keyof typeof S.compass {
 
 /** The line for raiders gathering or arrived, naming the remedy in the civilization's own words. Null when none is called for. */
 export function raidTip(s: GameState, gathering: boolean): string | null {
-  if (s.raiders.length) return S.advisorLines.raidNow;
-  if (!gathering) return null;
   const t = textOf(s.civ);
-  return S.advisorLines.raidSoon(t.tools.wall, t.tools.tower);
+  if (s.raiders.length) return withMix(s, S.advisorLines.raidNow, s.raiders.some((r) => r.arm === 'bow'), s.raiders.some((r) => r.arm === 'horse'));
+  if (!gathering) return null;
+  const band = nextBand(s);
+  return withMix(s, S.advisorLines.raidSoon(t.tools.wall, t.tools.tower), band.bow > 0, band.horse > 0);
+}
+
+/** Who else is in the band, and what answers them. */
+function withMix(s: GameState, line: string, bow: boolean, horse: boolean): string {
+  if (!bow && !horse) return line;
+  const t = textOf(s.civ);
+  const mix = s.troops.length ? S.advisorLines.raidMix(bow, horse, t.orders.shields, t.orders.spears) : S.advisorLines.raidMixNoFort(bow, horse, t.tools.fort);
+  return `${line} ${mix}`;
 }
 
 let onShowGap: ((tile: number) => void) | null = null;

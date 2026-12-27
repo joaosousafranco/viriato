@@ -864,11 +864,7 @@ def circus():
         for (dx, dy) in ((0.04 * s, 0.0), (-0.03 * s, 0.045), (-0.03 * s, -0.045)):
             m.lathe(x + dx, dy, [(zt + 0.08, 0.028), (zt + 0.22, 0.014), (zt + 0.25, 0.02), (zt + 0.275, 0.003)], "bronze", n=8)
     P(-1.05, -0.62, zt, 0.014, 1.0, 0.003, "white")
-    # chariots at the gallop
-    chariot(m, 0.1, -0.62, 0.03, "tunic_red", z=zt, s=1.5, horses=("hide_dark", "tunic_white"))
-    chariot(m, -0.32, -0.86, 0.0, "blue", z=zt, s=1.5, horses=("hair", "hide"))
-    chariot(m, x1 + 0.78, 0.5, PI / 2 + 0.6, "tunic_green", z=zt, s=1.5, horses=("tunic_white", "hide_dark"))
-    chariot(m, -0.7, 0.66, PI - 0.05, "tunic_white", z=zt, s=1.5, horses=("hide", "hair"))
+    # the track is left clear: the game draws the teams on a race day (src/render/chariots.ts)
     # stables along the back, stalls and trees outside
     P(-1.0, 2.17, Z, 1.5, 0.36, 0.26, "plaster_warm")
     P(-1.0, 2.17, Z, 1.51, 0.37, 0.07, "ochre")

@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { civById } from '../src/sim/civs';
 import { CROP_KINDS } from '../src/sim/crops';
@@ -45,4 +47,38 @@ describe('Norse building models', () => {
     const andalus = new Set(Object.keys(import.meta.glob('../public/models/andalus/*.glb', { eager: false })).map((f) => f.replace('../public/models/andalus/', '').replace('.glb', '')));
     for (const n of ['walker_caravan', 'walker_raider', 'ship']) expect(andalus.has(n), n).toBe(true);
   });
+});
+
+/** The Norse figures are dressed their own way, not Rome's recoloured. */
+describe('Norse dress', () => {
+  const norse = import.meta.glob('../public/models/norse/walker_*.glb', { eager: true, query: '?url', import: 'default' });
+  const names = Object.keys(norse).map((f) => f.replace('../public/models/norse/', ''));
+  const read = (path: string): Buffer => readFileSync(join(__dirname, '../public/models', path));
+  const materials = (file: Buffer): string[] => (JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()).materials ?? []).map((m: { name: string }) => m.name);
+  const BAREFOOT = ['walker_enslaved.glb', 'walker_homeless.glb', 'walker_leaver.glb'];
+
+  it('differs from Rome’s for every figure', () => {
+    for (const n of names) expect(read(`norse/${n}`).equals(read(n)), n).toBe(false);
+  });
+
+  it('stays within what a phone can load', () => {
+    for (const n of names) expect(statSync(join(__dirname, '../public/models/norse', n)).size, n).toBeLessThanOrEqual(140 * 1024);
+  });
+
+  it('wears trousers, all but those who go barefoot', () => {
+    for (const n of names.filter((f) => !BAREFOOT.includes(f))) expect(materials(read(`norse/${n}`)), n).toContainEqual(expect.stringMatching(/trouser$/));
+  });
+
+  it('wears no straw hat', () => {
+    // the trader’s pack pony carries wicker baskets; nobody wears straw
+    for (const n of names.filter((f) => f !== 'walker_caravan.glb')) expect(materials(read(`norse/${n}`)), n).not.toContain('thatch');
+  });
+});
+
+describe('raiders with a bow and on horseback', () => {
+  for (const folder of ['', 'norse/', 'andalus/']) {
+    it(`have their own figures in models/${folder}`, () => {
+      for (const n of ['walker_raider_bow', 'walker_raider_horse']) expect(existsSync(join(__dirname, '../public/models', `${folder}${n}.glb`)), n).toBe(true);
+    });
+  }
 });

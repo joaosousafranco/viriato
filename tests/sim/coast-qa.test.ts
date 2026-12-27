@@ -61,7 +61,8 @@ describe('1. unlocks', () => {
   it('winning tagus or qabtil opens no Rome level (nor anything else)', () => {
     for (const won of [['tagus'], ['qabtil'], ['tagus', 'qabtil']] as LevelId[][])
       for (const l of ROME) expect(unlocked(l, won, withRung5), `${l.id} after ${won}`).toBe(l.step === 1 && l.id === 'valley');
-    for (const id of COAST) expect(nextLevels(id, withRung5).map((l) => l.id), id).toEqual([]);
+    // the seventh rung is Norse too: Greenland follows the coast
+    for (const id of COAST) expect(nextLevels(id, withRung5).map((l) => l.id), id).toEqual(['brattahlid']);
     expect(rankOf(['tagus'], 'rome', withRung5)).toBe(0);
   });
 });

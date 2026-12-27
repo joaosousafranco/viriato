@@ -3,7 +3,10 @@ import { tell } from './economy';
 import { passableToFriends, seek } from './ground';
 import { distanceTo } from './paths';
 import { hasSlavery } from './slavery';
-import { Building, GameState, MAP_SIZE, Soldier, T, TICKS_PER_MONTH, Troop, idx } from './types';
+import { Building, GameState, MAP_SIZE, Order, Raider, RaiderArm, Soldier, T, TICKS_PER_MONTH, Troop, idx } from './types';
+
+export type { Order };
+export const ORDERS: readonly Order[] = ['line', 'shields', 'spears', 'horns'];
 
 /** A cohort is its fort's crew and one man more for each four arms in store, but never more than this. */
 export const COHORT_MAX = 12;
@@ -17,6 +20,19 @@ export const SOLDIER_SPEED = 0.12;
 export const MELEE_RANGE = 2;
 export const MELEE_HIT = 3;
 export const RAIDER_BLOW = 2;
+/** The reach of an archer's bow, in tiles, its force each volley, and a rider's blow. */
+export const ARCHER_RANGE = 4;
+export const ARROW_HIT = 2;
+export const RIDER_BLOW = 3;
+/** How much of each arm's blow gets through, by order. */
+const TAKEN: Record<Order, Record<'foot' | RaiderArm, number>> = {
+  line: { foot: 1, bow: 1, horse: 1 },
+  shields: { foot: 0.5, bow: 0.25, horse: 1 },
+  spears: { foot: 1, bow: 1.5, horse: 0.5 },
+  horns: { foot: 1, bow: 1.25, horse: 1.5 },
+};
+/** Shields up, a man marches slower. */
+export const SHIELD_PACE = 0.6;
 const VOLLEY = 10;
 /** Ticks for a soldier at home to recover one hit point. */
 const HEAL_TICKS = 10;
@@ -127,11 +143,29 @@ function headHome(s: GameState, fort: Building, m: Soldier): void {
 /** Where in the camp each man stands: round the standard, a tile off at most. */
 const RING: [number, number][] = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
 
+/** Behind shields: a tight block, three by four, a place for each of a full cohort. The first four are round the standard. */
+const BLOCK: [number, number][] = [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 0], [-1, 1], [0, -1], [1, -1], [0, 2], [1, 2], [-1, -1], [-1, 2]];
+/** The other shapes, as [steps ahead, steps across], ahead being away from the fort: two ranks of spears, and horns in a U. */
+const RANKS: [number, number][] = [[1, 0], [1, 1], [1, -1], [0, 0], [0, 1], [0, -1], [1, 2], [1, -2], [0, 2], [0, -2]];
+const HORNS: [number, number][] = [[-1, 0], [-1, 1], [-1, -1], [0, 2], [0, -2], [1, 2], [1, -2], [2, 2], [2, -2], [-1, 2], [-1, -2]];
+
+/** The places of an order about the standard, as offsets on the map. */
+function shape(order: Order, fort: Building, sx: number, sy: number): [number, number][] {
+  if (order === 'line') return RING;
+  if (order === 'shields') return BLOCK;
+  const dx = sx - (fort.x + 1);
+  const dy = sy - (fort.y + 1);
+  const [ax, ay] = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy) || 1];
+  return (order === 'spears' ? RANKS : HORNS).map(([ahead, across]) => [ax * ahead + ay * across, ay * ahead + ax * across]);
+}
+
 /** The tile in the camp for the man in this place: round the standard, on the map and open to friends. */
-function campSpot(s: GameState, standard: number, place: number): number {
+function campSpot(s: GameState, fort: Building, order: Order, standard: number, place: number): number {
   const sx = standard % MAP_SIZE;
   const sy = Math.floor(standard / MAP_SIZE);
-  const open = RING.map(([dx, dy]) => [sx + dx, sy + dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && passableToFriends(s, idx(x, y)));
+  const usable = (list: [number, number][]) => list.map(([dx, dy]) => [sx + dx, sy + dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && passableToFriends(s, idx(x, y)));
+  let open = usable(shape(order, fort, sx, sy));
+  if (!open.length) open = usable(RING);
   const [x, y] = open[place % open.length];
   return idx(x, y);
 }
@@ -144,42 +178,85 @@ function freeSlot(t: Troop): number {
   return n;
 }
 
-function walk(m: Soldier): void {
+/** Choose how the cohort stands. It may change at any time. */
+export function setOrder(s: GameState, fortId: number, order: Order): void {
+  const t = troopOf(s, fortId);
+  if (!t) return;
+  if (order === 'line') delete t.order;
+  else t.order = order;
+}
+
+function walk(m: Soldier, speed: number): void {
   const tx = m.path[0] % MAP_SIZE;
   const ty = Math.floor(m.path[0] / MAP_SIZE);
   const dx = tx - m.x;
   const dy = ty - m.y;
-  if (Math.abs(dx) + Math.abs(dy) <= SOLDIER_SPEED) {
+  if (Math.abs(dx) + Math.abs(dy) <= speed) {
     m.x = tx;
     m.y = ty;
     m.path.shift();
   } else {
-    m.x += Math.sign(dx) * Math.min(Math.abs(dx), SOLDIER_SPEED);
-    m.y += Math.sign(dy) * Math.min(Math.abs(dy), SOLDIER_SPEED);
+    m.x += Math.sign(dx) * Math.min(Math.abs(dx), speed);
+    m.y += Math.sign(dy) * Math.min(Math.abs(dy), speed);
   }
 }
 
 /** True when the man is at the fort's own gate and may go in. */
 const atFort = (fort: Building, m: Soldier): boolean => distanceTo(fort, Math.round(m.x), Math.round(m.y)) <= 1;
 
+/** Men of the cohort within reach on two opposite sides of the foe: the horns have closed round him. */
+function closedOn(t: Troop, r: Raider): boolean {
+  const near = t.men.filter((m) => m.state === 'out' && Math.max(Math.abs(r.x - m.x), Math.abs(r.y - m.y)) <= MELEE_RANGE);
+  return near.some((a) => near.some((b) => (a.x - r.x) * (b.x - r.x) + (a.y - r.y) * (b.y - r.y) < 0));
+}
+
+function dealt(t: Troop, r: Raider): number {
+  if (t.order === 'shields') return MELEE_HIT * 0.5;
+  if (t.order === 'spears' && r.arm === 'horse') return MELEE_HIT * 2;
+  if (t.order === 'horns' && closedOn(t, r)) return MELEE_HIT * 2;
+  return MELEE_HIT;
+}
+
+const nearest = <T extends { x: number; y: number }>(from: { x: number; y: number }, list: readonly T[], range: number): T | null => {
+  let mark: T | null = null;
+  let best = Infinity;
+  for (const o of list) {
+    const d = Math.max(Math.abs(o.x - from.x), Math.abs(o.y - from.y));
+    if (d <= range && d < best) {
+      best = d;
+      mark = o;
+    }
+  }
+  return mark;
+};
+
+/** The soldier in the field an archer shoots at, if any is in range of his bow. */
+export function arrowTarget(s: GameState, r: Raider): { man: Soldier; troop: Troop } | null {
+  if (r.arm !== 'bow' || r.hp <= 0 || r.fleeing) return null;
+  const field = s.troops.flatMap((troop) => troop.men.filter((m) => m.state === 'out' && m.hp > 0).map((man) => ({ man, troop, x: man.x, y: man.y })));
+  return nearest(r, field, ARCHER_RANGE);
+}
+
 function fight(s: GameState, t: Troop): void {
   if (s.tick % VOLLEY !== 0 || !s.raiders.length) return;
   for (const m of t.men) {
     if (m.state !== 'out') continue;
-    let mark = null as (typeof s.raiders)[number] | null;
-    let best = Infinity;
-    for (const r of s.raiders) {
-      const d = Math.max(Math.abs(r.x - m.x), Math.abs(r.y - m.y));
-      if (r.hp > 0 && d <= MELEE_RANGE && d < best) {
-        best = d;
-        mark = r;
-      }
-    }
+    const mark = nearest(m, s.raiders.filter((r) => r.hp > 0), MELEE_RANGE);
     if (!mark) continue;
     const was = mark.hp;
-    mark.hp -= MELEE_HIT;
+    mark.hp -= dealt(t, mark);
     if (was > 0 && mark.hp <= 0 && hasSlavery(s)) s.enslaved.cohortKills++;
-    m.hp -= RAIDER_BLOW; // the raider strikes back
+    // the raider strikes back; an archer has no blow but his arrows
+    if (mark.arm !== 'bow') m.hp -= (mark.arm === 'horse' ? RIDER_BLOW : RAIDER_BLOW) * TAKEN[t.order ?? 'line'][mark.arm ?? 'foot'];
+  }
+}
+
+/** Every archer in range looses one arrow a volley. */
+function shoot(s: GameState): void {
+  if (s.tick % VOLLEY !== 0) return;
+  for (const r of s.raiders) {
+    const at = arrowTarget(s, r);
+    if (at) at.man.hp -= ARROW_HIT * TAKEN[at.troop.order ?? 'line'].bow;
   }
 }
 
@@ -199,6 +276,7 @@ function orphan(s: GameState, lost: Troop): void {
   }
   if (!heir) {
     tell(s, 'cohortScattered');
+    s.campaigns = s.campaigns.filter((c) => c.fort !== lost.fort);
     return;
   }
   let t = troopOf(s, heir.id);
@@ -207,13 +285,15 @@ function orphan(s: GameState, lost: Troop): void {
     s.troops.push(t);
   }
   for (const m of lost.men) {
-    // those inside when the fort fell come out to the open ground where it stood
+    // those away on a march stay away; those inside when the fort fell come out to the open ground where it stood
     m.state = m.state === 'home' ? 'out' : m.state;
-    if (t.standard !== null) m.path = wayTo(s, tileOf(m.x, m.y), t.standard) ?? [];
+    if (m.state === 'away') Object.assign(m, { x: heir.x + 1, y: heir.y + 1, path: [] });
+    else if (t.standard !== null) m.path = wayTo(s, tileOf(m.x, m.y), t.standard) ?? [];
     else headHome(s, heir, m);
     t.men.push(m);
   }
   lost.men = [];
+  for (const c of s.campaigns) if (c.fort === lost.fort) c.fort = heir.id;
 }
 
 /** Troops each tick, after the defence: raise cohorts, march, camp, fight, heal, come home. */
@@ -237,16 +317,19 @@ export function stepTroops(s: GameState): void {
       tell(s, 'cohortUnstaffed');
     }
   }
+  // the cohorts strike first, then the archers loose: a man struck down before the volley is shot at no more
+  for (const t of s.troops) fight(s, t);
+  shoot(s);
   for (const t of s.troops) {
     const fort = byId(s, t.fort)!;
-    fight(s, t);
     t.men = t.men.filter((m) => m.hp > 0);
     let sent = false;
     // one search per file tick for the whole cohort, not one for every man at home
     let leave: { out: number; way: number[] } | null | undefined;
     for (const m of t.men) {
+      if (m.state === 'away') continue;
       if (m.state === 'home') {
-        if (s.tick % HEAL_TICKS === 0 && m.hp < SOLDIER_HP) m.hp++;
+        if (s.tick % HEAL_TICKS === 0 && m.hp < SOLDIER_HP) m.hp = Math.min(SOLDIER_HP, m.hp + 1);
         if (t.standard !== null && !sent && s.tick % FILE_TICKS === 0 && m.hp >= SOLDIER_HP - 2) {
           if (leave === undefined) {
             const out = gate(s, fort, t.standard);
@@ -267,7 +350,7 @@ export function stepTroops(s: GameState): void {
         m.state = 'wounded';
         headHome(s, fort, m);
       }
-      if (m.path.length) walk(m);
+      if (m.path.length) walk(m, t.order === 'shields' ? SOLDIER_SPEED * SHIELD_PACE : SOLDIER_SPEED);
       else if (m.state === 'wounded' || t.standard === null) {
         // home, or as near as the road lets him get
         if (atFort(fort, m)) {
@@ -278,7 +361,7 @@ export function stepTroops(s: GameState): void {
       } else {
         // in camp: take a place about the standard
         if (m.slot === undefined) m.slot = freeSlot(t);
-        const spot = campSpot(s, t.standard, m.slot);
+        const spot = campSpot(s, fort, t.order ?? 'line', t.standard, m.slot);
         const tx = spot % MAP_SIZE;
         const ty = Math.floor(spot / MAP_SIZE);
         m.path = Math.abs(m.x - tx) + Math.abs(m.y - ty) > 0.01 ? [spot] : [];

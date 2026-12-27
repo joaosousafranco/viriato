@@ -1,6 +1,8 @@
 import type { Books } from './ledger';
 import type { CivId } from './civs';
-import type { PartnerId } from './partners';
+import type { RaceDays } from './races';
+import type { Campaign, HillfortId, Stance } from './hillforts';
+import type { PartnerId, WestPartnerId } from './partners';
 
 export const MAP_SIZE = 60;
 export const TICKS_PER_DAY = 10; // 1x speed = 10 ticks per second
@@ -30,7 +32,7 @@ export const HOUSE_CAPACITY = [0, 5, 9, 15, 22, 30, 40, 50, 60];
 export const MAX_HOUSE_LEVEL = 8;
 
 /** The places a town can be founded. Their maps and rules are in `levels.ts`. */
-export type LevelId = 'valley' | 'estuary' | 'plain' | 'mountain' | 'mirobriga' | 'balsa' | 'vipasca' | 'aeminium' | 'bracara' | 'emerita' | 'fjord' | 'ribe' | 'kaupang' | 'hedeby' | 'birka' | 'dyflin' | 'jorvik' | 'tagus' | 'qabtil' | ItaliaLevelId;
+export type LevelId = 'valley' | 'estuary' | 'plain' | 'mountain' | 'mirobriga' | 'balsa' | 'vipasca' | 'aeminium' | 'bracara' | 'emerita' | 'fjord' | 'ribe' | 'kaupang' | 'hedeby' | 'birka' | 'dyflin' | 'jorvik' | 'tagus' | 'qabtil' | 'brattahlid' | ItaliaLevelId;
 /** The ten levels of the Italia campaign. */
 export type ItaliaLevelId = 'palatium' | 'tusculum' | 'veii' | 'capua' | 'bovianum' | 'tarentum' | 'syracusae' | 'canusium' | 'aquileia' | 'roma';
 /** How hard the game is overall, whatever the level. */
@@ -396,7 +398,7 @@ export type News =
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
   | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick' | 'standardLost' | 'cohortScattered' | 'cohortUnstaffed' | 'stageDone' | 'workDone' | 'enslavedWarn' | 'captives' | 'revolt' | 'flight'
-  | `thralls:${number}` // a raid brought this many people home
+  | `thralls:${number}` | `found:${WestPartnerId}` | 'hillfortMarch' | 'raceDay' | 'raceWon' | `hillfort:${'won' | 'lost'}:${HillfortId}` | `giftLost:${HillfortId}` // a raid brought this many people home
   | `angry:${God}` | `smitten:${God}` | `blessed:${God}` | `festival:${God}`
   | `market:${number}`; // a price or a demand changed: its place in the level's list
 
@@ -424,7 +426,12 @@ export interface Raider {
   fleeing: boolean;
   sent?: boolean; // one of Viriato's warriors, come because favour ran out
   civ?: CivId; // sent by another civilization; missing means the town's own
+  arm?: RaiderArm; // an archer or a rider; missing means a man on foot
 }
+
+export type RaiderArm = 'bow' | 'horse';
+/** How a cohort stands: see `troops.ts`. */
+export type Order = 'line' | 'shields' | 'spears' | 'horns';
 
 /** How the town is judged besides its head count, each 0..100. */
 export interface Ratings {
@@ -455,7 +462,8 @@ export interface Soldier {
   hp: number;
   path: number[];
   /** At the fort, out on the march or at camp, or walking home hurt. */
-  state: 'home' | 'out' | 'wounded';
+  /** `away`: marched on a hillfort, off the map. */
+  state: 'home' | 'out' | 'wounded' | 'away';
   /** Tick before which a man with no way home does not look for one again. Missing means now. */
   retry?: number;
   /** His own place in the camp round the standard, kept when others fall. Given when he first camps. */
@@ -467,6 +475,8 @@ export interface Troop {
   fort: number; // building id
   men: Soldier[];
   standard: number | null;
+  /** Missing means the line. */
+  order?: Order;
 }
 
 /** A longship's voyage, to trade or to raid. */
@@ -474,7 +484,7 @@ export interface Voyage {
   id: number;
   /** The boat shed it sailed from. */
   shed: number;
-  aim: 'trade' | 'raid';
+  aim: 'trade' | 'raid' | 'explore';
   partner: PartnerId;
   crew: number;
   /** The tick it left, and the tick it is due home (held until spring if it would land in winter). */
@@ -528,6 +538,10 @@ export interface GameState {
   trade: Partial<Record<Good, 'export' | 'import'>>;
   tradeLimit: Partial<Record<Good, number>>; // goods held back from sale, or the most to hold when buying
   routes: PartnerId[]; // trade routes opened
+  found: WestPartnerId[]; // western lands a voyage has found
+  hillforts: Partial<Record<HillfortId, { stance: Stance; since: number }>>;
+  campaigns: Campaign[]; // cohorts marched on a hillfort
+  raceDays: RaceDays; // the circus's race days
   traded: Record<string, number>; // units this year, by "partner:good"
   idled: Good[]; // goods whose workshops are stood down
   stockpiled: Good[]; // goods held in store: not sold, nor taken by workshops, markets or forts

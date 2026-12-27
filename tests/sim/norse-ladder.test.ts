@@ -93,12 +93,12 @@ describe('the Norse ladder', () => {
     }
     expect(new Set(norse.map((l) => textOf('norse').levels[l.id].name)).size).toBe(norse.length);
   });
-  it('reads rank from the Norse names, and tops out at six', () => {
-    expect(topRank('norse')).toBe(6);
+  it('reads rank from the Norse names, and tops out at seven, in Greenland', () => {
+    expect(topRank('norse')).toBe(7);
     expect(topRank('rome')).toBe(7);
     expect(rankOf(['fjord', 'ribe'], 'norse')).toBe(2);
     expect(textOf('norse').ranks[rankOf(['fjord', 'ribe', 'kaupang', 'birka', 'dyflin'], 'norse')]).toBe('Lawspeaker');
-    expect(textOf('norse').ranks[topRank('norse')]).toBe('Captain of the housecarls');
+    expect(textOf('norse').ranks[topRank('norse')]).toBe('Jarl of the North');
     for (const l of norse) expect(createLevel(l.id).salary, l.id).toBeLessThanOrEqual(topRank('norse'));
   });
 });
@@ -119,6 +119,7 @@ describe('each Norse level on the ladder', () => {
       else if (g.id === 'gods') for (const k of Object.keys(s.gods)) s.gods[k as keyof typeof s.gods].mood = 100;
       else if (g.id === 'years') s.tick = g.need * 12 * 300;
       else if (g.id === 'work') s.buildings.push({ id: 9998, kind: g.kind!, x: 1, y: 1, pop: 0 } as never);
+      else if (g.id === 'found') s.found.push(g.land!);
       else s.ratings[g.id] = g.need;
     }
     expect(goalsMet(s), l.id).toBe(true);

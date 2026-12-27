@@ -128,8 +128,8 @@ describe('a Norse town hears nothing Roman', () => {
     } else if (Array.isArray(node)) node.forEach((n, i) => sentences(n, `${path}[${i}]`, out));
     else if (node && typeof node === 'object') for (const [k, v] of Object.entries(node)) sentences(v, `${path}.${k}`, out);
   }
-  // the tables Rome owns: they are read only through textOf('rome'), and the Norse have their own
-  const romeOwned = /^S\.(tools|toolHelp|goods|levels|ranks|houseLevels|funds|title|civs|works\.(stageNames|gifts)|world\.places|info\.(fire|wear)|gods\.(names|domains|blessing|taken)|goals\.(how\.(work|gods)))/;
+  // the tables Rome owns: they are read only through textOf('rome'), and the Norse have their own; hillforts stand in Lusitania alone, and only Roman towns race
+  const romeOwned = /^S\.(hillforts|races|tools|toolHelp|goods|levels|ranks|houseLevels|funds|title|civs|works\.(stageNames|gifts)|world\.places|info\.(fire|wear)|gods\.(names|domains|blessing|taken)|goals\.(how\.(work|gods)))/;
 
   it('has no Roman word in any sentence it can be shown', () => {
     const all: [string, string][] = [];

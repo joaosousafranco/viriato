@@ -8,6 +8,7 @@ import { createInteriors } from './render/interiors';
 import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createActivityLayer } from './render/activity';
+import { createChariotsView } from './render/chariotsView';
 import { createShipsView } from './render/shipsView';
 import { createGodsView } from './render/godsView';
 import { createTroopsView } from './render/troopsView';
@@ -17,7 +18,7 @@ import { isBarrier } from './sim/walls';
 import { PlaceError, buildingAt, byId, canPlace, clearLand, demolish, paint, place, quote } from './sim/build';
 import { lossAt } from './sim/works';
 import { civById } from './sim/civs';
-import { recall } from './sim/troops';
+import { recall, setOrder } from './sim/troops';
 import { berthOf } from './sim/sea';
 import { LEVELS, createLevel, levelById, rankOf } from './sim/levels';
 import { menuLock } from './sim/availability';
@@ -83,6 +84,10 @@ const hud = createHud(document.getElementById('hud')!, {
     if (!endCommand()) clearPreview();
   },
   onStandard: (b) => beginCommand(b),
+  onOrder: (b, order) => {
+    setOrder(state, b.id, order);
+    hud.showInfo(state, b);
+  },
   onRecall: (b) => {
     recall(state, b.id);
     hud.toast(S.troops.recalled);
@@ -580,6 +585,7 @@ hud.setCamera(rig.mode);
 if (!sandbox && !(arrival && arrived?.ok)) showHome(saved);
 
 const activity = createActivityLayer(view.scene);
+const chariots = createChariotsView(view.scene);
 whenGapShown((tile) => {
   if (rig.mode === 'street') setCamera(leaveStreet());
   rig.centre((tile % MAP_SIZE) + 0.5, Math.floor(tile / MAP_SIZE) + 0.5);
@@ -592,6 +598,7 @@ let godsOnMap: Awaited<ReturnType<typeof createGodsView>>;
 let troopsOnMap: Awaited<ReturnType<typeof createTroopsView>>;
 // Models load once, for the town's civilization; a different civilization needs a reload.
 const art = civById(state.civ).art;
+interiors.load(art);
 try {
   [layer, walkers, ships, godsOnMap, troopsOnMap] = await Promise.all([createBuildingLayer(view.scene, view.occupancy, art, state.civ), createWalkersView(view.scene, art, !!levelById(state.level).raiders?.includes('andalus')), createShipsView(view.scene, art), createGodsView(view.scene, art), createTroopsView(view.scene, art)]);
 } catch (err) {
@@ -694,6 +701,7 @@ function tick(now: number): void {
     walkers.sync(state, carry / 100);
     ships.sync(state, carry / 100);
     activity.sync(state, carry / 100, now / 1000);
+    chariots.sync(state, carry / 100);
     godsOnMap.sync(state, now / 1000);
     troopsOnMap.sync(state, now / 1000);
     view.render(rig.camera);

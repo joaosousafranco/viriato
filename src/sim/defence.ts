@@ -9,14 +9,17 @@ import { passable, seek } from './ground';
 import { distanceTo, neighbours } from './paths';
 import { PEACE_LOSS_BREACH, PEACE_LOSS_SACKED, breakPeace } from './ratings';
 import { hasSlavery } from './slavery';
+import { alliesOf } from './hillforts';
 import { FEUD_SOONER, MIN_RAID_GAP } from './fleet';
-import { GameState, MAP_SIZE, PASSIVE, Raider, TICKS_PER_MONTH, hash, idx } from './types';
+import { GameState, MAP_SIZE, PASSIVE, Raider, RaiderArm, TICKS_PER_MONTH, hash, idx } from './types';
 import { forget, isBarrier, pickBreach, strike } from './walls';
 
 /** Raiders leave small settlements alone. */
 export const RAID_MIN_POP = 120;
 export const RAIDER_HP = 12;
 export const RAIDER_SPEED = 0.1;
+export const RIDER_SPEED = 0.16;
+export { ARCHER_RANGE } from './troops';
 /** Ticks to sack a building; and the ticks a band of three needs to break down one wall tile (see `WALL_HP` in walls.ts). */
 export const SACK_TICKS = 60;
 export const BREACH_TICKS = 150;
@@ -82,6 +85,25 @@ export function raidersOf(level: Level): CivId[] {
   return named.length ? named : [own.id];
 }
 
+/** The arm of the k-th man of the coming band: an archer, a rider, or (nothing) a man on foot. */
+function armOf(s: GameState, k: number): RaiderArm | undefined {
+  const mixed = levelOf(s).mixed;
+  if (!mixed || s.raids < mixed.from) return undefined;
+  const h = hash(s.raids, 43, k);
+  return h < mixed.bow ? 'bow' : h < mixed.bow + mixed.horse ? 'horse' : undefined;
+}
+
+/** The band the scouts see gathering: how many, and how many of them shoot or ride. */
+export function nextBand(s: GameState): { n: number; bow: number; horse: number } {
+  // a town that has raided others is raided back: a band bigger for each point of feud
+  const whole = Math.max(1, Math.round(Math.min(10, 3 + s.raids) * DIFFICULTIES[s.difficulty].raiders)) + s.feud + (levelOf(s).bandBonus ?? 0);
+  // each hillfort that is an ally holds one man back; Bandua's blessing then halves the next band, and only that one
+  const come = Math.max(1, whole - alliesOf(s));
+  const n = s.gods.bandua.ward ? Math.max(1, Math.round(come / 2)) : come;
+  const arms = Array.from({ length: n }, (_, k) => armOf(s, k));
+  return { n, bow: arms.filter((a) => a === 'bow').length, horse: arms.filter((a) => a === 'horse').length };
+}
+
 /** Bring a band of `n` raiders onto the map at an edge its level allows (north and south by default). Returns how many came. */
 export function spawnRaid(s: GameState, n: number, sent = false): number {
   const sides = levelOf(s).raidFrom ?? DEFAULT_RAID_FROM;
@@ -99,7 +121,8 @@ export function spawnRaid(s: GameState, n: number, sent = false): number {
   // Viriato's warbands are the town's own; a raid may come from another civilization, and says so
   const senders = raidersOf(levelOf(s));
   const from = sent ? s.civ : senders[Math.min(senders.length - 1, Math.floor(hash(s.raids, 41) * senders.length))];
-  for (let k = 0; k < n; k++)
+  for (let k = 0; k < n; k++) {
+    const arm = sent ? undefined : armOf(s, k);
     s.raiders.push({
       id: s.nextId++,
       x: at % MAP_SIZE,
@@ -111,7 +134,9 @@ export function spawnRaid(s: GameState, n: number, sent = false): number {
       fleeing: false,
       ...(sent ? { sent } : {}),
       ...(from !== s.civ ? { civ: from } : {}),
+      ...(arm ? { arm } : {}),
     });
+  }
   tell(s, sent ? 'warband' : 'raid');
   return n;
 }
@@ -181,10 +206,7 @@ function fall(s: GameState, i: number): void {
 export function stepDefence(s: GameState): void {
   if (s.tick >= s.nextRaid) {
     if (population(s) >= RAID_MIN_POP) {
-      // a town that has raided others is raided back: a band bigger for each point of feud
-      const band = Math.max(1, Math.round(Math.min(10, 3 + s.raids) * DIFFICULTIES[s.difficulty].raiders)) + s.feud + (levelOf(s).bandBonus ?? 0);
-      // Bandua's blessing: the next band, and only that one, comes at half strength
-      spawnRaid(s, s.gods.bandua.ward ? Math.max(1, Math.round(band / 2)) : band);
+      spawnRaid(s, nextBand(s).n);
       s.gods.bandua.ward = false;
       s.raids++;
       s.nextRaid = s.tick + Math.max(TICKS_PER_MONTH * MIN_RAID_GAP, levelOf(s).raidEvery - s.feud * TICKS_PER_MONTH * FEUD_SOONER);
@@ -214,13 +236,14 @@ export function stepDefence(s: GameState): void {
         const ty = Math.floor(r.path[0] / MAP_SIZE);
         const dx = tx - r.x;
         const dy = ty - r.y;
-        if (Math.abs(dx) + Math.abs(dy) <= RAIDER_SPEED) {
+        const speed = r.arm === 'horse' ? RIDER_SPEED : RAIDER_SPEED;
+        if (Math.abs(dx) + Math.abs(dy) <= speed) {
           r.x = tx;
           r.y = ty;
           r.path.shift();
         } else {
-          r.x += Math.sign(dx) * Math.min(Math.abs(dx), RAIDER_SPEED);
-          r.y += Math.sign(dy) * Math.min(Math.abs(dy), RAIDER_SPEED);
+          r.x += Math.sign(dx) * Math.min(Math.abs(dx), speed);
+          r.y += Math.sign(dy) * Math.min(Math.abs(dy), speed);
         }
       }
     } else if (r.fleeing) {

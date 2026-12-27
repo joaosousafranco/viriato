@@ -3,10 +3,13 @@ import { civById, CivId, makesIn } from '../sim/civs';
 import { levelById, offers } from '../sim/levels';
 import { priceOf, quotaOf } from '../sim/market';
 import { reopensIn, routeClosed } from '../sim/fleet';
+import { nextLand } from '../sim/voyages';
 import { PartnerId, partnerById } from '../sim/partners';
+import { HELD_TRIBUTE, HILLFORTS, HillfortId, canPact, canStorm, hillfortsOf, pact, readyMen, storm, stormChance } from '../sim/hillforts';
+import { inStore } from '../sim/voyages';
 import { hasSlavery } from '../sim/slavery';
 import { IMPORT_MARKUP, LIMIT_MAX, LIMIT_STEP, costOf, left, openRoute, partnersOf, setTrade, townStock } from '../sim/trade';
-import { GOODS, GameState, Good, Kind, LevelId, PRICES } from '../sim/types';
+import { GOODS, GameState, Good, Kind, LevelId, PRICES, TICKS_PER_MONTH } from '../sim/types';
 import { dealLines } from './labour';
 import { ITALY_HILLS, ITALY_LAND, ITALY_RIVERS } from './italyMap';
 import { S, placeText, textOf } from './strings';
@@ -14,6 +17,8 @@ import { S, placeText, textOf } from './strings';
 export interface WorldOptions {
   state: GameState;
   tab?: 'map' | 'goods';
+  /** Opened from a fort: the first hill town is picked. */
+  hillforts?: boolean;
   /** Levels to choose between for the next town: the map then offers a start in place of trade. */
   choose?: LevelId[];
   onChoose?(level: LevelId): void;
@@ -21,16 +26,19 @@ export interface WorldOptions {
   onChange?(): void;
 }
 
-export type Region = 'lusitania' | 'north' | 'italia';
+export type Region = 'lusitania' | 'north' | 'italia' | 'west';
 /** Which map a level's world map draws. */
 export const regionOf = (id: LevelId): Region => levelById(id).region ?? (levelById(id).civ === 'norse' ? 'north' : levelById(id).civ === 'italia' ? 'italia' : 'lusitania');
 /** The north of Europe spans lon -10 to 20 and lat 52 to 62; Lusitania never rises above lat 42, so the latitude says which map a point is on. */
 const NORTH_FROM = 50;
 /** Italy spans lon 4 to 19 and lat 36 to 46.4; Lusitania never reaches east of lon -4, so the longitude says a point is on Italy's map. */
 const ITALY_FROM = 3;
-/** Longitude and latitude to map units, on whichever of the three maps the point belongs to. */
+/** The western ocean, lon -70 to -5 and lat 46 to 72: a point west of -11 up there is on it. */
+const WEST_OF = -11;
+/** Longitude and latitude to map units, on whichever of the four maps the point belongs to. */
+const atWest = (lon: number, lat: number): [number, number] => [(lon + 70) * 1.7, (72 - lat) * 5.4];
 export const at = (lon: number, lat: number): [number, number] =>
-  lat > NORTH_FROM ? [(lon + 10) * 3.7, (62 - lat) * 14] : lon > ITALY_FROM ? [(lon - 4) * 7.2, (46.4 - lat) * 13.8] : [(lon + 9.9) * 19.5, (41.6 - lat) * 25];
+  lat > 46 && lon < WEST_OF ? atWest(lon, lat) : lat > NORTH_FROM ? [(lon + 10) * 3.7, (62 - lat) * 14] : lon > ITALY_FROM ? [(lon - 4) * 7.2, (46.4 - lat) * 13.8] : [(lon + 9.9) * 19.5, (41.6 - lat) * 25];
 const path = (points: [number, number][], close = false): string => `M${points.map((p) => at(...p).map((v) => v.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}`;
 
 const COAST: [number, number][] = [
@@ -45,6 +53,16 @@ const NORTH_LAND: [number, number][][] = [
   [[11.1, 55.8], [12.5, 55.9], [12.6, 55.1], [11.8, 55], [11.1, 55.4]],
   [[-5.5, 52], [-4.5, 53.3], [-3.1, 53.6], [-3, 54.7], [-5, 54.8], [-5.3, 55.8], [-6, 56.5], [-5.8, 57.8], [-4.2, 58.6], [-3, 58.6], [-2, 57.6], [-1.9, 56.6], [-2.8, 56], [-2.2, 55.9], [-1.6, 55.5], [-1.2, 54.6], [-0.2, 54.3], [0.1, 53.6], [0.3, 53.1], [1.7, 52.7], [1.7, 52]],
   [[-10, 52], [-6.3, 52], [-6, 53.4], [-5.5, 54.5], [-6, 55.2], [-7.4, 55.3], [-8.6, 54.8], [-10, 54.2]],
+];
+/** Greenland, Iceland, the Faroes, the coast of the far shore and the edge of Europe, west to east. */
+const WEST_LAND: [number, number][][] = [
+  [[-52, 72], [-55, 70], [-54, 66], [-51, 63], [-46, 60], [-43, 60.2], [-41, 63], [-34, 66], [-27, 68.5], [-22, 70], [-21, 72]],
+  [[-24, 65.5], [-22, 66.4], [-18, 66.2], [-14.5, 66], [-13.8, 65], [-18, 63.5], [-21, 63.8], [-22.7, 63.9], [-22, 64.8]],
+  [[-12.5, 62.3], [-11.6, 62.3], [-11.8, 61.5]],
+  [[-69, 72], [-68, 68], [-62, 66.5], [-65, 63], [-70, 62], [-70, 72]],
+  [[-70, 60], [-64, 60], [-61, 56], [-56, 53.5], [-56.5, 52], [-60, 50], [-66, 50], [-70, 48]],
+  [[-59, 47.6], [-55.8, 51.6], [-53, 49], [-53.5, 46.8]],
+  [[-11.2, 72], [-5, 72], [-5, 46], [-10, 52], [-11.2, 56]],
 ];
 const RIVERS: [number, number][][] = [
   [[-8.67, 41.15], [-8.1, 41.08], [-7.4, 41.16], [-6.9, 41.03], [-6.25, 41.48], [-5.3, 41.5], [-4.2, 41.58]],
@@ -66,6 +84,13 @@ export const TOWNS: Record<PartnerId, [number, number]> = {
   birka_p: [17.5, 59.3],
   dyflin_p: [-6.2, 53.35],
   aldeigja_p: [19, 60.2],
+  // the western ocean
+  foroyar: [-12, 62],
+  island: [-21.5, 64.3],
+  graenland: [-45.5, 61.2],
+  helluland: [-64, 66],
+  markland: [-60, 54],
+  vinland: [-55.5, 51.5],
   // al-Andalus, on the map of Lusitania
   scallabis: [-8.68, 39.23],
   conimbriga: [-8.49, 40.1],
@@ -89,6 +114,18 @@ export const TOWNS: Record<PartnerId, [number, number]> = {
   massilia: [5.37, 43.3],
   carthago: [10.32, 36.85],
 };
+
+/** The western lands seen from the North's map: off its west edge. */
+const FAR_WEST: Partial<Record<PartnerId, [number, number]>> = { foroyar: [-8.5, 61.4], island: [-9.3, 61], graenland: [-9.3, 59.3], helluland: [-9.3, 57.6], markland: [-9.3, 55.9], vinland: [-9.3, 54.2] };
+/** The towns of the North and the Irish sea seen from the western ocean's map: off its east edge. */
+const FAR_EAST: Partial<Record<PartnerId, [number, number]>> = { dyflin_p: [-12, 53.5], kaupang_p: [-12, 59], birka_p: [-12, 63] };
+
+/** Where a town's pin goes on a map of this region, and whether it lies beyond its edge. */
+export function townSpot(id: PartnerId, region: Region): { at: [number, number]; edge?: true } {
+  const far = region === 'north' ? FAR_WEST[id] : region === 'west' ? FAR_EAST[id] : undefined;
+  if (far) return { at: far, edge: true };
+  return { at: TOWNS[id], ...(OFF_MAP[id] ? { edge: true as const } : {}) };
+}
 
 /** Up the Anas from the sea off its mouth, past the capes to the south coast. */
 const UP_THE_ANAS: [number, number][] = [[-6.9, 36.75], [-7.4, 37.05], [-7.4, 37.18], [-7.47, 37.5], [-7.66, 37.64], [-7.48, 37.9], [-7.25, 38.2], [-7.06, 38.65], [-6.97, 38.88]];
@@ -136,6 +173,7 @@ export const SITES: Record<LevelId, [number, number]> = {
   jorvik: [-1.08, 53.96],
   tagus: [-9.45, 38.78],
   qabtil: [-6.1, 37.15],
+  brattahlid: [-45.5, 61.15],
   // Italia. Sites are spread a little further apart than the towns were, so that names of one rung can be read together.
   palatium: [12.5, 41.88],
   tusculum: [12.95, 41.55],
@@ -276,19 +314,37 @@ function pin(where: [number, number], name: string, cls: string, mark: SVGElemen
   return g;
 }
 
+/** Where the hillforts stand, the closest pairs drawn a little apart so each can be tapped. */
+export const HILLS_AT: Record<HillfortId, [number, number]> = {
+  saoRomao: [-7.92, 40.4], tintinolho: [-7.2, 40.37], chibanes: [-8.97, 38.35], bevipo: [-8.31, 38.07], cola: [-8.3, 37.53], garvao: [-8.54, 37.81],
+  santaOlaia: [-8.85, 40.0], tavarede: [-8.86, 40.47], palheiros: [-6.57, 41.36], saoLourenco: [-8.6, 41.44], tamusia: [-6.2, 39.6], hornachuelos: [-6.07, 38.6],
+};
+
+/** The fort that would march: the one with the most soldiers at home that may go, else any, to say why none can. */
+export function marchingFort(s: GameState, to: HillfortId): number | null {
+  const forts = s.buildings.filter((b) => b.kind === 'fort').sort((a, b) => readyMen(s, b.id) - readyMen(s, a.id));
+  return (forts.find((b) => !canStorm(s, b.id, to)) ?? forts[0])?.id ?? null;
+}
+
 /** Every pin the map of a town shows: its partners' towns, or the sites to choose between, and the town itself. */
 export function pinsOf(s: GameState, choose?: LevelId[]): PinSpec[] {
   if (choose) return choose.map((id) => ({ id, at: SITES[id], name: textOf(levelById(id).civ).levels[id].name }));
   return [
     { id: 'mine', at: SITES[s.level], name: S.world.yourTown },
-    ...partnersOf(s).map((p) => ({ id: p.id, at: TOWNS[p.id], name: placeText(p.id).name, ...(OFF_MAP[p.id] ? { edge: true } : {}) })),
+    ...partnersOf(s).map((p) => ({ id: p.id, ...townSpot(p.id, regionOf(s.level)), name: placeText(p.id).name })),
+    ...hillfortsOf(s).map((id) => ({ id, at: HILLS_AT[id], name: S.hillforts.names[id].name })),
   ];
 }
 
 const dot = (): SVGElement => svg('circle', { class: 'mark', r: 2 });
 /** Points east, off the edge of the map. */
 const arrow = (): SVGElement => svg('path', { class: 'mark', d: 'M-3.4 -1.1H0.6V-3.2L4 0L0.6 3.2V1.1H-3.4Z' });
+const westArrow = (): SVGElement => svg('path', { class: 'mark', d: 'M3.4 -1.1H-0.6V-3.2L-4 0L-0.6 3.2V1.1H3.4Z' });
 const home = (): SVGElement => svg('path', { class: 'mark', d: 'M-2.6 2.4V-0.8L0-3.2L2.6-0.8V2.4Z' });
+
+const fortMark = (): SVGElement => svg('path', { class: 'mark', d: 'M-3 2V-1.4L-1.8 -3L-0.6 -1.4H0.6L1.8 -3L3 -1.4V2Z' });
+/** A flag over a hillfort that is an ally or held. */
+const flag = (): SVGElement => svg('path', { class: 'flag', d: 'M0 -3V-9H5L3.6 -7.4L5 -5.8H0.8V-3Z' });
 
 /** The country: sea, land, rivers and hills. */
 function land(civ: CivId, region: Region): SVGSVGElement {
@@ -301,6 +357,11 @@ function land(civ: CivId, region: Region): SVGSVGElement {
       const [x, y] = at(...h);
       map.append(svg('path', { class: 'hill', d: `M${x - 2.4} ${y + 1.4}L${x} ${y - 1.6}L${x + 2.4} ${y + 1.4}` }));
     }
+    return map;
+  }
+  if (region === 'west') {
+    // every corner on this map's own projection: its coasts run past the edges the other maps are told apart by
+    for (const shore of WEST_LAND) map.append(svg('path', { class: 'land', d: `M${shore.map((p) => atWest(...p).map((v) => v.toFixed(1)).join(' ')).join('L')}Z` }));
     return map;
   }
   if (region === 'north') {
@@ -329,6 +390,8 @@ export function worldMap(o: WorldOptions): HTMLElement {
   let tab = o.tab ?? 'map';
   let town: PartnerId | null = partnersOf(s).find((p) => s.routes.includes(p.id))?.id ?? partnersOf(s)[0]?.id ?? null;
   let site: LevelId | null = o.choose?.[0] ?? null;
+  // a hill town picked on the map takes the panel from the trading town
+  let hill: HillfortId | null = o.hillforts ? (hillfortsOf(s)[0] ?? null) : null;
 
   const changed = (): void => {
     o.onChange?.();
@@ -382,17 +445,32 @@ export function worldMap(o: WorldOptions): HTMLElement {
       return m;
     }
     for (const p of partnersOf(s)) {
-      const to = at(...TOWNS[p.id]);
+      const to = at(...townSpot(p.id, regionOf(s.level)).at);
       const bend = [(from[0] + to[0]) / 2 + (to[1] - from[1]) * 0.12, (from[1] + to[1]) / 2 - (to[0] - from[0]) * 0.12];
       const way = SEAWAYS[s.level]?.[p.id];
       const d = way ? path([...way, SITES[s.level]]) : `M${from.join(' ')}Q${bend.join(' ')} ${to.join(' ')}`;
       m.append(svg('path', { class: `route${way || p.sea ? ' sea' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, d }));
     }
     for (const p of partnersOf(s))
-      add(p.id, TOWNS[p.id], placeText(p.id).name, `town${p.sea ? ' port' : ''}${OFF_MAP[p.id] ? ' offmap' : ''}${p.id === town ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, OFF_MAP[p.id] ? arrow() : dot(), () => {
+      add(p.id, townSpot(p.id, regionOf(s.level)).at, placeText(p.id).name, `town${p.sea ? ' port' : ''}${townSpot(p.id, regionOf(s.level)).edge ? ' offmap' : ''}${p.id === town && !hill ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, townSpot(p.id, regionOf(s.level)).edge ? (FAR_WEST[p.id] && regionOf(s.level) === 'north' ? westArrow() : arrow()) : dot(), () => {
         town = p.id;
+        hill = null;
         draw();
       });
+    for (const id of hillfortsOf(s)) {
+      const stance = s.hillforts[id]?.stance;
+      add(id, HILLS_AT[id], S.hillforts.names[id].name, `fort${stance ? ` ${stance}` : ''}${id === hill ? ' picked' : ''}`, fortMark(), () => {
+        hill = id;
+        draw();
+      });
+      if (stance) m.lastElementChild!.append(flag());
+    }
+    // the land not yet found is a patch of mist, with no name
+    const unfound = nextLand(s);
+    if (unfound) {
+      const [mx, my] = at(...townSpot(unfound, regionOf(s.level)).at);
+      for (const [dx, dy, r] of [[0, 0, 6], [5, 2, 4], [-4, 2.5, 4.5]]) m.append(svg('circle', { class: 'mist', cx: mx + dx, cy: my + dy, r }));
+    }
     const mine = svg('g', { class: 'mine', transform: `translate(${from.join(' ')})` });
     const place = labels.get('mine')!;
     const label = svg('text', { y: place.dy, x: place.dx, 'text-anchor': place.anchor });
@@ -422,7 +500,44 @@ export function worldMap(o: WorldOptions): HTMLElement {
   /** "Rome · 218 BC – AD 409": whose land a town is in. */
   const civLine = (id: CivId): HTMLElement => el('p', 'civ-note', `${S.civs[id].name} · ${S.civSpan(civById(id).from, civById(id).to)}`);
 
+  function hillPanel(id: HillfortId): HTMLElement {
+    const panel = el('div', 'panel');
+    const f = HILLFORTS[id];
+    const t = S.hillforts;
+    const goods = textOf(s.civ).goods;
+    const good = (g: Good): string => goods[g].toLowerCase();
+    const stance = s.hillforts[id]?.stance;
+    panel.append(el('p', 'civ-note', stance ? t[stance] : t.free), el('h3', '', t.names[id].name), el('p', '', t.names[id].line));
+    if (stance) {
+      panel.append(el('p', 'fine', stance === 'ally' ? t.allyNote(good(f.gives), f.yearly) : t.heldNote(HELD_TRIBUTE)));
+      return panel;
+    }
+    const campaign = s.campaigns.find((c) => c.to === id);
+    if (campaign) {
+      panel.append(el('p', 'fine', t.marching(t.names[id].name, Math.max(1, Math.ceil((campaign.back - s.tick) / TICKS_PER_MONTH)))));
+      return panel;
+    }
+    panel.append(el('p', '', t.wants(f.amount, good(f.wants), Math.floor(inStore(s, f.wants)), f.yearly, good(f.gives))));
+    const send = button('go', t.pact, () => {
+      if (pact(s, id)) changed();
+    });
+    const unable = canPact(s, id);
+    send.disabled = !!unable;
+    panel.append(send, ...(unable ? [el('p', 'warn', t.why[unable])] : []));
+    panel.append(el('p', '', `${t.garrison(f.guard)} ${t.storm(f.months, HELD_TRIBUTE)}`));
+    const fort = marchingFort(s, id);
+    const refusal = fort === null ? 'nofort' : canStorm(s, fort, id);
+    if (fort !== null && !refusal) panel.append(el('p', 'aim', t.chance(readyMen(s, fort), Math.round(stormChance(readyMen(s, fort), f.guard) * 100))));
+    const go = button('go', t.march, () => {
+      if (fort !== null && storm(s, fort, id)) changed();
+    });
+    go.disabled = !!refusal;
+    panel.append(go, ...(refusal ? [el('p', 'warn', t.why[refusal])] : []));
+    return panel;
+  }
+
   function townPanel(): HTMLElement {
+    if (hill) return hillPanel(hill);
     const panel = el('div', 'panel');
     if (o.choose) {
       if (!site) return panel;
@@ -560,6 +675,8 @@ export function worldMap(o: WorldOptions): HTMLElement {
       const view = el('div', 'view');
       view.append(map(), townPanel());
       root.append(view);
+      // the hill towns are told of under the map, for a town that has any
+      if (hillfortsOf(s).length && !o.choose) view.append(el('p', 'civ-note hill-hint', S.hillforts.hint));
     } else {
       const list = el('ul', 'goods');
       for (const g of GOODS.filter((x) => civById(s.civ).goods.includes(x))) list.append(goodRow(g));

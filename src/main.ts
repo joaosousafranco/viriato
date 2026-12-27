@@ -8,6 +8,7 @@ import { createInteriors } from './render/interiors';
 import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
 import { createActivityLayer } from './render/activity';
+import { createChariotsView } from './render/chariotsView';
 import { createShipsView } from './render/shipsView';
 import { createGodsView } from './render/godsView';
 import { createTroopsView } from './render/troopsView';
@@ -584,6 +585,7 @@ hud.setCamera(rig.mode);
 if (!sandbox && !(arrival && arrived?.ok)) showHome(saved);
 
 const activity = createActivityLayer(view.scene);
+const chariots = createChariotsView(view.scene);
 whenGapShown((tile) => {
   if (rig.mode === 'street') setCamera(leaveStreet());
   rig.centre((tile % MAP_SIZE) + 0.5, Math.floor(tile / MAP_SIZE) + 0.5);
@@ -699,6 +701,7 @@ function tick(now: number): void {
     walkers.sync(state, carry / 100);
     ships.sync(state, carry / 100);
     activity.sync(state, carry / 100, now / 1000);
+    chariots.sync(state, carry / 100);
     godsOnMap.sync(state, now / 1000);
     troopsOnMap.sync(state, now / 1000);
     view.render(rig.camera);

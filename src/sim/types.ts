@@ -1,5 +1,6 @@
 import type { Books } from './ledger';
 import type { CivId } from './civs';
+import type { RaceDays } from './races';
 import type { Campaign, HillfortId, Stance } from './hillforts';
 import type { PartnerId, WestPartnerId } from './partners';
 
@@ -397,7 +398,7 @@ export type News =
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
   | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick' | 'standardLost' | 'cohortScattered' | 'cohortUnstaffed' | 'stageDone' | 'workDone' | 'enslavedWarn' | 'captives' | 'revolt' | 'flight'
-  | `thralls:${number}` | `found:${WestPartnerId}` | 'hillfortMarch' | `hillfort:${'won' | 'lost'}:${HillfortId}` // a raid brought this many people home
+  | `thralls:${number}` | `found:${WestPartnerId}` | 'hillfortMarch' | 'raceDay' | 'raceWon' | `hillfort:${'won' | 'lost'}:${HillfortId}` // a raid brought this many people home
   | `angry:${God}` | `smitten:${God}` | `blessed:${God}` | `festival:${God}`
   | `market:${number}`; // a price or a demand changed: its place in the level's list
 
@@ -540,6 +541,7 @@ export interface GameState {
   found: WestPartnerId[]; // western lands a voyage has found
   hillforts: Partial<Record<HillfortId, { stance: Stance; since: number }>>;
   campaigns: Campaign[]; // cohorts marched on a hillfort
+  raceDays: RaceDays; // the circus's race days
   traded: Record<string, number>; // units this year, by "partner:good"
   idled: Good[]; // goods whose workshops are stood down
   stockpiled: Good[]; // goods held in store: not sold, nor taken by workshops, markets or forts

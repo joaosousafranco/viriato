@@ -2,6 +2,7 @@ import { freshGod } from '../sim/gods';
 import { INCOME, SPENDING, newBooks } from '../sim/ledger';
 import { PARTNERS, partnerById } from '../sim/partners';
 import { HILLFORTS } from '../sim/hillforts';
+import { noRaces } from '../sim/races';
 import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
 import { SALARY } from '../sim/purse';
@@ -180,6 +181,8 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   // Saves from before hillforts: none won, and no cohort away.
   if (typeof data.hillforts !== 'object' || data.hillforts === null || Array.isArray(data.hillforts)) data.hillforts = {};
   data.campaigns = Array.isArray(data.campaigns) ? data.campaigns.filter((c) => c && c.to in HILLFORTS) : [];
+  // Saves from before race days have held none.
+  data.raceDays = { ...noRaces(), ...(typeof data.raceDays === 'object' ? data.raceDays : null) };
   for (const k of ['feud', 'raidedAt'] as const) if (!isNum(data[k])) data[k] = 0;
   if (!Array.isArray(data.news)) data.news = [];
   if (typeof data.trade !== 'object' || data.trade === null) data.trade = {};

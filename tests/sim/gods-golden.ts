@@ -80,5 +80,5 @@ export function romeGodRun(): string {
     step(s);
   }
   void stepGods;
-  return fnv(JSON.stringify(s, (k, v) => (k === 'opened' || k === 'archesEarned' || k === 'wallDamage' || k === 'lastFine' || k === 'found' || k === 'hillforts' || k === 'campaigns' ? undefined : v)));
+  return fnv(JSON.stringify(s, (k, v) => (k === 'opened' || k === 'archesEarned' || k === 'wallDamage' || k === 'lastFine' || k === 'found' || k === 'hillforts' || k === 'campaigns' || k === 'raceDays' ? undefined : v)));
 }

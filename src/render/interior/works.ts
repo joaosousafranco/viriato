@@ -838,7 +838,10 @@ export function barn(k: Kit, v: Visit): void {
   blocked.push(circ(-hw + 0.6, hd - 0.8, 0.3), circ(hw - 0.6, hd - 0.8, 0.3));
   const role = soldier ? 'soldier' : kind === 'circus' ? 'charioteer' : 'porter';
   const aisle = { x0: -1.8, z0: -1.6, x1: 2.6, z1: 4.6 };
+  // on a race day the stables empty into shouting: everyone waves the team on
+  const cheer = kind === 'circus' && v.cheer;
   people(k, crew, (i) => {
+    if (cheer) return { role: i % 2 ? role : 'settler', x: -1.6 + i * 0.6, y: 0, z: 1.5 + (i % 3) * 0.7, yaw: 0, gesture: 1 };
     if (i < 2) return { role: i || soldier ? role : 'priest', x: -0.5 + i, y: 0, z: 1 + i * 2, yaw: 0, act: 'roam', area: soldier ? { x0: -2.6, z0: 0.6, x1: 2.6, z1: 5 } : aisle, focus: [0, -hd], speed: 0.9, gesture: 0.3, tint: i || soldier ? undefined : '#c9a57a' };
     const x = soldier ? 0.4 + (i % 2 ? 0.75 : -0.75) : -1.6 + i * 0.5;
     const z = soldier ? -1.2 : -hd + 4.6;

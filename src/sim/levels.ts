@@ -3,6 +3,7 @@ import { CivId, civById } from './civs';
 import { BALSA_ENTRY, DYFLIN_RUBBLE, birkaTiles, dyflinTiles, fjordTiles, hedebyTiles, jorvikRiver, jorvikTiles, kaupangTiles, ribeRiver, ribeTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles, qabtilTiles, tagusTiles, brattahlidTiles, aquileiaTiles, bovianumTiles, canusiumTiles, capuaRiver, capuaTiles, palatiumTiles, romaTiles, syracusaeTiles, tarentumTiles, tiberRiver, tusculumTiles, veiiRiver, veiiTiles, aufidusRiver } from './maps';
 import { PartnerId, WestPartnerId, partnerById } from './partners';
 import type { HillfortId } from './hillforts';
+import { noRaces } from './races';
 import { freshGods } from './gods';
 import { newBooks } from './ledger';
 import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, WorkKind, freshEnslaved, idx } from './types';
@@ -1000,6 +1001,7 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     found: [],
     hillforts: {},
     campaigns: [],
+    raceDays: noRaces(),
     traded: {},
     idled: [],
     stockpiled: [],

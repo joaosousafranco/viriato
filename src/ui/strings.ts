@@ -1,3 +1,4 @@
+import type { Colour } from '../sim/races';
 import type { HillfortId } from '../sim/hillforts';
 import { God, Good, HouseSlot, Kind, LevelId, Order, WorkKind } from '../sim/types';
 import type { Service } from '../sim/houses';
@@ -323,6 +324,19 @@ export const S = {
     remedy: (tower: string, wall: string, fort: string) => `A ${tower.toLowerCase()}, a ${wall.toLowerCase()} or a ${fort.toLowerCase()} holds the raiders back.`,
     mustBuild: 'Build one of these before the raids come.',
   },
+  races: {
+    title: 'Race day',
+    note: 'Houses near the circus have their races for half a year, and Viriato is pleased, more if your colour wins.',
+    hold: (cost: number) => `Hold a race day (${cost} denarii)`,
+    cheer: 'Your colour',
+    colours: { red: 'Reds', white: 'Whites', blue: 'Blues', green: 'Greens' } satisfies Record<Colour, string>,
+    drivers: ['Scorpus', 'Diocles', 'Crescens', 'Fuscus', 'Pompeius', 'Thallus', 'Polynices', 'Gutta', 'Venustus', 'Epaphroditus', 'Teres', 'Aulus'],
+    running: 'The chariots are racing.',
+    last: (name: string, colour: string) => `Last race: ${name} of the ${colour} won.`,
+    champion: (name: string, colour: string, wins: number, starts: number) => `Champion: ${name} of the ${colour}, ${plural(wins, 'win')} in ${plural(starts, 'start')}.`,
+    wonNews: (name: string, colour: string) => `${name} of the ${colour} takes the race!`,
+    why: { civ: '', circus: 'The circus needs a crew.', running: '', year: 'One race day a year.', money: 'Not enough money.' },
+  },
   hillforts: {
     title: 'Hillforts nearby',
     hint: 'Win a hill town by a pact of goods, or march on it with a fort’s soldiers.',
@@ -585,6 +599,7 @@ export const S = {
     fellSick: 'Sickness! A house has fallen sick and half its people have left. Put a clinic or baths within reach of the houses.',
     cohortScattered: 'The cohort of the burnt fort has scattered.',
     hillfortMarch: 'The cohort marches out by the road.',
+    raceDay: 'Race day! The chariots are on the track.',
     standardLost: 'The standard has been built over. The cohort is coming home.',
     cohortUnstaffed: 'A fort has no crew, so its cohort is coming home. Find workers for the fort.',
     stageDone: 'A stage of the great work is finished. Start the next from its card.',

@@ -12,6 +12,8 @@ export interface Visit {
   coarse: boolean;
   /** Whose town it is: a Norse room is not a Roman one. */
   civ: CivId;
+  /** A race day is on: the circus's crowd is up and shouting. */
+  cheer?: boolean;
 }
 
 /** Townsfolk with their hands free: the plainest figures there are, told apart by tint. */

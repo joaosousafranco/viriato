@@ -31,6 +31,8 @@ import { noteFor } from './council';
 import { CIVS, civById, makesIn, usesIn, type CivId } from '../sim/civs';
 import { ORDERS, type Order } from '../sim/troops';
 import { hillfortsOf } from '../sim/hillforts';
+import { holdsRaces } from '../sim/races';
+import { raceCard } from './races';
 import { S, needLabel, placeText, textOf, type CivText } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
 import { wallCard } from './wallcard';
@@ -759,6 +761,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
           if (hillfortsOf(s).length) info.append(button('primary enter', S.hillforts.title, () => openWorld({ hillforts: true }), undefined, S.hillforts.title));
         }
       }
+      if (b.kind === 'circus' && holdsRaces(s)) info.append(...raceCard(s, () => fillInfo(s, b)));
       if (isWorkKind(b.kind)) info.append(...workCard(s, b, () => fillInfo(s, b)));
       if (b.kind === 'boatshed') info.append(...voyageCard(s, b, () => fillInfo(s, b)));
       if (b.kind === 'reservoir') info.append(el('p', b.water > 0 ? 'fine' : 'warn', b.water > 0 ? S.info.full : S.info.dry));

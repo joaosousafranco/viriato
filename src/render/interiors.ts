@@ -1,3 +1,4 @@
+import { racing } from '../sim/races';
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Building, GameState } from '../sim/types';
@@ -418,7 +419,7 @@ export function createInteriors(): Interiors {
       dispose();
       const k = new Kit();
       const pop = s.buildings.reduce((n, x) => n + x.pop, 0);
-      buildRoom(k, interiorOf(b.kind), { b, pop, coarse, civ: s.civ });
+      buildRoom(k, interiorOf(b.kind), { b, pop, coarse, civ: s.civ, cheer: racing(s) });
       kit = k;
       buildingId = b.id;
       room = k.build(mats);

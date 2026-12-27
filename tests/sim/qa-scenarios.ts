@@ -228,7 +228,7 @@ export function romeYears(years: number, watch?: (s: GameState) => void): { dige
     for (const w of s.walkers) if (w.role === 'caravan' && !walkSeen.has(w.id)) (walkSeen.add(w.id), caravans++);
     if (i % (12 * TICKS_PER_MONTH) === 12 * TICKS_PER_MONTH - 1) {
       // `opened`, `archesEarned` and `wallDamage` did not exist on main: left out, so the rest of the state is what is compared
-      digests.push(fnv(JSON.stringify(s, (k, v) => (k === 'opened' || k === 'archesEarned' || k === 'wallDamage' || k === 'lastFine' || k === 'found' || k === 'hillforts' || k === 'campaigns' ? undefined : v))));
+      digests.push(fnv(JSON.stringify(s, (k, v) => (k === 'opened' || k === 'archesEarned' || k === 'wallDamage' || k === 'lastFine' || k === 'found' || k === 'hillforts' || k === 'campaigns' || k === 'raceDays' ? undefined : v))));
     }
     if (i % TICKS_PER_MONTH === 0) watch?.(s);
   }

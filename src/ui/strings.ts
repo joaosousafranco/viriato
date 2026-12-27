@@ -378,6 +378,7 @@ export const S = {
     news: {
       won: (name: string) => `${name} is taken. It pays tribute from now on.`,
       lost: (name: string) => `Your cohort was driven back from ${name}.`,
+      giftLost: (name: string, good: string, store: string) => `${name} sent its yearly ${good}, but there was no room for all of it and the rest is lost. Make room in a ${store}, or build another.`,
     },
   },
   troops: {

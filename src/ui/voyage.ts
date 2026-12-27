@@ -74,7 +74,9 @@ export function voyageCard(s: GameState, b: Building, refresh: () => void): HTML
     out.push(el('p', 'note', T.none));
     return out;
   }
-  const pick = choice.get(b.id) ?? { aim: 'trade' as Aim };
+  const kept = choice.get(b.id);
+  // a choice to explore, made where there were lands to seek, means nothing where there are none
+  const pick = kept && (west || kept.aim !== 'explore') ? kept : { aim: 'trade' as Aim };
   const seek = nextLand(s);
   // found lands are not raided, and an explorer goes only to the one land there is to seek
   const places: PartnerId[] = pick.aim === 'explore' ? (seek ? [seek] : []) : pick.aim === 'raid' ? known.filter((id) => !partnerById(id).unfound) : known;

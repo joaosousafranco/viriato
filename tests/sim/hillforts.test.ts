@@ -73,6 +73,24 @@ describe('the hillforts of Lusitania', () => {
     expect((store.goods[f.gives] ?? 0) - had).toBe(f.yearly);
   });
 
+  it('says so when an ally’s gift finds no room, and only then', () => {
+    const { s, store, id } = war();
+    const f = HILLFORTS[id];
+    s.hillforts[id] = { stance: 'ally', since: 0 };
+    s.tick = TICKS_PER_MONTH * 12;
+    stepHillforts(s);
+    expect(s.news).toEqual([]);
+    store.goods = { [f.gives]: 1e6 };
+    s.tick += TICKS_PER_MONTH * 12;
+    stepHillforts(s);
+    expect(s.news).toEqual([`giftLost:${id}`]);
+    s.news = [];
+    s.buildings = s.buildings.filter((b) => b.id !== store.id);
+    s.tick += TICKS_PER_MONTH * 12;
+    stepHillforts(s);
+    expect(s.news).toEqual([`giftLost:${id}`]);
+  });
+
   it('never shrinks a band below one man', () => {
     const { s } = war();
     s.gods.bandua.ward = true;
@@ -178,6 +196,21 @@ describe('the hillforts of Lusitania', () => {
     const heir = troopOf(s, other.id)!;
     expect(heir.men.filter((m) => m.state === 'away')).toHaveLength(10);
     expect(s.campaigns[0].fort).toBe(other.id);
+  });
+
+  it('brings home a soldier saved as away with no campaign, and drops a campaign on nowhere', () => {
+    const { s, fort, id } = war(10);
+    storm(s, fort.id, id);
+    s.troops[0].men.push({ x: fort.x + 1, y: fort.y + 1, hp: 20, path: [], state: 'away' });
+    const back = reload(s);
+    expect(back.troops[0].men.filter((m) => m.state === 'away')).toHaveLength(10);
+    expect(back.troops[0].men.filter((m) => m.state === 'home')).toHaveLength(1);
+    for (const to of ['constructor', 'toString', 'atlantis']) {
+      s.campaigns[0].to = to as typeof id;
+      const mended = reload(s);
+      expect(mended.campaigns, to).toEqual([]);
+      expect(mended.troops[0].men.every((m) => m.state === 'home'), to).toBe(true);
+    }
   });
 
   it('keeps a campaign through a save, and loads a save from before hillforts', () => {

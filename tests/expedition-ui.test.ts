@@ -65,6 +65,15 @@ describe('the boat shed offers a voyage of discovery', () => {
     expect(buttons(shedCard('birka').card(), S.voyage.explore)).toHaveLength(0);
   });
 
+  it('does not carry the choice to explore over to a town with no lands to seek', () => {
+    const h = shedCard('brattahlid');
+    press(h.card(), S.voyage.explore);
+    h.s.level = 'birka';
+    h.draw();
+    expect(buttons(h.card(), S.voyage.trade)[0].attrs['aria-pressed']).toBe('true');
+    expect(buttons(h.card(), S.voyage.sail('explore'))).toHaveLength(0);
+  });
+
   it('sends a ship into uncharted waters without naming the land, then refuses a second after it', () => {
     const h = shedCard('brattahlid');
     h.shed.fleet!.ships = 2;
@@ -259,6 +268,8 @@ describe('the toasts of the new things', () => {
     const s = createLevel('brattahlid');
     expect(noticeText(s, 'found:helluland')).toContain(placeText('helluland').name);
     for (const how of ['won', 'lost'] as const) expect(noticeText(s, `hillfort:${how}:cola`)).toContain(S.hillforts.names.cola.name);
+    expect(noticeText(s, 'giftLost:cola')).toContain(S.hillforts.names.cola.name);
+    expect(noticeText(s, 'giftLost:cola')).toContain('store barn');
     for (const n of ['hillfortMarch', 'raceDay'] as const) expect(noticeText(s, n), n).toBeTruthy();
   });
 });

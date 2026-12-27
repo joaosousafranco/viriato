@@ -31,6 +31,26 @@ export interface RaceDays {
 }
 export const noRaces = (): RaceDays => ({ last: -1, until: 0, favourite: null, champion: null, won: null });
 
+/** A save's race days made safe: a colour or driver this game does not know is forgotten, with what hung on it. */
+export function mendRaces(v: unknown): RaceDays {
+  const r = (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  const num = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+  const colour = (c: unknown): Colour | null => (COLOURS.includes(c as Colour) ? (c as Colour) : null);
+  const driver = (d: unknown): Driver | null => {
+    const { name, colour: c } = (typeof d === 'object' && d !== null ? d : {}) as Record<string, unknown>;
+    return num(name) && Number.isInteger(name) && name >= 0 && name < DRIVERS && colour(c) ? { name, colour: colour(c)! } : null;
+  };
+  const champion = driver(r.champion);
+  const record = r.champion as { wins?: unknown; starts?: unknown };
+  return {
+    last: num(r.last) ? r.last : -1,
+    until: num(r.until) ? r.until : 0,
+    favourite: colour(r.favourite),
+    champion: champion && num(record.wins) && num(record.starts) ? { ...champion, wins: record.wins, starts: record.starts } : null,
+    won: driver(r.won),
+  };
+}
+
 export const circusOf = (s: GameState): Building | undefined => s.buildings.find((b) => b.kind === 'circus' && !b.build && b.staffed);
 export const racing = (s: GameState): boolean => s.raceDays.until > s.tick;
 export const holdsRaces = (s: GameState): boolean => s.civ === 'rome' || s.civ === 'italia';
@@ -60,15 +80,20 @@ export function chooseColour(s: GameState, colour: Colour): void {
 
 const pick = <T>(list: readonly T[], roll: number): T => list[Math.floor(roll * list.length)];
 
+/** A number of its own for each town, so that no two share one history of races. */
+const townSeed = (level: string): number => [...level].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
+
 /** The race is run: the champion takes it half the time, a driver of another stable otherwise. */
 function finish(s: GameState): void {
   const r = s.raceDays;
   const year = Math.floor(r.last / (12 * TICKS_PER_MONTH));
-  r.champion ??= { name: Math.floor(hash(year, 53) * DRIVERS), colour: pick(COLOURS, hash(year, 59)), wins: 0, starts: 0 };
+  const town = townSeed(s.level);
+  const roll = (n: number): number => hash(year, n, town);
+  r.champion ??= { name: Math.floor(roll(53) * DRIVERS), colour: pick(COLOURS, roll(59)), wins: 0, starts: 0 };
   const c = r.champion;
-  const took = hash(year, 47) < 0.5;
-  const rival = pick(COLOURS.filter((x) => x !== c.colour), hash(year, 61));
-  r.won = took ? { name: c.name, colour: c.colour } : { name: (c.name + 1 + Math.floor(hash(year, 67) * (DRIVERS - 1))) % DRIVERS, colour: rival };
+  const took = roll(47) < 0.5;
+  const rival = pick(COLOURS.filter((x) => x !== c.colour), roll(61));
+  r.won = took ? { name: c.name, colour: c.colour } : { name: (c.name + 1 + Math.floor(roll(67) * (DRIVERS - 1))) % DRIVERS, colour: rival };
   c.starts++;
   if (took) c.wins++;
   if (c.starts >= CAREER) r.champion = null;

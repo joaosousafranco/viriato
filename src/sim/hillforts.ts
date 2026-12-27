@@ -135,8 +135,9 @@ export function stepHillforts(s: GameState): void {
   for (const id of hillfortsOf(s)) {
     const at = s.hillforts[id];
     if (!at || s.tick <= at.since || (s.tick - at.since) % YEAR !== 0) continue;
-    if (at.stance === 'ally') give(s, HILLFORTS[id].gives, HILLFORTS[id].yearly);
-    else {
+    if (at.stance === 'ally') {
+      if (give(s, HILLFORTS[id].gives, HILLFORTS[id].yearly) < HILLFORTS[id].yearly) tell(s, `giftLost:${id}`);
+    } else {
       s.funds += HELD_TRIBUTE;
       book(s, 'trade', HELD_TRIBUTE);
     }

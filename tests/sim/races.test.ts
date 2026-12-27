@@ -113,3 +113,48 @@ describe('race days', () => {
     expect(reload().raceDays).toEqual(noRaces());
   });
 });
+
+describe('race histories', () => {
+  it('differ from one town to another, and are the same each time in one', () => {
+    const history = (level: GameState['level']) => {
+      const { s } = rome();
+      s.level = level;
+      return Array.from({ length: 12 }, (_, i) => {
+        s.funds = 1000;
+        run(s, i + 1);
+        return `${s.raceDays.won!.name}:${s.raceDays.won!.colour}`;
+      }).join(' ');
+    };
+    expect(history('emerita')).toBe(history('emerita'));
+    expect(history('emerita')).not.toBe(history('valley'));
+  });
+});
+
+describe('a damaged save’s race days', () => {
+  const load = (raceDays: unknown) => {
+    const { s } = rome();
+    const box = new Map<string, string>();
+    const store = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v), removeItem: (k: string) => void box.delete(k) } as Store;
+    saveGame({ ...s, raceDays: raceDays as GameState['raceDays'] }, store);
+    const r = loadGame(s.level, store);
+    if (!r.ok) throw new Error(r.reason);
+    return r.state.raceDays;
+  };
+  const good = { last: 5, until: 0, favourite: 'red', champion: { name: 2, colour: 'blue', wins: 1, starts: 3 }, won: { name: 11, colour: 'green' } };
+
+  it('keeps what is sound', () => {
+    expect(load(good)).toEqual(good);
+  });
+  it.each(['mauve', 'constructor', 7])('forgets a colour %s', (colour) => {
+    const r = load({ ...good, favourite: colour, champion: { ...good.champion, colour }, won: { name: 1, colour } });
+    expect([r.favourite, r.champion, r.won]).toEqual([null, null, null]);
+  });
+  it.each([-1, 12, 1.5, 'Scorpus', null])('forgets a driver numbered %s', (name) => {
+    const r = load({ ...good, champion: { ...good.champion, name }, won: { name, colour: 'red' } });
+    expect([r.champion, r.won]).toEqual([null, null]);
+  });
+  it('forgets a record that is not numbers, and mends the ticks', () => {
+    expect(load({ ...good, champion: { name: 1, colour: 'red', wins: 'x' }, last: 'y', until: null })).toMatchObject({ champion: null, last: -1, until: 0 });
+    expect(load('nonsense')).toEqual(noRaces());
+  });
+});

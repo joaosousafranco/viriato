@@ -2,7 +2,7 @@ import { freshGod } from '../sim/gods';
 import { INCOME, SPENDING, newBooks } from '../sim/ledger';
 import { PARTNERS, partnerById } from '../sim/partners';
 import { HILLFORTS } from '../sim/hillforts';
-import { noRaces } from '../sim/races';
+import { mendRaces } from '../sim/races';
 import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
 import { SALARY } from '../sim/purse';
@@ -180,9 +180,14 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   data.found = Array.isArray(data.found) ? data.found.filter((id) => PARTNERS.some((p) => p.id === id && p.unfound)) : [];
   // Saves from before hillforts: none won, and no cohort away.
   if (typeof data.hillforts !== 'object' || data.hillforts === null || Array.isArray(data.hillforts)) data.hillforts = {};
-  data.campaigns = Array.isArray(data.campaigns) ? data.campaigns.filter((c) => c && c.to in HILLFORTS) : [];
+  data.campaigns = Array.isArray(data.campaigns) ? data.campaigns.filter((c) => c && Object.hasOwn(HILLFORTS, c.to)) : [];
+  // A man away on no march this save knows of would never come back: he is home.
+  for (const t of data.troops) {
+    let marching = data.campaigns.reduce((n, c) => (c.fort === t.fort ? n + whole(c.men) : n), 0);
+    for (const m of t.men) if (m.state === 'away' && marching-- <= 0) m.state = 'home';
+  }
   // Saves from before race days have held none.
-  data.raceDays = { ...noRaces(), ...(typeof data.raceDays === 'object' ? data.raceDays : null) };
+  data.raceDays = mendRaces(data.raceDays);
   for (const k of ['feud', 'raidedAt'] as const) if (!isNum(data[k])) data[k] = 0;
   if (!Array.isArray(data.news)) data.news = [];
   if (typeof data.trade !== 'object' || data.trade === null) data.trade = {};

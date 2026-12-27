@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PARTNERS } from '../src/sim/partners';
 import { S, placeText } from '../src/ui/strings';
 import { LEVELS, createLevel, createValley } from '../src/sim/levels';
-import { Box, FINGER_PX, MAP_H, MAP_W, OFF_MAP, PinSpec, SITES, TOWNS, at, pinAt, pinsOf, placeLabels, regionOf } from '../src/ui/worldmap';
+import { Box, FINGER_PX, MAP_H, MAP_W, OFF_MAP, PinSpec, SITES, TOWNS, at, pinAt, pinsOf, placeLabels, regionOf, townSpot } from '../src/ui/worldmap';
 
 describe('the world map', () => {
   it('places and names every town it can trade with', () => {
@@ -20,9 +20,15 @@ describe('the world map', () => {
   it('puts every partner of every level on its level\'s map, or at its edge', () => {
     const onMap = (p: [number, number]) => p[0] > 0 && p[0] < 111 && p[1] > 0 && p[1] < 140;
     for (const l of LEVELS) {
-      const north = regionOf(l.id) === 'north';
+      const region = regionOf(l.id);
+      const north = region === 'north';
       expect(onMap(at(...SITES[l.id])), `${l.id} site`).toBe(true);
       for (const id of l.partners) {
+        if (region === 'west') {
+          // across the ocean: each town stands where it is, or off the east edge
+          expect(onMap(at(...townSpot(id, region).at)), `${l.id}: ${id}`).toBe(true);
+          continue;
+        }
         const [lon, lat] = TOWNS[id];
         if (OFF_MAP[id]) continue;
         // the North's towns lie above lat 50, Lusitania's below it

@@ -1,6 +1,6 @@
 import type { Books } from './ledger';
 import type { CivId } from './civs';
-import type { PartnerId } from './partners';
+import type { PartnerId, WestPartnerId } from './partners';
 
 export const MAP_SIZE = 60;
 export const TICKS_PER_DAY = 10; // 1x speed = 10 ticks per second
@@ -30,7 +30,7 @@ export const HOUSE_CAPACITY = [0, 5, 9, 15, 22, 30, 40, 50, 60];
 export const MAX_HOUSE_LEVEL = 8;
 
 /** The places a town can be founded. Their maps and rules are in `levels.ts`. */
-export type LevelId = 'valley' | 'estuary' | 'plain' | 'mountain' | 'mirobriga' | 'balsa' | 'vipasca' | 'aeminium' | 'bracara' | 'emerita' | 'fjord' | 'ribe' | 'kaupang' | 'hedeby' | 'birka' | 'dyflin' | 'jorvik' | 'tagus' | 'qabtil' | ItaliaLevelId;
+export type LevelId = 'valley' | 'estuary' | 'plain' | 'mountain' | 'mirobriga' | 'balsa' | 'vipasca' | 'aeminium' | 'bracara' | 'emerita' | 'fjord' | 'ribe' | 'kaupang' | 'hedeby' | 'birka' | 'dyflin' | 'jorvik' | 'tagus' | 'qabtil' | 'brattahlid' | ItaliaLevelId;
 /** The ten levels of the Italia campaign. */
 export type ItaliaLevelId = 'palatium' | 'tusculum' | 'veii' | 'capua' | 'bovianum' | 'tarentum' | 'syracusae' | 'canusium' | 'aquileia' | 'roma';
 /** How hard the game is overall, whatever the level. */
@@ -396,7 +396,7 @@ export type News =
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
   | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick' | 'standardLost' | 'cohortScattered' | 'cohortUnstaffed' | 'stageDone' | 'workDone' | 'enslavedWarn' | 'captives' | 'revolt' | 'flight'
-  | `thralls:${number}` // a raid brought this many people home
+  | `thralls:${number}` | `found:${WestPartnerId}` // a raid brought this many people home
   | `angry:${God}` | `smitten:${God}` | `blessed:${God}` | `festival:${God}`
   | `market:${number}`; // a price or a demand changed: its place in the level's list
 
@@ -481,7 +481,7 @@ export interface Voyage {
   id: number;
   /** The boat shed it sailed from. */
   shed: number;
-  aim: 'trade' | 'raid';
+  aim: 'trade' | 'raid' | 'explore';
   partner: PartnerId;
   crew: number;
   /** The tick it left, and the tick it is due home (held until spring if it would land in winter). */
@@ -535,6 +535,7 @@ export interface GameState {
   trade: Partial<Record<Good, 'export' | 'import'>>;
   tradeLimit: Partial<Record<Good, number>>; // goods held back from sale, or the most to hold when buying
   routes: PartnerId[]; // trade routes opened
+  found: WestPartnerId[]; // western lands a voyage has found
   traded: Record<string, number>; // units this year, by "partner:good"
   idled: Good[]; // goods whose workshops are stood down
   stockpiled: Good[]; // goods held in store: not sold, nor taken by workshops, markets or forts

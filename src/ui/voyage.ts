@@ -1,7 +1,8 @@
 import { BERTHS, SHIP_MONTHS, routeClosed, shipNeeds, wantsShip } from '../sim/fleet';
-import { PartnerId } from '../sim/partners';
+import { PartnerId, partnerById } from '../sim/partners';
 import { Building, GameState, Good, TICKS_PER_MONTH } from '../sim/types';
-import { CREW, RAID_CLOSE_MONTHS, armsCarried, canSail, destinationsOf, expected, sail, tradeCargo, voyageMonths, voyageRisk, wardCut } from '../sim/voyages';
+import { levelOf } from '../sim/levels';
+import { CREW, RAID_CLOSE_MONTHS, armsCarried, canSail, destinationsOf, nextLand, expected, sail, tradeCargo, voyageMonths, voyageRisk, wardCut } from '../sim/voyages';
 import { nextSpring, sailing } from '../sim/seasons';
 import { placeText, S, textOf } from './strings';
 
@@ -14,7 +15,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
   return e;
 }
 
-type Aim = 'trade' | 'raid';
+type Aim = 'trade' | 'raid' | 'explore';
 /** What the player has chosen on each shed's card. The card is redrawn as the game runs, so the choice is kept here. */
 const choice = new Map<number, { aim: Aim; to?: PartnerId }>();
 
@@ -60,24 +61,30 @@ export function voyageCard(s: GameState, b: Building, refresh: () => void): HTML
   // the ships at sea
   for (const v of away) {
     const left = monthsTo(s, v.back);
-    out.push(el('p', 'note', left <= 1 ? T.homeSoon(placeText(v.partner).name, v.aim) : T.backIn(placeText(v.partner).name, v.aim, left)));
+    // a land still unfound is not named
+    if (v.aim === 'explore') out.push(el('p', 'note', left <= 1 ? T.seekingSoon : T.seeking(left)));
+    else out.push(el('p', 'note', left <= 1 ? T.homeSoon(placeText(v.partner).name, v.aim) : T.backIn(placeText(v.partner).name, v.aim, left)));
   }
 
   // the form
-  const places = destinationsOf(s);
+  const west = levelOf(s).west !== undefined;
+  const known = destinationsOf(s);
   out.push(el('h4', '', T.send));
-  if (!places.length) {
+  if (!known.length && !west) {
     out.push(el('p', 'note', T.none));
     return out;
   }
   const pick = choice.get(b.id) ?? { aim: 'trade' as Aim };
+  const seek = nextLand(s);
+  // found lands are not raided, and an explorer goes only to the one land there is to seek
+  const places: PartnerId[] = pick.aim === 'explore' ? (seek ? [seek] : []) : pick.aim === 'raid' ? known.filter((id) => !partnerById(id).unfound) : known;
   const to = pick.to && places.includes(pick.to) ? pick.to : places[0];
   const choose = (patch: { aim?: Aim; to?: PartnerId }): void => {
     choice.set(b.id, { aim: patch.aim ?? pick.aim, to: patch.to ?? to });
     refresh();
   };
   const aims = el('div', 'orders');
-  for (const aim of ['trade', 'raid'] as const) {
+  for (const aim of west ? (['trade', 'raid', 'explore'] as const) : (['trade', 'raid'] as const)) {
     const bt = el('button', 'plain', T[aim]);
     bt.type = 'button';
     bt.setAttribute('aria-pressed', String(pick.aim === aim));
@@ -86,13 +93,17 @@ export function voyageCard(s: GameState, b: Building, refresh: () => void): HTML
     aims.append(bt);
   }
   out.push(aims);
+  if (to === undefined) {
+    out.push(el('p', 'note', pick.aim === 'explore' ? T.nothingLeft : T.none));
+    return out;
+  }
 
   const list = el('div', 'dests');
   for (const id of places) {
-    const name = placeText(id).name;
-    const shut = routeClosed(s, id);
+    const name = pick.aim === 'explore' ? '' : placeText(id).name;
+    const shut = pick.aim !== 'explore' && routeClosed(s, id);
     const noRoute = pick.aim === 'trade' && !s.routes.includes(id);
-    const label = shut ? T.closedTill(name, monthsTo(s, s.closed[id] ?? 0)) : noRoute ? T.notOpen(name) : T.place(name, voyageMonths(id), voyageRisk(s, pick.aim, id));
+    const label = pick.aim === 'explore' ? T.unknown(voyageMonths(id), voyageRisk(s, pick.aim, id)) : shut ? T.closedTill(name, monthsTo(s, s.closed[id] ?? 0)) : noRoute ? T.notOpen(name) : T.place(name, voyageMonths(id), voyageRisk(s, pick.aim, id));
     const bt = el('button', 'dest plain', label);
     bt.type = 'button';
     bt.setAttribute('aria-pressed', String(id === to));
@@ -116,7 +127,8 @@ export function voyageCard(s: GameState, b: Building, refresh: () => void): HTML
   out.push(el('p', 'note', T.arms(armsCarried(s))));
   const want = expected(s, aim, to);
   const names = (gs: Good[]): string => gs.map((g) => t.goods[g].toLowerCase()).join(', ');
-  if (aim === 'trade') {
+  if (aim === 'explore') out.push(el('p', 'note', T.exploreNote));
+  else if (aim === 'trade') {
     out.push(el('p', 'note', T.sells(t, Math.round(want.silver), names(Object.keys(tradeCargo(s, to)) as Good[]))));
     if (want.goods.length) out.push(el('p', 'note', T.buys(names(want.goods))));
   } else {

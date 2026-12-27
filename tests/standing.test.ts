@@ -34,8 +34,8 @@ describe('the front page standing line', () => {
     expect(standingLine([top[0].id], rome, 0, top)).toContain('Heir of Viriato');
   });
 
-  it('has a top rung for each civilization, and winning its last level reaches it: the Norse six, Rome seven', () => {
-    expect(topRank('norse')).toBe(6);
+  it('has a top rung for each civilization, and winning its last level reaches it: seven for both', () => {
+    expect(topRank('norse')).toBe(7);
     expect(topRank('rome')).toBe(TOP_RANK);
     for (const civ of ['rome', 'norse'] as const) {
       const all = LEVELS.filter((l) => l.civ === civ);

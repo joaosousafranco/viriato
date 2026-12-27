@@ -21,7 +21,7 @@ export const LIMIT_MAX = 160;
 
 /** The towns this level can reach. */
 export const partnersOf = (s: GameState): Partner[] =>
-  PARTNERS.filter((p) => levelOf(s).partners.includes(p.id) && relation(civById(s.civ), civById(p.civ))?.trade);
+  PARTNERS.filter((p) => (levelOf(s).partners.includes(p.id) || (s.found as string[]).includes(p.id)) && relation(civById(s.civ), civById(p.civ))?.trade);
 
 export function openRoute(s: GameState, id: PartnerId): boolean {
   const p = partnersOf(s).find((o) => o.id === id);

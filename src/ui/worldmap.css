@@ -83,3 +83,6 @@
   .world .stepper span { margin-right: auto; }
   .world .good-switches { grid-column: 1; }
 }
+
+/* a land nobody has found yet */
+.country .mist { fill: #e8edf0; opacity: 0.4; pointer-events: none; }

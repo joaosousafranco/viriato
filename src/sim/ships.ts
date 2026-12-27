@@ -30,6 +30,12 @@ export const SLOT: Record<string, number> = {
   ushbuna: 7 / 12,
   aldeigja_p: 3 / 4,
   qadis: 5 / 6,
+  foroyar: 1 / 24,
+  island: 1 / 8,
+  graenland: 5 / 24,
+  helluland: 7 / 24,
+  markland: 3 / 8,
+  vinland: 11 / 12,
 };
 const SEA = PARTNERS.filter((p) => p.sea);
 const departure = (id: string): number => Math.floor((SLOT[id] ?? 0) * SHIP_INTERVAL);

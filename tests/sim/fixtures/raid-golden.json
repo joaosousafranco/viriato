@@ -1924,6 +1924,33 @@
    ]
   ]
  },
+ "brattahlid": {
+  "raids": 3,
+  "slain": 6,
+  "funds": 9985259,
+  "tick": 19200,
+  "status": "playing",
+  "ruins": [
+   [
+    "house",
+    24,
+    29,
+    8221
+   ],
+   [
+    "house",
+    23,
+    29,
+    8291
+   ],
+   [
+    "house",
+    22,
+    29,
+    8361
+   ]
+  ]
+ },
  "gap-valley": {
   "raids": 2,
   "slain": 0,

@@ -253,7 +253,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     post.clone().translate(0.36, 0.07, 0),
     new THREE.BoxGeometry(0.8, 0.045, 0.03).translate(0, 0.105, 0),
   ]);
-  const blockMesh = new THREE.InstancedMesh(blockGeo, new THREE.MeshStandardMaterial({ color: '#8f2f24', roughness: 0.8 }), 64);
+  const blockMesh = new THREE.InstancedMesh(blockGeo, new THREE.MeshStandardMaterial({ color: '#8f2f24', roughness: 0.8 }), 144);
   blockMesh.count = 0;
   blockMesh.castShadow = true;
   blockMesh.frustumCulled = false;
@@ -308,7 +308,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
   );
   setDetail(archGeo, LAYER.stone, 3.2);
   const masonry = applyDetail(new THREE.MeshStandardMaterial({ color: '#c9bca2', roughness: 0.95 }), { sway: 0, grime: 0 });
-  piece('pipe', archGeo, masonry, 2048);
+  piece('pipe', archGeo, masonry, 4608);
   // the water in the channel: drawn along +x, running that way
   const flowTime = { value: 0 };
   const flowMat = new THREE.MeshStandardMaterial({ color: '#3d86ad', roughness: 0.18, metalness: 0.1 });
@@ -344,7 +344,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     ].map(flat),
   );
   setDetail(joinGeo, LAYER.stone, 3.2);
-  piece('pipeJoin', joinGeo, masonry, 256);
+  piece('pipeJoin', joinGeo, masonry, 576);
   const joinWater = (reverse: boolean): THREE.BufferGeometry => {
     const g = new THREE.PlaneGeometry(JOIN, 0.145).rotateX(-Math.PI / 2).translate(jx, DECK + 0.07, 0);
     const uv = g.attributes.uv as THREE.BufferAttribute;
@@ -352,8 +352,8 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     for (let k = 0; k < uv.count; k++) uv.setX(k, reverse ? 1 - uv.getX(k) * JOIN : uv.getX(k) * JOIN);
     return g;
   };
-  piece('joinWaterIn', joinWater(false), flowMat, 256);
-  piece('joinWaterOut', joinWater(true), flowMat, 256);
+  piece('joinWaterIn', joinWater(false), flowMat, 576);
+  piece('joinWaterOut', joinWater(true), flowMat, 576);
   // the water standing in a full reservoir: slow rings spreading from where the channel pours in
   const tankMat = new THREE.MeshStandardMaterial({ color: '#2f7396', roughness: 0.12, metalness: 0.15 });
   tankMat.onBeforeCompile = (shader) => {
@@ -372,25 +372,25 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.7, edge);`,
       );
   };
-  piece('tankWater', new THREE.PlaneGeometry(1.54, 1.54).rotateX(-Math.PI / 2).translate(0, 0.632, 0), tankMat, 64);
+  piece('tankWater', new THREE.PlaneGeometry(1.54, 1.54).rotateX(-Math.PI / 2).translate(0, 0.632, 0), tankMat, 144);
   for (const n of ['joinWaterIn', 'joinWaterOut', 'tankWater']) pieces.get(n)!.castShadow = false;
-  piece('pipeWater', new THREE.PlaneGeometry(1, 0.145).rotateX(-Math.PI / 2).translate(0, DECK + 0.07, 0), flowMat, 2048);
+  piece('pipeWater', new THREE.PlaneGeometry(1, 0.145).rotateX(-Math.PI / 2).translate(0, DECK + 0.07, 0), flowMat, 4608);
   pieces.get('pipeWater')!.castShadow = false;
   // town wall, gate and bridge: stone with a block texture, built in romanPieces.ts
   const r = romanPieces();
-  piece('wallPost', r.wallPost, stone, 1024);
-  piece('wallArm', r.wallArm, darkStone, 4096);
-  piece('gate', r.gate, stone, 64);
-  piece('gateDoors', r.gateDoors, doorTimber, 64);
-  piece('wallPost1', r.wallPost1, darkStone, 1024);
-  piece('wallPost2', r.wallPost2, darkStone, 1024);
-  piece('wallArm1', r.wallArm1, darkStone, 4096);
-  piece('wallArm2', r.wallArm2, darkStone, 4096);
-  piece('gateDoors2', r.gateDoors2, doorTimber, 64);
-  piece('gate1', r.gate1, darkStone, 64);
-  piece('gateDoors1', r.gateDoors1, doorTimber, 64);
-  piece('gate2', r.gate2, darkStone, 64);
-  piece('bridge', r.bridge, stone, 256);
+  piece('wallPost', r.wallPost, stone, 2304);
+  piece('wallArm', r.wallArm, darkStone, 9216);
+  piece('gate', r.gate, stone, 144);
+  piece('gateDoors', r.gateDoors, doorTimber, 144);
+  piece('wallPost1', r.wallPost1, darkStone, 2304);
+  piece('wallPost2', r.wallPost2, darkStone, 2304);
+  piece('wallArm1', r.wallArm1, darkStone, 9216);
+  piece('wallArm2', r.wallArm2, darkStone, 9216);
+  piece('gateDoors2', r.gateDoors2, doorTimber, 144);
+  piece('gate1', r.gate1, darkStone, 144);
+  piece('gateDoors1', r.gateDoors1, doorTimber, 144);
+  piece('gate2', r.gate2, darkStone, 144);
+  piece('bridge', r.bridge, stone, 576);
 
   // a Norse town raises the same works in timber: a palisade of stakes, a gatehouse tower, a plank bridge. They join as the stone ones do.
   const norse = art.endsWith('/norse');
@@ -399,18 +399,18 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     const stakes = new THREE.MeshStandardMaterial({ color: '#8a6a45', roughness: 0.95 });
     const deck = new THREE.MeshStandardMaterial({ color: '#7a5a3a', roughness: 0.95 });
     const turf = new THREE.MeshStandardMaterial({ color: '#5a6a38', roughness: 1 });
-    piece('wallPostN', n.wallPostN, stakes, 1024);
-    piece('wallArmN', n.wallArmN, stakes, 4096);
-    piece('gateN', n.gateN, timber, 64);
-    piece('gateRoofN', n.gateRoofN, turf, 64);
-    piece('bridgeN', n.bridgeN, deck, 256);
-    piece('wallPostN1', n.wallPostN1, stakes, 1024);
-    piece('wallPostN2', n.wallPostN2, stakes, 1024);
-    piece('wallArmN1', n.wallArmN1, stakes, 4096);
-    piece('wallArmN2', n.wallArmN2, stakes, 4096);
-    piece('gateN1', n.gateN1, timber, 64);
-    piece('gateN2', n.gateN2, timber, 64);
-    piece('gateRoofN2', n.gateRoofN2, turf, 64);
+    piece('wallPostN', n.wallPostN, stakes, 2304);
+    piece('wallArmN', n.wallArmN, stakes, 9216);
+    piece('gateN', n.gateN, timber, 144);
+    piece('gateRoofN', n.gateRoofN, turf, 144);
+    piece('bridgeN', n.bridgeN, deck, 576);
+    piece('wallPostN1', n.wallPostN1, stakes, 2304);
+    piece('wallPostN2', n.wallPostN2, stakes, 2304);
+    piece('wallArmN1', n.wallArmN1, stakes, 9216);
+    piece('wallArmN2', n.wallArmN2, stakes, 9216);
+    piece('gateN1', n.gateN1, timber, 144);
+    piece('gateN2', n.gateN2, timber, 144);
+    piece('gateRoofN2', n.gateRoofN2, turf, 144);
   }
 
   const m4 = new THREE.Matrix4();
@@ -466,7 +466,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
     for (let i = 0; i < s.occ.length; i++)
       if (s.occ[i] === ROAD) push('road', (i % MAP_SIZE) + 0.5, Math.floor(i / MAP_SIZE) + 0.5, Math.floor(hash(i, 5) * 4), 0.012);
 
-    s.blocks.slice(0, 64).forEach((i, n) => {
+    s.blocks.slice(0, 144).forEach((i, n) => {
       const x = i % MAP_SIZE;
       const y = Math.floor(i / MAP_SIZE);
       // span the road: face along it if the neighbours east and west are road
@@ -474,7 +474,7 @@ export async function createBuildingLayer(scene: THREE.Scene, occupancy: THREE.T
       q.setFromAxisAngle(up, along ? Math.PI / 2 : 0);
       blockMesh.setMatrixAt(n, m4.compose(p.set(x + 0.5, 0.012, y + 0.5), q, one));
     });
-    blockMesh.count = Math.min(64, s.blocks.length);
+    blockMesh.count = Math.min(144, s.blocks.length);
     blockMesh.instanceMatrix.needsUpdate = true;
 
     const counts = new Map<string, number>();

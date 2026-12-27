@@ -936,7 +936,7 @@ const ROSTER: Level[] = [
 export const coreOf = (level: Level): Core => level.core ?? { x: 0, y: 0 };
 
 /** The step from each edge into the map. */
-const INWARD: Record<Side, [number, number]> = { west: [1, 0], east: [-1, 0], north: [0, 1], south: [0, -1] };
+export const INWARD: Record<Side, [number, number]> = { west: [1, 0], east: [-1, 0], north: [0, 1], south: [0, -1] };
 
 /** Where the road comes in: on the edge of the map, in line with the entry to the level's own land. */
 export function entryAt(level: Level): Entry {

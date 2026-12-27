@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { byId } from '../sim/build';
-import { GameState, MAP_SIZE, ROAD, T, idx, inMap } from '../sim/types';
+import { INWARD, coreOf, entryAt, levelById } from '../sim/levels';
+import { CORE_SIZE, GameState, MAP_SIZE, ROAD, T, idx, inMap } from '../sim/types';
 
 export type CamMode = 'classic' | 'free' | 'street';
 
@@ -9,7 +10,7 @@ export const CLASSIC_PITCH = 35 * DEG;
 export const MIN_PITCH = 6 * DEG;
 export const MAX_PITCH = 86 * DEG;
 export const MIN_DISTANCE = 2.2;
-export const MAX_DISTANCE = 90;
+export const MAX_DISTANCE = MAP_SIZE * 1.5;
 export const EYE_HEIGHT = 0.155;
 export const WALK_SPEED = 0.4; // tiles per second
 const BODY = 0.07;
@@ -30,8 +31,8 @@ export interface Rig {
   rotate(rad: number): void;
   tilt(rad: number): void;
   snap(): void;
-  /** Back to the opening view over the road in, for a town just opened. */
-  reset(): void;
+  /** Back to the opening view, looking at `at` (the Valley's by default), for a town just opened. */
+  reset(at?: { x: number; z: number }): void;
   look(dxPx: number, dyPx: number): void;
   move(forward: number, strafe: number, dt: number, s: GameState): void;
   update(dt: number): void;
@@ -50,6 +51,21 @@ export function nextCamera(m: CamMode): CamMode {
 /** Where the street view's exit leads: on round the cycle, so no view is ever out of reach. */
 export function leaveStreet(): CamMode {
   return nextCamera('street');
+}
+
+/** How far in from where the road reaches the level's own land a town is first looked at. */
+const LOOK_IN = 14;
+
+/** Where a town just opened is looked at: on its own land, which the road may only reach after a long way from the edge. */
+export function openingView(s: GameState): { x: number; z: number } {
+  const core = coreOf(levelById(s.level));
+  const { x, y } = s.entry;
+  const { side } = entryAt(levelById(s.level));
+  const [dx, dy] = INWARD[side];
+  // along the edge the road keeps its line, kept well clear of the core's corners; inwards it is measured from the core's side
+  const along = (v: number, from: number): number => Math.min(Math.max(v - from, LOOK_IN), CORE_SIZE - LOOK_IN) + from;
+  if (dx) return { x: core.x + (dx > 0 ? LOOK_IN : CORE_SIZE - LOOK_IN), z: along(y, core.y) };
+  return { x: along(x, core.x), z: core.y + (dy > 0 ? LOOK_IN : CORE_SIZE - LOOK_IN) };
 }
 
 export function clampTarget(x: number, z: number): { x: number; z: number } {
@@ -219,8 +235,8 @@ export function createRig(): Rig {
       const q = Math.PI / 2;
       yawGoal = Math.round((yaw - q / 2) / q) * q + q / 2;
     },
-    reset() {
-      target.set(14, 0, 30);
+    reset(at = { x: 14, z: 30 }) {
+      target.set(at.x, 0, at.z);
       yaw = 45 * DEG;
       yawGoal = null;
       pitch = freePitch = 36 * DEG;

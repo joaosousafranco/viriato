@@ -22,7 +22,7 @@ function raiderFigure(r: Raider, loaded: (f: Figure) => boolean): Figure {
   return r.civ === 'andalus' && loaded(own) ? own : plain;
 }
 
-const CAPACITY = 256;
+const CAPACITY = 512;
 /** Models are built 0.27 tall; a tile is about ten metres, so a person stands about 0.165. */
 const SCALE = 0.62;
 /** Ground covered by one full stride (two steps): matches the leg swing so feet do not slide. */

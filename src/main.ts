@@ -3,7 +3,7 @@ import { createCommand } from './input/command';
 import { createKeys } from './input/keys';
 import { Gesture, Tool, attachPointer, createGestures, lineTiles, rectTiles } from './input/pointer';
 import { ticksFor } from './loop';
-import { CamMode, createRig, leaveStreet, nextCamera } from './render/cameras';
+import { CamMode, createRig, leaveStreet, nextCamera, openingView } from './render/cameras';
 import { createInteriors } from './render/interiors';
 import { createBuildingLayer, renderThumbnails } from './render/models';
 import { createView } from './render/scene';
@@ -158,7 +158,7 @@ function play(town: GameState): void {
   home.hide();
   hud.reset();
   adopt(town);
-  rig.reset();
+  rig.reset(openingView(town));
   playing = true;
   save();
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { clampTarget, createRig, leaveStreet, nextCamera, streetCanStand } from '../src/render/cameras';
+import { MAX_DISTANCE, clampTarget, createRig, leaveStreet, nextCamera, openingView, streetCanStand } from '../src/render/cameras';
 import { place } from '../src/sim/build';
-import { createValley } from '../src/sim/levels';
+import { coreOf, createLevel, createValley, levelById, LEVELS } from '../src/sim/levels';
 import { T, idx, MAP_SIZE } from '../src/sim/types';
 
 const DEG = Math.PI / 180;
@@ -46,10 +46,26 @@ describe('camera rig', () => {
     expect(rig.pitch).toBeCloseTo(6 * DEG, 5);
     rig.zoom(1000);
     rig.update(5);
-    expect(rig.distance).toBeCloseTo(90, 3);
+    expect(rig.distance).toBeCloseTo(MAX_DISTANCE, 3);
+    expect(MAX_DISTANCE).toBeGreaterThanOrEqual(MAP_SIZE * 1.5);
     rig.zoom(0.00001);
     rig.update(5);
     expect(rig.distance).toBeCloseTo(2.2, 3);
+  });
+  it('opens over the level own land, a little way in from where the road reaches it', () => {
+    expect(openingView(createValley())).toEqual({ x: 14, z: 30 });
+    for (const level of LEVELS) {
+      const core = coreOf(level);
+      const at = openingView(createLevel(level.id));
+      expect(at.x - core.x, level.id).toBeGreaterThanOrEqual(14);
+      expect(at.x - core.x, level.id).toBeLessThanOrEqual(46);
+      expect(at.z - core.y, level.id).toBeGreaterThanOrEqual(14);
+      expect(at.z - core.y, level.id).toBeLessThanOrEqual(46);
+    }
+    const rig = createRig();
+    rig.reset(openingView(createLevel('balsa')));
+    const core = coreOf(levelById('balsa'));
+    expect(rig.target.z).toBe(core.y + 14);
   });
   it('walks in street view without entering buildings', () => {
     const s = createValley();

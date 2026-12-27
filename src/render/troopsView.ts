@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GameState, MAP_SIZE } from '../sim/types';
+import { marchShow } from './marchShow';
 import { loadModel, modelMaterial } from './models';
 
 const CAPACITY = 64;
@@ -26,6 +27,13 @@ export async function createTroopsView(scene: THREE.Scene, art = 'models'): Prom
         // the cloth stirs in the wind
         q.setFromAxisAngle(up, Math.sin(seconds * 1.3 + t.fort) * 0.12);
         p.set((t.standard % MAP_SIZE) + 0.5, 0, Math.floor(t.standard / MAP_SIZE) + 0.5);
+        mesh.setMatrixAt(n++, m.compose(p, q, one));
+      }
+      // the standard goes at the head of a column marching to a hillfort
+      for (const head of marchShow(s, 0)) {
+        if (!head.bearer || n >= CAPACITY) continue;
+        q.setFromAxisAngle(up, head.heading);
+        p.set(head.x + 0.5, 0, head.y + 0.5);
         mesh.setMatrixAt(n++, m.compose(p, q, one));
       }
       mesh.count = n;

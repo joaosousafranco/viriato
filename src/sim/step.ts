@@ -6,6 +6,7 @@ import { rollLedger } from './ledger';
 import { stepDefence } from './defence';
 import { stepUnlocks } from './availability';
 import { stepTroops } from './troops';
+import { stepHillforts } from './hillforts';
 import { stepFavour } from './favour';
 import { stepMarket } from './market';
 import { stepGods } from './gods';
@@ -38,6 +39,7 @@ export function step(s: GameState): void {
   stepVoyages(s);
   stepDefence(s);
   stepTroops(s);
+  stepHillforts(s);
   stepHouses(s);
   stepFire(s);
   stepSlavery(s);

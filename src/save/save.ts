@@ -1,6 +1,7 @@
 import { freshGod } from '../sim/gods';
 import { INCOME, SPENDING, newBooks } from '../sim/ledger';
 import { PARTNERS, partnerById } from '../sim/partners';
+import { HILLFORTS } from '../sim/hillforts';
 import { LEVELS, levelById } from '../sim/levels';
 import { PEACE_GAIN, cultureNow, prosperityNow } from '../sim/ratings';
 import { SALARY } from '../sim/purse';
@@ -176,6 +177,9 @@ export function loadGame(level: LevelId, store?: Store): LoadResult {
   if (typeof data.closed !== 'object' || data.closed === null || Array.isArray(data.closed)) data.closed = {};
   // Saves from before voyages west: nothing found yet, and only lands this game knows.
   data.found = Array.isArray(data.found) ? data.found.filter((id) => PARTNERS.some((p) => p.id === id && p.unfound)) : [];
+  // Saves from before hillforts: none won, and no cohort away.
+  if (typeof data.hillforts !== 'object' || data.hillforts === null || Array.isArray(data.hillforts)) data.hillforts = {};
+  data.campaigns = Array.isArray(data.campaigns) ? data.campaigns.filter((c) => c && c.to in HILLFORTS) : [];
   for (const k of ['feud', 'raidedAt'] as const) if (!isNum(data[k])) data[k] = 0;
   if (!Array.isArray(data.news)) data.news = [];
   if (typeof data.trade !== 'object' || data.trade === null) data.trade = {};

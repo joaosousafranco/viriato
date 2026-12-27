@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { VOLLEY_TICKS, spawnRaid, stepDefence } from '../../src/sim/defence';
 import { COHORT_MAX, STANDARD_RANGE, canSetStandard, cohortSize, muster, recall, setStandard, troopOf } from '../../src/sim/troops';
-import { MAP_SIZE, T, idx } from '../../src/sim/types';
+import { MAP_SIZE, T, idx, type Soldier } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
 
 function withFort() {
@@ -183,7 +183,7 @@ describe('a fort whose cohort is out in the field', () => {
   });
 
   /** A volley beat with the fort's men put into the given states; the raider's hit points before and after. */
-  function volleyWith(shape: (men: { state: 'home' | 'out' | 'wounded' }[], fortId: number, s: ReturnType<typeof town>) => void, staffed = true, beat = 1) {
+  function volleyWith(shape: (men: Soldier[], fortId: number, s: ReturnType<typeof town>) => void, staffed = true, beat = 1) {
     const { s, fort } = withFort();
     run(s, 20);
     spawnRaid(s, 1);

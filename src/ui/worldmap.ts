@@ -5,9 +5,11 @@ import { priceOf, quotaOf } from '../sim/market';
 import { reopensIn, routeClosed } from '../sim/fleet';
 import { nextLand } from '../sim/voyages';
 import { PartnerId, partnerById } from '../sim/partners';
+import { HELD_TRIBUTE, HILLFORTS, HillfortId, canPact, canStorm, hillfortsOf, pact, readyMen, storm, stormChance } from '../sim/hillforts';
+import { inStore } from '../sim/voyages';
 import { hasSlavery } from '../sim/slavery';
 import { IMPORT_MARKUP, LIMIT_MAX, LIMIT_STEP, costOf, left, openRoute, partnersOf, setTrade, townStock } from '../sim/trade';
-import { GOODS, GameState, Good, Kind, LevelId, PRICES } from '../sim/types';
+import { GOODS, GameState, Good, Kind, LevelId, PRICES, TICKS_PER_MONTH } from '../sim/types';
 import { dealLines } from './labour';
 import { ITALY_HILLS, ITALY_LAND, ITALY_RIVERS } from './italyMap';
 import { S, placeText, textOf } from './strings';
@@ -15,6 +17,8 @@ import { S, placeText, textOf } from './strings';
 export interface WorldOptions {
   state: GameState;
   tab?: 'map' | 'goods';
+  /** Opened from a fort: the first hill town is picked. */
+  hillforts?: boolean;
   /** Levels to choose between for the next town: the map then offers a start in place of trade. */
   choose?: LevelId[];
   onChoose?(level: LevelId): void;
@@ -310,12 +314,25 @@ function pin(where: [number, number], name: string, cls: string, mark: SVGElemen
   return g;
 }
 
+/** Where the hillforts stand, the closest pairs drawn a little apart so each can be tapped. */
+export const HILLS_AT: Record<HillfortId, [number, number]> = {
+  saoRomao: [-7.92, 40.4], tintinolho: [-7.2, 40.37], chibanes: [-8.97, 38.35], bevipo: [-8.31, 38.07], cola: [-8.3, 37.53], garvao: [-8.54, 37.81],
+  santaOlaia: [-8.85, 40.0], tavarede: [-8.86, 40.47], palheiros: [-6.57, 41.36], saoLourenco: [-8.6, 41.44], tamusia: [-6.2, 39.6], hornachuelos: [-6.07, 38.6],
+};
+
+/** The fort that would march: the one with the most soldiers at home that may go, else any, to say why none can. */
+export function marchingFort(s: GameState, to: HillfortId): number | null {
+  const forts = s.buildings.filter((b) => b.kind === 'fort').sort((a, b) => readyMen(s, b.id) - readyMen(s, a.id));
+  return (forts.find((b) => !canStorm(s, b.id, to)) ?? forts[0])?.id ?? null;
+}
+
 /** Every pin the map of a town shows: its partners' towns, or the sites to choose between, and the town itself. */
 export function pinsOf(s: GameState, choose?: LevelId[]): PinSpec[] {
   if (choose) return choose.map((id) => ({ id, at: SITES[id], name: textOf(levelById(id).civ).levels[id].name }));
   return [
     { id: 'mine', at: SITES[s.level], name: S.world.yourTown },
     ...partnersOf(s).map((p) => ({ id: p.id, ...townSpot(p.id, regionOf(s.level)), name: placeText(p.id).name })),
+    ...hillfortsOf(s).map((id) => ({ id, at: HILLS_AT[id], name: S.hillforts.names[id].name })),
   ];
 }
 
@@ -324,6 +341,10 @@ const dot = (): SVGElement => svg('circle', { class: 'mark', r: 2 });
 const arrow = (): SVGElement => svg('path', { class: 'mark', d: 'M-3.4 -1.1H0.6V-3.2L4 0L0.6 3.2V1.1H-3.4Z' });
 const westArrow = (): SVGElement => svg('path', { class: 'mark', d: 'M3.4 -1.1H-0.6V-3.2L-4 0L-0.6 3.2V1.1H3.4Z' });
 const home = (): SVGElement => svg('path', { class: 'mark', d: 'M-2.6 2.4V-0.8L0-3.2L2.6-0.8V2.4Z' });
+
+const fortMark = (): SVGElement => svg('path', { class: 'mark', d: 'M-3 2V-1.4L-1.8 -3L-0.6 -1.4H0.6L1.8 -3L3 -1.4V2Z' });
+/** A flag over a hillfort that is an ally or held. */
+const flag = (): SVGElement => svg('path', { class: 'flag', d: 'M0 -3V-9H5L3.6 -7.4L5 -5.8H0.8V-3Z' });
 
 /** The country: sea, land, rivers and hills. */
 function land(civ: CivId, region: Region): SVGSVGElement {
@@ -369,6 +390,8 @@ export function worldMap(o: WorldOptions): HTMLElement {
   let tab = o.tab ?? 'map';
   let town: PartnerId | null = partnersOf(s).find((p) => s.routes.includes(p.id))?.id ?? partnersOf(s)[0]?.id ?? null;
   let site: LevelId | null = o.choose?.[0] ?? null;
+  // a hill town picked on the map takes the panel from the trading town
+  let hill: HillfortId | null = o.hillforts ? (hillfortsOf(s)[0] ?? null) : null;
 
   const changed = (): void => {
     o.onChange?.();
@@ -429,10 +452,19 @@ export function worldMap(o: WorldOptions): HTMLElement {
       m.append(svg('path', { class: `route${way || p.sea ? ' sea' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, d }));
     }
     for (const p of partnersOf(s))
-      add(p.id, townSpot(p.id, regionOf(s.level)).at, placeText(p.id).name, `town${p.sea ? ' port' : ''}${townSpot(p.id, regionOf(s.level)).edge ? ' offmap' : ''}${p.id === town ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, townSpot(p.id, regionOf(s.level)).edge ? (FAR_WEST[p.id] && regionOf(s.level) === 'north' ? westArrow() : arrow()) : dot(), () => {
+      add(p.id, townSpot(p.id, regionOf(s.level)).at, placeText(p.id).name, `town${p.sea ? ' port' : ''}${townSpot(p.id, regionOf(s.level)).edge ? ' offmap' : ''}${p.id === town && !hill ? ' picked' : ''}${s.routes.includes(p.id) ? ' open' : ''}`, townSpot(p.id, regionOf(s.level)).edge ? (FAR_WEST[p.id] && regionOf(s.level) === 'north' ? westArrow() : arrow()) : dot(), () => {
         town = p.id;
+        hill = null;
         draw();
       });
+    for (const id of hillfortsOf(s)) {
+      const stance = s.hillforts[id]?.stance;
+      add(id, HILLS_AT[id], S.hillforts.names[id].name, `fort${stance ? ` ${stance}` : ''}${id === hill ? ' picked' : ''}`, fortMark(), () => {
+        hill = id;
+        draw();
+      });
+      if (stance) m.lastElementChild!.append(flag());
+    }
     // the land not yet found is a patch of mist, with no name
     const unfound = nextLand(s);
     if (unfound) {
@@ -468,7 +500,44 @@ export function worldMap(o: WorldOptions): HTMLElement {
   /** "Rome · 218 BC – AD 409": whose land a town is in. */
   const civLine = (id: CivId): HTMLElement => el('p', 'civ-note', `${S.civs[id].name} · ${S.civSpan(civById(id).from, civById(id).to)}`);
 
+  function hillPanel(id: HillfortId): HTMLElement {
+    const panel = el('div', 'panel');
+    const f = HILLFORTS[id];
+    const t = S.hillforts;
+    const goods = textOf(s.civ).goods;
+    const good = (g: Good): string => goods[g].toLowerCase();
+    const stance = s.hillforts[id]?.stance;
+    panel.append(el('p', 'civ-note', stance ? t[stance] : t.free), el('h3', '', t.names[id].name), el('p', '', t.names[id].line));
+    if (stance) {
+      panel.append(el('p', 'fine', stance === 'ally' ? t.allyNote(good(f.gives), f.yearly) : t.heldNote(HELD_TRIBUTE)));
+      return panel;
+    }
+    const campaign = s.campaigns.find((c) => c.to === id);
+    if (campaign) {
+      panel.append(el('p', 'fine', t.marching(t.names[id].name, Math.max(1, Math.ceil((campaign.back - s.tick) / TICKS_PER_MONTH)))));
+      return panel;
+    }
+    panel.append(el('p', '', t.wants(f.amount, good(f.wants), Math.floor(inStore(s, f.wants)), f.yearly, good(f.gives))));
+    const send = button('go', t.pact, () => {
+      if (pact(s, id)) changed();
+    });
+    const unable = canPact(s, id);
+    send.disabled = !!unable;
+    panel.append(send, ...(unable ? [el('p', 'warn', t.why[unable])] : []));
+    panel.append(el('p', '', `${t.garrison(f.guard)} ${t.storm(f.months, HELD_TRIBUTE)}`));
+    const fort = marchingFort(s, id);
+    const refusal = fort === null ? 'nofort' : canStorm(s, fort, id);
+    if (fort !== null && !refusal) panel.append(el('p', 'aim', t.chance(readyMen(s, fort), Math.round(stormChance(readyMen(s, fort), f.guard) * 100))));
+    const go = button('go', t.march, () => {
+      if (fort !== null && storm(s, fort, id)) changed();
+    });
+    go.disabled = !!refusal;
+    panel.append(go, ...(refusal ? [el('p', 'warn', t.why[refusal])] : []));
+    return panel;
+  }
+
   function townPanel(): HTMLElement {
+    if (hill) return hillPanel(hill);
     const panel = el('div', 'panel');
     if (o.choose) {
       if (!site) return panel;
@@ -606,6 +675,8 @@ export function worldMap(o: WorldOptions): HTMLElement {
       const view = el('div', 'view');
       view.append(map(), townPanel());
       root.append(view);
+      // the hill towns are told of under the map, for a town that has any
+      if (hillfortsOf(s).length && !o.choose) view.append(el('p', 'civ-note hill-hint', S.hillforts.hint));
     } else {
       const list = el('ul', 'goods');
       for (const g of GOODS.filter((x) => civById(s.civ).goods.includes(x))) list.append(goodRow(g));

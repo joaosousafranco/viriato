@@ -1,5 +1,6 @@
 import type { Books } from './ledger';
 import type { CivId } from './civs';
+import type { Campaign, HillfortId, Stance } from './hillforts';
 import type { PartnerId, WestPartnerId } from './partners';
 
 export const MAP_SIZE = 60;
@@ -396,7 +397,7 @@ export type News =
   | 'ablaze' | 'doused' | 'fire' | 'collapse' | 'raid' | 'sacked' | 'repelled' | 'breach'
   | 'request' | 'requestSoon' | 'requestLate' | 'requestLost' | 'requestSent' | 'displeased' | 'wrath' | 'calmed' | 'warband'
   | 'threeYears' | 'oneYear' | 'heldOut' | 'leaving' | 'fellSick' | 'standardLost' | 'cohortScattered' | 'cohortUnstaffed' | 'stageDone' | 'workDone' | 'enslavedWarn' | 'captives' | 'revolt' | 'flight'
-  | `thralls:${number}` | `found:${WestPartnerId}` // a raid brought this many people home
+  | `thralls:${number}` | `found:${WestPartnerId}` | 'hillfortMarch' | `hillfort:${'won' | 'lost'}:${HillfortId}` // a raid brought this many people home
   | `angry:${God}` | `smitten:${God}` | `blessed:${God}` | `festival:${God}`
   | `market:${number}`; // a price or a demand changed: its place in the level's list
 
@@ -460,7 +461,8 @@ export interface Soldier {
   hp: number;
   path: number[];
   /** At the fort, out on the march or at camp, or walking home hurt. */
-  state: 'home' | 'out' | 'wounded';
+  /** `away`: marched on a hillfort, off the map. */
+  state: 'home' | 'out' | 'wounded' | 'away';
   /** Tick before which a man with no way home does not look for one again. Missing means now. */
   retry?: number;
   /** His own place in the camp round the standard, kept when others fall. Given when he first camps. */
@@ -536,6 +538,8 @@ export interface GameState {
   tradeLimit: Partial<Record<Good, number>>; // goods held back from sale, or the most to hold when buying
   routes: PartnerId[]; // trade routes opened
   found: WestPartnerId[]; // western lands a voyage has found
+  hillforts: Partial<Record<HillfortId, { stance: Stance; since: number }>>;
+  campaigns: Campaign[]; // cohorts marched on a hillfort
   traded: Record<string, number>; // units this year, by "partner:good"
   idled: Good[]; // goods whose workshops are stood down
   stockpiled: Good[]; // goods held in store: not sold, nor taken by workshops, markets or forts

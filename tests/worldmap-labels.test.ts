@@ -28,7 +28,7 @@ describe('the world map labels, across the whole campaign', () => {
       const s = createLevel(l.id);
       const pins = pinsOf(s);
       expect(pins[0].id).toBe('mine');
-      expect(pins.length).toBe(1 + l.partners.length);
+      expect(pins.length).toBe(1 + l.partners.length + (l.hillforts?.length ?? 0));
       for (const [id, a] of placeLabels(pins)) {
         expect(a.box.x0, `${l.id}/${id}`).toBeGreaterThanOrEqual(0);
         expect(a.box.x1, `${l.id}/${id}`).toBeLessThanOrEqual(MAP_W);

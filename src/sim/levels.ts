@@ -2,6 +2,7 @@ import { canPlace, place } from './build';
 import { CivId, civById } from './civs';
 import { BALSA_ENTRY, DYFLIN_RUBBLE, birkaTiles, dyflinTiles, fjordTiles, hedebyTiles, jorvikRiver, jorvikTiles, kaupangTiles, ribeRiver, ribeTiles, MIROBRIGA_ENTRY, aeminiumTiles, balsaTiles, bracaraTiles, emeritaRiver, emeritaTiles, River, estuaryRiver, estuaryTiles, mirobrigaTiles, vipascaTiles, mountainRiver, mountainTiles, plainTiles, valleyRiver, valleyTiles, qabtilTiles, tagusTiles, brattahlidTiles, aquileiaTiles, bovianumTiles, canusiumTiles, capuaRiver, capuaTiles, palatiumTiles, romaTiles, syracusaeTiles, tarentumTiles, tiberRiver, tusculumTiles, veiiRiver, veiiTiles, aufidusRiver } from './maps';
 import { PartnerId, WestPartnerId, partnerById } from './partners';
+import type { HillfortId } from './hillforts';
 import { freshGods } from './gods';
 import { newBooks } from './ledger';
 import { DEFAULT_TAX, DEFAULT_WAGES, Difficulty, FAVOUR_START, FIRST_RAID, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, WorkKind, freshEnslaved, idx } from './types';
@@ -130,6 +131,8 @@ export interface Level {
   partners: PartnerId[];
   /** The western lands a voyage can find from here, in the order they are found. */
   west?: WestPartnerId[];
+  /** The hillforts near this town, to be won by pact or by storm. */
+  hillforts?: HillfortId[];
   /** How the markets change as the years pass, in date order. */
   market: MarketEvent[];
   land: Land;
@@ -238,6 +241,7 @@ export const LEVELS: Level[] = [
     step: 3,
     war: true,
     mixed: MIXED,
+    hillforts: ['saoRomao', 'tintinolho'],
     partners: ['scallabis', 'conimbriga', 'corduba'],
     funds: 4000,
     goal: { people: 300, culture: 40, prosperity: 45, peace: 60, favour: 45, years: 8 },
@@ -262,6 +266,7 @@ export const LEVELS: Level[] = [
     step: 4,
     entry: MIROBRIGA_ENTRY,
     raidFrom: ['north', 'east'],
+    hillforts: ['chibanes', 'bevipo'],
     partners: ['ebora', 'myrtilis', 'gades', 'olisipo'],
     funds: 5000,
     goal: { people: 400, culture: 55, prosperity: 50, peace: 40, favour: 50, gods: 50 },
@@ -317,6 +322,7 @@ export const LEVELS: Level[] = [
     // the ridge shuts the town off to the east: raiders come through its passes
     raidFrom: ['east'],
     // no sea touches these hills, so Gades is left out; Scallabis sells the olives and grapes the land cannot grow
+    hillforts: ['cola', 'garvao'],
     partners: ['myrtilis', 'corduba', 'ebora', 'scallabis'],
     funds: 5000,
     // commanding troops arrives with its system; for now the town holds out ten years
@@ -347,6 +353,7 @@ export const LEVELS: Level[] = [
     step: 6,
     // the Mondego runs along the south: raiders come down the east and north edges, on the town's own side of it
     raidFrom: ['east', 'north'],
+    hillforts: ['santaOlaia', 'tavarede'],
     partners: ['conimbriga', 'scallabis', 'olisipo', 'portuscale'],
     funds: 6000,
     goal: { people: 650, culture: 70, prosperity: 65, peace: 45, favour: 60, work: 'cryptoporticus' },
@@ -372,6 +379,7 @@ export const LEVELS: Level[] = [
     war: true,
     mixed: MIXED,
     raidFrom: ['north', 'east'],
+    hillforts: ['saoLourenco', 'palheiros'],
     partners: ['portuscale', 'conimbriga', 'scallabis'],
     funds: 6000,
     goal: { people: 600, culture: 50, prosperity: 50, peace: 60, favour: 45, years: 12 },
@@ -396,6 +404,7 @@ export const LEVELS: Level[] = [
     civ: 'rome',
     builds: EVERY,
     step: 7,
+    hillforts: ['tamusia', 'hornachuelos'],
     partners: ['corduba', 'hispalis', 'ebora', 'myrtilis', 'olisipo', 'gades', 'ostia'],
     funds: 8000,
     goal: { people: 900, culture: 75, prosperity: 70, peace: 60, favour: 60, gods: 60, work: 'greattheatre' },
@@ -989,6 +998,8 @@ export function createLevel(id: LevelId, difficulty: Difficulty = 'normal'): Gam
     tradeLimit: {},
     routes: [],
     found: [],
+    hillforts: {},
+    campaigns: [],
     traded: {},
     idled: [],
     stockpiled: [],

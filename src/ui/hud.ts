@@ -30,6 +30,7 @@ import { godOf } from '../sim/gods';
 import { noteFor } from './council';
 import { CIVS, civById, makesIn, usesIn, type CivId } from '../sim/civs';
 import { ORDERS, type Order } from '../sim/troops';
+import { hillfortsOf } from '../sim/hillforts';
 import { S, needLabel, placeText, textOf, type CivText } from './strings';
 import { WorldOptions, worldMap } from './worldmap';
 import { wallCard } from './wallcard';
@@ -736,8 +737,10 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
         info.append(row(S.info.arms, String(Math.floor(b.goods.arms ?? 0))));
         const troop = s.troops.find((t) => t.fort === b.id);
         if (troop) {
-          const n = (k: 'home' | 'out' | 'wounded'): number => troop.men.filter((m) => m.state === k).length;
-          info.append(row(S.troops.cohort, S.troops.count(n('home'), n('out'), n('wounded'))));
+          const n = (k: 'home' | 'out' | 'wounded' | 'away'): number => troop.men.filter((m) => m.state === k).length;
+          info.append(row(S.troops.cohort, S.troops.count(n('home'), n('out'), n('wounded'), n('away'))));
+          const campaign = s.campaigns.find((c) => c.fort === b.id);
+          if (campaign) info.append(el('p', 'note', S.hillforts.marching(S.hillforts.names[campaign.to].name, Math.max(1, Math.ceil((campaign.back - s.tick) / TICKS_PER_MONTH)))));
           const orders = el('div', 'orders');
           orders.append(button('primary', S.troops.setStandard, () => h.onStandard(b), undefined, troop.standard === null ? S.troops.setStandard : S.troops.moveStandard));
           if (troop.standard !== null) orders.append(button('primary', S.troops.recall, () => h.onRecall(b), undefined, S.troops.recall));
@@ -753,6 +756,7 @@ export function createHud(root: HTMLElement, h: HudHandlers): Hud {
             stances.append(choose);
           }
           info.append(stances, el('p', 'note', S.troops.about[chosen]));
+          if (hillfortsOf(s).length) info.append(button('primary enter', S.hillforts.title, () => openWorld({ hillforts: true }), undefined, S.hillforts.title));
         }
       }
       if (isWorkKind(b.kind)) info.append(...workCard(s, b, () => fillInfo(s, b)));

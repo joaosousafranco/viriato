@@ -276,6 +276,7 @@ function orphan(s: GameState, lost: Troop): void {
   }
   if (!heir) {
     tell(s, 'cohortScattered');
+    s.campaigns = s.campaigns.filter((c) => c.fort !== lost.fort);
     return;
   }
   let t = troopOf(s, heir.id);
@@ -284,13 +285,15 @@ function orphan(s: GameState, lost: Troop): void {
     s.troops.push(t);
   }
   for (const m of lost.men) {
-    // those inside when the fort fell come out to the open ground where it stood
+    // those away on a march stay away; those inside when the fort fell come out to the open ground where it stood
     m.state = m.state === 'home' ? 'out' : m.state;
-    if (t.standard !== null) m.path = wayTo(s, tileOf(m.x, m.y), t.standard) ?? [];
+    if (m.state === 'away') Object.assign(m, { x: heir.x + 1, y: heir.y + 1, path: [] });
+    else if (t.standard !== null) m.path = wayTo(s, tileOf(m.x, m.y), t.standard) ?? [];
     else headHome(s, heir, m);
     t.men.push(m);
   }
   lost.men = [];
+  for (const c of s.campaigns) if (c.fort === lost.fort) c.fort = heir.id;
 }
 
 /** Troops each tick, after the defence: raise cohorts, march, camp, fight, heal, come home. */
@@ -324,6 +327,7 @@ export function stepTroops(s: GameState): void {
     // one search per file tick for the whole cohort, not one for every man at home
     let leave: { out: number; way: number[] } | null | undefined;
     for (const m of t.men) {
+      if (m.state === 'away') continue;
       if (m.state === 'home') {
         if (s.tick % HEAL_TICKS === 0 && m.hp < SOLDIER_HP) m.hp = Math.min(SOLDIER_HP, m.hp + 1);
         if (t.standard !== null && !sent && s.tick % FILE_TICKS === 0 && m.hp >= SOLDIER_HP - 2) {

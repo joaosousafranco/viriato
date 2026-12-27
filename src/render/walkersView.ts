@@ -4,6 +4,7 @@ import { procession } from './godsShow';
 import { fieldWorkers } from './fieldwork';
 import { crewShow } from './crewshow';
 import { RAIDER_SPEED, RIDER_SPEED } from '../sim/defence';
+import { marchShow } from './marchShow';
 import { MELEE_RANGE, SHIELD_PACE, SOLDIER_SPEED, arrowTarget } from '../sim/troops';
 import { WALK_SPEED } from '../sim/walkers';
 import { isBarrier } from '../sim/walls';
@@ -95,13 +96,15 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
       // the cohorts in the field: those at home are inside their fort
       for (const tr of s.troops)
         tr.men.forEach((m, k) => {
-          if (m.state === 'home') return;
+          // those at home are inside their fort; those on a march are drawn in its column, or are far away
+          if (m.state === 'home' || m.state === 'away') return;
           let foe: { x: number; y: number } | undefined;
           if (m.state === 'out') foe = s.raiders.find((r) => r.hp > 0 && Math.max(Math.abs(r.x - m.x), Math.abs(r.y - m.y)) <= MELEE_RANGE);
           // spears are lowered and shields set, seen in how far the men lean into them
           const shields = tr.order === 'shields';
           people.push({ id: -100000 - tr.fort * 16 - k, role: 'soldier', x: m.x, y: m.y, path: m.path, speed: shields ? SOLDIER_SPEED * SHIELD_PACE : SOLDIER_SPEED, free: false, foe, lean: shields ? -0.14 : tr.order === 'spears' ? 0.3 : 0 });
         });
+      for (const c of marchShow(s, s.speed ? alpha : 0)) people.push({ id: c.id, role: 'soldier', x: c.x, y: c.y, path: [], speed: 0, free: true, stroll: c.heading });
       for (const w of people) {
         const mesh = meshes.get(w.role);
         if (!mesh) continue;

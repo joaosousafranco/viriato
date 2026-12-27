@@ -9,6 +9,7 @@ import { passable, seek } from './ground';
 import { distanceTo, neighbours } from './paths';
 import { PEACE_LOSS_BREACH, PEACE_LOSS_SACKED, breakPeace } from './ratings';
 import { hasSlavery } from './slavery';
+import { alliesOf } from './hillforts';
 import { FEUD_SOONER, MIN_RAID_GAP } from './fleet';
 import { GameState, MAP_SIZE, PASSIVE, Raider, RaiderArm, TICKS_PER_MONTH, hash, idx } from './types';
 import { forget, isBarrier, pickBreach, strike } from './walls';
@@ -96,8 +97,9 @@ function armOf(s: GameState, k: number): RaiderArm | undefined {
 export function nextBand(s: GameState): { n: number; bow: number; horse: number } {
   // a town that has raided others is raided back: a band bigger for each point of feud
   const whole = Math.max(1, Math.round(Math.min(10, 3 + s.raids) * DIFFICULTIES[s.difficulty].raiders)) + s.feud + (levelOf(s).bandBonus ?? 0);
-  // Bandua's blessing: the next band, and only that one, comes at half strength
-  const n = s.gods.bandua.ward ? Math.max(1, Math.round(whole / 2)) : whole;
+  // each hillfort that is an ally holds one man back; Bandua's blessing then halves the next band, and only that one
+  const come = Math.max(1, whole - alliesOf(s));
+  const n = s.gods.bandua.ward ? Math.max(1, Math.round(come / 2)) : come;
   const arms = Array.from({ length: n }, (_, k) => armOf(s, k));
   return { n, bow: arms.filter((a) => a === 'bow').length, horse: arms.filter((a) => a === 'horse').length };
 }

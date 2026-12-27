@@ -71,10 +71,10 @@ export function nextLand(s: GameState): WestPartnerId | null {
 const sheds = (s: GameState): Building[] => s.buildings.filter((b) => b.kind === 'boatshed');
 
 /** The warehouses' stock of a good. */
-const inStore = (s: GameState, g: Good): number => s.buildings.reduce((n, b) => (b.kind === 'warehouse' ? n + (b.goods[g] ?? 0) : n), 0);
+export const inStore = (s: GameState, g: Good): number => s.buildings.reduce((n, b) => (b.kind === 'warehouse' ? n + (b.goods[g] ?? 0) : n), 0);
 
 /** Take up to `n` of a good out of the warehouses, nearest-first by id; returns what was taken. */
-function take(s: GameState, g: Good, n: number): number {
+export function take(s: GameState, g: Good, n: number): number {
   let got = 0;
   for (const b of s.buildings) {
     if (b.kind !== 'warehouse' || got >= n) continue;
@@ -87,7 +87,7 @@ function take(s: GameState, g: Good, n: number): number {
 }
 
 /** Put up to `n` of a good in the warehouses that have room; returns what was put away. */
-function give(s: GameState, g: Good, n: number): number {
+export function give(s: GameState, g: Good, n: number): number {
   let put = 0;
   for (const b of s.buildings) {
     if (b.kind !== 'warehouse' || put >= n) continue;

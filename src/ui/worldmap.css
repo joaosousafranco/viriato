@@ -32,6 +32,12 @@
 .country .pin.open .mark { fill: var(--red); }
 .country .pin.site .mark, .country .mine .mark { fill: var(--red); stroke: #3d120c; stroke-width: 0.6; }
 
+.country .pin.fort .mark { fill: #cdb98a; }
+.country .pin.fort.ally .mark, .country .pin.fort.held .mark { fill: var(--red); }
+.country .flag { fill: var(--red); stroke: #3d120c; stroke-width: 0.5; }
+.country .pin.fort.ally .flag { fill: var(--green); stroke: var(--ink); }
+.world .hill-hint { grid-column: 1 / -1; margin: 0; }
+
 .world .panel h3 { margin: 0 0 4px; font-family: var(--display); font-size: 20px; }
 .world .panel p { margin: 0 0 8px; line-height: 1.4; }
 .world .panel h4 { margin: 10px 0 2px; font-size: 13px; color: var(--ink-soft); }

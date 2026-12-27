@@ -32,8 +32,9 @@ const ITALY_FROM = 3;
 /** The western ocean, lon -70 to -5 and lat 46 to 72: a point west of -11 up there is on it. */
 const WEST_OF = -11;
 /** Longitude and latitude to map units, on whichever of the four maps the point belongs to. */
+const atWest = (lon: number, lat: number): [number, number] => [(lon + 70) * 1.7, (72 - lat) * 5.4];
 export const at = (lon: number, lat: number): [number, number] =>
-  lat > 46 && lon < WEST_OF ? [(lon + 70) * 1.7, (72 - lat) * 5.4] : lat > NORTH_FROM ? [(lon + 10) * 3.7, (62 - lat) * 14] : lon > ITALY_FROM ? [(lon - 4) * 7.2, (46.4 - lat) * 13.8] : [(lon + 9.9) * 19.5, (41.6 - lat) * 25];
+  lat > 46 && lon < WEST_OF ? atWest(lon, lat) : lat > NORTH_FROM ? [(lon + 10) * 3.7, (62 - lat) * 14] : lon > ITALY_FROM ? [(lon - 4) * 7.2, (46.4 - lat) * 13.8] : [(lon + 9.9) * 19.5, (41.6 - lat) * 25];
 const path = (points: [number, number][], close = false): string => `M${points.map((p) => at(...p).map((v) => v.toFixed(1)).join(' ')).join('L')}${close ? 'Z' : ''}`;
 
 const COAST: [number, number][] = [
@@ -113,7 +114,7 @@ export const TOWNS: Record<PartnerId, [number, number]> = {
 /** The western lands seen from the North's map: off its west edge. */
 const FAR_WEST: Partial<Record<PartnerId, [number, number]>> = { foroyar: [-8.5, 61.4], island: [-9.3, 61], graenland: [-9.3, 59.3], helluland: [-9.3, 57.6], markland: [-9.3, 55.9], vinland: [-9.3, 54.2] };
 /** The towns of the North and the Irish sea seen from the western ocean's map: off its east edge. */
-const FAR_EAST: Partial<Record<PartnerId, [number, number]>> = { dyflin_p: [-12, 53.5], kaupang_p: [-12, 59] };
+const FAR_EAST: Partial<Record<PartnerId, [number, number]>> = { dyflin_p: [-12, 53.5], kaupang_p: [-12, 59], birka_p: [-12, 63] };
 
 /** Where a town's pin goes on a map of this region, and whether it lies beyond its edge. */
 export function townSpot(id: PartnerId, region: Region): { at: [number, number]; edge?: true } {
@@ -338,7 +339,8 @@ function land(civ: CivId, region: Region): SVGSVGElement {
     return map;
   }
   if (region === 'west') {
-    for (const shore of WEST_LAND) map.append(svg('path', { class: 'land', d: path(shore, true) }));
+    // every corner on this map's own projection: its coasts run past the edges the other maps are told apart by
+    for (const shore of WEST_LAND) map.append(svg('path', { class: 'land', d: `M${shore.map((p) => atWest(...p).map((v) => v.toFixed(1)).join(' ')).join('L')}Z` }));
     return map;
   }
   if (region === 'north') {

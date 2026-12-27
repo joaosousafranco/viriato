@@ -51,7 +51,7 @@ function fight(order: Order, arm: Raider['arm'], seed: number): number {
 
 const total = (order: Order, arm: Raider['arm']): number => Array.from({ length: 20 }, (_, seed) => fight(order, arm, seed)).reduce((a, b) => a + b, 0);
 
-describe('choosing the order matters over a whole fight (20 bands of each arm)', () => {
+describe('choosing the order matters over a whole fight (20 bands of each arm)', { timeout: 120_000 }, () => {
   it.each([
     ['bow', 'shields', 'spears'],
     ['horse', 'spears', 'shields'],

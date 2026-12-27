@@ -106,9 +106,14 @@ export function storm(s: GameState, fort: number, id: HillfortId): boolean {
 function home(s: GameState, c: Campaign): void {
   const t = troopOf(s, c.fort);
   if (t) {
+    // only the men of this march: a fort that took in another's cohort may have two on the road
+    let due = c.men;
     let fell = c.fell;
-    t.men = t.men.filter((m) => m.state !== 'away' || fell-- <= 0);
-    for (const m of t.men) if (m.state === 'away') m.state = 'home';
+    t.men = t.men.filter((m) => {
+      if (m.state !== 'away' || due-- <= 0) return true;
+      m.state = 'home';
+      return fell-- <= 0;
+    });
   }
   if (c.won) {
     s.hillforts[c.to] = { stance: 'held', since: s.tick };

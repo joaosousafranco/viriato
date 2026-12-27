@@ -3,7 +3,16 @@ export class Fake {
   children: Fake[] = [];
   parent: Fake | null = null;
   className = '';
-  textContent = '';
+  private own = '';
+  get textContent(): string {
+    return this.own;
+  }
+  /** As in a browser, writing the text throws the children away: a screen redrawn holds only what was drawn last. */
+  set textContent(t: string) {
+    this.own = t;
+    for (const c of this.children ?? []) c.parent = null;
+    this.children = [];
+  }
   innerHTML = '';
   disabled = false;
   type = '';
@@ -20,9 +29,10 @@ export class Fake {
     add: (c: string) => void this.classes.add(c),
     remove: (c: string) => void this.classes.delete(c),
     contains: (c: string) => this.classes.has(c),
+    toggle: (c: string, on?: boolean) => void (on ?? !this.classes.has(c) ? this.classes.add(c) : this.classes.delete(c)),
   };
   value = '';
-  private handlers: Record<string, (() => void)[]> = {};
+  private handlers: Record<string, ((e?: unknown) => void)[]> = {};
   constructor(readonly tag: string) {}
   append(...nodes: (Fake | string)[]): void {
     for (const n of nodes) {
@@ -41,11 +51,18 @@ export class Fake {
   setAttribute(k: string, v: string): void {
     this.attrs[k] = v;
   }
-  addEventListener(type: string, f: () => void): void {
+  addEventListener(type: string, f: (e?: unknown) => void): void {
     (this.handlers[type] ??= []).push(f);
   }
-  fire(type: string): void {
-    for (const f of this.handlers[type] ?? []) f();
+  fire(type: string, event?: unknown): void {
+    for (const f of this.handlers[type] ?? []) f(event);
+  }
+  get lastElementChild(): Fake | null {
+    return this.children.at(-1) ?? null;
+  }
+  /** By tag name only, which is all the map asks for. */
+  querySelector(tag: string): Fake | null {
+    return this.all().slice(1).find((n) => n.tag === tag) ?? null;
   }
   getContext(): unknown {
     return new Proxy({}, { get: () => () => ({}), set: () => true });
@@ -64,7 +81,7 @@ type Globals = { document?: unknown; window?: unknown };
 export function installDom(): () => void {
   const g = globalThis as Globals;
   const before = { document: g.document, window: g.window };
-  g.document = { createElement: (tag: string) => new Fake(tag), body: new Fake('body') };
+  g.document = { createElement: (tag: string) => new Fake(tag), createElementNS: (_ns: string, tag: string) => new Fake(tag), body: new Fake('body') };
   g.window = { addEventListener: () => {} };
   return () => Object.assign(g, before);
 }

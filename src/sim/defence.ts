@@ -12,7 +12,7 @@ import { hasSlavery } from './slavery';
 import { alliesOf } from './hillforts';
 import { FEUD_SOONER, MIN_RAID_GAP } from './fleet';
 import { GameState, MAP_SIZE, PASSIVE, Raider, RaiderArm, TICKS_PER_MONTH, hash, idx } from './types';
-import { forget, isBarrier, pickBreach, strike } from './walls';
+import { ASSAULT_PER_TILE, forget, isBarrier, pickBreach, strike } from './walls';
 
 /** Raiders leave small settlements alone. */
 export const RAID_MIN_POP = 120;
@@ -47,10 +47,68 @@ const isBuilding = (s: GameState, i: number): boolean => {
   return !!b && !PASSIVE.includes(b.kind);
 };
 
+/**
+ * The ground from which the last searches found nothing to go for, so that it is not searched again while all a search reads stays as it
+ * was: the map, what stands on it, the gates and the tiles with no room for another attacker. Only a shortcut: it changes no outcome.
+ * It matters when a band stands waiting at a full wall, each man of it searching the whole map at every tick.
+ */
+const barren = {
+  s: null as GameState | null,
+  occ: [] as number[],
+  tiles: [] as number[],
+  gates: '',
+  full: '',
+  /** By tile: the raider standing there waits for a place (1) or has nothing to come for (2); 0, not known. */
+  at: new Uint8Array(MAP_SIZE * MAP_SIZE),
+};
+const WAIT = 1;
+const NOTHING = 2;
+
+/** The tiles with as many attackers as they take. */
+function fullTiles(s: GameState): string {
+  const count = new Map<number, number>();
+  for (const r of s.raiders) if (r.hp > 0 && r.prey >= 0) count.set(r.prey, (count.get(r.prey) ?? 0) + 1);
+  return [...count].filter(([, n]) => n >= ASSAULT_PER_TILE).map(([i]) => i).sort((a, b) => a - b).join();
+}
+
+const same = (a: number[], b: number[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/** What is known of a search from `cur`, forgetting everything if anything it would read has changed. */
+function recall(s: GameState, cur: number): number {
+  if (!barren.s) return 0;
+  if (barren.s !== s || barren.gates !== s.gates.join() || barren.full !== fullTiles(s) || !same(barren.occ, s.occ) || !same(barren.tiles, s.tiles)) {
+    barren.s = null;
+    return 0;
+  }
+  return barren.at[cur];
+}
+
+/** Keep what a search in vain looked at. `recall` has just run, so whatever is already kept still holds. */
+function remember(s: GameState, reach: readonly number[], what: number): void {
+  if (!barren.s) {
+    Object.assign(barren, { s, gates: s.gates.join(), full: fullTiles(s), occ: s.occ.slice(), tiles: s.tiles.slice() });
+    barren.at.fill(0);
+  }
+  for (const i of reach) barren.at[i] = what;
+}
+
+/** No building to reach and no wall with room: the man stands where he is and looks again. */
+function wait(r: Raider): true {
+  r.path = [];
+  r.prey = -1;
+  r.work = 0;
+  return true;
+}
+
 /** Pick the nearest building the raider can walk up to; if walls keep him from all of them, the nearest wall or gate. */
 function hunt(s: GameState, r: Raider, cur: number): boolean {
+  const known = recall(s, cur);
+  if (known) return known === WAIT && wait(r);
   let prey = -1;
+  /** Every tile the search looked at: all the open ground joined to `cur`, when it finds nothing. */
+  const reach: number[] = [];
   const path = seek(s, cur, (i) => {
+    reach.push(i);
     for (const n of neighbours(i))
       if (isBuilding(s, n)) {
         prey = n;
@@ -64,7 +122,11 @@ function hunt(s: GameState, r: Raider, cur: number): boolean {
   } else {
     // walls keep him from every building: the band breaks in at one point
     const breach = pickBreach(s, cur);
-    if (!breach) return false;
+    if (!breach || breach.tile < 0) {
+      // the same answer for anyone on this ground; not kept from a closed tile, whose search starts in several places
+      if (passable(s, cur)) remember(s, reach, breach ? WAIT : NOTHING);
+      return !!breach && wait(r);
+    }
     r.path = breach.stand;
     r.prey = breach.tile;
   }

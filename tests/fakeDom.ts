@@ -86,7 +86,14 @@ type Globals = { document?: unknown; window?: unknown };
 export function installDom(): () => void {
   const g = globalThis as Globals;
   const before = { document: g.document, window: g.window };
-  g.document = { createElement: (tag: string) => new Fake(tag), createElementNS: (_ns: string, tag: string) => new Fake(tag), body: new Fake('body') };
+  g.document = {
+    createElement: (tag: string) => new Fake(tag),
+    createElementNS: (_ns: string, tag: string) => new Fake(tag),
+    body: new Fake('body'),
+    get activeElement(): Fake | null {
+      return Fake.focused;
+    },
+  };
   const window = new Fake('window');
   Fake.focused = null;
   g.window = window;

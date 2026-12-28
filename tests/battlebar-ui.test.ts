@@ -91,6 +91,74 @@ describe('the battle bar', () => {
     expect(after[1].classes.has('on')).toBe(false);
   });
 
+  it('puts the keyboard back on a man when the row is drawn again after one falls', () => {
+    const b = bar();
+    const s = war();
+    const troop = s.troops[0];
+    troop.men = [0, 1, 2, 3, 4].map(() => ({ ...troop.men[0] }));
+    b.sync(s, [], false, true);
+    const fall = (k: number) => {
+      troop.men = troop.men.filter((_, i) => i !== k);
+      b.sync(s, [], false, true);
+    };
+    const onMan = () => buttons(b, 'man').indexOf(Fake.focused!);
+
+    // another man falls: the same man keeps the focus, on his new button
+    buttons(b, 'man')[3].focus();
+    const held = troop.men[3];
+    fall(1);
+    expect(troop.men[onMan()]).toBe(held);
+
+    // he falls himself: the man who stood next to him
+    const next = troop.men[onMan() + 1];
+    fall(onMan());
+    expect(troop.men[onMan()]).toBe(next);
+
+    // the last in the row falls: the one before
+    buttons(b, 'man')[troop.men.length - 1].focus();
+    const before = troop.men[troop.men.length - 2];
+    fall(troop.men.length - 1);
+    expect(troop.men[onMan()]).toBe(before);
+  });
+
+  it('puts the keyboard back when the whole cohort that had it falls', () => {
+    const b = bar();
+    const s = war(2);
+    b.sync(s, [], false, true);
+    buttons(b, 'man')[2].focus();
+    s.troops[0].men = [];
+    b.sync(s, [], false, true);
+    expect(buttons(b, 'man').indexOf(Fake.focused!)).toBe(2);
+
+    const c = war(3);
+    b.sync(c, [], false, true);
+    buttons(b, 'cohort')[1].focus();
+    c.troops[1].men = [];
+    b.sync(c, [], false, true);
+    expect(buttons(b, 'cohort').indexOf(Fake.focused!)).toBe(1);
+  });
+
+  it('goes to a man when the last two cohorts become one, whose own button is not shown', () => {
+    const b = bar();
+    const s = war(2);
+    b.sync(s, [], false, true);
+    buttons(b, 'cohort')[1].focus();
+    s.troops[1].men = [];
+    b.sync(s, [], false, true);
+    expect(Fake.focused).toBe(buttons(b, 'man')[0]);
+  });
+
+  it('leaves the focus alone when it was not in the bar', () => {
+    const b = bar();
+    const s = war();
+    b.sync(s, [], false);
+    const elsewhere = new Fake('button');
+    elsewhere.focus();
+    s.troops[0].men.pop();
+    b.sync(s, [], false);
+    expect(Fake.focused).toBe(elsewhere);
+  });
+
   it('says which cohort is open to a screen reader too', () => {
     const b = bar();
     const s = war(2);

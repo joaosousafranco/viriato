@@ -231,7 +231,7 @@ const ROSTER: Level[] = [
     limit: 15,
     firstRaid: months(30),
     raidEvery: months(18),
-    requests: { first: 12, every: 18 },
+    requests: { first: 10, every: 18 },
     market: [
       { month: 16, good: 'wine', price: 2 },
       { month: 28, partner: 'myrtilis', good: 'wine', quota: 80 },
@@ -296,7 +296,7 @@ const ROSTER: Level[] = [
   },
   {
     id: 'balsa',
-    core: { x: 15, y: 30 },
+    core: { x: 15, y: 14 }, // near the north edge, so the road in is short; the sea runs on to the south edge
     civ: 'rome',
     builds: [...CORE, ...TOWN, ...CITY, 'mine', 'smithy', 'circus'],
     step: 5,
@@ -335,7 +335,7 @@ const ROSTER: Level[] = [
     // no sea touches these hills, so Gades is left out; Scallabis sells the olives and grapes the land cannot grow
     hillforts: ['cola', 'garvao'],
     partners: ['myrtilis', 'corduba', 'ebora', 'scallabis'],
-    funds: 5000,
+    funds: 5500,
     // commanding troops arrives with its system; for now the town holds out ten years
     goal: { people: 400, culture: 40, prosperity: 45, peace: 65, favour: 35, years: 10 },
     firstRaid: months(12),
@@ -413,6 +413,7 @@ const ROSTER: Level[] = [
   },
   {
     id: 'emerita',
+    core: { x: 0, y: 30 }, // against the south edge, one of the two its raiders come from
     civ: 'rome',
     builds: EVERY,
     step: 7,
@@ -727,7 +728,7 @@ const ROSTER: Level[] = [
   {
     // Rung 3, peace: a market on a bay with soapstone in the hills. It lacks nothing, and asks more of culture instead.
     id: 'kaupang',
-    core: { x: 30, y: 0 },
+    core: { x: 20, y: 14 },
     civ: 'norse',
     biome: 'nordic',
     step: 3,
@@ -803,7 +804,7 @@ const ROSTER: Level[] = [
   {
     // Rung 5, peace: a longphort over an older town. It raises the Jarl's Hall.
     id: 'dyflin',
-    core: { x: 30, y: 0 },
+    core: { x: 30, y: 30 },
     civ: 'norse',
     step: 5,
     raidFrom: ['north', 'south'],
@@ -854,7 +855,7 @@ const ROSTER: Level[] = [
   {
     // The 844 camp at the mouth of the Tagus: the Norse trade with al-Andalus and raid it from here. Winning a rung 5 level opens it.
     id: 'tagus',
-    core: { x: 0, y: 30 },
+    core: { x: 10, y: 28 },
     civ: 'norse',
     region: 'lusitania',
     step: 6,
@@ -879,14 +880,14 @@ const ROSTER: Level[] = [
   {
     // The winter camp on the Guadalquivir, where the riders of al-Andalus came down on the camp. Raiders come only from al-Andalus.
     id: 'qabtil',
-    core: { x: 0, y: 30 },
+    core: { x: 0, y: 12 }, // the sea runs on to the south edge
     civ: 'norse',
     region: 'lusitania',
     step: 6,
     war: true,
     mixed: MIXED,
     raiders: ['andalus'],
-    raidFrom: ['north', 'east', 'west'], // the land edges all open: the Guadalquivir has no back to turn
+    raidFrom: ['north', 'east'], // two land edges open: the road in comes by the third
     partners: ['qadis', 'ishbiliya', 'ushbuna', 'qurtuba'],
     funds: 6000,
     goal: { people: 400, culture: 35, prosperity: 40, peace: 60, favour: 45, years: 10 },

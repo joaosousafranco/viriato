@@ -92,7 +92,7 @@ describe('a fort with no standard plays exactly as it did before cohorts', () =>
   const golden: Partial<Record<LevelId, string>> = {
     valley: '0db2d134 slain=0 ruins=0',
     estuary: '822899c3 slain=8 ruins=0',
-    plain: '96b732f9 slain=8 ruins=0',
+    plain: '9dc85b65 slain=8 ruins=0',
     mountain: '7263af9a slain=11 ruins=0',
   };
   for (const id of Object.keys(golden) as LevelId[]) it(`${id}: the same town after 3000 ticks with two raids`, () => expect(fortOnly(id)).toBe(golden[id]));

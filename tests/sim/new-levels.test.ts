@@ -358,7 +358,7 @@ describe('Emerita Augusta: the far bank', () => {
   it('can be reached once a bridge crosses the river along the road, and farmland there then takes a building', () => {
     const s = createLevel('emerita');
     s.funds = 1e6;
-    const y = 30;
+    const y = coreOf(levelById('emerita')).y + 30;
     // road from the entry road's end eastwards, bridging every water tile
     let x = end.x;
     for (; x < MAP_SIZE - 1; x++) {
@@ -378,7 +378,8 @@ describe('Emerita Augusta: the far bank', () => {
   it('lets the town run for years with a bridge built, without errors', () => {
     const s = createLevel('emerita');
     s.funds = 1e6;
-    for (let x = end.x; x < 45; x++) if (s.occ[idx(x, 30)] !== ROAD) place(s, s.tiles[idx(x, 30)] === T.water ? 'bridge' : 'road', x, 30);
+    const y = coreOf(levelById('emerita')).y + 30;
+    for (let x = end.x; x < 45; x++) if (s.occ[idx(x, y)] !== ROAD) place(s, s.tiles[idx(x, y)] === T.water ? 'bridge' : 'road', x, y);
     expect(() => run(s, 800)).not.toThrow();
   });
 });

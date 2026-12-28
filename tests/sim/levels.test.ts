@@ -178,7 +178,7 @@ describe('Vipasca', () => {
     expect(v.firstRaid).toBe(TICKS_PER_MONTH * 12);
     expect(v.raidEvery).toBe(TICKS_PER_MONTH * 10);
     expect(v.raidFrom).toEqual(['east']);
-    expect(v.funds).toBe(5000);
+    expect(v.funds).toBe(5500);
   });
   it('sends every band in from the east edge', () => {
     const s = createLevel('vipasca');

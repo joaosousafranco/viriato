@@ -44,7 +44,7 @@ describe('play is unchanged by the groundwork commits', () => {
   const golden: Partial<Record<LevelId, string>> = {
     valley: 'f4a57451',
     estuary: 'b2deac2e',
-    plain: 'b8cf1712',
+    plain: 'c6d20f07',
     mountain: 'a0d49bb1',
   };
   for (const id of Object.keys(golden) as LevelId[])

@@ -68,16 +68,17 @@ const measure = (opts: Opts, years = 15) => {
 };
 
 describe('governor options off: placement is what it was on origin/main', () => {
-  // Hashes taken from origin/main's governor (61dd624's parent) on the same runs; they pin the placement, not the options' code.
+  // Hashes of the same runs with the options left out; they pin the placement, not the options' code. Written again on the 90 by 90 maps,
+  // when Emerita's core moved south and Vipasca's funds rose.
   it('emerita, 6 years: same buildings in the same places', () => {
     const g = governor('emerita', EMERITA);
     g.run(6, () => false);
-    expect(hashOf(layout(g))).toBe('120:2c56e0a');
+    expect(hashOf(layout(g))).toBe('118:a42c786e');
   }, 60_000);
   it('vipasca, 4 years: same buildings in the same places', () => {
     const g = governor('vipasca', VIPASCA);
     g.run(4, () => false);
-    expect(hashOf(layout(g))).toBe('53:68fd3c5b');
+    expect(hashOf(layout(g))).toBe('52:178443e3');
   }, 60_000);
   it('naming both options as off gives the same town as leaving them out', () => {
     const a = governor('emerita', EMERITA);

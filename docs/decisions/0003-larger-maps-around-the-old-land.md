@@ -46,20 +46,34 @@ Two rules the larger map needed, found by the long runs:
 Sealed pockets: small patches of open edge ground on a raided side that no one can walk to are turned to rock, so no band
 starts there.
 
-### Open: balance checks that are red
+### Balance checks: retuned by level (2026-12-28)
 
-Scripted runs play out differently on the new maps (tile numbers feed the dice, raiders walk further). Exact records
-were written again; thresholds were not touched, and these nine wait for the owner's decision:
+The owner chose to retune the levels for the nine checks that were red. No threshold was changed and no scripted player was
+made easier. All nine pass. The main lever is **where each level's core lies**: a south or east coast runs on to the map's
+edge, so a coastal core need not sit on the far side, and a core moved towards the raided edge shortens the way raiders walk.
 
-| Check | Now | Wanted |
+| Level | Change | Check, before → after (wanted) |
 |---|---|---|
-| Balsa, Light tax draws more people than Fair in year 1 | 228 | over 238 |
-| Balsa, Generous wages with stores beside the markets | lost on time | won |
-| Vipasca at Fair tax throughout | lost | won |
-| Emerita, uncapped town | lost | won |
-| Qabtil, buildings lost to raids in ten years | 1 | 5 to 9 |
-| Two ladder levels, raiders slain or houses lost | just under range | in range |
-| Plain, level-4 houses after ten years | 8 | 12 or more |
-| Emerita, food made against eaten with both farm options | 992 a month | 997 or more |
+| Balsa | core {15,30} → {15,14} (14 rows of new land north, 16 more rows of sea south) | Light tax people in year 1 against Fair: 228/238 → 297/249 (more); Generous wages: lost → won in year 11.0 (by 12) |
+| Vipasca | funds 5000 → 5500 | Fair tax: lost → won in year 10.0 |
+| Emerita | core {0,0} → {0,30} (the south edge is the core's edge again) | uncapped town: lost → won in year 10.5; food made/eaten with both farm options: 992/997 → 1134/1052 |
+| Qabtil | core {0,30} → {0,12}; raiders from north and east, no longer west (the level's own text already said so) | buildings lost to raids: 1 → 6 (5 to 9, twice Tagus's) |
+| Tagus | core {0,30} → {10,28} | lost 5 → 3 (needed so that Qabtil's 6 is twice it) |
+| Kaupang | core {30,0} → {20,14} (10 columns more sea to the east) | raiders slain: 19 → 27 (20 to 45) |
+| Dyflin | core {30,0} → {30,30} | raiders slain: 10 → 16 (15 to 35) |
+| Plain | Viriato's first request in month 10, not 12 | level-4 houses: 8 → 13 (12 or more) |
+
+What to know about it:
+
+- The scripted runs are chaotic: a changed tile number or date changes which dice are rolled. Plain's and Balsa's passes rest
+  partly on that, and several margins are thin (Dyflin 16 of 15, Vipasca at Fair tax ends with 8 in the purse at its lowest,
+  Qabtil is exactly twice Tagus). A later change to the rules may turn one red again without anything being wrong in play.
+- Plain was not really worse before: it had six level-5 houses and eight at level 4, and the check counts level 4 only.
+- Qabtil, Balsa and Kaupang have less new land than their neighbours, the price of the longer sea.
+- Records that pin a run exactly were written again, for the changed levels only: `raid-golden.json`, the digests in
+  `compat`, `slavery-qa` and `troops-qa`, the two layout hashes in `rome-governor-options`, and Vipasca's funds in
+  `levels.test.ts`. Emerita's bridge test now gives its row in core coordinates.
+- No town saved on the larger map has been published, so moving a core changes only where an old 60 by 60 town is put.
+  A town saved by a development build of this branch on one of the moved levels would not match its new core.
 
 Aeminium is still won with a re-tuned plan, in about year 14 where it was 12.6.

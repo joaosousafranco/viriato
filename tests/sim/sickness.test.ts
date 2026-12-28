@@ -5,7 +5,7 @@ import { S } from '../../src/ui/strings';
 import { CROWD_FULL, SICK_WARN, SICK_FROM_LEVEL, SICK_PER_TICK, SICK_TICKS, houseRisk, onVisit, sickCounts, sickNow, stepSickness } from '../../src/sim/sickness';
 import { atRiskHomes } from '../../src/render/godsShow';
 import { WRATH_MONTHS, stepGods } from '../../src/sim/gods';
-import { PRESSURE_MIN_POP, T, TICKS_PER_MONTH, GameState, Building } from '../../src/sim/types';
+import { PRESSURE_MIN_POP, T, TICKS_PER_MONTH, GameState, Building, idx } from '../../src/sim/types';
 import { population } from '../../src/sim/economy';
 import { SHRINE_TICKS } from '../../src/sim/walkers';
 import oldSave from '../fixtures/save-before-groundwork.json';
@@ -77,9 +77,9 @@ describe('sickness risk builds like fire risk', () => {
     expect(sparse).toBeLessThan(houseRisk(s, hs[6]));
     // a pool of still water beside it
     const wet = houseRisk(s, hs[0]);
-    s.tiles[(hs[0].y - 2) * 60 + hs[0].x] = T.water;
+    s.tiles[idx(hs[0].x, hs[0].y - 2)] = T.water;
     expect(houseRisk(s, hs[0])).toBeGreaterThan(wet);
-    s.tiles[(hs[0].y - 2) * 60 + hs[0].x] = T.grass;
+    s.tiles[idx(hs[0].x, hs[0].y - 2)] = T.grass;
     // the wet north
     const dry = houseRisk(s, hs[0]);
     s.level = 'bracara';
@@ -255,7 +255,7 @@ describe('the warning is a guaranteed three months', () => {
     const { s, hs } = ailing();
     s.level = 'balsa';
     for (const h of hs) {
-      s.tiles[(h.y - 2) * 60 + h.x] = T.water;
+      s.tiles[idx(h.x, h.y - 2)] = T.water;
       h.sick = { risk: SICK_WARN, until: 0 };
     }
     const start = s.tick;

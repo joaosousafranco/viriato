@@ -1,13 +1,13 @@
-import { T } from '../types';
-import { meadow, noise, paintMap, patch, ridge } from './kit';
+import { MAP_SIZE, T, idx } from '../types';
+import { Core, meadow, noise, paintMap, patch, ridge, rim } from './kit';
 
 /** The ridge that shuts the mining town off from the east, with three passes through it. */
 const CREST = (y: number): number => 43 + 1.8 * Math.sin(y / 6.5);
 export const VIPASCA_PASSES = [[10, 14], [28, 32], [46, 50]] as const;
 
 /** Level 5 (war), "Vipasca": dry rocky hills with ore, a ridge to the east and raiders coming through its passes. */
-export function vipascaTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function vipascaTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     // a few small springs: the land is dry
     if (patch(x, y, 22, 22, 1.8, 81) || patch(x, y, 15, 40, 1.8, 82) || patch(x, y, 33, 36, 1.5, 83)) return T.water;
     const wall = ridge(x, y, 'x', CREST, VIPASCA_PASSES, 2.6, 84);
@@ -22,8 +22,7 @@ export function vipascaTiles(): number[] {
     return T.grass;
   });
   // every pass runs on to the east edge: clear the outcrops that would wall one in
-  const size = Math.sqrt(tiles.length);
   for (const [a, b] of VIPASCA_PASSES)
-    for (let y = a; y <= b; y++) for (let x = Math.ceil(CREST(y)); x < size; x++) if (tiles[y * size + x] === T.rock) tiles[y * size + x] = T.grass;
-  return meadow(tiles, 24, 24, 36);
+    for (let y = a; y <= b; y++) for (let x = Math.ceil(CREST(y)) + core.x; x < MAP_SIZE; x++) if (tiles[idx(x, y + core.y)] === T.rock) tiles[idx(x, y + core.y)] = T.grass;
+  return rim(meadow(tiles, core, 24, 24, 36), core, 214, { fertile: 0.68 });
 }

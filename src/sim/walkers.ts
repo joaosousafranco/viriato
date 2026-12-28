@@ -1,3 +1,4 @@
+import { coreOf, levelById } from './levels';
 import { book } from './ledger';
 import { byId } from './build';
 import { houseGoodOf } from './civs';
@@ -8,9 +9,20 @@ import { callAt } from './trade';
 import { warehouseTakes } from './economy';
 import { distanceTo, neighbours, roadNear, roadNextTo, roadPath } from './paths';
 import { MEND_AT, damageOf, hpOf, mend, mendable } from './walls';
-import { Building, GameState, HOUSE_SLOTS, MAP_SIZE, PASS_GROUPS, ROAD, Walker, WalkerRole, hash, idx } from './types';
+import { Building, GameState, HOUSE_SLOTS, MAP_SIZE, PASS_GROUPS, ROAD, Walker, WalkerRole, hash, idx, CORE_SIZE } from './types';
 
 export const WALK_SPEED = 0.125; // tiles per tick
+/** Tiles per tick on the long road in, over the land round a level's own: the bigger maps must not keep newcomers and traders waiting. */
+export const APPROACH_SPEED = 1;
+/** Who comes from, or goes back to, somewhere off the map. */
+const FROM_AFAR: readonly string[] = ['settler', 'homeless', 'caravan', 'envoy'];
+
+/** Tiles a walker covers in the tick that takes him towards (tx, ty). */
+export function paceOf(s: GameState, w: Walker, tx: number, ty: number): number {
+  if (!FROM_AFAR.includes(w.role)) return WALK_SPEED;
+  const c = coreOf(levelById(s.level));
+  return tx < c.x || ty < c.y || tx >= c.x + CORE_SIZE || ty >= c.y + CORE_SIZE ? APPROACH_SPEED : WALK_SPEED;
+}
 export const ROAM_STEPS = 26;
 export const SERVICE_RADIUS = 2;
 export const SHRINE_TICKS = 1400;
@@ -405,7 +417,8 @@ export function stepWalkers(s: GameState): void {
       const dx = tx - w.x;
       const dy = ty - w.y;
       const d = Math.abs(dx) + Math.abs(dy);
-      if (d <= WALK_SPEED) {
+      const pace = paceOf(s, w, tx, ty);
+      if (d <= pace) {
         w.x = tx;
         w.y = ty;
         w.path.shift();
@@ -420,8 +433,8 @@ export function stepWalkers(s: GameState): void {
           if (w.role === 'engineer') seeToWalls(s, w, tx, ty, false);
         }
       } else {
-        w.x += Math.sign(dx) * Math.min(Math.abs(dx), WALK_SPEED);
-        w.y += Math.sign(dy) * Math.min(Math.abs(dy), WALK_SPEED);
+        w.x += Math.sign(dx) * Math.min(Math.abs(dx), pace);
+        w.y += Math.sign(dy) * Math.min(Math.abs(dy), pace);
       }
     }
 

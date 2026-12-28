@@ -1,3 +1,4 @@
+import { coreOf, levelById } from '../../src/sim/levels';
 import { canPlace, place } from '../../src/sim/build';
 import { GameState, KINDS, MAP_SIZE, T, WALL, idx } from '../../src/sim/types';
 
@@ -29,11 +30,12 @@ export function ringTown(s: GameState, leave = -1, margin = 2): Ring {
   for (let y = y1 - 1; y > y0; y--) line.push([x0, y]);
   for (const [x, y] of line) if (s.tiles[idx(x, y)] === T.forest) s.tiles[idx(x, y)] = T.grass;
   // the road runs out through the ring on both sides, and a gate stands in each crossing
+  const road = coreOf(levelById(s.level)).y + 30;
   const out = [];
-  for (let x = x0; x <= x1; x++) if (s.occ[idx(x, 30)] === 0) out.push({ x, y: 30 });
+  for (let x = x0; x <= x1; x++) if (s.occ[idx(x, road)] === 0) out.push({ x, y: road });
   for (const t of out) if (canPlace(s, 'road', t.x, t.y) === null) place(s, 'road', t.x, t.y);
   const gates: number[] = [];
-  for (const x of [x0, x1]) if (s.tiles[idx(x, 30)] !== T.water && place(s, 'gate', x, 30)) gates.push(idx(x, 30));
+  for (const x of [x0, x1]) if (s.tiles[idx(x, road)] !== T.water && place(s, 'gate', x, road)) gates.push(idx(x, road));
   const walls: number[] = [];
   line.forEach(([x, y], k) => {
     if (k === leave) return;

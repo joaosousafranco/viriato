@@ -1,5 +1,5 @@
-import { MAP_SIZE, T } from '../types';
-import { meadowAt, noise, paintMap, patch } from './kit';
+import { CORE_SIZE, T } from '../types';
+import { Core, meadowAt, noise, paintMap, patch, rim } from './kit';
 
 /** The island of the lake: a round of land, ringed by water, with one causeway to the shore. */
 const CENTRE = { x: 39, y: 30 };
@@ -9,12 +9,12 @@ const RING = 21.5;
 const outflow = (y: number): number => 39 + 2 * Math.sin(y / 4);
 
 /** Level 4 for the Norse, "Birka": a trading town on an island in a great lake. No sea touches it: ships leave by the river out to the north. */
-export function birkaTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function birkaTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     const away = Math.hypot(x - CENTRE.x, y - CENTRE.y);
     // the ring of lake water round the island, broken by the causeway the road runs along
     // (the lake stops short of the east edge, so the river is the only water that touches the border)
-    if (away >= ISLAND && away < RING && x < MAP_SIZE - 4 && !(x < CENTRE.x && Math.abs(y - 30) <= 2)) return T.water;
+    if (away >= ISLAND && away < RING && x < CORE_SIZE - 4 && !(x < CENTRE.x && Math.abs(y - 30) <= 2)) return T.water;
     // the river out to the north edge
     if (y < 10 && Math.abs(x - outflow(y)) < 1.8) return T.water;
     // the hill of ore on the island
@@ -27,5 +27,5 @@ export function birkaTiles(): number[] {
     if (forest > 0.58 && y !== 30 && (away > RING || away < ISLAND - 6)) return T.forest;
     return T.grass;
   });
-  return meadowAt(tiles, { x: 0, y: 30, side: 'west' }, 27, 8);
+  return rim(meadowAt(tiles, core, { x: 0, y: 30, side: 'west' }, 27, 8), core, 217, { fertile: 0.66 });
 }

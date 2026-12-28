@@ -198,7 +198,7 @@ export const S = {
     wall: 'Keeps raiders out until they break through. Drag to lay it.',
     gate: 'Closes a road to raiders while letting your people pass. Place it on a road, in line with the walls.',
     tower: 'Its guards strike at raiders within five tiles.',
-    fort: 'Soldiers patrol nearby roads and strike at raiders within seven tiles.',
+    fort: 'Soldiers patrol nearby roads and strike at raiders within seven tiles. While raiders are about, tap a soldier, then tap ground or a raider to send him.',
     cryptoporticus: 'A great work: the vaulted terrace under a Roman forum. Built in four stages from denarii, timber, clay and ore carried from your warehouses. Once finished it raises the town’s culture. One to a town.',
     greattheatre: 'A great work: the largest theatre of the province. Built in four stages from denarii, timber, clay and ore carried from your warehouses. Once finished its plays reach every house within twelve tiles. One to a town.',
     roadblock: 'Patrolling walkers turn back here, so they stay in the streets you want served. Tap a blocker to choose which patrols it lets through. People with a destination still pass.',
@@ -379,6 +379,27 @@ export const S = {
       won: (name: string) => `${name} is taken. It pays tribute from now on.`,
       lost: (name: string) => `Your cohort was driven back from ${name}.`,
       giftLost: (name: string, good: string, store: string) => `${name} sent its yearly ${good}, but there was no room for all of it and the rest is lost. Make room in a ${store}, or build another.`,
+    },
+  },
+  battle: {
+    raiders: (n: number) => `${n} ${n === 1 ? 'raider' : 'raiders'}`,
+    pick: 'Tap a soldier',
+    aim: (n: number) => `${n} picked: tap ground or a raider`,
+    pickKeys: 'Tab to a soldier, press Enter',
+    aimKeys: (n: number) => `${n} picked: arrows move the mark, G sends`,
+    all: 'All',
+    clear: 'Clear',
+    where: { home: 'in fort', out: 'on field', wounded: 'hurt', away: 'away' },
+    man: (n: number, where: string, health: number) => `Soldier ${n}, ${where}, ${health}% health`,
+    why: {
+      far: 'That is too far.',
+      water: 'Soldiers cannot stand in water.',
+      rock: 'Soldiers cannot stand on rock.',
+      blocked: 'Something is in the way: pick open ground.',
+      'cut off': 'The soldiers cannot find a way there.',
+      unmanned: 'The fort has no crew, so its soldiers take no orders.',
+      hurt: 'A hurt soldier takes no orders until he has healed.',
+      over: 'The attack is over.',
     },
   },
   troops: {
@@ -617,6 +638,12 @@ export const S = {
   },
   home: {
     saved: 'Saved games',
+    savedCount: (n: number) => `Saved games (${n})`,
+    play: 'Play',
+    latest: 'Continue',
+    back: 'Back',
+    menu: 'Front page',
+    savedOn: (date: string) => `Saved ${date}.`,
     none: (t: CivText) => `No saved games yet. Start your first town in ${t.start} below.`,
     resume: 'Continue',
     start: 'Start',
@@ -1145,7 +1172,7 @@ export const S = {
   intro: {
     start: 'Begin',
     controlsTouch: 'Drag to move, pinch to zoom, twist to turn, two fingers up or down to tilt. With a tool selected, tap to build or drag to draw, then confirm.',
-    controlsMouse: 'Drag to move, wheel to zoom, right-drag to turn and tilt the view (or Q/E and R/F). Keys 1–9 pick tools, Space pauses, C changes camera.',
+    controlsMouse: 'Drag to move, wheel to zoom, right-drag to turn and tilt the view (or Q/E and R/F). Keys 1–9 pick tools, Space pauses, C changes camera. In a raid: Tab to a soldier and Enter picks them, the arrows move the mark at the middle, and G sends the picked there or against a raider under it.',
   },
   end: {
     promoted: (rank: string) => `You are now ${rank}.`,
@@ -1359,7 +1386,7 @@ const NORSE_HELP: Partial<Record<Kind, string>> = {
   wall: 'A palisade that keeps raiders out until they break through. Drag to lay it.',
   gate: 'Closes a road to raiders while letting your people pass. Place it on a road, in line with the palisade.',
   tower: 'Its watchmen strike at raiders within five tiles.',
-  fort: 'Warriors patrol nearby roads and strike at raiders within seven tiles.',
+  fort: 'Warriors patrol nearby roads and strike at raiders within seven tiles. While raiders are about, tap a warrior, then tap ground or a raider to send them.',
 };
 
 /** The Norse towns a Norse town trades with. */

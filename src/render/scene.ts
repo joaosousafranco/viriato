@@ -311,7 +311,8 @@ export function createView(canvas: HTMLCanvasElement): View {
     }
     const CELL = 2.5;
     const N = 160;
-    const x0 = -170;
+    // centred on the middle of the map
+    const x0 = MAP_SIZE / 2 - (N * CELL) / 2;
     const pos = new Float32Array((N + 1) * (N + 1) * 3);
     const col = new Float32Array((N + 1) * (N + 1) * 3);
     const c = new THREE.Color();

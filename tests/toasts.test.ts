@@ -30,6 +30,22 @@ describe('the toast queue', () => {
     expect(q.hold('x'.repeat(60))).toBeLessThan(alone);
     expect(q.hold('x'.repeat(60))).toBeGreaterThanOrEqual(1800);
   });
+  it('puts an answer to the player on show at once, and brings back the line it cut off', () => {
+    const q = toastQueue();
+    q.push('raid');
+    q.push('other');
+    expect(q.jump('no')).toBe('no');
+    expect(q.next()).toBe('raid');
+    expect(q.next()).toBe('other');
+    expect(q.next()).toBeNull();
+  });
+  it('replaces one answer by the next rather than queue the old one', () => {
+    const q = toastQueue();
+    q.jump('no');
+    expect(q.jump('nor that')).toBe('nor that');
+    expect(q.jump('nor that')).toBe('nor that');
+    expect(q.next()).toBeNull();
+  });
   it('forgets everything when cleared', () => {
     const q = toastQueue();
     q.push('a');

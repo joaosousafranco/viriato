@@ -5,10 +5,9 @@ import { population } from '../../src/sim/economy';
 import { INCOME, LedgerLine, SPENDING, ledgerTotal } from '../../src/sim/ledger';
 import { roadNear } from '../../src/sim/paths';
 import { stepLeaving } from '../../src/sim/mood';
-import { createLevel, levelById } from '../../src/sim/levels';
-import { DEFAULT_TAX, DEFAULT_WAGES, GameState, Kind, PRESSURE_MIN_POP, TICKS_PER_MONTH, TAX_STEPS } from '../../src/sim/types';
+import { createLevel, levelById, entryAt, entryRoad } from '../../src/sim/levels';
+import { DEFAULT_TAX, DEFAULT_WAGES, GameState, Kind, PRESSURE_MIN_POP, TICKS_PER_MONTH, TAX_STEPS, MAP_SIZE } from '../../src/sim/types';
 import { step } from '../../src/sim/step';
-import { DEFAULT_ENTRY } from '../../src/sim/levels';
 import oldSave from '../fixtures/save-before-groundwork.json';
 import { houses, run, settled, town } from './helpers';
 
@@ -23,9 +22,9 @@ const memory = (): Store & { data: Map<string, string> } => {
 /** Balsa with a road, houses, farms, a granary, a well, a market and a forum placed along it. */
 function balsaTown(tax: number): GameState {
   const s = createLevel('balsa');
-  const at = levelById('balsa').entry ?? DEFAULT_ENTRY;
-  const [dx, dy] = INWARD[at.side];
-  const end = { x: at.x + dx * 5, y: at.y + dy * 5 };
+  const [dx, dy] = INWARD[entryAt(levelById('balsa')).side];
+  const last = entryRoad(levelById('balsa')).at(-1)!;
+  const end = { x: last % MAP_SIZE, y: Math.floor(last / MAP_SIZE) };
   const line = Array.from({ length: 24 }, (_, i) => ({ x: end.x + dx * (i + 1), y: end.y + dy * (i + 1) }));
   s.funds = 20000;
   paint(s, 'road', line);

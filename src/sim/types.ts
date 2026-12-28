@@ -4,7 +4,10 @@ import type { RaceDays } from './races';
 import type { Campaign, HillfortId, Stance } from './hillforts';
 import type { PartnerId, WestPartnerId } from './partners';
 
-export const MAP_SIZE = 60;
+/** Every map is this many tiles each way. */
+export const MAP_SIZE = 90;
+/** Each level's own land, 60 by 60, lies somewhere inside it: its generator speaks in those coordinates. */
+export const CORE_SIZE = 60;
 export const TICKS_PER_DAY = 10; // 1x speed = 10 ticks per second
 export const DAYS_PER_MONTH = 16;
 export const TICKS_PER_MONTH = TICKS_PER_DAY * DAYS_PER_MONTH;
@@ -468,6 +471,9 @@ export interface Soldier {
   retry?: number;
   /** His own place in the camp round the standard, kept when others fall. Given when he first camps. */
   slot?: number;
+  /** His own orders while raiders are about, never both: the tile he is to stand on, or the id of the raider he is after. */
+  post?: number;
+  foe?: number;
 }
 
 /** A fort's cohort and where its standard stands (a tile), null while it is at home. */

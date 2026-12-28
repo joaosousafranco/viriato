@@ -11,7 +11,8 @@ import { Aim, GOODS_IN_STORES, Outcome, PLACE, loadFrom, mainSave, oneVoyage, ou
 /**
  * What a ship does now that the crew board and land, against what it did on main a88bb64. The goldens were taken by
  * running the same scenarios (qa-scenarios.ts) in a clean `git archive` of that commit: tests/fixtures/main-a88bb64-golden.json
- * and the six main-voyage-*.json saves. A town's headcount is left out: it drifts with the extra ticks and is not what a voyage changes.
+ * and the six main-voyage-*.json saves. The ten-year records (tenTick, tenMonth, rome) were written again on 2026-12-28 for the 90 by 90 maps,
+ * where tile numbers and the walk in from the edge differ; they no longer come from a88bb64. A town's headcount is left out: it drifts with the extra ticks and is not what a voyage changes.
  */
 const strip = (o: Outcome): Omit<Outcome, 'pop'> => {
   const { pop: _pop, ...rest } = o;
@@ -74,14 +75,14 @@ describe('ten Fjord years under one policy, against main', () => {
     expect(r.carriedOut).toBe(m.carriedOut); // the yearly allowance, not the ship, limits the cargo
     expect(Math.abs(r.income - m.income) / m.income).toBeLessThan(0.1);
     expect(r.status).toBe('playing');
-    expect(r).toMatchObject({ sailed: { trade: 51, raid: 4 }, lost: 3, income: 1644, carriedOut: 480, raids: 6 }); // pinned: this branch
+    expect(r).toMatchObject({ sailed: { trade: 45, raid: 6 }, lost: 7, income: 1439, carriedOut: 480, raids: 6 }); // pinned: this branch
   }, 120000);
   it('sending a ship only on the first tick of a month: the ship is in on the same day as on main, so no month is missed', () => {
     const r = tenYears('month');
     const m = golden.tenMonth;
-    // main a88bb64: 47 trade voyages and 5 raids. Walking ashore is only drawn, so she is ready on the same tick.
-    expect(m.sailed).toEqual({ trade: 47, raid: 5 });
-    expect(r.sailed).toEqual({ trade: 47, raid: 5 });
+    // main a88bb64 gave 47 trade voyages and 5 raids; on the 90 by 90 maps the same ten years give 43 and 5. Walking ashore is only drawn, so she is ready on the same tick.
+    expect(m.sailed).toEqual({ trade: 43, raid: 5 });
+    expect(r.sailed).toEqual({ trade: 43, raid: 5 });
     expect(r.carriedOut).toBe(m.carriedOut);
   }, 120000);
 });

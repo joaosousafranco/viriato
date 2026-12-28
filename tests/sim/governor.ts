@@ -1,6 +1,6 @@
 import { canPlace, paint, place } from '../../src/sim/build';
 import { civById } from '../../src/sim/civs';
-import { createLevel } from '../../src/sim/levels';
+import { createLevel, coreOf, levelById } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
 import { Building, GameState, KINDS, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, idx, inMap } from '../../src/sim/types';
 import { meetAllNeeds } from './helpers';
@@ -14,8 +14,9 @@ const onRoad = (s: GameState, x: number, y: number, size: number): boolean => {
 /** Set a building down at the first spot, scanning outwards from the entry, that fits against a road. */
 export function put(s: GameState, kind: Kind): Building | null {
   const size = KINDS[kind].size;
-  for (let x = 6; x < 40; x++)
-    for (let y = 14; y < 46; y++) {
+  const c = coreOf(levelById(s.level));
+  for (let x = c.x + 6; x < c.x + 40; x++)
+    for (let y = c.y + 14; y < c.y + 46; y++) {
       if (canPlace(s, kind, x, y) !== null || !onRoad(s, x, y, size)) continue;
       place(s, kind, x, y);
       return s.buildings.find((b) => b.x === x && b.y === y && b.kind === kind) ?? null;
@@ -27,11 +28,12 @@ export function put(s: GameState, kind: Kind): Building | null {
 export function governed(id: LevelId, houses = 36, extra: Kind[] = []): { s: GameState; homes: Building[] } {
   const s = createLevel(id);
   s.funds = 1e7;
-  const line = (y: number) => Array.from({ length: 21 }, (_, i) => ({ x: 6 + i, y }));
+  const c = coreOf(levelById(id));
+  const line = (y: number) => Array.from({ length: 21 }, (_, i) => ({ x: c.x + 6 + i, y: c.y + y }));
   paint(s, 'road', line(30));
   paint(s, 'road', line(22));
   paint(s, 'road', line(38));
-  paint(s, 'road', Array.from({ length: 17 }, (_, i) => ({ x: 14, y: 22 + i })));
+  paint(s, 'road', Array.from({ length: 17 }, (_, i) => ({ x: c.x + 14, y: c.y + 22 + i })));
   const civ = civById(s.civ);
   for (const k of ['market', 'market', 'warehouse', 'warehouse', 'engineer', 'engineer', 'prefecture', 'prefecture', 'tower', 'tower', 'tower', 'tower', 'wall', ...extra] as Kind[]) if (civ.kinds.includes(k)) put(s, k);
   const homes: Building[] = [];

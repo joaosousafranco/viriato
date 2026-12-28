@@ -1,5 +1,5 @@
 import { T, idx } from '../types';
-import { River, noise, paintMap } from './kit';
+import { Core, River, noise, paintMap } from './kit';
 
 /** River centre line (x) for a given row of the Valley. */
 export function riverX(y: number): number {
@@ -9,8 +9,8 @@ export function riverX(y: number): number {
 export const valleyRiver: River = (y) => ({ x: riverX(y), half: 2.3 });
 
 /** Level 1, "The Valley". */
-export function valleyTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function valleyTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     const d = x - riverX(y);
     if (Math.abs(d) < 2.3) return T.water;
     if (d < -2.3 && d > -11 && noise(x, y, 5, 11) > 0.22) return T.fertile;
@@ -29,11 +29,14 @@ export function valleyTiles(): number[] {
     for (let x = 12; x < 18; x++) {
       const dx = x - 14.5;
       const dy = y - 38;
-      if (dx * dx + dy * dy * 1.6 < 6) tiles[idx(x, y)] = T.water;
+      if (dx * dx + dy * dy * 1.6 < 6) tiles[idx(x + core.x, y + core.y)] = T.water;
     }
 
   // Keep a clear meadow around the entry road.
   for (let y = 24; y < 36; y++)
-    for (let x = 0; x < 26; x++) if (tiles[idx(x, y)] !== T.water) tiles[idx(x, y)] = T.grass;
+    for (let x = 0; x < 26; x++) {
+      const i = idx(x + core.x, y + core.y);
+      if (tiles[i] !== T.water) tiles[i] = T.grass;
+    }
   return tiles;
 }

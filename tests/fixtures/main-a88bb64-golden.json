@@ -255,52 +255,52 @@
  },
  "tenMonth": {
   "sailed": {
-   "trade": 47,
+   "trade": 43,
    "raid": 5
   },
   "lost": 4,
-  "funds": 13067,
-  "income": 1607,
+  "funds": 12947,
+  "income": 1502,
   "spent": 0,
   "carriedOut": 480,
-  "enslaved": 19,
+  "enslaved": 27,
   "feud": 1,
   "raids": 6,
-  "pop": 558,
+  "pop": 570,
   "status": "playing",
   "ticks": 19200
  },
  "tenTick": {
   "sailed": {
-   "trade": 51,
-   "raid": 4
+   "trade": 45,
+   "raid": 6
   },
-  "lost": 3,
-  "funds": 13049,
-  "income": 1644,
+  "lost": 7,
+  "funds": 12899,
+  "income": 1439,
   "spent": 0,
   "carriedOut": 480,
-  "enslaved": 22,
+  "enslaved": 18,
   "feud": 0,
   "raids": 6,
-  "pop": 540,
+  "pop": 546,
   "status": "playing",
   "ticks": 19200
  },
  "rome": {
   "digests": [
-   "da61bc16",
-   "2b508604",
-   "b801f403",
-   "8ea0012d",
-   "385aa58c",
-   "1ddce592",
-   "9a561359",
-   "1e1359d0",
-   "5ddf6831",
-   "c319733b"
+   "3e6ab6af",
+   "2bebdfa0",
+   "ec51569d",
+   "52d0c689",
+   "6c00504d",
+   "1e94da8e",
+   "91636131",
+   "60295916",
+   "92b7e743",
+   "923fb055"
   ],
   "ships": 32,
-  "caravans": 65
+  "caravans": 70
  }
 }

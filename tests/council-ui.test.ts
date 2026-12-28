@@ -117,7 +117,7 @@ describe('the council card’s fine gift', () => {
   it('greys the button with the road reason when no road leads out of the stores', () => {
     const s = createLevel('fjord');
     s.favour = 40;
-    for (let x = 10; x < 40; x++) if (canPlace(s, 'warehouse', x, 20) === null) {
+    for (let x = 40; x < 70; x++) if (canPlace(s, 'warehouse', x, 20) === null) {
       place(s, 'warehouse', x, 20);
       buildingAt(s, x, 20)!.goods.amber = 16;
       break;

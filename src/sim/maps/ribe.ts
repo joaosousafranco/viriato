@@ -1,5 +1,5 @@
 import { T } from '../types';
-import { River, coast, meadowAt, noise, paintMap, patch, smooth } from './kit';
+import { Core, River, coast, meadowAt, noise, paintMap, patch, smooth } from './kit';
 
 /** The sea lies along the south edge, a few tiles deep, with a low shore. */
 const shoreAt = (x: number): number => Math.round(4 + 1.5 * Math.sin(x / 7));
@@ -9,8 +9,8 @@ const sea = coast('south', shoreAt);
 export const ribeRiver: River = (y) => ({ x: 40 + 4 * Math.sin(y / 8) + 3 * smooth(30, 56, y), half: 1.7 + 1.2 * smooth(30, 56, y) });
 
 /** Level 2 for the Norse, "Ribe": a market on a marsh at the mouth of a river, with little rock. */
-export function ribeTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function ribeTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     if (sea(x, y)) return T.water;
     const river = ribeRiver(y);
     if (Math.abs(x - river.x) < river.half) return T.water;
@@ -25,5 +25,5 @@ export function ribeTiles(): number[] {
     if (forest > 0.62) return T.forest;
     return T.grass;
   });
-  return meadowAt(tiles, { x: 0, y: 30, side: 'west' }, 27, 8);
+  return meadowAt(tiles, core, { x: 0, y: 30, side: 'west' }, 27, 8);
 }

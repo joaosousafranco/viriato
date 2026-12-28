@@ -1,10 +1,13 @@
 import { paint, place, canPlace, buildingAt } from '../../src/sim/build';
 import { CivId, houseGoodsOf } from '../../src/sim/civs';
-import { createValley, levelById } from '../../src/sim/levels';
+import { createValley, levelById, coreOf } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
-import { Building, GameState, Kind, KINDS } from '../../src/sim/types';
+import { Building, GameState, Kind, KINDS, idx } from '../../src/sim/types';
 
 export const ROAD_Y = 30;
+
+/** Towns made by `town()` stand in the Valley's land even where a test then calls them another level's. */
+const valleyTowns = new WeakSet<GameState>();
 
 /** Let a level offer every kind and open its steps, for fixtures that build more than the level would allow. Lasts for the test file. */
 export function offerEverything(s: GameState): void {
@@ -19,14 +22,17 @@ export function town(): GameState {
   const line = [];
   for (let x = 6; x <= 30; x++) line.push({ x, y: ROAD_Y });
   paint(s, 'road', line);
+  valleyTowns.add(s);
   return s;
 }
 
 /** Place a building touching the main road, at the first spot from x = from that fits. */
 export function beside(s: GameState, kind: Kind, from = 7): Building {
   const size = KINDS[kind].size;
-  for (let x = from; x <= 31 - size; x++)
-    for (const y of [ROAD_Y - size, ROAD_Y + 1]) {
+  // the place is in the level's own land, wherever that lies in the map
+  const c = valleyTowns.has(s) ? { x: 0, y: 0 } : coreOf(levelById(s.level));
+  for (let x = c.x + from; x <= c.x + 31 - size; x++)
+    for (const y of [c.y + ROAD_Y - size, c.y + ROAD_Y + 1]) {
       if (canPlace(s, kind, x, y) === null) {
         place(s, kind, x, y);
         return buildingAt(s, x, y)!;
@@ -73,7 +79,7 @@ export function settled(s: GameState, n: number, from = 7, level = 3, opts: { ne
 
 /** Turn a tile into water and stand a reservoir at (x, y) drawing from it. */
 export function reservoir(s: GameState, x: number, y: number): Building {
-  s.tiles[(y - 1) * 60 + x] = 2;
+  s.tiles[idx(x, y - 1)] = 2;
   place(s, 'reservoir', x, y);
   return buildingAt(s, x, y)!;
 }

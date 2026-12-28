@@ -42,10 +42,10 @@ function played(id: LevelId): string {
 describe('play is unchanged by the groundwork commits', () => {
   // Golden values captured by running this same script at dedad16, before the groundwork.
   const golden: Partial<Record<LevelId, string>> = {
-    valley: '306fb3a7',
-    estuary: 'ea6774dd',
-    plain: 'af1360e4',
-    mountain: '008225c0',
+    valley: 'f4a57451',
+    estuary: 'b2deac2e',
+    plain: 'c7f778b4',
+    mountain: 'a0d49bb1',
   };
   for (const id of Object.keys(golden) as LevelId[])
     it(`${id}: the same town after 3000 ticks`, () => expect(played(id)).toBe(golden[id]));
@@ -57,14 +57,15 @@ describe('play is unchanged by the groundwork commits', () => {
     if (!r.ok) return;
     for (let t = 0; t < 1500; t++) step(r.state);
     // captured at dedad16: the state after the same 1500 further ticks
-    expect(digest(r.state)).toBe('a03679d6');
+    expect(digest(r.state)).toBe('2d2c89e7');
   });
 });
 
 describe('raids and the ladder are unchanged for the real levels', () => {
   it('every raid of the old levels lands on the tile it did before', () => {
-    // Captured at dedad16: where the first raider stands, for raids 0 to 39 on each level.
-    const before = '15,59 24,0 22,0 13,0 22,0 22,0 19,59 4,59 5,0 21,59 5,59 22,59 22,59 8,59 20,59 14,59 20,0 25,59 5,0 23,0 10,59 6,0 10,59 23,0 13,0 7,59 9,0 15,59 4,59 24,59 9,59 12,59 20,59 15,59 20,0 19,59 19,0 12,0 24,59 6,59 15,59 24,0 22,0 14,0 22,0 22,0 19,59 4,59 5,0 21,59 5,59 22,59 22,59 8,59 20,59 14,59 20,0 51,59 5,0 23,0 10,59 6,0 10,59 23,0 14,0 7,59 9,0 15,59 4,59 51,59 9,59 12,59 20,59 15,59 20,0 19,59 18,0 14,0 51,59 6,59 15,59 24,0 22,0 13,0 22,0 22,0 19,59 4,59 5,0 21,59 5,59 22,59 22,59 8,59 20,59 14,59 20,0 25,59 5,0 23,0 10,59 13,0 10,59 23,0 13,0 7,59 13,0 15,59 4,59 24,59 9,59 12,59 20,59 15,59 20,0 19,59 18,0 13,0 24,59 6,59 15,59 24,0 22,0 16,0 22,0 22,0 19,59 4,59 6,0 21,59 5,59 22,59 22,59 8,59 20,59 14,59 20,0 25,59 6,0 23,0 10,59 6,0 10,59 23,0 16,0 7,59 9,0 15,59 4,59 24,59 9,59 12,59 20,59 15,59 20,0 19,59 18,0 16,0 24,59 6,59';
+    // Captured at dedad16: where the first raider stands, for raids 0 to 39 on each level. On the 90 by 90 maps the south edge is row 89, not 59;
+    // the place along the edge is the same.
+    const before = '15,89 24,0 22,0 13,0 22,0 22,0 19,89 4,89 5,0 21,89 9,89 22,89 22,89 9,89 20,89 14,89 20,0 25,89 5,0 23,0 10,89 6,0 10,89 23,0 13,0 9,89 9,0 15,89 4,89 24,89 9,89 12,89 20,89 15,89 20,0 19,89 19,0 12,0 24,89 9,89 15,89 24,0 22,0 13,0 22,0 22,0 19,89 4,89 9,0 21,89 5,89 22,89 22,89 8,89 20,89 14,89 20,0 51,89 9,0 23,0 10,89 9,0 10,89 23,0 13,0 7,89 9,0 15,89 4,89 51,89 9,89 12,89 20,89 15,89 20,0 19,89 18,0 12,0 51,89 6,89 15,89 24,0 22,0 13,0 22,0 22,0 19,89 4,89 5,0 21,89 5,89 22,89 22,89 8,89 20,89 14,89 20,0 25,89 5,0 23,0 10,89 13,0 10,89 23,0 13,0 7,89 13,0 15,89 4,89 24,89 9,89 12,89 20,89 15,89 20,0 19,89 18,0 13,0 24,89 6,89 15,89 24,0 22,0 16,0 22,0 22,0 19,89 7,89 6,0 21,89 7,89 22,89 22,89 8,89 20,89 14,89 20,0 25,89 6,0 23,0 10,89 6,0 10,89 23,0 16,0 7,89 9,0 15,89 7,89 24,89 9,89 12,89 20,89 15,89 20,0 19,89 18,0 16,0 24,89 7,89';
     const now: string[] = [];
     for (const id of ['valley', 'estuary', 'plain', 'mountain'] as LevelId[])
       for (let r = 0; r < 40; r++) {

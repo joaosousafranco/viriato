@@ -48,6 +48,11 @@ export class Fake {
     next.parent = this.parent;
     this.parent = null;
   }
+  /** The element last focused, as `document.activeElement` would say. */
+  static focused: Fake | null = null;
+  focus(): void {
+    Fake.focused = this;
+  }
   setAttribute(k: string, v: string): void {
     this.attrs[k] = v;
   }
@@ -81,7 +86,16 @@ type Globals = { document?: unknown; window?: unknown };
 export function installDom(): () => void {
   const g = globalThis as Globals;
   const before = { document: g.document, window: g.window };
-  g.document = { createElement: (tag: string) => new Fake(tag), createElementNS: (_ns: string, tag: string) => new Fake(tag), body: new Fake('body') };
-  g.window = { addEventListener: () => {} };
+  g.document = {
+    createElement: (tag: string) => new Fake(tag),
+    createElementNS: (_ns: string, tag: string) => new Fake(tag),
+    body: new Fake('body'),
+    get activeElement(): Fake | null {
+      return Fake.focused;
+    },
+  };
+  const window = new Fake('window');
+  Fake.focused = null;
+  g.window = window;
   return () => Object.assign(g, before);
 }

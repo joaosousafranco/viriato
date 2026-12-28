@@ -12,7 +12,7 @@ import { CALL_RANGE, setTax, setWages } from '../../src/sim/economy';
 import { sendRequest } from '../../src/sim/favour';
 import { canHoldFestival, holdFestival, targetMood } from '../../src/sim/gods';
 import { APPEAL_FROM_LEVEL, LEVEL_APPEAL, houseCapacity, levelNeeds, needs } from '../../src/sim/houses';
-import { createLevel, goalLines, levelOf, offers } from '../../src/sim/levels';
+import { createLevel, goalLines, levelOf, offers, coreOf, entryRoad } from '../../src/sim/levels';
 import { quotaOf } from '../../src/sim/market';
 import { partnerById } from '../../src/sim/partners';
 import { roadNear, roadNextTo, roadPath } from '../../src/sim/paths';
@@ -23,7 +23,7 @@ import { canSetStandard, setStandard, troopOf } from '../../src/sim/troops';
 import { openRoute, setTrade, townStock } from '../../src/sim/trade';
 import { fullReservoirs } from '../../src/sim/water';
 import { canStartStage, startStage } from '../../src/sim/works';
-import { Building, Difficulty, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, ROAD, T, TICKS_PER_MONTH, WALL, WORKER_SHARES, idx, inMap } from '../../src/sim/types';
+import { Building, Difficulty, GODS, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, MAX_HOUSE_LEVEL, ROAD, T, TICKS_PER_MONTH, WALL, WORKER_SHARES, idx, inMap, CORE_SIZE } from '../../src/sim/types';
 
 const N = MAP_SIZE;
 const YEAR = TICKS_PER_MONTH * 12;
@@ -115,6 +115,13 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const level = levelOf(s);
   const reserve = opts.reserve ?? 250;
   const entry = idx(s.entry.x, s.entry.y);
+  const land = coreOf(level);
+  /** Where the entry road reaches the level's own land. */
+  const way = entryRoad(level);
+  const gateTile = way[way.length - 6];
+  const gate = { x: gateTile % N, y: Math.floor(gateTile / N) };
+  /** The level's own land: the governor builds there, as it always has; the new land round it is left alone. */
+  const inCore = (x: number, y: number): boolean => x >= land.x && y >= land.y && x < land.x + CORE_SIZE && y < land.y + CORE_SIZE;
   const notes: string[] = [];
   /** Kinds the level did not offer yet when asked for: tried again next month, and expected to be empty at the end. */
   const queue = new Set<Kind>();
@@ -193,7 +200,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       const x = q[h] % N;
       const y = Math.floor(q[h] / N);
       for (const [dx, dy] of DIRS) {
-        if (!inMap(x + dx, y + dy)) continue;
+        if (!inCore(x + dx, y + dy)) continue;
         const j = idx(x + dx, y + dy);
         if (prev.has(j) || !roadable(j) || avoid?.has(j) || !insideRing(j % N, Math.floor(j / N), 1, true)) continue;
         prev.set(j, q[h]);
@@ -239,13 +246,14 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         if (tile === T.rock || tile === T.water) bad += roads.has(i) ? 5 : 1;
       }
     if (bad > 30) return -1e9;
-    return -bad * 6 - fertile * 0.3 - forest * 0.1 - dist(ox + 9, oy + 4, s.entry.x, s.entry.y) * 0.9;
+    return -bad * 6 - fertile * 0.3 - forest * 0.1 - dist(ox + 9, oy + 4, gate.x, gate.y) * 0.9;
   };
   let origin = opts.origin ?? { x: 0, y: 0 };
   if (!opts.origin) {
     let best = -1e9;
-    for (let oy = 1; oy + CORE_H < N; oy++)
-      for (let ox = 1; ox + CORE_W < N; ox++) {
+    // the town stands in the level's own land, as it did before the map grew
+    for (let oy = land.y + 1; oy + CORE_H < land.y + CORE_SIZE; oy++)
+      for (let ox = land.x + 1; ox + CORE_W < land.x + CORE_SIZE; ox++) {
         const sc = siteScore(ox, oy);
         if (sc > best) [best, origin] = [sc, { x: ox, y: oy }];
       }
@@ -289,7 +297,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   /** The tiles to wall: found once, as the cheapest cut between the raiders' edges and the core (a tile of open ground costs one, a road five). */
   let cut: number[] = [];
   const cutSet = new Set<number>();
-  const open = (i: number): boolean => s.tiles[i] !== T.water && s.tiles[i] !== T.rock;
+  const open = (i: number): boolean => inCore(i % N, Math.floor(i / N)) && s.tiles[i] !== T.water && s.tiles[i] !== T.rock;
   function layPasses(): void {
     const sidesOf = (level.raidFrom ?? ['south', 'north']) as string[];
     const V = 2 * N * N + 2;
@@ -313,8 +321,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         if (!open(i)) continue;
         const core = within({ x0: R.x0 - 1, y0: R.y0 - 1, x1: R.x1 + 1, y1: R.y1 + 1 }, x, y);
         arc(2 * i, 2 * i + 1, core ? INF : s.occ[i] === ROAD ? 5 : 1);
-        for (const [dx, dy] of DIRS) if (inMap(x + dx, y + dy) && open(idx(x + dx, y + dy))) arc(2 * i + 1, 2 * idx(x + dx, y + dy), INF);
-        if ((sidesOf.includes('east') && x === N - 1) || (sidesOf.includes('west') && x === 0) || (sidesOf.includes('north') && y === 0) || (sidesOf.includes('south') && y === N - 1)) arc(S, 2 * i, INF);
+        for (const [dx, dy] of DIRS) if (inCore(x + dx, y + dy) && open(idx(x + dx, y + dy))) arc(2 * i + 1, 2 * idx(x + dx, y + dy), INF);
+        if ((sidesOf.includes('east') && x === land.x + CORE_SIZE - 1) || (sidesOf.includes('west') && x === land.x) || (sidesOf.includes('north') && y === land.y) || (sidesOf.includes('south') && y === land.y + CORE_SIZE - 1)) arc(S, 2 * i, INF);
         if (core) arc(2 * i + 1, Tt, INF);
       }
     for (;;) {
@@ -344,7 +352,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       for (const [dx, dy] of DIRS) {
         const x = (fill[h] % N) + dx;
         const y = Math.floor(fill[h] / N) + dy;
-        if (!inMap(x, y)) continue;
+        if (!inCore(x, y)) continue;
         const j = idx(x, y);
         if (!safe.has(j) && open(j) && !wall.has(j)) {
           safe.add(j);
@@ -413,7 +421,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const findSpot = (kind: Kind, tx: number, ty: number, zone: Zone, needRoad = true, ignoreFunds = false): { x: number; y: number } | null => {
     const size = KINDS[kind].size;
     let pick: { x: number; y: number; d: number } | null = null;
-    const scan = zone === 'out' ? { x0: 0, y0: 0, x1: N - 1, y1: N - 1 } : zone === 'houses' ? R : CIVIC;
+    const scan = zone === 'out' ? { x0: land.x, y0: land.y, x1: land.x + CORE_SIZE - 1, y1: land.y + CORE_SIZE - 1 } : zone === 'houses' ? R : CIVIC;
     for (let y = scan.y0; y <= scan.y1; y++)
       for (let x = scan.x0; x <= scan.x1; x++) {
         const d = dist(x, y, tx, ty);
@@ -503,7 +511,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         const x = q[h] % N;
         const y = Math.floor(q[h] / N);
         for (const [dx, dy] of DIRS) {
-          if (!inMap(x + dx, y + dy)) continue;
+          if (!inCore(x + dx, y + dy)) continue;
           const j = idx(x + dx, y + dy);
           if (reach.has(j) || !roadable(j) || !insideRing(j % N, Math.floor(j / N), 1, true)) continue;
           reach.add(j);
@@ -511,8 +519,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
         }
       }
       let best: { x: number; y: number; d: number } | null = null;
-      for (let y = 0; y < N; y++)
-        for (let x = 0; x < N; x++) {
+      for (let y = land.y; y < land.y + CORE_SIZE; y++)
+        for (let x = land.x; x < land.x + CORE_SIZE; x++) {
           const d = dist(x, y, tx, ty);
           if (best && d >= best.d) continue;
           if (!zoneOk('out', x, y, size) || canPlace(s, kind, x, y) !== null) continue;
@@ -598,8 +606,8 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
   const waterworks = (): boolean => {
     if (townRes) return true;
     let src: { x: number; y: number; d: number } | null = null;
-    for (let y = 0; y < N - 2; y++)
-      for (let x = 0; x < N - 2; x++) {
+    for (let y = land.y; y < land.y + CORE_SIZE - 2; y++)
+      for (let x = land.x; x < land.x + CORE_SIZE - 2; x++) {
         if (canPlace(s, 'reservoir', x, y) === 'terrain' || canPlace(s, 'reservoir', x, y) === 'occupied' || canPlace(s, 'reservoir', x, y) === 'bounds') continue;
         if (!perimeter(x, y, 3).some((i) => s.tiles[i] === T.water)) continue;
         if (!insideRing(x, y, 3)) continue;
@@ -636,7 +644,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       const x = q[h] % N;
       const y = Math.floor(q[h] / N);
       for (const [dx, dy] of DIRS) {
-        if (!inMap(x + dx, y + dy)) continue;
+        if (!inCore(x + dx, y + dy)) continue;
         const j = idx(x + dx, y + dy);
         if (prev.has(j) || !okA(j)) continue;
         prev.set(j, q[h]);
@@ -684,7 +692,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
       for (const [dx, dy] of DIRS) {
         const x = (q[k] % N) + dx;
         const y = Math.floor(q[k] / N) + dy;
-        if (!inMap(x, y)) continue;
+        if (!inCore(x, y)) continue;
         const j = idx(x, y);
         if (prev.has(j) || dst.has(j) || !insideRing(x, y)) continue;
         if (!goalT.has(j) && !s.pipes.includes(j) && canPlace({ ...s, funds: 1e6 } as GameState, 'aqueduct', x, y) !== null) continue;
@@ -872,7 +880,7 @@ export function governor(id: LevelId, opts: GovOpts = {}) {
     }
     for (let y = R.y0 - 1; y <= R.y1 + 1; y++)
       for (let x = R.x0 - 1; x <= R.x1 + 1; x++) {
-        if (within(R, x, y) || !inMap(x, y)) continue;
+        if (within(R, x, y) || !inCore(x, y)) continue;
         const i = idx(x, y);
         if (s.occ[i] !== ROAD || s.blocks.includes(i) || i === entry || onEntryWay.has(i)) continue;
         if (!DIRS.some(([dx, dy]) => within(R, x + dx, y + dy) && s.occ[idx(x + dx, y + dy)] === ROAD)) continue;

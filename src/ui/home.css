@@ -67,6 +67,25 @@
 .save + .save { border-top: 1px dotted rgb(156 123 71 / 0.7); }
 .save .about p { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 
+/* the menu under the title: two pages, the one shown pressed in */
+.home nav { display: flex; justify-content: center; gap: 8px; }
+#home nav button {
+  min-height: 44px;
+  min-width: 140px;
+  padding: 0 16px;
+  font: 650 15px var(--ui);
+  color: var(--ink);
+  background: var(--parchment);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+#home nav button[aria-current='page'] { background: var(--red); color: var(--parchment); border-color: var(--red-dark); }
+#home .back { min-height: 44px; margin-bottom: 12px; }
+.save .of { font-size: 13px; font-weight: 650; color: var(--ink-soft); }
+.home .by-civ + .by-civ { margin-top: 16px; }
+.home .by-civ > h3 { color: var(--red-dark); border-bottom: 2px solid var(--line); padding-bottom: 4px; }
+
 .home .standing { margin: -4px 0 12px; }
 .difficulty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 16px; }
 .difficulty .choice { display: flex; }

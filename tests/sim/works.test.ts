@@ -5,7 +5,7 @@ import { appealScan } from '../../src/sim/houses';
 import { CRYPTO_CULTURE, cultureNow } from '../../src/sim/ratings';
 import { THEATRE_REACH } from '../../src/sim/works';
 import { offers } from '../../src/sim/levels';
-import { GameState, KINDS, TICKS_PER_MONTH, WORKS, Kind, WorkKind, isWorkKind } from '../../src/sim/types';
+import { GameState, KINDS, TICKS_PER_MONTH, WORKS, Kind, WorkKind, isWorkKind, idx } from '../../src/sim/types';
 import { beside, run, settled, town } from './helpers';
 
 /** A spot the ground would take the kind on, whatever else forbids it. */
@@ -176,7 +176,7 @@ describe('what a finished work gives, and what losing one costs (6.3, W-5)', () 
     const w = beside(s, 'greattheatre', 12);
     w.build = { stage: 2, got: {}, worked: 0, started: false };
     const funds = s.funds;
-    const tile = w.y * 60 + w.x;
+    const tile = idx(w.x, w.y);
     expect(demolish(s, w.x, w.y)).toBe(true);
     expect(s.funds).toBe(funds);
     expect(s.buildings.some((b) => b.kind === 'greattheatre')).toBe(false);
@@ -193,8 +193,8 @@ describe('what a finished work gives, and what losing one costs (6.3, W-5)', () 
     w.build = { stage: 3, got: {}, worked: 0, started: false };
     const [x, y] = [w.x, w.y];
     ruin(s, w, 'fire');
-    expect(ruinAt(s, y * 60 + x)?.kind).toBe('cryptoporticus');
-    expect(rebuild(s, ruinAt(s, y * 60 + x)!)).toBe(true);
+    expect(ruinAt(s, idx(x, y))?.kind).toBe('cryptoporticus');
+    expect(rebuild(s, ruinAt(s, idx(x, y))!)).toBe(true);
     expect(buildingAt(s, x, y)!.build).toEqual({ stage: 0, got: {}, worked: 0, started: false });
   });
 });

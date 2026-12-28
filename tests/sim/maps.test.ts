@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace } from '../../src/sim/build';
 import { passable } from '../../src/sim/defence';
-import { DEFAULT_ENTRY, DEFAULT_RAID_FROM, LEVELS, createLevel, createValley, levelById } from '../../src/sim/levels';
+import { DEFAULT_RAID_FROM, LEVELS, coreOf, createLevel, createValley, entryAt, entryRoad, levelById } from '../../src/sim/levels';
 import { neighbours } from '../../src/sim/paths';
 import { berthOf } from '../../src/sim/sea';
-import { GameState, MAP_SIZE, ROAD, T, idx } from '../../src/sim/types';
+import { CORE_SIZE, GameState, MAP_SIZE, ROAD, T, idx } from '../../src/sim/types';
 
-const count = (s: GameState, t: number) => s.tiles.filter((v) => v === t).length;
+/** The same count over the level's own land, which is what gives each its character. */
+const own = (s: GameState, t: number) => coreCrop(s, s.level).filter((v) => v === t).length;
 
 /** Tiles a raider can walk to from the entry road. */
 function reach(s: GameState, from = idx(3, 30)): Set<number> {
@@ -44,8 +45,11 @@ const inward = { west: [1, 0], east: [-1, 0], north: [0, 1], south: [0, -1] } as
 describe.each(LEVELS.map((l) => l.id))('the map of %s', (id) => {
   const s = createLevel(id);
   const level = LEVELS.find((l) => l.id === id)!;
-  const at = level.entry ?? DEFAULT_ENTRY;
+  const at = entryAt(level);
   const [dx, dy] = inward[at.side];
+  const road = entryRoad(level);
+  /** Where the road reaches the town's own land: five tiles short of its end. */
+  const start = { x: road[road.length - 6] % MAP_SIZE, y: Math.floor(road[road.length - 6] / MAP_SIZE) };
 
   it('is the same every time', () => {
     expect(createLevel(id)).toEqual(createLevel(id));
@@ -54,10 +58,10 @@ describe.each(LEVELS.map((l) => l.id))('the map of %s', (id) => {
 
   it('has a road in from its edge with open ground to build the first streets', () => {
     expect(s.entry).toEqual({ x: at.x, y: at.y });
-    for (let i = 0; i < 6; i++) expect(s.occ[idx(at.x + dx * i, at.y + dy * i)]).toBe(ROAD);
+    for (const i of road) expect(s.occ[i]).toBe(ROAD);
     // a patch of meadow about the end of the road, nine tiles wide at least
     for (let i = 4; i <= 14; i++)
-      for (let k = -4; k <= 4; k++) expect(s.tiles[idx(at.x + dx * i - dy * k, at.y + dy * i + dx * k)], `${i},${k}`).toBe(T.grass);
+      for (let k = -4; k <= 4; k++) expect(s.tiles[idx(start.x + dx * i - dy * k, start.y + dy * i + dx * k)], `${i},${k}`).toBe(T.grass);
   });
 
   it('lets raiders walk to the town from every edge they may come from', () => {
@@ -65,6 +69,22 @@ describe.each(LEVELS.map((l) => l.id))('the map of %s', (id) => {
     const edge = (side: string) =>
       Array.from({ length: MAP_SIZE }, (_, k) => idx(side === 'west' ? 0 : side === 'east' ? MAP_SIZE - 1 : k, side === 'north' ? 0 : side === 'south' ? MAP_SIZE - 1 : k)).filter((i) => open.has(i)).length;
     for (const side of level.raidFrom ?? DEFAULT_RAID_FROM) expect(edge(side), side).toBeGreaterThan(8);
+  });
+
+  it('brings no band down on new ground that is cut off from the town', () => {
+    const open = reach(s, road.at(-1)!);
+    const core = coreOf(level);
+    for (const side of level.raidFrom ?? DEFAULT_RAID_FROM) {
+      const edge = (c: number) => ({ x: side === 'west' ? 0 : side === 'east' ? MAP_SIZE - 1 : c, y: side === 'north' ? 0 : side === 'south' ? MAP_SIZE - 1 : c });
+      // a band looks along its edge from one of these places for the first open tile (see `spawnRaid`)
+      for (let start = 4; start < 26; start++) {
+        let k = 0;
+        while (k < MAP_SIZE && !passable(s, idx(edge((start + k) % MAP_SIZE).x, edge((start + k) % MAP_SIZE).y))) k++;
+        const { x, y } = edge((start + k) % MAP_SIZE);
+        const old = x >= core.x && y >= core.y && x < core.x + CORE_SIZE && y < core.y + CORE_SIZE;
+        if (!old) expect(open.has(idx(x, y)), `${side} ${x},${y}`).toBe(true);
+      }
+    }
   });
 
   it('has ground for every kind of food and workshop material', () => {
@@ -80,20 +100,20 @@ describe('what sets the maps apart', () => {
   const mountain = createLevel('mountain');
 
   it('gives the estuary much more water and less farmland than the valley', () => {
-    expect(count(estuary, T.water)).toBeGreaterThan(count(valley, T.water) * 1.8);
-    expect(count(estuary, T.fertile)).toBeLessThan(count(valley, T.fertile) * 0.7);
+    expect(own(estuary, T.water)).toBeGreaterThan(own(valley, T.water) * 1.8);
+    expect(own(estuary, T.fertile)).toBeLessThan(own(valley, T.fertile) * 0.7);
     expect(spots(estuary, 'fishery')).toBeGreaterThan(40);
   });
 
   it('gives the dry plain broad fields but water only at distant springs, so baths need an aqueduct', () => {
-    expect(count(plain, T.water)).toBeLessThan(count(valley, T.water) * 0.5);
-    expect(count(plain, T.fertile)).toBeGreaterThan(count(valley, T.fertile));
+    expect(own(plain, T.water)).toBeLessThan(own(valley, T.water) * 0.5);
+    expect(own(plain, T.fertile)).toBeGreaterThan(own(valley, T.fertile));
     expect(waterAway(plain)).toBeGreaterThan(18);
   });
 
   it('gives the mountain hold rock all round and little farmland', () => {
-    expect(count(mountain, T.rock)).toBeGreaterThan(count(valley, T.rock) * 2);
-    expect(count(mountain, T.fertile)).toBeLessThan(count(valley, T.fertile) * 0.6);
+    expect(own(mountain, T.rock)).toBeGreaterThan(own(valley, T.rock) * 2);
+    expect(own(mountain, T.fertile)).toBeLessThan(own(valley, T.fertile) * 0.6);
   });
 
   it('closes the mountain town in behind two ridges with narrow passes a wall can shut', () => {
@@ -112,16 +132,44 @@ function fnv(tiles: number[]): string {
   return h.toString(16).padStart(8, '0');
 }
 
+/** The old 60 by 60 land of a level, cut out of the larger map. */
+const coreCrop = (s: GameState, id: GameState['level']): number[] => {
+  const core = coreOf(levelById(id));
+  return Array.from({ length: CORE_SIZE * CORE_SIZE }, (_, i) => s.tiles[idx((i % CORE_SIZE) + core.x, Math.floor(i / CORE_SIZE) + core.y)]);
+};
+
 describe('existing maps are unchanged', () => {
-  // captured at a1a797c, before the map toolkit refactor: new games on these levels must keep their land tile for tile
-  const GOLDEN: Record<string, string> = { valley: '812402ef', estuary: 'b802b5a7', plain: 'c72af7af', mountain: 'a1b3282f' };
-  // the later levels, captured when each was added
-  Object.assign(GOLDEN, { mirobriga: '0d4f34e0', balsa: '6d1ce893', vipasca: '403e8609', aeminium: 'cf62c499', bracara: 'db1f67e5', emerita: 'b7cf4e91' });
-  for (const level of LEVELS.filter((l) => l.id in GOLDEN))
-    it(`${level.id} is tile for tile what it was`, () => {
-      const tiles = level.tiles();
-      expect(tiles.length).toBe(MAP_SIZE * MAP_SIZE);
-      expect(fnv(tiles)).toBe(GOLDEN[level.id]);
+  // captured at a1a797c (the first four), when each was added (the next six) and at c9fb645, the last commit of the 60 by 60 map (the rest)
+  const GOLDEN: Record<string, string> = {
+    valley: '812402ef', estuary: 'b802b5a7', plain: 'c72af7af', mountain: 'a1b3282f', mirobriga: '0d4f34e0', balsa: '6d1ce893',
+    vipasca: '403e8609', aeminium: 'cf62c499', bracara: 'db1f67e5', emerita: 'b7cf4e91', palatium: 'f555ae46', tusculum: '83136f93',
+    veii: 'b13ba7ec', capua: 'f96ed394', bovianum: '330dd55a', tarentum: 'ce5e05e3', syracusae: '714bbffe', canusium: '67822d1a',
+    aquileia: 'b7e95894', roma: '49d3e581', fjord: '44f1ebe4', ribe: 'ca0ceff3', kaupang: 'cff074f9', hedeby: 'b86e64a4',
+    birka: '06ecc0d9', dyflin: '48b24286', jorvik: '37d8b4a0', tagus: '657f1ae8', qabtil: '2be85092', brattahlid: '014c3eb9',
+  };
+  it('covers every level', () => expect(Object.keys(GOLDEN).sort()).toEqual(LEVELS.map((l) => l.id).sort()));
+  for (const level of LEVELS)
+    it(`${level.id} keeps its old land tile for tile`, () => {
+      expect(fnv(coreCrop(createLevel(level.id), level.id))).toBe(GOLDEN[level.id]);
+    });
+});
+
+describe('the new land round the old', () => {
+  it('is 90 by 90', () => expect([MAP_SIZE, CORE_SIZE]).toEqual([90, 60]));
+
+  for (const level of LEVELS)
+    it(`${level.id} has room to build and farm there`, () => {
+      const s = createLevel(level.id);
+      const core = coreOf(level);
+      const rim = s.tiles.filter((_, i) => {
+        const x = (i % MAP_SIZE) - core.x;
+        const y = Math.floor(i / MAP_SIZE) - core.y;
+        return x < 0 || y < 0 || x >= CORE_SIZE || y >= CORE_SIZE;
+      });
+      const share = (...kinds: number[]) => rim.filter((t) => kinds.includes(t)).length / rim.length;
+      const hard = level.id === 'mountain' || level.id === 'brattahlid';
+      expect(share(T.grass, T.fertile)).toBeGreaterThanOrEqual(hard ? 0.25 : 0.4);
+      expect(share(T.fertile)).toBeGreaterThanOrEqual(hard ? 0.01 : 0.04);
     });
 });
 
@@ -133,7 +181,7 @@ describe('Mirobriga', () => {
     expect(LEVELS.find((l) => l.id === 'mirobriga')!.raidFrom).toEqual(['north', 'east']);
     // water along the whole western edge, but nowhere near the road in
     for (let y = 0; y < MAP_SIZE; y++) expect(s.tiles[idx(0, y)], `x=0,y=${y}`).toBe(T.water);
-    expect(count(s, T.water)).toBeGreaterThan(count(createValley(), T.water) * 0.8);
+    expect(own(s, T.water)).toBeGreaterThan(own(createValley(), T.water) * 0.8);
   });
 
   it('has a harbour: docks have somewhere to stand and ships a way in from the edge of the map', () => {
@@ -145,8 +193,8 @@ describe('Mirobriga', () => {
   });
 
   it('has hills of rock for the sanctuary and ground for a mine-less, farming town', () => {
-    expect(count(s, T.rock)).toBeGreaterThan(40);
-    expect(count(s, T.fertile)).toBeGreaterThan(count(createLevel('estuary'), T.fertile));
+    expect(own(s, T.rock)).toBeGreaterThan(40);
+    expect(own(s, T.fertile)).toBeGreaterThan(own(createLevel('estuary'), T.fertile));
   });
 });
 
@@ -161,11 +209,11 @@ describe('Balsa', () => {
   });
 
   it('is a lagoon coast: a lot of water, some marsh pools, and only a narrow band of farmland', () => {
-    expect(count(s, T.water)).toBeGreaterThan(count(createLevel('mirobriga'), T.water));
-    expect(count(s, T.fertile)).toBeGreaterThan(80);
-    expect(count(s, T.fertile)).toBeLessThan(count(createValley(), T.fertile));
+    expect(own(s, T.water)).toBeGreaterThan(own(createLevel('mirobriga'), T.water));
+    expect(own(s, T.fertile)).toBeGreaterThan(80);
+    expect(own(s, T.fertile)).toBeLessThan(own(createValley(), T.fertile));
     // the farmland keeps to the band between the hills and the marsh
-    const rows = s.tiles.flatMap((t, i) => (t === T.fertile ? [Math.floor(i / MAP_SIZE)] : []));
+    const rows = coreCrop(s, 'balsa').flatMap((t, i) => (t === T.fertile ? [Math.floor(i / CORE_SIZE)] : []));
     expect(Math.min(...rows)).toBeGreaterThanOrEqual(19);
     expect(Math.max(...rows)).toBeLessThanOrEqual(32);
   });
@@ -181,9 +229,9 @@ describe('Vipasca', () => {
   const s = createLevel('vipasca');
 
   it('is dry, rocky hills: little water, a lot of rock for mines, and only patches of farmland', () => {
-    expect(count(s, T.water)).toBeLessThan(count(createValley(), T.water) * 0.25);
-    expect(count(s, T.rock)).toBeGreaterThan(count(createValley(), T.rock) * 2);
-    expect(count(s, T.fertile)).toBeGreaterThan(60);
+    expect(own(s, T.water)).toBeLessThan(own(createValley(), T.water) * 0.25);
+    expect(own(s, T.rock)).toBeGreaterThan(own(createValley(), T.rock) * 2);
+    expect(own(s, T.fertile)).toBeGreaterThan(60);
     // passes level 'valley' so canPlace judges only the ground, not Vipasca's own list of available buildings
     expect(spots({ ...s, level: 'valley' } as GameState, 'mine')).toBeGreaterThan(20);
   });

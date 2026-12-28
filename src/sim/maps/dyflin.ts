@@ -1,5 +1,5 @@
 import { T } from '../types';
-import { coast, meadowAt, noise, paintMap, patch, smooth } from './kit';
+import { Core, coast, meadowAt, noise, paintMap, patch, smooth, rim } from './kit';
 
 /** The Irish Sea lies along the east edge. */
 const shoreAt = (y: number): number => Math.round(4 + 1.5 * Math.sin(y / 6) + 2 * smooth(36, 54, y));
@@ -28,8 +28,8 @@ export const DYFLIN_RUBBLE: [number, number][] = [
 ];
 
 /** Level 5 (peace) for the Norse, "Dyflin": a longphort on a river that reaches the sea, standing over the rubble of an older town. */
-export function dyflinTiles(): number[] {
-  const tiles = paintMap((x, y) => {
+export function dyflinTiles(core: Core): number[] {
+  const tiles = paintMap(core, (x, y) => {
     if (sea(x, y)) return T.water;
     const { away, along } = toRiver(x, y);
     if (away < 1.4 + along * 0.55) return T.water;
@@ -41,5 +41,5 @@ export function dyflinTiles(): number[] {
     if (forest > 0.62) return T.forest;
     return T.grass;
   });
-  return meadowAt(tiles, { x: 0, y: 30, side: 'west' }, 27, 8);
+  return rim(meadowAt(tiles, core, { x: 0, y: 30, side: 'west' }, 27, 8), core, 218, { fertile: 0.66, rock: 0.8 });
 }

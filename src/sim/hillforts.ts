@@ -1,3 +1,4 @@
+import { forget } from './battle';
 import { byId } from './build';
 import { tell } from './economy';
 import { book } from './ledger';
@@ -95,7 +96,10 @@ export function storm(s: GameState, fort: number, id: HillfortId): boolean {
   if (canStorm(s, fort, id)) return false;
   const f = HILLFORTS[id];
   const men = troopOf(s, fort)!.men.filter((m) => m.state === 'home');
-  for (const m of men) m.state = 'away';
+  for (const m of men) {
+    forget(m);
+    m.state = 'away';
+  }
   const won = hash(s.tick, fort, Object.keys(HILLFORTS).indexOf(id)) < stormChance(men.length, f.guard);
   s.campaigns.push({ fort, to: id, men: men.length, sailed: s.tick, back: s.tick + f.months * TICKS_PER_MONTH, won, fell: Math.round(men.length / (won ? 5 : 2)) });
   tell(s, 'hillfortMarch');

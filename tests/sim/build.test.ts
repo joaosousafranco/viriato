@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canPlace, clearLand, demolish, paint, place, buildingAt, quote } from '../../src/sim/build';
 import { createValley } from '../../src/sim/levels';
-import { GameState, ROAD, T, idx } from '../../src/sim/types';
+import { GameState, ROAD, T, idx, MAP_SIZE } from '../../src/sim/types';
 
 function find(s: GameState, tile: number, size = 1): { x: number; y: number } {
   for (let y = 0; y < 60 - size; y++)
@@ -28,7 +28,7 @@ describe('placement', () => {
     const w = find(s, T.water);
     expect(canPlace(s, 'well', w.x, w.y)).toBe('terrain');
     expect(canPlace(s, 'well', -1, 4)).toBe('bounds');
-    expect(canPlace(s, 'granary', 58, 30)).toBe('bounds');
+    expect(canPlace(s, 'granary', MAP_SIZE - 2, 30)).toBe('bounds');
     place(s, 'well', 10, 28);
     expect(canPlace(s, 'house', 10, 28)).toBe('occupied');
     expect(canPlace(s, 'house', 2, 30)).toBe('occupied'); // entry road

@@ -3,17 +3,18 @@ import { buildingAt, canPlace, paint, place } from '../../src/sim/build';
 import { spawnRaid, stepDefence } from '../../src/sim/defence';
 import { stepMoney } from '../../src/sim/economy';
 import { civById } from '../../src/sim/civs';
-import { LEVELS as EVERY_LEVEL, createLevel, goalLines, goalsMet, levelById, levelOf, nextLevels, offers, rankOf, unlocked, createValley } from '../../src/sim/levels';
-import { Building, GameState, KINDS, Kind, LevelId, TICKS_PER_MONTH } from '../../src/sim/types';
+import { LEVELS as EVERY_LEVEL, createLevel, goalLines, goalsMet, levelById, levelOf, nextLevels, offers, rankOf, unlocked, createValley, coreOf } from '../../src/sim/levels';
+import { Building, GameState, KINDS, Kind, LevelId, TICKS_PER_MONTH, MAP_SIZE, idx } from '../../src/sim/types';
 
 /** `n` fed, lived-in houses along the entry road. */
 function people(s: GameState, n: number, pop = 15, level = 3): Building[] {
   s.funds = 1e5;
-  paint(s, 'road', Array.from({ length: 24 }, (_, i) => ({ x: i, y: 30 })));
+  const c = coreOf(levelById(s.level));
+  paint(s, 'road', Array.from({ length: 24 }, (_, i) => ({ x: c.x + i, y: c.y + 30 })));
   const out: Building[] = [];
   for (let i = 0; i < n; i++) {
-    const x = 1 + (i % 22);
-    const y = [29, 31, 28, 32][Math.floor(i / 22)];
+    const x = c.x + 1 + (i % 22);
+    const y = c.y + [29, 31, 28, 32][Math.floor(i / 22)];
     expect(place(s, 'house', x, y)).toBe(true);
     const h = buildingAt(s, x, y)!;
     h.level = level;
@@ -141,10 +142,11 @@ describe('what each land can produce', () => {
 
   it('will not let a building be placed where the land cannot support it', () => {
     const s = createLevel('estuary');
-    expect(canPlace(s, 'vineyard', 8, 27)).toBe('level');
-    expect(place(s, 'vineyard', 8, 27)).toBe(false);
+    const { y } = coreOf(levelById('estuary'));
+    expect(canPlace(s, 'vineyard', 8, y + 27)).toBe('level');
+    expect(place(s, 'vineyard', 8, y + 27)).toBe(false);
     expect(s.funds).toBe(levelById('estuary').funds);
-    expect(canPlace(s, 'well', 8, 27)).toBeNull();
+    expect(canPlace(s, 'well', 8, y + 27)).toBeNull();
   });
 });
 
@@ -176,7 +178,7 @@ describe('Vipasca', () => {
     expect(v.firstRaid).toBe(TICKS_PER_MONTH * 12);
     expect(v.raidEvery).toBe(TICKS_PER_MONTH * 10);
     expect(v.raidFrom).toEqual(['east']);
-    expect(v.funds).toBe(5000);
+    expect(v.funds).toBe(5500);
   });
   it('sends every band in from the east edge', () => {
     const s = createLevel('vipasca');
@@ -184,7 +186,7 @@ describe('Vipasca', () => {
       s.raids = i;
       s.raiders = [];
       spawnRaid(s, 2);
-      expect(Math.round(s.raiders[0].x)).toBe(59);
+      expect(Math.round(s.raiders[0].x)).toBe(MAP_SIZE - 1);
     }
   });
 });
@@ -320,13 +322,13 @@ describe('where a level is entered and raided from', () => {
   it('comes in from the west at the middle and is raided from north and south by default', () => {
     const s = createValley();
     expect(s.entry).toEqual({ x: 0, y: 30 });
-    expect(s.occ[30 * 60 + 5]).toBe(-1);
+    expect(s.occ[idx(5, 30)]).toBe(-1);
     s.raids = 0;
     for (let i = 0; i < 20; i++) {
       s.raids = i;
       s.raiders = [];
       spawnRaid(s, 1);
-      expect([0, 59]).toContain(Math.round(s.raiders[0].y));
+      expect([0, MAP_SIZE - 1]).toContain(Math.round(s.raiders[0].y));
     }
   });
 
@@ -334,8 +336,8 @@ describe('where a level is entered and raided from', () => {
     withLevel({ entry: { x: 20, y: 0, side: 'north' } }, () => {
       const s = createValley();
       expect(s.entry).toEqual({ x: 20, y: 0 });
-      for (let y = 0; y < 6; y++) expect(s.occ[y * 60 + 20]).toBe(-1);
-      expect(s.occ[30 * 60 + 0]).toBe(0);
+      for (let y = 0; y < 6; y++) expect(s.occ[idx(20, y)]).toBe(-1);
+      expect(s.occ[idx(0, 30)]).toBe(0);
     });
   });
 
@@ -346,7 +348,7 @@ describe('where a level is entered and raided from', () => {
         s.raids = i;
         s.raiders = [];
         spawnRaid(s, 1);
-        expect(Math.round(s.raiders[0].x)).toBe(59);
+        expect(Math.round(s.raiders[0].x)).toBe(MAP_SIZE - 1);
       }
     });
   });

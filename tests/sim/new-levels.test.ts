@@ -3,7 +3,7 @@ import { loadGame, saveGame, slotKey, Store } from '../../src/save/save';
 import { buildingAt, canPlace, paint, place } from '../../src/sim/build';
 import { passable, spawnRaid } from '../../src/sim/defence';
 import { stepStaffing } from '../../src/sim/economy';
-import { DEFAULT_ENTRY, DEFAULT_RAID_FROM, LEVELS, createLevel, levelById } from '../../src/sim/levels';
+import { DEFAULT_RAID_FROM, LEVELS, createLevel, levelById, coreOf, entryAt, entryRoad } from '../../src/sim/levels';
 import { VIPASCA_PASSES } from '../../src/sim/maps';
 import { neighbours } from '../../src/sim/paths';
 import { PartnerId, partnerById } from '../../src/sim/partners';
@@ -17,12 +17,13 @@ import { run } from './helpers';
 const NEW = ['mirobriga', 'balsa', 'vipasca', 'aeminium', 'bracara', 'emerita'] as const;
 const INWARD = { west: [1, 0], east: [-1, 0], north: [0, 1], south: [0, -1] } as const;
 
-const entryOf = (id: LevelId) => levelById(id).entry ?? DEFAULT_ENTRY;
+const entryOf = (id: LevelId) => entryAt(levelById(id));
 /** The last tile of the starting road, and the tile just past it. */
 function roadEnd(id: LevelId) {
   const at = entryOf(id);
   const [dx, dy] = INWARD[at.side];
-  return { x: at.x + dx * 5, y: at.y + dy * 5, dx, dy };
+  const last = entryRoad(levelById(id)).at(-1)!;
+  return { x: last % MAP_SIZE, y: Math.floor(last / MAP_SIZE), dx, dy };
 }
 
 /** Tiles walkable from `from`. */
@@ -61,14 +62,14 @@ describe.each(NEW)('%s starts a playable town', (id) => {
   it('has its entry on the map edge, on dry land, with a road of six tiles running inwards', () => {
     expect([at.x, at.y].some((v) => v === 0 || v === MAP_SIZE - 1)).toBe(true);
     expect(s.entry).toEqual({ x: at.x, y: at.y });
-    for (let i = 0; i < 6; i++) {
-      const t = idx(at.x + end.dx * i, at.y + end.dy * i);
+    const road = entryRoad(level);
+    for (const [i, t] of road.entries()) {
       expect(s.occ[t], `road ${i}`).toBe(ROAD);
       expect(s.tiles[t], `ground ${i}`).not.toBe(T.water);
       expect(s.tiles[t], `ground ${i}`).not.toBe(T.rock);
       expect(passable(s, t), `walkable ${i}`).toBe(true);
     }
-    expect(s.occ.filter((o) => o === ROAD)).toHaveLength(6);
+    expect(s.occ.filter((o) => o === ROAD)).toHaveLength(road.length);
   });
 
   it('lets the player extend the road from its end and build houses, a market and a well beside it', () => {
@@ -280,7 +281,7 @@ describe('the four old levels are untouched', () => {
       expect(levelById(id).entry, id).toBeUndefined();
       expect(levelById(id).raidFrom, id).toBeUndefined();
       expect(levelById(id).land.coast, id).toBeUndefined();
-      expect(createLevel(id).entry, id).toEqual({ x: 0, y: 30 });
+      expect(createLevel(id).entry, id).toEqual({ x: 0, y: 30 + coreOf(levelById(id)).y });
     }
   });
 
@@ -357,7 +358,7 @@ describe('Emerita Augusta: the far bank', () => {
   it('can be reached once a bridge crosses the river along the road, and farmland there then takes a building', () => {
     const s = createLevel('emerita');
     s.funds = 1e6;
-    const y = 30;
+    const y = coreOf(levelById('emerita')).y + 30;
     // road from the entry road's end eastwards, bridging every water tile
     let x = end.x;
     for (; x < MAP_SIZE - 1; x++) {
@@ -377,7 +378,8 @@ describe('Emerita Augusta: the far bank', () => {
   it('lets the town run for years with a bridge built, without errors', () => {
     const s = createLevel('emerita');
     s.funds = 1e6;
-    for (let x = end.x; x < 45; x++) if (s.occ[idx(x, 30)] !== ROAD) place(s, s.tiles[idx(x, 30)] === T.water ? 'bridge' : 'road', x, 30);
+    const y = coreOf(levelById('emerita')).y + 30;
+    for (let x = end.x; x < 45; x++) if (s.occ[idx(x, y)] !== ROAD) place(s, s.tiles[idx(x, y)] === T.water ? 'bridge' : 'road', x, y);
     expect(() => run(s, 800)).not.toThrow();
   });
 });

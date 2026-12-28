@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadGame, saveGame, Store } from '../../src/save/save';
 import { stepStaffing } from '../../src/sim/economy';
-import { LEVELS, TOP_RANK, createLevel } from '../../src/sim/levels';
+import { LEVELS, coreOf, sealPockets, TOP_RANK, createLevel } from '../../src/sim/levels';
 import { PARTNERS, PartnerId } from '../../src/sim/partners';
 import { SALARY, maxSalary, ownPay } from '../../src/sim/purse';
 import { SHIP_INTERVAL } from '../../src/sim/ships';
@@ -169,8 +169,11 @@ describe('the four existing maps, beyond the hash', () => {
   it('are the same on every call, and a new game starts on exactly them', () => {
     for (const id of OLD) {
       const level = LEVELS.find((l) => l.id === id)!;
-      expect(level.tiles()).toEqual(level.tiles());
-      expect(createLevel(id).tiles, id).toEqual(level.tiles());
+      expect(level.tiles(coreOf(level))).toEqual(level.tiles(coreOf(level)));
+      // the old land tile for tile is pinned in maps.test; the new edges may have a pocket closed for the raiders
+      const land = level.tiles(coreOf(level));
+      sealPockets(land, level);
+      expect(createLevel(id).tiles, id).toEqual(land);
     }
   });
   it('keep their entry road, and every tile is a known terrain', () => {

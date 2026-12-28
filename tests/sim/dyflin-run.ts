@@ -1,11 +1,11 @@
 import { canPlace, clearLand, place } from '../../src/sim/build';
 import { openAllSteps } from '../../src/sim/availability';
 import { houseGoodsOf } from '../../src/sim/civs';
-import { createLevel } from '../../src/sim/levels';
+import { createLevel, coreOf, levelById } from '../../src/sim/levels';
 import { step } from '../../src/sim/step';
 import { openRoute, setTrade } from '../../src/sim/trade';
 import { canStartStage, startStage } from '../../src/sim/works';
-import { Building, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, T, idx } from '../../src/sim/types';
+import { Building, GameState, Good, KINDS, Kind, LevelId, MAP_SIZE, ROAD, TICKS_PER_MONTH, T, idx, CORE_SIZE } from '../../src/sim/types';
 import { meetAllNeeds } from './helpers';
 
 /** Lay a street as a player does: clear any forest on the way, then paint it. Water is left alone. */
@@ -80,16 +80,17 @@ export function realTown(id: LevelId, opts: { reserve?: number;  houses?: number
   s.wonOnce = true;
   const chain = opts.chain ?? NORSE_CHAIN;
   const land = (x: number, y: number): boolean => s.tiles[idx(x, y)] !== T.water;
-  const row = (y: number) => Array.from({ length: 54 }, (_, i) => ({ x: 6 + i, y })).filter((p) => p.x < MAP_SIZE && land(p.x, p.y));
+  const c = coreOf(levelById(id));
+  const row = (y: number) => Array.from({ length: 54 }, (_, i) => ({ x: c.x + 6 + i, y: c.y + y })).filter((p) => p.x < MAP_SIZE && land(p.x, p.y));
   paint(s, 'road', row(30));
-  paint(s, 'road', row(22).filter((p) => p.x < 40));
-  paint(s, 'road', row(38).filter((p) => p.x < 40));
-  paint(s, 'road', Array.from({ length: 17 }, (_, i) => ({ x: 14, y: 22 + i })));
-  paint(s, 'road', Array.from({ length: 17 }, (_, i) => ({ x: 28, y: 22 + i })));
+  paint(s, 'road', row(22).filter((p) => p.x < c.x + 40));
+  paint(s, 'road', row(38).filter((p) => p.x < c.x + 40));
+  paint(s, 'road', Array.from({ length: 17 }, (_, i) => ({ x: c.x + 14, y: c.y + 22 + i })));
+  paint(s, 'road', Array.from({ length: 17 }, (_, i) => ({ x: c.x + 28, y: c.y + 22 + i })));
   const placed: Record<string, number> = {};
   const failed: Kind[] = [];
   const add = (k: Kind): Building | null => {
-    const b = putNear(s, k, 24, 30) ?? putSpur(s, k);
+    const b = putNear(s, k, c.x + 24, c.y + 30) ?? putSpur(s, k);
     if (b) placed[k] = (placed[k] ?? 0) + 1;
     else failed.push(k);
     return b;
@@ -133,8 +134,9 @@ const touchesRoad = (s: GameState, x: number, y: number, size: number): boolean 
 export function putNear(s: GameState, kind: Kind, ax: number, ay: number): Building | null {
   const size = KINDS[kind].size;
   let best: { x: number; y: number; d: number } | null = null;
-  for (let x = 4; x <= MAP_SIZE - size - 2; x++)
-    for (let y = 4; y <= MAP_SIZE - size - 2; y++) {
+  const c = coreOf(levelById(s.level));
+  for (let x = c.x + 4; x <= c.x + CORE_SIZE - size - 2; x++)
+    for (let y = c.y + 4; y <= c.y + CORE_SIZE - size - 2; y++) {
       if (canPlace(s, kind, x, y) !== null || !touchesRoad(s, x, y, size)) continue;
       const d = Math.hypot(x - ax, y - ay);
       if (!best || d < best.d) best = { x, y, d };
@@ -149,14 +151,15 @@ export function putSpur(s: GameState, kind: Kind): Building | null {
   const size = KINDS[kind].size;
   const mid = size >> 1;
   const cand: { x: number; y: number; spur: { x: number; y: number }[] }[] = [];
-  for (let x = 2; x <= MAP_SIZE - size - 2; x++)
-    for (let y = 2; y <= MAP_SIZE - size - 2; y++) {
+  const c = coreOf(levelById(s.level));
+  for (let x = c.x + 2; x <= c.x + CORE_SIZE - size - 2; x++)
+    for (let y = c.y + 2; y <= c.y + CORE_SIZE - size - 2; y++) {
       if (canPlace(s, kind, x, y) !== null) continue;
       // straight out of the middle of each side until a road is met
       for (const [dx, dy, sx, sy] of [[0, -1, x + mid, y - 1], [0, 1, x + mid, y + size], [-1, 0, x - 1, y + mid], [1, 0, x + size, y + mid]]) {
         const spur: { x: number; y: number }[] = [];
         let [px, py] = [sx, sy];
-        while (px > 0 && py > 0 && px < MAP_SIZE - 1 && py < MAP_SIZE - 1 && s.occ[idx(px, py)] !== ROAD && spur.length < 14) {
+        while (px > c.x && py > c.y && px < c.x + CORE_SIZE - 1 && py < c.y + CORE_SIZE - 1 && s.occ[idx(px, py)] !== ROAD && spur.length < 14) {
           spur.push({ x: px, y: py });
           [px, py] = [px + dx, py + dy];
         }
@@ -165,20 +168,21 @@ export function putSpur(s: GameState, kind: Kind): Building | null {
       }
     }
   cand.sort((a, b) => a.spur.length - b.spur.length);
-  const c = cand[0];
-  if (!c) return null;
-  paint(s, 'road', c.spur);
-  place(s, kind, c.x, c.y);
-  return s.buildings.find((b) => b.x === c.x && b.y === c.y && b.kind === kind) ?? null;
+  const near = cand[0];
+  if (!near) return null;
+  paint(s, 'road', near.spur);
+  place(s, kind, near.x, near.y);
+  return s.buildings.find((b) => b.x === near.x && b.y === near.y && b.kind === kind) ?? null;
 }
 
 /** A dock on the east shore, with a road out to it. */
 function dockOnShore(s: GameState, placed: Record<string, number>): void {
-  for (let x = 30; x < MAP_SIZE - 3; x++)
-    for (const ry of [30]) {
+  const c = coreOf(levelById(s.level));
+  for (let x = c.x + 30; x < c.x + CORE_SIZE - 3; x++)
+    for (const ry of [c.y + 30]) {
       for (const y of [ry - KINDS.dock.size, ry + 1]) {
         if (canPlace(s, 'dock', x, y) !== null) continue;
-        paint(s, 'road', Array.from({ length: x + 3 - 6 }, (_, i) => ({ x: 6 + i, y: ry })).filter((p) => s.tiles[idx(p.x, p.y)] !== T.water));
+        paint(s, 'road', Array.from({ length: x + 3 - c.x - 6 }, (_, i) => ({ x: c.x + 6 + i, y: ry })).filter((p) => s.tiles[idx(p.x, p.y)] !== T.water));
         if (place(s, 'dock', x, y)) placed.dock = 1;
         return;
       }

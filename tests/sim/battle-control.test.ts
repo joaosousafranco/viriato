@@ -311,3 +311,44 @@ describe('orders that must be refused', () => {
     }
   });
 });
+
+describe('a place with no way to it', () => {
+  /** Water all round a tile, leaving the tile itself open. */
+  const moat = (s: GameState, x: number, y: number, r: number) => {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r) s.tiles[idx(x + dx, y + dy)] = T.water;
+  };
+
+  it('a post cut off after the order is given up, not searched for every tick', () => {
+    const { s, fort, men } = battle();
+    const x = fort.x + 8;
+    const y = fort.y - 8;
+    expect(sendMen(s, [men[0]], idx(x, y)).ok).toBe(true);
+    troops(s, 8);
+    expect(men[0].state).toBe('out');
+    moat(s, x, y, 2);
+    men[0].path = [];
+    troops(s, 1);
+    expect(men[0].post).toBeUndefined();
+  });
+
+  it('a raider out of reach is looked for again only after a wait, and reached once there is a way', () => {
+    const { s, fort, raider, men } = battle();
+    Object.assign(raider, { x: fort.x + 10, y: fort.y - 8, hp: 1000 });
+    men[0].hp = 10_000;
+    expect(attackWith(s, [men[0]], raider).ok).toBe(true);
+    troops(s, 8);
+    const before = s.tiles.slice();
+    moat(s, raider.x, raider.y, 4);
+    men[0].path = [];
+    troops(s, 1);
+    expect(men[0].foe).toBe(raider.id);
+    const retry = men[0].retry!;
+    expect(retry).toBeGreaterThan(s.tick);
+    troops(s, retry - s.tick - 1);
+    expect(men[0].retry).toBe(retry);
+    expect(men[0].path).toEqual([]);
+    s.tiles = before;
+    troops(s, 400);
+    expect(reach(men[0], raider)).toBeLessThanOrEqual(MELEE_RANGE);
+  });
+});

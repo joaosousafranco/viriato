@@ -1,11 +1,12 @@
 // Marks of the orders given in a fight: a ring under each picked man, green to red with his health, a ring under
-// each raider being hunted, and a small flag where a man was told to stand.
+// every raider, so those among trees are seen, a broader one under each being hunted, and a small flag where a man was told to stand.
 
 import * as THREE from 'three';
 import { SOLDIER_HP } from '../sim/troops';
 import { GameState, MAP_SIZE, Raider, Soldier } from '../sim/types';
 
-const CAPACITY = 64;
+/** Every man who can be picked and every raider: as many as the figures drawn (walkersView). */
+const CAPACITY = 512;
 /** About the chest of a figure: where a finger aims. */
 const CHEST = 0.09;
 
@@ -35,7 +36,8 @@ export function createBattleMarks(scene: THREE.Scene): { sync(s: GameState, pick
   };
   const flat = (inner: number, outer: number): THREE.BufferGeometry => new THREE.RingGeometry(inner, outer, 20).rotateX(-Math.PI / 2);
   const rings = instanced(flat(0.14, 0.21), '#ffffff', true);
-  const hunted = instanced(flat(0.2, 0.28), '#e0392b', true);
+  const foes = instanced(flat(0.17, 0.2), '#b5271b', true);
+  const hunted = instanced(flat(0.22, 0.31), '#ff3b2a', true);
   const poles = instanced(new THREE.BoxGeometry(0.03, 0.55, 0.03).translate(0, 0.275, 0), '#4a3320');
   const flags = instanced(new THREE.BoxGeometry(0.24, 0.14, 0.012).translate(0.135, 0.47, 0), '#f2c14e');
   const m = new THREE.Matrix4();
@@ -51,7 +53,7 @@ export function createBattleMarks(scene: THREE.Scene): { sync(s: GameState, pick
 
   return {
     sync(s, picked, spot) {
-      rings.count = hunted.count = poles.count = flags.count = 0;
+      rings.count = foes.count = hunted.count = poles.count = flags.count = 0;
       if (s.raiders.length) {
         for (const man of picked) {
           const at = spot(man);
@@ -70,11 +72,11 @@ export function createBattleMarks(scene: THREE.Scene): { sync(s: GameState, pick
             put(flags, x, 0, z);
           }
         for (const r of s.raiders) {
-          const at = prey.has(r.id) ? spot(r) : undefined;
-          if (at) put(hunted, at.x, 0.025, at.z);
+          const at = r.hp > 0 ? spot(r) : undefined;
+          if (at) put(prey.has(r.id) ? hunted : foes, at.x, 0.025, at.z);
         }
       }
-      for (const mesh of [rings, hunted, poles, flags]) mesh.instanceMatrix.needsUpdate = true;
+      for (const mesh of [rings, foes, hunted, poles, flags]) mesh.instanceMatrix.needsUpdate = true;
       if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
     },
   };

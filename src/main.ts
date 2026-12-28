@@ -27,7 +27,7 @@ import { LEVELS, createLevel, levelById, rankOf } from './sim/levels';
 import { menuLock } from './sim/availability';
 import { createSandbox } from './sim/sandbox';
 import { step } from './sim/step';
-import { Difficulty, GameState, KINDS, Kind, LevelId, MAP_SIZE, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
+import { Difficulty, GameState, KINDS, Kind, LevelId, MAP_SIZE, Raider, Soldier, T, TICKS_PER_MONTH, TILE_KINDS, idx, inMap } from './sim/types';
 import { enterable, nearestOpen } from './ui/enter';
 import type { Building } from './sim/types';
 import { createHome } from './ui/home';
@@ -91,12 +91,12 @@ const hud = createHud(document.getElementById('hud')!, {
   onMan: (m) => {
     setTool(null);
     if (canCommand(state, m)) selection.toggle(m);
-    else hud.toast(S.battle.why[whyNot(state, [m])]);
+    else hud.answer(S.battle.why[whyNot(state, [m])]);
   },
   onAll: (t) => {
     setTool(null);
     selection.pickCohort(state, t);
-    if (!selection.men.length) hud.toast(S.battle.why[whyNot(state, t.men)]);
+    if (!selection.men.length) hud.answer(S.battle.why[whyNot(state, t.men)]);
   },
   onClear: () => selection.clear(),
   onOrder: (b, order) => {
@@ -253,18 +253,42 @@ const selection = createSelection();
  */
 function tapBattle(g: { x: number; y: number; pointerType: string }, tile: number | null): boolean {
   if (!state.raiders.length) return false;
-  const figures = [...state.troops.flatMap((t) => t.men), ...state.raiders.filter((r) => r.hp > 0)];
+  const hit = figureAt([...state.troops.flatMap((t) => t.men), ...state.raiders.filter((r) => r.hp > 0)], g.x, g.y, g.pointerType === 'mouse' ? 14 : 24);
+  return order({ man: hit && 'state' in hit ? hit : undefined, raider: hit && 'id' in hit ? hit : undefined, tile });
+}
+
+/** The figure drawn within reach of a point of the screen, if any. */
+function figureAt<F extends Soldier | Raider>(figures: readonly F[], x: number, y: number, reach: number): F | undefined {
   const drawn = figures.filter((f) => walkers.spot(f));
   const points = drawn.map((f) => {
     const at = walkers.spot(f)!;
     return onScreen(rig.camera, view.renderer.domElement, at.x, at.z);
   });
-  const hit = drawn[nearestFigure(points, g.x, g.y, g.pointerType === 'mouse' ? 14 : 24)];
-  const r = battleTap(state, selection, { man: hit && 'state' in hit ? hit : undefined, raider: hit && 'id' in hit ? hit : undefined, tile });
+  return drawn[nearestFigure(points, x, y, reach)];
+}
+
+function order(at: Parameters<typeof battleTap>[2]): boolean {
+  const r = battleTap(state, selection, at);
   if (r.type === 'pass') return false;
-  if (r.type === 'refused') hud.toast(S.battle.why[r.why]);
+  if (r.type === 'refused') hud.answer(S.battle.why[r.why]);
   else hud.showInfo(state, null);
   return true;
+}
+
+/** How near the middle of the view a raider must be for the G key to take him, in pixels. */
+const AIM_REACH = 32;
+
+/** The mark is up: men are picked, and the view looks down on the map with nothing over it. */
+const aiming = (): boolean => selection.men.length > 0 && state.raiders.length > 0 && rig.mode !== 'street' && !interiors.active && !hud.modalOpen();
+
+/** The G key: send the picked men to the mark in the middle of the view, or against a raider there. */
+function sendToMark(): void {
+  if (!aiming()) return;
+  const box = view.renderer.domElement.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  const t = view.tileAt(x, y, rig.camera);
+  order({ raider: figureAt(state.raiders.filter((r) => r.hp > 0), x, y, AIM_REACH), tile: t ? t.y * MAP_SIZE + t.x : null });
 }
 
 /** The "set standard" mode: the next tap on the map plants the chosen fort's standard. */
@@ -442,12 +466,12 @@ function onGesture(g: Gesture): void {
       }
       const t = view.tileAt(g.x, g.y, rig.camera);
       // placing a standard: a tap off the map is a refusal too, never silence
-      if (!t && command.fort !== null) return void hud.toast(S.troops.why.far);
+      if (!t && command.fort !== null) return void hud.answer(S.troops.why.far);
       if (!t) return;
       if (command.fort !== null) {
         const fortId = command.fort;
         const r = command.tap(state, t.y * MAP_SIZE + t.x);
-        if (r.type === 'refused') hud.toast(S.troops.why[r.why]);
+        if (r.type === 'refused') hud.answer(S.troops.why[r.why]);
         else if (r.type === 'set') {
           hud.setCommand(null);
           hud.toast(S.troops.placed);
@@ -569,6 +593,7 @@ const keys = createKeys((k) => {
   } else if (interiors.active) return;
   else if (k === 'c') setCamera(nextCamera(rig.mode));
   else if (rig.mode === 'street') return;
+  else if (k === 'g') sendToMark();
   else if (k >= '1' && k <= '9') setTool(tool === TOOL_KEYS[+k - 1] ? null : TOOL_KEYS[+k - 1]);
   else if (k === '0') setTool(tool === 'demolish' ? null : 'demolish');
   else if (rig.mode === 'classic' && (k === 'q' || k === 'e')) {
@@ -623,6 +648,8 @@ if (sandbox) {
   if (last?.result.ok) state = last.result.state;
 }
 view.setTerrain(state);
+// the camera starts on the Valley's land: turn it to the town's, also after the reload for another civilization
+rig.reset(openingView(state));
 resize();
 hud.update(state);
 hud.setCamera(rig.mode);
@@ -762,7 +789,8 @@ function tick(now: number): void {
     troopsOnMap.sync(state, now / 1000);
     selection.prune(state);
     marks.sync(state, selection.men, walkers.spot);
-    hud.syncBattle(state, selection.men);
+    hud.syncBattle(state, selection.men, keys.inUse());
+    hud.setAim(keys.inUse() && aiming());
     view.render(rig.camera);
   }
 

@@ -10,6 +10,16 @@ import { muster, stepTroops, troopOf } from '../../src/sim/troops';
 import { CONSUMES, GameState, Good, KINDS, Kind, PRODUCES, TICKS_PER_MONTH } from '../../src/sim/types';
 import { beside, settled, town } from './helpers';
 
+describe('marching off', () => {
+  it('drops the orders a man had in the fight', () => {
+    const { s, fort, id, t } = war();
+    t.men[0].post = 100;
+    t.men[1].foe = 5;
+    expect(storm(s, fort.id, id)).toBe(true);
+    expect(t.men.filter((m) => m.post !== undefined || m.foe !== undefined)).toEqual([]);
+  });
+});
+
 const HAS = ['mountain', 'mirobriga', 'vipasca', 'aeminium', 'bracara', 'emerita'] as const;
 
 function war(men = 10) {

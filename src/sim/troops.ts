@@ -322,7 +322,7 @@ function stepOut(s: GameState, fort: Building, m: Soldier): boolean {
   return true;
 }
 
-/** One tick of a man in the field who has his own order. */
+/** One tick of a man in the field who has his own order. A search that finds nothing floods the map: never one a tick. */
 function obey(s: GameState, m: Soldier, speed: number): void {
   if (m.foe !== undefined) {
     const foe = s.raiders.find((r) => r.id === m.foe && r.hp > 0);
@@ -332,12 +332,23 @@ function obey(s: GameState, m: Soldier, speed: number): void {
       m.post = tileOf(m.x, m.y);
       m.path = m.path.slice(0, 1);
     } else if (inReach(m, foe.x, foe.y)) m.path = m.path.slice(0, 1);
-    else if (!m.path.length || s.tick % PURSUE_TICKS === 0) m.path = pursuit(s, m, foe) ?? [];
+    else if (s.tick >= (m.retry ?? 0) && (!m.path.length || s.tick % PURSUE_TICKS === 0)) {
+      const way = pursuit(s, m, foe);
+      // already on a tile near enough, but not yet standing on it: finish the step
+      m.path = way ? (way.length ? way : [tileOf(m.x, m.y)]) : [];
+      // the raider may come out again: keep after him, but look later
+      m.retry = way ? undefined : s.tick + RETRY_TICKS;
+    }
   } else if (!passableToFriends(s, m.post!)) {
     // built over: the order is gone
     releaseMen(s, [m]);
     return;
-  } else if (!m.path.length && tileOf(m.x, m.y) !== m.post) m.path = wayTo(s, tileOf(m.x, m.y), m.post!) ?? [];
+  } else if (!m.path.length && tileOf(m.x, m.y) !== m.post) {
+    const way = wayTo(s, tileOf(m.x, m.y), m.post!);
+    // cut off: the order is gone too
+    if (!way) return void releaseMen(s, [m]);
+    m.path = way;
+  }
   if (m.path.length) walk(m, speed);
 }
 

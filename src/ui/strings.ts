@@ -385,6 +385,8 @@ export const S = {
     raiders: (n: number) => `${n} ${n === 1 ? 'raider' : 'raiders'}`,
     pick: 'Tap a soldier',
     aim: (n: number) => `${n} picked: tap ground or a raider`,
+    pickKeys: 'Tab to a soldier, press Enter',
+    aimKeys: (n: number) => `${n} picked: arrows move the mark, G sends`,
     all: 'All',
     clear: 'Clear',
     where: { home: 'in fort', out: 'on field', wounded: 'hurt', away: 'away' },
@@ -1170,7 +1172,7 @@ export const S = {
   intro: {
     start: 'Begin',
     controlsTouch: 'Drag to move, pinch to zoom, twist to turn, two fingers up or down to tilt. With a tool selected, tap to build or drag to draw, then confirm.',
-    controlsMouse: 'Drag to move, wheel to zoom, right-drag to turn and tilt the view (or Q/E and R/F). Keys 1–9 pick tools, Space pauses, C changes camera.',
+    controlsMouse: 'Drag to move, wheel to zoom, right-drag to turn and tilt the view (or Q/E and R/F). Keys 1–9 pick tools, Space pauses, C changes camera. In a raid: Tab to a soldier and Enter picks them, the arrows move the mark at the middle, and G sends the picked there or against a raider under it.',
   },
   end: {
     promoted: (rank: string) => `You are now ${rank}.`,

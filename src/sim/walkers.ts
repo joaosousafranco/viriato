@@ -17,7 +17,8 @@ export const APPROACH_SPEED = 1;
 /** Who comes from, or goes back to, somewhere off the map. */
 const FROM_AFAR: readonly string[] = ['settler', 'homeless', 'caravan', 'envoy'];
 
-function paceOf(s: GameState, w: Walker, tx: number, ty: number): number {
+/** Tiles a walker covers in the tick that takes him towards (tx, ty). */
+export function paceOf(s: GameState, w: Walker, tx: number, ty: number): number {
   if (!FROM_AFAR.includes(w.role)) return WALK_SPEED;
   const c = coreOf(levelById(s.level));
   return tx < c.x || ty < c.y || tx >= c.x + CORE_SIZE || ty >= c.y + CORE_SIZE ? APPROACH_SPEED : WALK_SPEED;

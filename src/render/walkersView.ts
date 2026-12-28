@@ -7,7 +7,7 @@ import { RAIDER_SPEED, RIDER_SPEED } from '../sim/defence';
 import { marchShow } from './marchShow';
 import { inReach } from '../sim/battle';
 import { SHIELD_PACE, SOLDIER_SPEED, arrowTarget } from '../sim/troops';
-import { WALK_SPEED } from '../sim/walkers';
+import { paceOf } from '../sim/walkers';
 import { isBarrier } from '../sim/walls';
 import { facing, loadModel } from './models';
 import { applyDetail } from './textures';
@@ -82,7 +82,7 @@ export async function createWalkersView(scene: THREE.Scene, art = 'models', anda
       const alive = new Set<number>();
       const people: { id: number; role: Figure; x: number; y: number; path: number[]; speed: number; free: boolean; work?: number; site?: number; foe?: { x: number; y: number }; stroll?: number; lean?: number; of?: Soldier | Raider }[] = [];
       // a convoy to Viriato is drawn as a cart
-      for (const w of s.walkers) people.push({ id: w.id, role: w.role === 'envoy' ? 'cart' : w.role === 'bought' || w.role === 'fleeing' ? 'enslaved' : w.role === 'homeless' && w.leaving ? 'leaver' : w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: WALK_SPEED, free: false, work: w.work, site: w.site });
+      for (const w of s.walkers) people.push({ id: w.id, role: w.role === 'envoy' ? 'cart' : w.role === 'bought' || w.role === 'fleeing' ? 'enslaved' : w.role === 'homeless' && w.leaving ? 'leaver' : w.role, x: w.x, y: w.y, path: w.work ? [] : w.path, speed: w.path.length ? paceOf(s, w, w.path[0] % MAP_SIZE, Math.floor(w.path[0] / MAP_SIZE)) : 0, free: false, work: w.work, site: w.site });
       // the priests of a festival, walking in file; ids below zero cannot clash with any walker's
       GODS.forEach((g, gi) => procession(s, g, s.speed ? alpha : 0).forEach((pr, k) => people.push({ id: -1 - gi * 8 - k, role: 'priest', x: pr.x - 0.5, y: pr.z - 0.5, path: [pr.ahead], speed: 0, free: false })));
       // a raider of al-Andalus in a town that did not load its figure (the level changed in place) is drawn as the plain raider

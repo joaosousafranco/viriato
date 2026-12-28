@@ -29,7 +29,7 @@ const write = (e: HTMLElement, text: string): void => {
   if (e.textContent !== text) e.textContent = text;
 };
 
-export function createBattleBar(h: BattleHandlers): { el: HTMLElement; sync(s: GameState, picked: readonly Soldier[], hidden: boolean): void } {
+export function createBattleBar(h: BattleHandlers): { el: HTMLElement; sync(s: GameState, picked: readonly Soldier[], hidden: boolean, keys?: boolean): void } {
   const el = make('div', 'battle');
   const head = make('div', 'head');
   const count = make('b', 'count');
@@ -56,7 +56,7 @@ export function createBattleBar(h: BattleHandlers): { el: HTMLElement; sync(s: G
 
   return {
     el,
-    sync(s, picked, hidden) {
+    sync(s, picked, hidden, keys = false) {
       troops = s.troops.filter((t) => t.men.length);
       const show = !hidden && s.raiders.length > 0 && troops.length > 0;
       el.classList.toggle('open', show);
@@ -64,7 +64,7 @@ export function createBattleBar(h: BattleHandlers): { el: HTMLElement; sync(s: G
       const t = current()!;
       open = t.fort;
       write(count, S.battle.raiders(s.raiders.length));
-      write(tip, picked.length ? S.battle.aim(picked.length) : S.battle.pick);
+      write(tip, picked.length ? (keys ? S.battle.aimKeys : S.battle.aim)(picked.length) : keys ? S.battle.pickKeys : S.battle.pick);
       clear.disabled = !picked.length;
 
       // buttons are kept from frame to frame, so one under a finger is never swapped for another
@@ -77,7 +77,11 @@ export function createBattleBar(h: BattleHandlers): { el: HTMLElement; sync(s: G
         );
       }
       chips.classList.toggle('one', troops.length === 1);
-      troops.forEach((x, i) => (chips.children[i] as HTMLElement).classList.toggle('on', x.fort === open));
+      troops.forEach((x, i) => {
+        const chip = chips.children[i] as HTMLElement;
+        chip.classList.toggle('on', x.fort === open);
+        chip.setAttribute('aria-pressed', String(x.fort === open));
+      });
 
       const key = `${open}:${t.men.length}`;
       if (key !== rowFor) {

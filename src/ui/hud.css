@@ -259,6 +259,17 @@
 .battle .man .fill { display: block; height: 100%; }
 .street-mode > .battle, .inside-mode > .battle { display: none; }
 
+/* where the G key sends the picked soldiers: the middle of the view, ringed light and dark to show on any ground */
+.aim {
+  position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+  display: none; border-radius: 50%; pointer-events: none !important;
+  border: 3px solid var(--gold); box-shadow: 0 0 0 2px #2b1d14, inset 0 0 0 2px #2b1d14;
+}
+.aim::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px #2b1d14; }
+.aim.open { display: block; }
+#hud .battle button:focus-visible { outline: 3px solid #7a4a1c; outline-offset: -3px; }
+#hud .battle button.on:focus-visible { outline-color: var(--gold); }
+
 /* ---------- toast */
 .toast {
   position: absolute; left: 50%; top: calc(var(--top-h) + var(--sat) + 14px);

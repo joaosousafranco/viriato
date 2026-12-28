@@ -91,6 +91,26 @@ describe('the battle bar', () => {
     expect(after[1].classes.has('on')).toBe(false);
   });
 
+  it('says which cohort is open to a screen reader too', () => {
+    const b = bar();
+    const s = war(2);
+    b.sync(s, [], false);
+    const chips = buttons(b, 'cohort');
+    expect(chips.map((c) => c.attrs['aria-pressed'])).toEqual(['true', 'false']);
+    chips[1].click();
+    b.sync(s, [], false);
+    expect(chips.map((c) => c.attrs['aria-pressed'])).toEqual(['false', 'true']);
+  });
+
+  it('names the keys once the keyboard is in use', () => {
+    const b = bar();
+    const s = war();
+    b.sync(s, [], false, true);
+    expect(texts(el(b))).toContain(S.battle.pickKeys);
+    b.sync(s, [s.troops[0].men[0]], false, true);
+    expect(texts(el(b))).toContain(S.battle.aimKeys(1));
+  });
+
   it('says what to do next', () => {
     const b = bar();
     const s = war();
